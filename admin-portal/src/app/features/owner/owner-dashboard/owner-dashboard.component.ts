@@ -7,6 +7,8 @@ import { Component, inject, computed, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { BusinessService, BusinessAnalytics } from '../../../core/services/business.service';
+import { Business, BusinessStatus } from '../../../core/models/business.model';
 
 @Component({
   selector: 'app-owner-dashboard',
@@ -111,7 +113,7 @@ import { AuthService } from '../../../core/services/auth.service';
         
         <!-- Stats Grid -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          @for (stat of stats; track stat.label) {
+          @for (stat of stats(); track stat.label) {
             <div class="stat-card" [class]="stat.gradient">
               <div class="relative z-10">
                 <p class="text-white/80 text-sm font-medium mb-1">{{ stat.label }}</p>
@@ -182,10 +184,16 @@ import { AuthService } from '../../../core/services/auth.service';
 })
 export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly businessService = inject(BusinessService);
   
-  // For demo, we'll check if user has a business
+  // Business state
   hasBusiness = signal(false);
-  businessName = signal('Drunken Monkey');
+  business = signal<Business | null>(null);
+  analytics = signal<BusinessAnalytics | null>(null);
+  isLoading = signal(true);
+  
+  businessName = computed(() => this.business()?.business_name || 'Your Business');
+  businessStatus = computed(() => this.business()?.status || BusinessStatus.DRAFT);
   
   firstName = computed(() => {
     const name = this.authService.currentUser()?.name || 'User';
@@ -194,6 +202,37 @@ export class OwnerDashboardComponent implements OnInit {
   
   businessInitials = computed(() => {
     return this.businessName().split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+  });
+  
+  statusLabel = computed(() => {
+    const status = this.businessStatus();
+    const labels: Record<string, { text: string; class: string }> = {
+      'draft': { text: 'Draft', class: 'badge-gray' },
+      'pending': { text: 'Pending Review', class: 'badge-warning' },
+      'verified': { text: 'Verified', class: 'badge-info' },
+      'live': { text: 'Live', class: 'badge-success' },
+      'suspended': { text: 'Suspended', class: 'badge-error' }
+    };
+    return labels[status] || labels['draft'];
+  });
+  
+  // Stats computed from analytics
+  stats = computed(() => {
+    const data = this.analytics();
+    if (!data) {
+      return [
+        { label: 'Total Conversations', value: '0', change: 'No data yet', gradient: 'gradient-primary' },
+        { label: 'Messages Today', value: '0', change: 'Start chatting!', gradient: 'gradient-purple' },
+        { label: 'Avg Response Time', value: '-', change: 'N/A', gradient: 'gradient-success' },
+        { label: 'Customer Satisfaction', value: '-', change: 'N/A', gradient: 'gradient-warning' }
+      ];
+    }
+    return [
+      { label: 'Total Conversations', value: data.summary.total_conversations.toLocaleString(), change: 'Last 30 days', gradient: 'gradient-primary' },
+      { label: 'Total Messages', value: data.summary.total_messages.toLocaleString(), change: `${data.summary.unique_customers} unique customers`, gradient: 'gradient-purple' },
+      { label: 'Avg Response Time', value: `${(data.summary.avg_response_time_ms / 1000).toFixed(1)}s`, change: 'Lightning fast ⚡', gradient: 'gradient-success' },
+      { label: 'Satisfaction Score', value: `${data.summary.satisfaction_score}/5`, change: 'Based on feedback', gradient: 'gradient-warning' }
+    ];
   });
   
   benefits = [
@@ -218,13 +257,6 @@ export class OwnerDashboardComponent implements OnInit {
       bgColor: 'bg-green-100',
       delay: '0.3s'
     }
-  ];
-  
-  stats = [
-    { label: 'Total Conversations', value: '1,234', change: '+12% this week', gradient: 'gradient-primary' },
-    { label: 'Messages Today', value: '89', change: '+5 from yesterday', gradient: 'gradient-purple' },
-    { label: 'Avg Response Time', value: '2.3s', change: 'Lightning fast ⚡', gradient: 'gradient-success' },
-    { label: 'Customer Satisfaction', value: '98%', change: 'Based on feedback', gradient: 'gradient-warning' }
   ];
   
   recentConversations = [
@@ -266,8 +298,47 @@ export class OwnerDashboardComponent implements OnInit {
   ];
   
   ngOnInit(): void {
+    this.loadDashboardData();
+  }
+  
+  private loadDashboardData(): void {
+    this.isLoading.set(true);
+    
     // Check if user has a business registered
     const user = this.authService.currentUser();
-    this.hasBusiness.set(!!user?.business_id);
+    
+    if (user?.business_id) {
+      // Fetch business details
+      this.businessService.getMyBusiness().subscribe({
+        next: (business) => {
+          if (business) {
+            this.business.set(business);
+            this.hasBusiness.set(true);
+            
+            // Fetch analytics
+            this.businessService.getAnalytics().subscribe({
+              next: (analytics) => {
+                this.analytics.set(analytics);
+                this.isLoading.set(false);
+              },
+              error: () => {
+                // Analytics might not be available yet
+                this.isLoading.set(false);
+              }
+            });
+          } else {
+            this.hasBusiness.set(false);
+            this.isLoading.set(false);
+          }
+        },
+        error: () => {
+          this.hasBusiness.set(false);
+          this.isLoading.set(false);
+        }
+      });
+    } else {
+      this.hasBusiness.set(false);
+      this.isLoading.set(false);
+    }
   }
 }

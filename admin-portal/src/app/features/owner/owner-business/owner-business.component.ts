@@ -3,10 +3,12 @@
  * View and edit business details
  */
 
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { BusinessService } from '../../../core/services/business.service';
+import { Business, BusinessStatus, STATUS_CONFIGS } from '../../../core/models/business.model';
 
 @Component({
   selector: 'app-owner-business',
@@ -106,10 +108,24 @@ import { AuthService } from '../../../core/services/auth.service';
     </div>
   `
 })
-export class OwnerBusinessComponent {
+export class OwnerBusinessComponent implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly businessService = inject(BusinessService);
   
-  hasBusiness = signal(!!this.authService.currentUser()?.business_id);
+  business = signal<Business | null>(null);
+  isLoading = signal(true);
+  
+  hasBusiness = computed(() => !!this.business());
+  
+  businessInitials = computed(() => {
+    const name = this.business()?.business_name || '';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'BZ';
+  });
+  
+  statusConfig = computed(() => {
+    const status = this.business()?.status || BusinessStatus.DRAFT;
+    return STATUS_CONFIGS[status];
+  });
   
   quickStats = [
     { label: 'Menu Items', value: '45' },
@@ -117,4 +133,23 @@ export class OwnerBusinessComponent {
     { label: 'Promotions', value: '3' },
     { label: 'Tools Enabled', value: '7' }
   ];
+  
+  ngOnInit(): void {
+    this.loadBusiness();
+  }
+  
+  private loadBusiness(): void {
+    this.isLoading.set(true);
+    
+    this.businessService.getMyBusiness().subscribe({
+      next: (business) => {
+        this.business.set(business);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.business.set(null);
+        this.isLoading.set(false);
+      }
+    });
+  }
 }

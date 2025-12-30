@@ -393,7 +393,7 @@ export class BusinessStore {
   deleteBusiness(businessId: string): void {
     this.updateState({ isSaving: true, error: null });
     
-    this.businessService.delete(businessId).pipe(
+    this.businessService.deleteBusiness(businessId).pipe(
       tap(() => {
         // Remove from list
         this._state.update(state => ({
@@ -426,12 +426,13 @@ export class BusinessStore {
     
     this.businessService.changeStatus(businessId, request).pipe(
       tap(response => {
+        const newStatus = response.new_status as BusinessStatus;
         // Update selected business
         if (this._state().selectedBusiness?.business_id === businessId) {
           this._state.update(state => ({
             ...state,
             selectedBusiness: state.selectedBusiness 
-              ? { ...state.selectedBusiness, status: response.new_status }
+              ? { ...state.selectedBusiness, status: newStatus }
               : null,
           }));
         }
@@ -440,7 +441,7 @@ export class BusinessStore {
           ...state,
           businesses: state.businesses.map(b => 
             b.business_id === businessId 
-              ? { ...b, status: response.new_status }
+              ? { ...b, status: newStatus }
               : b
           ),
         }));

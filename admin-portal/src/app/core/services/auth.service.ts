@@ -1,12 +1,17 @@
 /**
  * Authentication Service
  * Handles login, register, logout, and session management
+ * Connected to business-service API
  */
 
 import { Injectable, inject, signal, computed } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, of, throwError, delay, tap } from 'rxjs';
+import { Observable, throwError, of } from 'rxjs';
+import { tap, map, catchError } from 'rxjs/operators';
 import { User, UserRole, LoginRequest, RegisterRequest, AuthResponse } from '../models/user.model';
+import { ApiResponse, AuthData, RefreshData, OtpData } from '../models/api.model';
+import { environment } from '../../../environments/environment';
 
 const STORAGE_KEY = 'ominsights_auth';
 
@@ -14,12 +19,15 @@ const STORAGE_KEY = 'ominsights_auth';
   providedIn: 'root'
 })
 export class AuthService {
+  private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly apiUrl = environment.apiUrl;
   
   // Reactive state
   private readonly _currentUser = signal<User | null>(null);
   private readonly _isLoading = signal(false);
   private readonly _token = signal<string | null>(null);
+  private readonly _refreshToken = signal<string | null>(null);
   
   // Public computed signals
   readonly currentUser = this._currentUser.asReadonly();
@@ -41,16 +49,25 @@ export class AuthService {
   login(credentials: LoginRequest): Observable<AuthResponse> {
     this._isLoading.set(true);
     
-    // Mock authentication - replace with real API call
-    return of(this.mockLogin(credentials)).pipe(
-      delay(1000),
+    return this.http.post<ApiResponse<AuthData>>(`${this.apiUrl}/auth/login`, credentials).pipe(
       tap(response => {
-        if (response.success) {
-          this._currentUser.set(response.user);
-          this._token.set(response.token);
-          this.saveToStorage(response);
+        if (response.success && response.data) {
+          this._currentUser.set(response.data.user);
+          this._token.set(response.data.access_token);
+          this._refreshToken.set(response.data.refresh_token);
+          this.saveToStorage(response.data);
         }
         this._isLoading.set(false);
+      }),
+      map(response => ({
+        success: response.success,
+        user: response.data?.user as User,
+        token: response.data?.access_token || '',
+        message: response.message
+      })),
+      catchError((error: HttpErrorResponse) => {
+        this._isLoading.set(false);
+        return of(this.handleAuthError(error));
       })
     );
   }
@@ -61,16 +78,90 @@ export class AuthService {
   register(data: RegisterRequest): Observable<AuthResponse> {
     this._isLoading.set(true);
     
-    // Mock registration - replace with real API call
-    return of(this.mockRegister(data)).pipe(
-      delay(1000),
+    // Format phone number with country code if not present
+    const payload = {
+      ...data,
+      phone: data.phone.startsWith('+') ? data.phone : `+91${data.phone}`
+    };
+    
+    return this.http.post<ApiResponse<AuthData>>(`${this.apiUrl}/auth/register`, payload).pipe(
       tap(response => {
-        if (response.success) {
-          this._currentUser.set(response.user);
-          this._token.set(response.token);
-          this.saveToStorage(response);
+        if (response.success && response.data) {
+          this._currentUser.set(response.data.user);
+          this._token.set(response.data.access_token);
+          this._refreshToken.set(response.data.refresh_token);
+          this.saveToStorage(response.data);
         }
         this._isLoading.set(false);
+      }),
+      map(response => ({
+        success: response.success,
+        user: response.data?.user as User,
+        token: response.data?.access_token || '',
+        message: response.message
+      })),
+      catchError((error: HttpErrorResponse) => {
+        this._isLoading.set(false);
+        return of(this.handleAuthError(error));
+      })
+    );
+  }
+  
+  /**
+   * Verify phone OTP
+   */
+  verifyOtp(phone: string, otp: string): Observable<ApiResponse<{ user: User }>> {
+    const formattedPhone = phone.startsWith('+') ? phone : `+91${phone}`;
+    return this.http.post<ApiResponse<{ user: User }>>(`${this.apiUrl}/auth/verify-otp`, {
+      phone: formattedPhone,
+      otp
+    }).pipe(
+      tap(response => {
+        if (response.success && response.data?.user) {
+          // Update user verification status
+          const currentUser = this._currentUser();
+          if (currentUser) {
+            this._currentUser.set({ ...currentUser, is_verified: true });
+            this.updateStorageUser({ ...currentUser, is_verified: true });
+          }
+        }
+      })
+    );
+  }
+  
+  /**
+   * Resend OTP
+   */
+  resendOtp(phone: string, purpose: string = 'phone_verification'): Observable<ApiResponse<OtpData>> {
+    const formattedPhone = phone.startsWith('+') ? phone : `+91${phone}`;
+    return this.http.post<ApiResponse<OtpData>>(`${this.apiUrl}/auth/resend-otp`, {
+      phone: formattedPhone,
+      purpose
+    });
+  }
+
+  /**
+   * Refresh access token
+   */
+  refreshToken(): Observable<void> {
+    const refreshToken = this._refreshToken();
+    if (!refreshToken) {
+      return throwError(() => new Error('No refresh token'));
+    }
+    
+    return this.http.post<ApiResponse<RefreshData>>(`${this.apiUrl}/auth/refresh`, {
+      refresh_token: refreshToken
+    }).pipe(
+      tap(response => {
+        if (response.success && response.data) {
+          this._token.set(response.data.access_token);
+          this.updateStorageToken(response.data.access_token);
+        }
+      }),
+      map(() => void 0),
+      catchError(error => {
+        this.logout();
+        return throwError(() => error);
       })
     );
   }
@@ -79,10 +170,64 @@ export class AuthService {
    * Logout and clear session
    */
   logout(): void {
+    const refreshToken = this._refreshToken();
+    
+    // Call logout API to invalidate session
+    if (refreshToken) {
+      this.http.post(`${this.apiUrl}/auth/logout`, { refresh_token: refreshToken })
+        .subscribe({
+          error: () => {} // Ignore errors on logout
+        });
+    }
+    
+    // Clear local state
     this._currentUser.set(null);
     this._token.set(null);
+    this._refreshToken.set(null);
     localStorage.removeItem(STORAGE_KEY);
     this.router.navigate(['/login']);
+  }
+  
+  /**
+   * Get current user profile from API
+   */
+  getCurrentUser(): Observable<User> {
+    return this.http.get<ApiResponse<{ user: User; business?: any }>>(`${this.apiUrl}/auth/me`).pipe(
+      tap(response => {
+        if (response.success && response.data?.user) {
+          this._currentUser.set(response.data.user);
+          this.updateStorageUser(response.data.user);
+        }
+      }),
+      map(response => response.data.user)
+    );
+  }
+  
+  /**
+   * Update user profile
+   */
+  updateProfile(data: { name?: string; phone?: string }): Observable<User> {
+    return this.http.put<ApiResponse<{ user: User }>>(`${this.apiUrl}/auth/profile`, data).pipe(
+      tap(response => {
+        if (response.success && response.data?.user) {
+          this._currentUser.set(response.data.user);
+          this.updateStorageUser(response.data.user);
+        }
+      }),
+      map(response => response.data.user)
+    );
+  }
+  
+  /**
+   * Change password
+   */
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.post<ApiResponse<void>>(`${this.apiUrl}/auth/change-password`, {
+      current_password: currentPassword,
+      new_password: newPassword
+    }).pipe(
+      map(() => void 0)
+    );
   }
   
   /**
@@ -100,7 +245,7 @@ export class AuthService {
     if (user) {
       const updatedUser = { ...user, business_id: businessId };
       this._currentUser.set(updatedUser);
-      this.saveToStorage({ success: true, user: updatedUser, token: this._token()! });
+      this.updateStorageUser(updatedUser);
     }
   }
   
@@ -113,7 +258,8 @@ export class AuthService {
       if (stored) {
         const data = JSON.parse(stored);
         this._currentUser.set(data.user);
-        this._token.set(data.token);
+        this._token.set(data.access_token);
+        this._refreshToken.set(data.refresh_token);
       }
     } catch {
       localStorage.removeItem(STORAGE_KEY);
@@ -123,82 +269,82 @@ export class AuthService {
   /**
    * Save auth state to localStorage
    */
-  private saveToStorage(response: AuthResponse): void {
+  private saveToStorage(data: AuthData): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      user: response.user,
-      token: response.token
+      user: data.user,
+      access_token: data.access_token,
+      refresh_token: data.refresh_token
     }));
   }
   
   /**
-   * Mock login - replace with real API
+   * Update stored user data
    */
-  private mockLogin(credentials: LoginRequest): AuthResponse {
-    // Demo accounts
-    const demoAccounts: Record<string, { password: string; user: User }> = {
-      'owner@demo.com': {
-        password: 'demo123',
-        user: {
-          id: 'user_001',
-          email: 'owner@demo.com',
-          name: 'Rahul Sharma',
-          phone: '+919876543210',
-          role: UserRole.BUSINESS_OWNER,
-          business_id: undefined, // No business yet
-          is_verified: true,
-          created_at: new Date().toISOString()
-        }
-      },
-      'admin@ominsights.in': {
-        password: 'admin123',
-        user: {
-          id: 'admin_001',
-          email: 'admin@ominsights.in',
-          name: 'Admin User',
-          role: UserRole.ADMIN,
-          is_verified: true,
-          created_at: new Date().toISOString()
-        }
+  private updateStorageUser(user: User): void {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const data = JSON.parse(stored);
+        data.user = user;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       }
-    };
+    } catch {
+      // Ignore errors
+    }
+  }
+  
+  /**
+   * Update stored access token
+   */
+  private updateStorageToken(token: string): void {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const data = JSON.parse(stored);
+        data.access_token = token;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      }
+    } catch {
+      // Ignore errors
+    }
+  }
+  
+  /**
+   * Handle auth errors and return appropriate response
+   */
+  private handleAuthError(error: HttpErrorResponse): AuthResponse {
+    const apiError = error.error as ApiResponse<any>;
+    let message = 'An error occurred. Please try again.';
     
-    const account = demoAccounts[credentials.email];
-    if (account && account.password === credentials.password) {
-      return {
-        success: true,
-        user: account.user,
-        token: 'mock_token_' + Date.now(),
-        message: 'Login successful'
-      };
+    if (apiError?.error?.code) {
+      switch (apiError.error.code) {
+        case 'INVALID_CREDENTIALS':
+          message = 'Invalid email or password';
+          break;
+        case 'EMAIL_EXISTS':
+          message = 'An account with this email already exists';
+          break;
+        case 'PHONE_EXISTS':
+          message = 'An account with this phone number already exists';
+          break;
+        case 'ACCOUNT_SUSPENDED':
+          message = 'Your account has been suspended. Contact support.';
+          break;
+        case 'ACCOUNT_NOT_VERIFIED':
+          message = 'Please verify your phone number first';
+          break;
+        default:
+          message = apiError.error.message || message;
+      }
+    } else if (apiError?.message) {
+      message = apiError.message;
     }
     
     return {
       success: false,
       user: null as any,
       token: '',
-      message: 'Invalid email or password'
-    };
-  }
-  
-  /**
-   * Mock register - replace with real API
-   */
-  private mockRegister(data: RegisterRequest): AuthResponse {
-    const newUser: User = {
-      id: 'user_' + Date.now(),
-      email: data.email,
-      name: data.name,
-      phone: data.phone,
-      role: UserRole.BUSINESS_OWNER,
-      is_verified: false,
-      created_at: new Date().toISOString()
-    };
-    
-    return {
-      success: true,
-      user: newUser,
-      token: 'mock_token_' + Date.now(),
-      message: 'Registration successful'
+      message
     };
   }
 }

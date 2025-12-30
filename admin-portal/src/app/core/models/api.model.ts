@@ -1,164 +1,143 @@
 /**
- * API Request/Response Models
- * Type-safe API contracts
+ * API Response Models
+ * Standard response format from business-service
  */
 
-import { Business, BusinessStatus, BusinessToolConfig } from './business.model';
-
-// ============================================================================
-// Generic API Response Wrapper
-// ============================================================================
-
 export interface ApiResponse<T> {
-  data: T;
   success: boolean;
   message?: string;
-  timestamp: string;
+  data: T;
+  error?: ApiError;
 }
 
 export interface ApiError {
-  success: false;
-  error_code: string;
+  code?: string;
+  error_code?: string;
   message: string;
-  trace_id?: string;
-  timestamp: string;
-  error_context?: {
-    stage?: string;
-    component?: string;
-    location?: string;
-    details?: Record<string, unknown>;
-  };
+  details?: ValidationError[];
+  // Legacy fields for compatibility with existing api.service.ts
+  success?: boolean;
+  timestamp?: string;
 }
 
+export interface ValidationError {
+  field: string;
+  message: string;
+}
+
+export interface PaginatedData<T> {
+  items: T[];
+  pagination: Pagination;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+}
+
+// Paginated response format (for compatibility with business.store.ts)
 export interface PaginatedResponse<T> {
   items: T[];
   total: number;
   page: number;
   page_size: number;
-  total_pages: number;
-  has_next: boolean;
-  has_previous: boolean;
 }
 
-// ============================================================================
-// Registration API
-// ============================================================================
+// Auth specific response data
+export interface AuthData {
+  user: import('./user.model').User;
+  access_token: string;
+  refresh_token: string;
+  token_type?: string;
+  expires_in: number;
+}
 
+export interface RefreshData {
+  access_token: string;
+  token_type?: string;
+  expires_in: number;
+}
+
+export interface OtpData {
+  expires_in: number;
+  resend_available_in?: number;
+}
+
+// Business request types (for compatibility with business.store.ts)
 export interface RegisterBusinessRequest {
   business_name: string;
   category: string;
   city: string;
   area: string;
+  address?: string;
+  pincode?: string;
   whatsapp_number: string;
+  phone?: string;
+  email?: string;
+  website?: string;
   owner_name: string;
-  owner_email?: string;
-  website_url?: string;
-  google_maps_url?: string;
 }
-
-export interface RegisterBusinessResponse {
-  business_id: string;
-  status: BusinessStatus;
-  next_step: 'otp_verification';
-  otp_sent_to: string;
-  message: string;
-}
-
-// ============================================================================
-// OTP Verification API
-// ============================================================================
 
 export interface VerifyOtpRequest {
   business_id: string;
   otp: string;
 }
 
-export interface VerifyOtpResponse {
-  success: boolean;
-  business_id: string;
-  status: BusinessStatus;
-  message: string;
-  next_step: 'complete_profile' | null;
-  attempts_remaining: number | null;
-}
-
-export interface ResendOtpResponse {
-  success: boolean;
-  message: string;
-}
-
-// ============================================================================
-// Business Profile API
-// ============================================================================
-
 export interface UpdateBusinessRequest {
   business_name?: string;
   category?: string;
-  city?: string;
-  area?: string;
-  address?: string;
-  landmark?: string;
-  pincode?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
-  owner_name?: string;
-  owner_email?: string;
+  location?: {
+    city?: string;
+    area?: string;
+    address?: string;
+    pincode?: string;
+  };
+  contact?: {
+    phone?: string;
+    whatsapp?: string;
+    email?: string;
+    website?: string;
+  };
 }
-
-export interface DeleteBusinessResponse {
-  deleted: boolean;
-  business_id: string;
-}
-
-// ============================================================================
-// Status API
-// ============================================================================
 
 export interface ChangeStatusRequest {
-  new_status: BusinessStatus;
+  new_status: string;
   reason?: string;
 }
 
-export interface ChangeStatusResponse {
-  business_id: string;
-  previous_status: BusinessStatus;
-  new_status: BusinessStatus;
-  changed_at: string;
-  message: string;
-}
-
-// ============================================================================
-// Tools API
-// ============================================================================
-
 export interface UpdateToolsRequest {
-  enable_tools?: string[];
-  disable_tools?: string[];
+  custom_tools?: string[];
+  disabled_tools?: string[];
 }
-
-// ============================================================================
-// Query Parameters
-// ============================================================================
 
 export interface BusinessListParams {
   page?: number;
   page_size?: number;
-  status?: BusinessStatus;
+  status?: string;
   domain?: string;
   city?: string;
   search?: string;
-  sort_by?: 'created_at' | 'updated_at' | 'business_name';
-  sort_order?: 'asc' | 'desc';
 }
 
-// ============================================================================
-// Health Check
-// ============================================================================
-
-export interface HealthCheckResponse {
-  status: 'healthy' | 'unhealthy';
-  service: string;
-  version: string;
-  timestamp: string;
-}
+// Error codes from backend
+export type ErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'INVALID_CREDENTIALS'
+  | 'INVALID_TOKEN'
+  | 'INVALID_REFRESH_TOKEN'
+  | 'MISSING_TOKEN'
+  | 'INVALID_OTP'
+  | 'OTP_EXPIRED'
+  | 'EMAIL_EXISTS'
+  | 'PHONE_EXISTS'
+  | 'BUSINESS_EXISTS'
+  | 'NO_BUSINESS'
+  | 'NOT_OWNER'
+  | 'NOT_ADMIN'
+  | 'ACCOUNT_SUSPENDED'
+  | 'ACCOUNT_NOT_VERIFIED'
+  | 'RATE_LIMITED'
+  | 'INVALID_TRANSITION'
+  | 'INTERNAL_ERROR';

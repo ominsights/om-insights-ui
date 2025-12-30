@@ -37,11 +37,11 @@ import { ToastService } from '../../../core/services/toast.service';
           
           <!-- Demo Credentials Notice -->
           <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6">
-            <p class="text-sm text-blue-800 font-medium mb-2">🔑 Demo Credentials:</p>
-            <p class="text-sm text-blue-700">
-              <span class="font-mono bg-blue-100 px-2 py-0.5 rounded">owner&#64;demo.com</span> / 
-              <span class="font-mono bg-blue-100 px-2 py-0.5 rounded">demo123</span>
-            </p>
+            <p class="text-sm text-blue-800 font-medium mb-2">🔑 Test Credentials:</p>
+            <div class="text-sm text-blue-700 space-y-1">
+              <p><strong>Admin:</strong> <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">admin&#64;demo.ominsights.in</span> / <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">Demo&#64;Admin123</span></p>
+              <p><strong>Owner:</strong> <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">owner&#64;demo.ominsights.in</span> / <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">Demo&#64;Owner123</span></p>
+            </div>
           </div>
           
           <!-- Login Form -->

@@ -8,6 +8,7 @@ import { provideRouter, withComponentInputBinding, withViewTransitions, withPrel
 import { provideHttpClient, withInterceptors, withFetch } from '@angular/common/http';
 import { routes } from './app.routes';
 import { loadingInterceptor } from './core/interceptors';
+import { authInterceptor } from './core/interceptors/auth.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -20,7 +21,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideHttpClient(
       withFetch(),
-      withInterceptors([loadingInterceptor])
+      withInterceptors([authInterceptor, loadingInterceptor])
     ),
   ]
 };

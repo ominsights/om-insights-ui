@@ -179,20 +179,49 @@ export class OwnerSettingsComponent {
   ];
   
   saveProfile(): void {
+    if (this.profileForm.invalid) {
+      return;
+    }
+    
     this.isSaving.set(true);
-    setTimeout(() => {
-      this.isSaving.set(false);
-      this.toast.success({ title: 'Profile Updated', message: 'Your changes have been saved' });
-    }, 1000);
+    
+    const { name, phone } = this.profileForm.value;
+    
+    this.authService.updateProfile({ name, phone }).subscribe({
+      next: () => {
+        this.isSaving.set(false);
+        this.toast.success({ title: 'Profile Updated', message: 'Your changes have been saved' });
+      },
+      error: (err) => {
+        this.isSaving.set(false);
+        const errorMsg = err.error?.error?.message || 'Failed to update profile';
+        this.toast.error({ title: 'Error', message: errorMsg });
+      }
+    });
   }
   
   changePassword(): void {
+    if (this.passwordForm.invalid) {
+      return;
+    }
+    
     if (this.passwordForm.value.newPassword !== this.passwordForm.value.confirmPassword) {
       this.toast.error({ title: 'Error', message: 'Passwords do not match' });
       return;
     }
-    this.toast.success({ title: 'Password Changed', message: 'Your password has been updated' });
-    this.passwordForm.reset();
+    
+    const { currentPassword, newPassword } = this.passwordForm.value;
+    
+    this.authService.changePassword(currentPassword, newPassword).subscribe({
+      next: () => {
+        this.toast.success({ title: 'Password Changed', message: 'Your password has been updated' });
+        this.passwordForm.reset();
+      },
+      error: (err) => {
+        const errorMsg = err.error?.error?.message || 'Failed to change password';
+        this.toast.error({ title: 'Error', message: errorMsg });
+      }
+    });
   }
   
   toggleNotification(key: string): void {

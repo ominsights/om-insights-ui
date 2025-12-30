@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
+import { BusinessService } from '../../../core/services/business.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
 
@@ -372,10 +373,12 @@ export class BusinessRegisterComponent {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
+  private readonly businessService = inject(BusinessService);
   private readonly toast = inject(ToastService);
   
   currentStep = signal(1);
   isSubmitting = signal(false);
+  errorMessage = signal('');
   
   categories = CATEGORY_MAPPINGS;
   
@@ -451,19 +454,40 @@ export class BusinessRegisterComponent {
     }
     
     this.isSubmitting.set(true);
+    this.errorMessage.set('');
     
-    // Simulate API call
-    setTimeout(() => {
-      // Generate business ID
-      const businessId = this.generateBusinessId();
-      
-      // Update user with business ID
-      this.authService.updateUserBusiness(businessId);
-      
-      this.isSubmitting.set(false);
-      this.toast.success({ title: 'Business Registered!', message: 'Your AI assistant is being set up' });
-      this.router.navigate(['/my/dashboard']);
-    }, 2000);
+    const formValue = this.businessForm.value;
+    const currentUser = this.authService.currentUser();
+    
+    const registerData = {
+      business_name: formValue.business_name,
+      category: formValue.category,
+      city: formValue.city,
+      area: formValue.area,
+      address: formValue.address || undefined,
+      whatsapp_number: formValue.whatsapp,
+      phone: formValue.phone || undefined,
+      email: formValue.email || undefined,
+      website: formValue.website || undefined,
+      owner_name: currentUser?.name || 'Business Owner'
+    };
+    
+    this.businessService.registerBusiness(registerData).subscribe({
+      next: (business) => {
+        // Update user with business ID
+        this.authService.updateUserBusiness(business.business_id);
+        
+        this.isSubmitting.set(false);
+        this.toast.success({ title: 'Business Registered!', message: 'Your AI assistant is being set up' });
+        this.router.navigate(['/my/dashboard']);
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        const errorMsg = err.error?.error?.message || err.error?.message || 'Failed to register business';
+        this.errorMessage.set(errorMsg);
+        this.toast.error({ title: 'Registration Failed', message: errorMsg });
+      }
+    });
   }
   
   private generateBusinessId(): string {

@@ -3,8 +3,9 @@
  * Analytics dashboard for business owners
  */
 
-import { Component } from '@angular/core';
+import { Component, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { BusinessService, BusinessAnalytics } from '../../../core/services/business.service';
 
 @Component({
   selector: 'app-owner-analytics',
@@ -22,9 +23,9 @@ import { CommonModule } from '@angular/common';
       <div class="flex items-center gap-2 mb-8">
         @for (period of periods; track period.value) {
           <button 
-            (click)="selectedPeriod = period.value"
+            (click)="selectPeriod(period.value)"
             class="px-4 py-2 rounded-lg font-medium transition-all"
-            [class]="selectedPeriod === period.value ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'"
+            [class]="selectedPeriod() === period.value ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'"
           >
             {{ period.label }}
           </button>
@@ -33,7 +34,7 @@ import { CommonModule } from '@angular/common';
       
       <!-- Stats Grid -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        @for (stat of stats; track stat.label) {
+        @for (stat of stats(); track stat.label) {
           <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <p class="text-sm text-gray-500 mb-1">{{ stat.label }}</p>
             <p class="text-3xl font-bold text-gray-900">{{ stat.value }}</p>
@@ -50,7 +51,7 @@ import { CommonModule } from '@angular/common';
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
           <h3 class="font-bold text-gray-900 mb-4">Conversations Over Time</h3>
           <div class="h-64 flex items-end justify-between gap-2">
-            @for (bar of chartData; track bar.day) {
+            @for (bar of chartData(); track bar.day) {
               <div class="flex-1 flex flex-col items-center gap-2">
                 <div 
                   class="w-full bg-blue-500 rounded-t-lg transition-all hover:bg-blue-600"
@@ -66,7 +67,7 @@ import { CommonModule } from '@angular/common';
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
           <h3 class="font-bold text-gray-900 mb-4">Top Customer Questions</h3>
           <div class="space-y-4">
-            @for (question of topQuestions; track question.text) {
+            @for (question of topQuestions(); track question.text) {
               <div class="flex items-center gap-4">
                 <div class="flex-1">
                   <p class="text-gray-900 font-medium">{{ question.text }}</p>
@@ -104,8 +105,12 @@ import { CommonModule } from '@angular/common';
     }
   `]
 })
-export class OwnerAnalyticsComponent {
-  selectedPeriod = '7d';
+export class OwnerAnalyticsComponent implements OnInit {
+  private readonly businessService = inject(BusinessService);
+  
+  analytics = signal<BusinessAnalytics | null>(null);
+  isLoading = signal(true);
+  selectedPeriod = signal('30d');
   
   periods = [
     { label: 'Today', value: '1d' },
@@ -114,30 +119,62 @@ export class OwnerAnalyticsComponent {
     { label: '90 Days', value: '90d' }
   ];
   
-  stats = [
-    { label: 'Total Conversations', value: '1,234', change: '+12% vs last period', changeType: 'positive' },
-    { label: 'Unique Customers', value: '456', change: '+8% vs last period', changeType: 'positive' },
-    { label: 'Avg Response Time', value: '2.3s', change: '-0.5s improvement', changeType: 'positive' },
-    { label: 'Resolution Rate', value: '94%', change: '+2% vs last period', changeType: 'positive' }
-  ];
+  stats = computed(() => {
+    const data = this.analytics();
+    if (!data) {
+      return [
+        { label: 'Total Conversations', value: '-', change: 'Loading...', changeType: 'positive' },
+        { label: 'Unique Customers', value: '-', change: 'Loading...', changeType: 'positive' },
+        { label: 'Avg Response Time', value: '-', change: 'Loading...', changeType: 'positive' },
+        { label: 'Satisfaction Score', value: '-', change: 'Loading...', changeType: 'positive' }
+      ];
+    }
+    return [
+      { label: 'Total Conversations', value: data.summary.total_conversations.toLocaleString(), change: 'Last 30 days', changeType: 'positive' },
+      { label: 'Unique Customers', value: data.summary.unique_customers.toLocaleString(), change: 'Active users', changeType: 'positive' },
+      { label: 'Avg Response Time', value: `${(data.summary.avg_response_time_ms / 1000).toFixed(1)}s`, change: 'Lightning fast ⚡', changeType: 'positive' },
+      { label: 'Satisfaction Score', value: `${data.summary.satisfaction_score}/5`, change: 'Based on feedback', changeType: 'positive' }
+    ];
+  });
   
-  chartData = [
-    { day: 'Mon', value: 60 },
-    { day: 'Tue', value: 75 },
-    { day: 'Wed', value: 85 },
-    { day: 'Thu', value: 70 },
-    { day: 'Fri', value: 90 },
-    { day: 'Sat', value: 100 },
-    { day: 'Sun', value: 65 }
-  ];
+  topQuestions = computed(() => {
+    const data = this.analytics();
+    if (!data || !data.top_questions?.length) {
+      return [
+        { text: 'No data yet', count: 0, percentage: 0 }
+      ];
+    }
+    const maxCount = data.top_questions[0]?.count || 1;
+    return data.top_questions.map(q => ({
+      text: q.question,
+      count: q.count,
+      percentage: Math.round((q.count / maxCount) * 100)
+    }));
+  });
   
-  topQuestions = [
-    { text: 'Menu & Pricing', count: 234, percentage: 100 },
-    { text: 'Opening Hours', count: 189, percentage: 80 },
-    { text: 'Location & Directions', count: 156, percentage: 66 },
-    { text: 'Delivery Options', count: 123, percentage: 52 },
-    { text: 'Reservations', count: 98, percentage: 42 }
-  ];
+  chartData = computed(() => {
+    const data = this.analytics();
+    if (!data || !data.daily_stats?.length) {
+      return [
+        { day: 'Mon', value: 0 },
+        { day: 'Tue', value: 0 },
+        { day: 'Wed', value: 0 },
+        { day: 'Thu', value: 0 },
+        { day: 'Fri', value: 0 },
+        { day: 'Sat', value: 0 },
+        { day: 'Sun', value: 0 }
+      ];
+    }
+    const maxConversations = Math.max(...data.daily_stats.map(d => d.conversations), 1);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    return data.daily_stats.slice(-7).map(d => {
+      const date = new Date(d.date);
+      return {
+        day: days[date.getDay()],
+        value: Math.round((d.conversations / maxConversations) * 100)
+      };
+    });
+  });
   
   responseTimeBuckets = [
     { label: '< 1 second', percentage: 45, bgColor: 'bg-green-100', textColor: 'text-green-700' },
@@ -145,4 +182,50 @@ export class OwnerAnalyticsComponent {
     { label: '3-5 seconds', percentage: 12, bgColor: 'bg-yellow-100', textColor: 'text-yellow-700' },
     { label: '> 5 seconds', percentage: 3, bgColor: 'bg-red-100', textColor: 'text-red-700' }
   ];
+  
+  ngOnInit(): void {
+    this.loadAnalytics();
+  }
+  
+  selectPeriod(period: string): void {
+    this.selectedPeriod.set(period);
+    this.loadAnalytics();
+  }
+  
+  private loadAnalytics(): void {
+    this.isLoading.set(true);
+    
+    // Calculate date range based on selected period
+    const endDate = new Date().toISOString().split('T')[0];
+    const startDate = this.getStartDate(this.selectedPeriod());
+    
+    this.businessService.getAnalytics(startDate, endDate).subscribe({
+      next: (data) => {
+        this.analytics.set(data);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.analytics.set(null);
+        this.isLoading.set(false);
+      }
+    });
+  }
+  
+  private getStartDate(period: string): string {
+    const now = new Date();
+    switch (period) {
+      case '1d':
+        return now.toISOString().split('T')[0];
+      case '7d':
+        now.setDate(now.getDate() - 7);
+        break;
+      case '30d':
+        now.setDate(now.getDate() - 30);
+        break;
+      case '90d':
+        now.setDate(now.getDate() - 90);
+        break;
+    }
+    return now.toISOString().split('T')[0];
+  }
 }
