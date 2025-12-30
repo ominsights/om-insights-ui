@@ -400,19 +400,19 @@ export class LandingComponent {
       number: 1,
       title: 'Register Your Business',
       description: 'Sign up and tell us about your business. Takes just 2 minutes.',
-      image: 'app/assets/small-business.png'
+      image: 'small-business.png'
     },
     {
       number: 2,
       title: 'We Set Up Your Assistant',
       description: 'We automatically gather your business info and create your AI assistant.',
-      image: 'app/assets/happy_business_owner.png'
+      image: 'happy_business_owner.png'
     },
     {
       number: 3,
       title: 'Go Live & Relax',
       description: 'Your WhatsApp assistant handles customer queries while you focus on your business.',
-      image: 'app/assets/chat_while_sleep.png'
+      image: 'chat_while_sleep.png'
     }
   ];
 }

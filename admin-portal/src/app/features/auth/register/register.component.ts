@@ -27,7 +27,7 @@ import { ToastService } from '../../../core/services/toast.service';
         <div class="relative z-10 text-center text-white max-w-lg">
           <!-- Success Icon -->
           <div class="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-xl flex items-center justify-center mx-auto mb-8 animate-float">
-            <img src="app/assets/success.png" alt="Success" class="w-14 h-14">
+            <img src="success.png" alt="Success" class="w-14 h-14">
           </div>
           
           <h2 class="text-3xl font-bold mb-4">

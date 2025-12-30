@@ -56,7 +56,7 @@ import { Business, BusinessStatus } from '../../../core/models/business.model';
             </div>
             
             <div class="hidden md:block">
-              <img src="app/assets/happy_business_owner.png" alt="Happy Business Owner" class="w-64 h-64 object-contain animate-float">
+              <img src="happy_business_owner.png" alt="Happy Business Owner" class="w-64 h-64 object-contain animate-float">
             </div>
           </div>
         </div>
