@@ -1,6 +1,6 @@
 /**
  * Business Domain Models
- * Single source of truth for all business-related types
+ * Domain → Subdomain hierarchy for tool selection
  */
 
 // ============================================================================
@@ -13,36 +13,6 @@ export enum BusinessStatus {
   VERIFIED = 'verified',
   LIVE = 'live',
   SUSPENDED = 'suspended'
-}
-
-export enum BusinessDomain {
-  FOOD_BEVERAGE = 'food_beverage',
-  HEALTHCARE = 'healthcare',
-  SERVICES = 'services',
-  RETAIL = 'retail'
-}
-
-export enum BusinessSubdomain {
-  // Food & Beverage
-  CAFE = 'cafe',
-  RESTAURANT = 'restaurant',
-  BAR = 'bar',
-  CLOUD_KITCHEN = 'cloud_kitchen',
-  
-  // Healthcare
-  CLINIC = 'clinic',
-  HOSPITAL = 'hospital',
-  PHARMACY = 'pharmacy',
-  
-  // Services
-  SALON = 'salon',
-  SPA = 'spa',
-  GYM = 'gym',
-  
-  // Retail
-  FASHION = 'fashion',
-  ELECTRONICS = 'electronics',
-  GROCERY = 'grocery'
 }
 
 export enum BusinessPlan {
@@ -60,7 +30,138 @@ export enum ToolLayer {
 }
 
 // ============================================================================
-// Interfaces
+// Domain → Subdomain Hierarchy
+// ============================================================================
+
+export interface Subdomain {
+  id: string;
+  name: string;
+  icon?: string;
+}
+
+export interface Domain {
+  id: string;
+  name: string;
+  icon: string;
+  subdomains: Subdomain[];
+}
+
+/**
+ * Master list of domains and subdomains
+ * This drives the UI dropdowns and tool selection
+ */
+export const BUSINESS_DOMAINS: Domain[] = [
+  {
+    id: 'food_beverage',
+    name: 'Food & Beverage',
+    icon: '🍽️',
+    subdomains: [
+      { id: 'cafe', name: 'Cafe / Coffee Shop' },
+      { id: 'restaurant', name: 'Restaurant' },
+      { id: 'bar', name: 'Bar / Pub' },
+      { id: 'cloud_kitchen', name: 'Cloud Kitchen' },
+      { id: 'bakery', name: 'Bakery' },
+      { id: 'food_truck', name: 'Food Truck' },
+    ]
+  },
+  {
+    id: 'healthcare',
+    name: 'Healthcare',
+    icon: '🏥',
+    subdomains: [
+      { id: 'clinic', name: 'Clinic' },
+      { id: 'hospital', name: 'Hospital' },
+      { id: 'pharmacy', name: 'Pharmacy' },
+      { id: 'dental', name: 'Dental Clinic' },
+      { id: 'diagnostic', name: 'Diagnostic Lab' },
+      { id: 'ayurveda', name: 'Ayurveda / Wellness Center' },
+    ]
+  },
+  {
+    id: 'beauty_wellness',
+    name: 'Beauty & Wellness',
+    icon: '💇',
+    subdomains: [
+      { id: 'salon', name: 'Salon' },
+      { id: 'spa', name: 'Spa' },
+      { id: 'gym', name: 'Gym / Fitness Center' },
+      { id: 'yoga', name: 'Yoga Studio' },
+      { id: 'beauty_parlour', name: 'Beauty Parlour' },
+    ]
+  },
+  {
+    id: 'retail',
+    name: 'Retail',
+    icon: '🛒',
+    subdomains: [
+      { id: 'grocery', name: 'Grocery Store' },
+      { id: 'electronics', name: 'Electronics' },
+      { id: 'clothing', name: 'Clothing / Fashion' },
+      { id: 'jewelry', name: 'Jewelry Store' },
+      { id: 'furniture', name: 'Furniture Store' },
+      { id: 'general_store', name: 'General Store' },
+    ]
+  },
+  {
+    id: 'services',
+    name: 'Professional Services',
+    icon: '🔧',
+    subdomains: [
+      { id: 'repair', name: 'Repair / Maintenance' },
+      { id: 'cleaning', name: 'Cleaning Services' },
+      { id: 'photography', name: 'Photography Studio' },
+      { id: 'event_planning', name: 'Event Planning' },
+      { id: 'consulting', name: 'Consulting' },
+      { id: 'legal', name: 'Legal Services' },
+    ]
+  },
+  {
+    id: 'education',
+    name: 'Education',
+    icon: '📚',
+    subdomains: [
+      { id: 'coaching', name: 'Coaching Center' },
+      { id: 'school', name: 'School' },
+      { id: 'training', name: 'Training Institute' },
+      { id: 'music_dance', name: 'Music / Dance Academy' },
+    ]
+  },
+  {
+    id: 'hospitality',
+    name: 'Hospitality',
+    icon: '🏨',
+    subdomains: [
+      { id: 'hotel', name: 'Hotel' },
+      { id: 'motel', name: 'Motel' },
+      { id: 'resort', name: 'Resort' },
+      { id: 'homestay', name: 'Homestay / B&B' },
+      { id: 'hostel', name: 'Hostel' },
+      { id: 'guest_house', name: 'Guest House' },
+    ]
+  },
+];
+
+// Helper functions
+export function getDomainById(domainId: string): Domain | undefined {
+  return BUSINESS_DOMAINS.find(d => d.id === domainId);
+}
+
+export function getSubdomainsByDomain(domainId: string): Subdomain[] {
+  return getDomainById(domainId)?.subdomains || [];
+}
+
+export function getDomainName(domainId: string): string {
+  return getDomainById(domainId)?.name || domainId;
+}
+
+export function getSubdomainName(domainId: string, subdomainId: string): string {
+  const domain = getDomainById(domainId);
+  return domain?.subdomains.find(s => s.id === subdomainId)?.name || subdomainId;
+}
+
+
+// ============================================================================
+// Business Interfaces
 // ============================================================================
 
 export interface Coordinates {
@@ -101,9 +202,9 @@ export interface DataSources {
 export interface Business {
   business_id: string;
   business_name: string;
-  category: string;
-  domain: BusinessDomain;
-  subdomain: BusinessSubdomain;
+  domain: string;      // e.g., 'food_beverage'
+  subdomain: string;   // e.g., 'cafe'
+  category?: string;   // Legacy field, maps to subdomain
   location: BusinessLocation;
   contact: BusinessContact;
   owner_name: string;
@@ -129,49 +230,13 @@ export interface BusinessTool {
 
 export interface BusinessToolConfig {
   business_id: string;
-  domain: BusinessDomain;
-  subdomain: BusinessSubdomain;
+  domain: string;
+  subdomain: string;
   available_tools: BusinessTool[];
   custom_tools: string[];
   disabled_tools: string[];
   total_enabled: number;
 }
-
-// ============================================================================
-// Category Mapping
-// ============================================================================
-
-export interface CategoryMapping {
-  category: string;
-  domain: BusinessDomain;
-  subdomain: BusinessSubdomain;
-  displayName: string;
-}
-
-export const CATEGORY_MAPPINGS: CategoryMapping[] = [
-  // Food & Beverage
-  { category: 'cafe', domain: BusinessDomain.FOOD_BEVERAGE, subdomain: BusinessSubdomain.CAFE, displayName: 'Cafe / Coffee Shop' },
-  { category: 'coffee_shop', domain: BusinessDomain.FOOD_BEVERAGE, subdomain: BusinessSubdomain.CAFE, displayName: 'Coffee Shop' },
-  { category: 'restaurant', domain: BusinessDomain.FOOD_BEVERAGE, subdomain: BusinessSubdomain.RESTAURANT, displayName: 'Restaurant' },
-  { category: 'bar', domain: BusinessDomain.FOOD_BEVERAGE, subdomain: BusinessSubdomain.BAR, displayName: 'Bar / Pub' },
-  { category: 'cloud_kitchen', domain: BusinessDomain.FOOD_BEVERAGE, subdomain: BusinessSubdomain.CLOUD_KITCHEN, displayName: 'Cloud Kitchen' },
-  
-  // Healthcare
-  { category: 'clinic', domain: BusinessDomain.HEALTHCARE, subdomain: BusinessSubdomain.CLINIC, displayName: 'Clinic' },
-  { category: 'dental_clinic', domain: BusinessDomain.HEALTHCARE, subdomain: BusinessSubdomain.CLINIC, displayName: 'Dental Clinic' },
-  { category: 'hospital', domain: BusinessDomain.HEALTHCARE, subdomain: BusinessSubdomain.HOSPITAL, displayName: 'Hospital' },
-  { category: 'pharmacy', domain: BusinessDomain.HEALTHCARE, subdomain: BusinessSubdomain.PHARMACY, displayName: 'Pharmacy' },
-  
-  // Services
-  { category: 'salon', domain: BusinessDomain.SERVICES, subdomain: BusinessSubdomain.SALON, displayName: 'Salon' },
-  { category: 'spa', domain: BusinessDomain.SERVICES, subdomain: BusinessSubdomain.SPA, displayName: 'Spa' },
-  { category: 'gym', domain: BusinessDomain.SERVICES, subdomain: BusinessSubdomain.GYM, displayName: 'Gym / Fitness Center' },
-  
-  // Retail
-  { category: 'fashion', domain: BusinessDomain.RETAIL, subdomain: BusinessSubdomain.FASHION, displayName: 'Fashion Store' },
-  { category: 'electronics', domain: BusinessDomain.RETAIL, subdomain: BusinessSubdomain.ELECTRONICS, displayName: 'Electronics Store' },
-  { category: 'grocery', domain: BusinessDomain.RETAIL, subdomain: BusinessSubdomain.GROCERY, displayName: 'Grocery Store' },
-];
 
 // ============================================================================
 // Status Configuration
@@ -223,24 +288,10 @@ export const STATUS_CONFIGS: Record<BusinessStatus, StatusConfig> = {
   }
 };
 
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-export function getCategoryMapping(category: string): CategoryMapping | undefined {
-  return CATEGORY_MAPPINGS.find(m => m.category === category.toLowerCase());
-}
-
 export function getStatusConfig(status: BusinessStatus): StatusConfig {
   return STATUS_CONFIGS[status];
 }
 
 export function canTransitionTo(currentStatus: BusinessStatus, targetStatus: BusinessStatus): boolean {
   return STATUS_CONFIGS[currentStatus].allowedTransitions.includes(targetStatus);
-}
-
-export function formatBusinessId(businessName: string, city: string): string {
-  const nameSlug = businessName.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20);
-  const citySlug = city.toLowerCase().slice(0, 3);
-  return `${nameSlug}_${citySlug}_001`;
 }

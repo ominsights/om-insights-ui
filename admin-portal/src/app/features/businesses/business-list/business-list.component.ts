@@ -308,7 +308,8 @@ export class BusinessListComponent implements OnInit {
     return pages;
   }
   
-  getCategoryLabel(category: string): string {
+  getCategoryLabel(category: string | undefined): string {
+    if (!category) return 'Unknown';
     return BUSINESS_CATEGORIES.find(c => c.value === category)?.label ?? category;
   }
   

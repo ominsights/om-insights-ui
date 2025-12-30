@@ -304,41 +304,42 @@ export class OwnerDashboardComponent implements OnInit {
   private loadDashboardData(): void {
     this.isLoading.set(true);
     
-    // Check if user has a business registered
-    const user = this.authService.currentUser();
-    
-    if (user?.business_id) {
-      // Fetch business details
-      this.businessService.getMyBusiness().subscribe({
-        next: (business) => {
-          if (business) {
-            this.business.set(business);
-            this.hasBusiness.set(true);
-            
-            // Fetch analytics
-            this.businessService.getAnalytics().subscribe({
-              next: (analytics) => {
-                this.analytics.set(analytics);
-                this.isLoading.set(false);
-              },
-              error: () => {
-                // Analytics might not be available yet
-                this.isLoading.set(false);
-              }
-            });
-          } else {
-            this.hasBusiness.set(false);
-            this.isLoading.set(false);
+    // Always try to fetch business from API
+    // The JWT token contains business_id (if registered), backend uses that
+    // Don't rely on user.business_id in memory - it may be stale after registration
+    this.businessService.getMyBusiness().subscribe({
+      next: (business) => {
+        if (business) {
+          this.business.set(business);
+          this.hasBusiness.set(true);
+          
+          // Update user's business_id in auth service for consistency
+          if (business.business_id) {
+            this.authService.updateUserBusiness(business.business_id);
           }
-        },
-        error: () => {
+          
+          // Fetch analytics
+          this.businessService.getAnalytics().subscribe({
+            next: (analytics) => {
+              this.analytics.set(analytics);
+              this.isLoading.set(false);
+            },
+            error: () => {
+              // Analytics might not be available yet
+              this.isLoading.set(false);
+            }
+          });
+        } else {
           this.hasBusiness.set(false);
           this.isLoading.set(false);
         }
-      });
-    } else {
-      this.hasBusiness.set(false);
-      this.isLoading.set(false);
-    }
+      },
+      error: (err) => {
+        // 404 means no business registered, which is fine
+        console.log('No business found or error:', err);
+        this.hasBusiness.set(false);
+        this.isLoading.set(false);
+      }
+    });
   }
 }

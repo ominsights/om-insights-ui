@@ -1,6 +1,6 @@
 /**
  * Business Registration Component
- * Multi-step form for registering a new business
+ * Multi-step form with Domain → Subdomain selection
  */
 
 import { Component, inject, signal, computed } from '@angular/core';
@@ -10,7 +10,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { AuthService } from '../../../core/services/auth.service';
 import { BusinessService } from '../../../core/services/business.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
+import { BUSINESS_DOMAINS, getDomainById, getDomainName, getSubdomainName } from '../../../core/models/business.model';
 
 @Component({
   selector: 'app-business-register',
@@ -32,7 +32,7 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
         </div>
         
         <!-- Progress Steps -->
-        <div class="flex items-center justify-center gap-4 mb-8 animate-slide-up" style="animation-delay: 0.1s">
+        <div class="flex items-center justify-center gap-4 mb-8">
           @for (step of steps; track step.number; let i = $index) {
             <div class="flex items-center">
               <div 
@@ -49,30 +49,19 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
               </div>
               @if (i < steps.length - 1) {
                 <div 
-                  class="w-16 h-1 mx-2 rounded-full transition-all"
+                  class="w-12 sm:w-16 h-1 mx-2 rounded-full transition-all"
                   [class]="currentStep() > step.number ? 'gradient-primary' : 'bg-gray-200'"
                 ></div>
               }
             </div>
           }
         </div>
-        
-        <!-- Step Labels -->
-        <div class="flex items-center justify-center gap-4 mb-8 text-sm">
-          @for (step of steps; track step.number) {
-            <span 
-              class="px-4 font-medium transition-colors"
-              [class]="currentStep() === step.number ? 'text-blue-600' : 'text-gray-400'"
-            >
-              {{ step.label }}
-            </span>
-          }
-        </div>
-        
+
         <!-- Form Card -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-slide-up" style="animation-delay: 0.2s">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <form [formGroup]="businessForm" (ngSubmit)="onSubmit()">
-            <!-- Step 1: Basic Info -->
+            
+            <!-- Step 1: Business Info with Domain/Subdomain -->
             @if (currentStep() === 1) {
               <div class="p-8">
                 <h2 class="text-xl font-bold text-gray-900 mb-6">Tell us about your business</h2>
@@ -89,27 +78,54 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                       placeholder="e.g., Drunken Monkey Cafe"
                     >
                     @if (isFieldInvalid('business_name')) {
-                      <p class="error-text">Business name is required</p>
+                      <p class="error-text">Business name is required (min 2 characters)</p>
                     }
                   </div>
                   
-                  <!-- Category -->
+                  <!-- Domain Selection -->
                   <div>
-                    <label class="label">Business Category *</label>
-                    <select 
-                      formControlName="category"
-                      class="input"
-                      [class.input-error]="isFieldInvalid('category')"
-                    >
-                      <option value="">Select a category</option>
-                      @for (cat of categories; track cat.category) {
-                        <option [value]="cat.category">{{ cat.displayName }}</option>
+                    <label class="label">Business Domain *</label>
+                    <p class="text-sm text-gray-500 mb-3">Select the industry your business belongs to</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      @for (domain of domains; track domain.id) {
+                        <button
+                          type="button"
+                          (click)="selectDomain(domain.id)"
+                          class="p-4 rounded-xl border-2 text-left transition-all hover:border-blue-300"
+                          [class]="selectedDomain() === domain.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-white'"
+                        >
+                          <span class="text-2xl mb-2 block">{{ domain.icon }}</span>
+                          <span class="font-medium text-gray-900 text-sm">{{ domain.name }}</span>
+                        </button>
                       }
-                    </select>
-                    @if (isFieldInvalid('category')) {
-                      <p class="error-text">Please select a category</p>
+                    </div>
+                    @if (isFieldInvalid('domain')) {
+                      <p class="error-text mt-2">Please select a business domain</p>
                     }
                   </div>
+                  
+                  <!-- Subdomain Selection (shown after domain is selected) -->
+                  @if (selectedDomain()) {
+                    <div class="animate-slide-up">
+                      <label class="label">Business Type *</label>
+                      <p class="text-sm text-gray-500 mb-3">What type of {{ getDomainName(selectedDomain()!) }} business?</p>
+                      <div class="grid grid-cols-2 gap-3">
+                        @for (sub of availableSubdomains(); track sub.id) {
+                          <button
+                            type="button"
+                            (click)="selectSubdomain(sub.id)"
+                            class="p-3 rounded-xl border-2 text-left transition-all hover:border-blue-300"
+                            [class]="businessForm.get('subdomain')?.value === sub.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-white'"
+                          >
+                            <span class="font-medium text-gray-900 text-sm">{{ sub.name }}</span>
+                          </button>
+                        }
+                      </div>
+                      @if (isFieldInvalid('subdomain')) {
+                        <p class="error-text mt-2">Please select a business type</p>
+                      }
+                    </div>
+                  }
                   
                   <!-- City & Area -->
                   <div class="grid grid-cols-2 gap-4">
@@ -137,17 +153,17 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                   
                   <!-- Full Address -->
                   <div>
-                    <label class="label">Full Address</label>
+                    <label class="label">Full Address (Optional)</label>
                     <textarea 
                       formControlName="address"
-                      class="input min-h-[100px]"
+                      class="input min-h-[80px]"
                       placeholder="Street address, landmark, etc."
                     ></textarea>
                   </div>
                 </div>
               </div>
             }
-            
+
             <!-- Step 2: Contact Info -->
             @if (currentStep() === 2) {
               <div class="p-8">
@@ -158,7 +174,7 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                   <div>
                     <label class="label">WhatsApp Business Number *</label>
                     <div class="flex gap-2">
-                      <div class="w-24 flex items-center justify-center bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-600 font-medium">
+                      <div class="w-20 flex items-center justify-center bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-600 font-medium text-sm">
                         +91
                       </div>
                       <input 
@@ -170,26 +186,10 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                         maxlength="10"
                       >
                     </div>
-                    <p class="helper-text">This is the number customers will message</p>
+                    <p class="text-xs text-gray-500 mt-1">This is the number customers will message</p>
                     @if (isFieldInvalid('whatsapp')) {
-                      <p class="error-text">Please enter a valid 10-digit number</p>
+                      <p class="error-text">Enter a valid 10-digit mobile number</p>
                     }
-                  </div>
-                  
-                  <!-- Phone -->
-                  <div>
-                    <label class="label">Phone Number (Optional)</label>
-                    <div class="flex gap-2">
-                      <div class="w-24 flex items-center justify-center bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-600 font-medium">
-                        +91
-                      </div>
-                      <input 
-                        type="tel" 
-                        formControlName="phone"
-                        class="input flex-1"
-                        placeholder="Landline or alternate number"
-                      >
-                    </div>
                   </div>
                   
                   <!-- Email -->
@@ -212,7 +212,7 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                       class="input"
                       placeholder="https://yourbusiness.com"
                     >
-                    <p class="helper-text">We'll use this to auto-fill your business information</p>
+                    <p class="text-xs text-gray-500 mt-1">We'll use this to auto-fill your business info</p>
                   </div>
                 </div>
               </div>
@@ -232,7 +232,7 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                       </div>
                       <div>
                         <h3 class="text-xl font-bold text-gray-900">{{ businessForm.get('business_name')?.value }}</h3>
-                        <p class="text-gray-600">{{ getCategoryLabel() }}</p>
+                        <p class="text-gray-600">{{ getFullCategoryLabel() }}</p>
                         <p class="text-gray-500 text-sm mt-1">
                           {{ businessForm.get('area')?.value }}, {{ businessForm.get('city')?.value }}
                         </p>
@@ -240,57 +240,25 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                     </div>
                   </div>
                   
-                  <!-- Details -->
+                  <!-- Details Grid -->
                   <div class="grid md:grid-cols-2 gap-6">
-                    <div class="space-y-4">
+                    <div class="space-y-3">
                       <h4 class="font-semibold text-gray-900">Business Details</h4>
-                      <div class="space-y-3">
-                        <div class="flex items-center gap-3 text-gray-600">
-                          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                          </svg>
-                          {{ businessForm.get('business_name')?.value }}
-                        </div>
-                        <div class="flex items-center gap-3 text-gray-600">
-                          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
-                          </svg>
-                          {{ getCategoryLabel() }}
-                        </div>
-                        <div class="flex items-center gap-3 text-gray-600">
-                          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-                          </svg>
-                          {{ businessForm.get('area')?.value }}, {{ businessForm.get('city')?.value }}
-                        </div>
+                      <div class="text-sm space-y-2">
+                        <p><span class="text-gray-500">Domain:</span> <span class="font-medium">{{ getDomainName(businessForm.get('domain')?.value) }}</span></p>
+                        <p><span class="text-gray-500">Type:</span> <span class="font-medium">{{ getSubdomainName(businessForm.get('domain')?.value, businessForm.get('subdomain')?.value) }}</span></p>
+                        <p><span class="text-gray-500">Location:</span> <span class="font-medium">{{ businessForm.get('area')?.value }}, {{ businessForm.get('city')?.value }}</span></p>
                       </div>
                     </div>
-                    
-                    <div class="space-y-4">
-                      <h4 class="font-semibold text-gray-900">Contact Information</h4>
-                      <div class="space-y-3">
-                        <div class="flex items-center gap-3 text-gray-600">
-                          <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-                          </svg>
-                          +91 {{ businessForm.get('whatsapp')?.value }}
-                        </div>
+                    <div class="space-y-3">
+                      <h4 class="font-semibold text-gray-900">Contact</h4>
+                      <div class="text-sm space-y-2">
+                        <p><span class="text-gray-500">WhatsApp:</span> <span class="font-medium text-green-600">+91 {{ businessForm.get('whatsapp')?.value }}</span></p>
                         @if (businessForm.get('email')?.value) {
-                          <div class="flex items-center gap-3 text-gray-600">
-                            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                            </svg>
-                            {{ businessForm.get('email')?.value }}
-                          </div>
+                          <p><span class="text-gray-500">Email:</span> <span class="font-medium">{{ businessForm.get('email')?.value }}</span></p>
                         }
                         @if (businessForm.get('website')?.value) {
-                          <div class="flex items-center gap-3 text-gray-600">
-                            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
-                            </svg>
-                            {{ businessForm.get('website')?.value }}
-                          </div>
+                          <p><span class="text-gray-500">Website:</span> <span class="font-medium">{{ businessForm.get('website')?.value }}</span></p>
                         }
                       </div>
                     </div>
@@ -300,23 +268,26 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
                   <div class="bg-green-50 border border-green-100 rounded-xl p-4">
                     <h4 class="font-semibold text-green-800 mb-2">🎉 What happens next?</h4>
                     <ul class="text-sm text-green-700 space-y-1">
-                      <li>• We'll verify your WhatsApp number with an OTP</li>
-                      <li>• Your AI assistant will be set up automatically</li>
-                      <li>• You can start receiving customer messages immediately</li>
+                      <li>• We'll verify your WhatsApp number</li>
+                      <li>• AI tools will be configured based on your business type</li>
+                      <li>• Your assistant will be ready to serve customers</li>
                     </ul>
                   </div>
+                  
+                  <!-- Error Message -->
+                  @if (errorMessage()) {
+                    <div class="bg-red-50 border border-red-100 rounded-xl p-4">
+                      <p class="text-sm text-red-700">{{ errorMessage() }}</p>
+                    </div>
+                  }
                 </div>
               </div>
             }
-            
+
             <!-- Footer Actions -->
             <div class="px-8 py-6 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
               @if (currentStep() > 1) {
-                <button 
-                  type="button" 
-                  (click)="previousStep()"
-                  class="btn-secondary btn-md"
-                >
+                <button type="button" (click)="previousStep()" class="btn-secondary btn-md">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                   </svg>
@@ -327,33 +298,22 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
               }
               
               @if (currentStep() < 3) {
-                <button 
-                  type="button" 
-                  (click)="nextStep()"
-                  class="btn-primary btn-md"
-                >
+                <button type="button" (click)="nextStep()" class="btn-primary btn-md">
                   Continue
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
                   </svg>
                 </button>
               } @else {
-                <button 
-                  type="submit" 
-                  class="btn-primary btn-md"
-                  [disabled]="isSubmitting()"
-                >
+                <button type="submit" class="btn-primary btn-md" [disabled]="isSubmitting()">
                   @if (isSubmitting()) {
                     <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
                       <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                     </svg>
                     Registering...
                   } @else {
                     Register Business
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
                   }
                 </button>
               }
@@ -363,11 +323,6 @@ import { CATEGORY_MAPPINGS } from '../../../core/models/business.model';
       </div>
     </div>
   `,
-  styles: [`
-    :host {
-      display: block;
-    }
-  `]
 })
 export class BusinessRegisterComponent {
   private readonly fb = inject(FormBuilder);
@@ -379,9 +334,9 @@ export class BusinessRegisterComponent {
   currentStep = signal(1);
   isSubmitting = signal(false);
   errorMessage = signal('');
+  selectedDomain = signal<string | null>(null);
   
-  categories = CATEGORY_MAPPINGS;
-  
+  domains = BUSINESS_DOMAINS;
   steps = [
     { number: 1, label: 'Business Info' },
     { number: 2, label: 'Contact' },
@@ -389,18 +344,34 @@ export class BusinessRegisterComponent {
   ];
   
   businessForm: FormGroup = this.fb.group({
-    // Step 1
     business_name: ['', [Validators.required, Validators.minLength(2)]],
-    category: ['', [Validators.required]],
+    domain: ['', [Validators.required]],
+    subdomain: ['', [Validators.required]],
     city: ['', [Validators.required]],
     area: ['', [Validators.required]],
     address: [''],
-    // Step 2
     whatsapp: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]],
-    phone: [''],
     email: ['', [Validators.email]],
     website: ['']
   });
+  
+  availableSubdomains = computed(() => {
+    const domainId = this.selectedDomain();
+    if (!domainId) return [];
+    return getDomainById(domainId)?.subdomains || [];
+  });
+  
+  getDomainName = getDomainName;
+  getSubdomainName = getSubdomainName;
+  
+  selectDomain(domainId: string): void {
+    this.selectedDomain.set(domainId);
+    this.businessForm.patchValue({ domain: domainId, subdomain: '' });
+  }
+  
+  selectSubdomain(subdomainId: string): void {
+    this.businessForm.patchValue({ subdomain: subdomainId });
+  }
   
   isFieldInvalid(field: string): boolean {
     const control = this.businessForm.get(field);
@@ -412,17 +383,16 @@ export class BusinessRegisterComponent {
     return name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) || 'BZ';
   }
   
-  getCategoryLabel(): string {
-    const category = this.businessForm.get('category')?.value;
-    const found = this.categories.find(c => c.category === category);
-    return found?.displayName || 'Business';
+  getFullCategoryLabel(): string {
+    const domain = this.businessForm.get('domain')?.value;
+    const subdomain = this.businessForm.get('subdomain')?.value;
+    if (!domain || !subdomain) return '';
+    return `${getDomainName(domain)} → ${getSubdomainName(domain, subdomain)}`;
   }
   
   nextStep(): void {
-    // Validate current step fields
-    const step1Fields = ['business_name', 'category', 'city', 'area'];
+    const step1Fields = ['business_name', 'domain', 'subdomain', 'city', 'area'];
     const step2Fields = ['whatsapp'];
-    
     const fieldsToValidate = this.currentStep() === 1 ? step1Fields : step2Fields;
     
     let isValid = true;
@@ -430,9 +400,7 @@ export class BusinessRegisterComponent {
       const control = this.businessForm.get(field);
       if (control) {
         control.markAsTouched();
-        if (control.invalid) {
-          isValid = false;
-        }
+        if (control.invalid) isValid = false;
       }
     });
     
@@ -442,9 +410,7 @@ export class BusinessRegisterComponent {
   }
   
   previousStep(): void {
-    if (this.currentStep() > 1) {
-      this.currentStep.update(s => s - 1);
-    }
+    if (this.currentStep() > 1) this.currentStep.update(s => s - 1);
   }
   
   onSubmit(): void {
@@ -456,45 +422,61 @@ export class BusinessRegisterComponent {
     this.isSubmitting.set(true);
     this.errorMessage.set('');
     
-    const formValue = this.businessForm.value;
-    const currentUser = this.authService.currentUser();
+    const f = this.businessForm.value;
+    const user = this.authService.currentUser();
     
-    const registerData = {
-      business_name: formValue.business_name,
-      category: formValue.category,
-      city: formValue.city,
-      area: formValue.area,
-      address: formValue.address || undefined,
-      whatsapp_number: formValue.whatsapp,
-      phone: formValue.phone || undefined,
-      email: formValue.email || undefined,
-      website: formValue.website || undefined,
-      owner_name: currentUser?.name || 'Business Owner'
+    const data = {
+      business_name: f.business_name,
+      domain: f.domain,
+      subdomain: f.subdomain,
+      category: f.subdomain, // Legacy field
+      city: f.city,
+      area: f.area,
+      address: f.address || undefined,
+      whatsapp_number: f.whatsapp,
+      email: f.email || undefined,
+      website: f.website || undefined,
+      owner_name: user?.name || 'Business Owner'
     };
     
-    this.businessService.registerBusiness(registerData).subscribe({
+    console.log('Submitting business registration:', data);
+    
+    this.businessService.registerBusiness(data).subscribe({
       next: (business) => {
-        // Update user with business ID
-        this.authService.updateUserBusiness(business.business_id);
-        
+        console.log('Business registered successfully:', business);
+        if (business?.business_id && business.business_id !== 'pending') {
+          this.authService.updateUserBusiness(business.business_id);
+        }
         this.isSubmitting.set(false);
         this.toast.success({ title: 'Business Registered!', message: 'Your AI assistant is being set up' });
         this.router.navigate(['/my/dashboard']);
       },
       error: (err) => {
+        console.error('Registration error full:', err);
         this.isSubmitting.set(false);
-        const errorMsg = err.error?.error?.message || err.error?.message || 'Failed to register business';
-        this.errorMessage.set(errorMsg);
-        this.toast.error({ title: 'Registration Failed', message: errorMsg });
+        
+        // Extract the most useful error message
+        let msg = 'Registration failed. Please try again.';
+        if (err instanceof Error) {
+          msg = err.message;
+        } else if (typeof err === 'string') {
+          msg = err;
+        } else if (err?.error?.detail) {
+          // FastAPI validation errors
+          if (Array.isArray(err.error.detail)) {
+            msg = err.error.detail.map((e: any) => `${e.loc?.join('.')}: ${e.msg}`).join('\n');
+          } else {
+            msg = err.error.detail;
+          }
+        } else if (err?.error?.message) {
+          msg = err.error.message;
+        } else if (err?.message) {
+          msg = err.message;
+        }
+        
+        this.errorMessage.set(msg);
+        this.toast.error({ title: 'Registration Failed', message: msg.split('\n')[0] });
       }
     });
-  }
-  
-  private generateBusinessId(): string {
-    const name = this.businessForm.get('business_name')?.value || '';
-    const city = this.businessForm.get('city')?.value || '';
-    const nameSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20);
-    const citySlug = city.toLowerCase().slice(0, 3);
-    return `${nameSlug}_${citySlug}_${Date.now().toString().slice(-3)}`;
   }
 }

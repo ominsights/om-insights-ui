@@ -9,21 +9,23 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, tap, catchError } from 'rxjs/operators';
 import { Business, BusinessToolConfig } from '../models/business.model';
-import { 
-  ApiResponse, 
-  RegisterBusinessRequest, 
-  VerifyOtpRequest, 
-  UpdateBusinessRequest, 
-  ChangeStatusRequest, 
-  UpdateToolsRequest, 
-  BusinessListParams, 
-  PaginatedResponse 
+import {
+  ApiResponse,
+  RegisterBusinessRequest,
+  VerifyOtpRequest,
+  UpdateBusinessRequest,
+  ChangeStatusRequest,
+  UpdateToolsRequest,
+  BusinessListParams,
+  PaginatedResponse
 } from '../models/api.model';
 import { environment } from '../../../environments/environment';
 
 export interface BusinessRegisterRequest {
   business_name: string;
-  category: string;
+  domain?: string;      // e.g., 'food_beverage'
+  subdomain?: string;   // e.g., 'cafe'
+  category?: string;    // Legacy field, maps to subdomain
   city: string;
   area: string;
   address?: string;
@@ -69,61 +71,189 @@ export interface BusinessAnalytics {
 export class BusinessService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
-  
+
   // Cached business data
   private readonly _currentBusiness = signal<Business | null>(null);
   private readonly _isLoading = signal(false);
-  
+
   readonly currentBusiness = this._currentBusiness.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
 
   // ============================================================================
   // User Business Methods (for owner portal)
   // ============================================================================
-  
+
   /**
    * Register a new business for the current user
+   * Backend returns new tokens with business_id after successful registration
    */
   registerBusiness(data: BusinessRegisterRequest): Observable<Business> {
     this._isLoading.set(true);
-    
+
     const payload = {
       ...data,
-      whatsapp_number: data.whatsapp_number.startsWith('+') 
-        ? data.whatsapp_number 
+      whatsapp_number: data.whatsapp_number.startsWith('+')
+        ? data.whatsapp_number
         : `+91${data.whatsapp_number}`
     };
-    
-    return this.http.post<ApiResponse<{ business: Business }>>(`${this.apiUrl}/businesses/register`, payload).pipe(
+
+    console.log('Registering business with payload:', payload);
+
+    return this.http.post<any>(`${this.apiUrl}/businesses/register`, payload).pipe(
       tap(response => {
-        if (response.success && response.data?.business) {
-          this._currentBusiness.set(response.data.business);
+        console.log('=== BUSINESS REGISTRATION RESPONSE ===');
+        console.log('Full response:', JSON.stringify(response, null, 2));
+
+        // Backend returns new tokens with business_id - update localStorage
+        // Try multiple possible response structures
+        const accessToken = response?.data?.access_token || response?.access_token;
+        const refreshToken = response?.data?.refresh_token || response?.refresh_token;
+
+        console.log('Extracted access_token:', accessToken ? 'YES' : 'NO');
+        console.log('Extracted refresh_token:', refreshToken ? 'YES' : 'NO');
+
+        if (accessToken && refreshToken) {
+          console.log('Updating tokens in localStorage...');
+          this.updateStoredTokens(accessToken, refreshToken);
+
+          // Verify tokens were saved
+          const stored = localStorage.getItem('ominsights_auth');
+          console.log('Stored auth after update:', stored);
+        } else {
+          console.warn('No tokens in response - subsequent /businesses/me calls may fail');
         }
-        this._isLoading.set(false);
       }),
-      map(response => response.data.business),
-      catchError(error => {
+      map(response => {
+        // Handle various response formats from backend:
+        // 1. { success: true, data: { business: {...}, access_token, refresh_token } }
+        // 2. { business: {...}, access_token, refresh_token }
+        // 3. { business_id: ... } - Direct business object
+        let business: Business | null = null;
+
+        if (response?.data?.business) {
+          business = response.data.business;
+        } else if (response?.business) {
+          business = response.business;
+        } else if (response?.business_id) {
+          business = response;
+        }
+
+        console.log('Extracted business:', business);
+        console.log('Business ID:', business?.business_id);
+
+        if (business?.business_id) {
+          this._currentBusiness.set(business);
+          this._isLoading.set(false);
+          return business;
+        }
+
+        // If we got a success response but no business object, create a minimal one
+        // This handles cases where backend returns { success: true, message: "..." }
+        if (response?.success === true) {
+          console.log('Success response without business object, proceeding...');
+          this._isLoading.set(false);
+          // Return a minimal business object - dashboard will fetch full details
+          return { business_id: 'pending', business_name: data.business_name } as Business;
+        }
+
         this._isLoading.set(false);
-        throw error;
+        throw new Error('Invalid response format from server');
+      }),
+      catchError(error => {
+        console.error('Registration API error:', error);
+        this._isLoading.set(false);
+
+        // Extract meaningful error message
+        let errorMessage = 'Registration failed';
+        if (error.error?.detail) {
+          // FastAPI validation error format
+          if (Array.isArray(error.error.detail)) {
+            errorMessage = error.error.detail.map((e: any) => e.msg || e.message).join(', ');
+          } else if (typeof error.error.detail === 'string') {
+            errorMessage = error.error.detail;
+          }
+        } else if (error.error?.message) {
+          errorMessage = error.error.message;
+        } else if (error.message) {
+          errorMessage = error.message;
+        }
+
+        throw new Error(errorMessage);
       })
     );
   }
-  
+
+  /**
+   * Update stored tokens after business registration
+   * Backend returns new tokens with business_id claim
+   */
+  private updateStoredTokens(accessToken: string, refreshToken: string): void {
+    const STORAGE_KEY = 'ominsights_auth';
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const data = JSON.parse(stored);
+        data.access_token = accessToken;
+        data.refresh_token = refreshToken;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        console.log('Tokens updated in localStorage');
+      }
+    } catch (e) {
+      console.error('Failed to update tokens:', e);
+    }
+  }
+
   /**
    * Get current user's business
    */
   getMyBusiness(): Observable<Business | null> {
     this._isLoading.set(true);
-    
-    return this.http.get<ApiResponse<{ business: Business }>>(`${this.apiUrl}/businesses/me`).pipe(
+
+    return this.http.get<any>(`${this.apiUrl}/businesses/me`).pipe(
       tap(response => {
-        if (response.success && response.data?.business) {
-          this._currentBusiness.set(response.data.business);
+        // Try multiple response formats
+        let business: Business | null = null;
+
+        // Format 1: { success: true, data: { business: {...} } }
+        if (response?.data?.business) {
+          business = response.data.business;
+          console.log('Found business in response.data.business');
         }
+        // Format 2: { success: true, data: {...} } where data IS the business
+        else if (response?.data?.business_id) {
+          business = response.data;
+          console.log('Found business in response.data (direct)');
+        }
+        // Format 3: { business: {...} }
+        else if (response?.business) {
+          business = response.business;
+          console.log('Found business in response.business');
+        }
+        // Format 4: Direct business object { business_id: ... }
+        else if (response?.business_id) {
+          business = response;
+          console.log('Found business as direct response');
+        }
+
+        if (business) {
+          console.log('Setting business:', business.business_name, business.business_id);
+          this._currentBusiness.set(business);
+        } else {
+          console.warn('Could not extract business from response');
+        }
+
         this._isLoading.set(false);
       }),
-      map(response => response.data?.business || null),
+      map(response => {
+        // Same extraction logic
+        if (response?.data?.business) return response.data.business;
+        if (response?.data?.business_id) return response.data;
+        if (response?.business) return response.business;
+        if (response?.business_id) return response;
+        return null;
+      }),
       catchError(error => {
+        console.error('getMyBusiness error:', error);
         this._isLoading.set(false);
         if (error.status === 404) {
           this._currentBusiness.set(null);
@@ -139,7 +269,7 @@ export class BusinessService {
    */
   updateMyBusiness(data: Partial<Business>): Observable<Business> {
     this._isLoading.set(true);
-    
+
     return this.http.put<ApiResponse<{ business: Business }>>(`${this.apiUrl}/businesses/me`, data).pipe(
       tap(response => {
         if (response.success && response.data?.business) {
@@ -154,22 +284,22 @@ export class BusinessService {
       })
     );
   }
-  
+
   /**
    * Initiate WhatsApp verification
    */
   verifyWhatsApp(whatsappNumber: string): Observable<{ expires_in: number }> {
-    const formattedNumber = whatsappNumber.startsWith('+') 
-      ? whatsappNumber 
+    const formattedNumber = whatsappNumber.startsWith('+')
+      ? whatsappNumber
       : `+91${whatsappNumber}`;
-    
+
     return this.http.post<ApiResponse<{ expires_in: number }>>(`${this.apiUrl}/businesses/me/verify-whatsapp`, {
       whatsapp: formattedNumber
     }).pipe(
       map(response => response.data)
     );
   }
-  
+
   /**
    * Verify WhatsApp OTP
    */
@@ -185,7 +315,7 @@ export class BusinessService {
       map(response => response.data.business)
     );
   }
-  
+
   /**
    * Get business analytics
    */
@@ -193,12 +323,12 @@ export class BusinessService {
     let params = new HttpParams();
     if (startDate) params = params.set('start_date', startDate);
     if (endDate) params = params.set('end_date', endDate);
-    
+
     return this.http.get<ApiResponse<BusinessAnalytics>>(`${this.apiUrl}/businesses/me/analytics`, { params }).pipe(
       map(response => response.data)
     );
   }
-  
+
   /**
    * Get tool configuration
    */
@@ -207,7 +337,7 @@ export class BusinessService {
       map(response => response.data)
     );
   }
-  
+
   /**
    * Update tool configuration
    */
@@ -216,7 +346,7 @@ export class BusinessService {
       map(response => response.data)
     );
   }
-  
+
   /**
    * Clear cached business data
    */
@@ -228,7 +358,7 @@ export class BusinessService {
   // ============================================================================
   // Legacy/Admin Methods (for business.store.ts compatibility)
   // ============================================================================
-  
+
   /**
    * Register business (legacy method for store)
    */
@@ -273,7 +403,7 @@ export class BusinessService {
     if (params.domain) httpParams = httpParams.set('domain', params.domain);
     if (params.city) httpParams = httpParams.set('city', params.city);
     if (params.search) httpParams = httpParams.set('search', params.search);
-    
+
     return this.http.get<ApiResponse<{ businesses: Business[]; pagination: { total: number; page: number; limit: number } }>>(`${this.apiUrl}/admin/businesses`, { params: httpParams }).pipe(
       map(response => ({
         items: response.data.businesses,

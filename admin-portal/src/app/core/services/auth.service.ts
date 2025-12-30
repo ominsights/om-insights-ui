@@ -313,8 +313,26 @@ export class AuthService {
    * Handle auth errors and return appropriate response
    */
   private handleAuthError(error: HttpErrorResponse): AuthResponse {
-    const apiError = error.error as ApiResponse<any>;
     let message = 'An error occurred. Please try again.';
+    
+    // Handle 422 Validation Errors (FastAPI format)
+    if (error.status === 422 && error.error?.detail) {
+      const details = error.error.detail;
+      if (Array.isArray(details) && details.length > 0) {
+        // Extract validation messages
+        const messages = details.map((d: any) => {
+          const field = d.loc?.[d.loc.length - 1] || 'field';
+          const msg = d.msg || 'Invalid value';
+          return `${field}: ${msg}`;
+        });
+        message = messages.join('. ');
+      } else if (typeof details === 'string') {
+        message = details;
+      }
+      return { success: false, user: null as any, token: '', message };
+    }
+    
+    const apiError = error.error as ApiResponse<any>;
     
     if (apiError?.error?.code) {
       switch (apiError.error.code) {
@@ -338,6 +356,11 @@ export class AuthService {
       }
     } else if (apiError?.message) {
       message = apiError.message;
+    } else if (error.error?.detail) {
+      // Fallback for other FastAPI error formats
+      message = typeof error.error.detail === 'string' 
+        ? error.error.detail 
+        : JSON.stringify(error.error.detail);
     }
     
     return {

@@ -1,14 +1,43 @@
 /**
  * Register Component
  * Account registration for business owners
+ * 
+ * Validation Requirements (must match backend):
+ * - name: 2-100 characters
+ * - email: Valid email format
+ * - phone: 10 digits (auto-adds +91) OR with country code
+ * - password: Min 8 chars + 1 uppercase + 1 lowercase + 1 digit
  */
 
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+
+// Custom password validator matching backend requirements
+function passwordValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (!value) return null;
+  
+  const errors: ValidationErrors = {};
+  
+  if (value.length < 8) {
+    errors['minlength'] = true;
+  }
+  if (!/[A-Z]/.test(value)) {
+    errors['noUppercase'] = true;
+  }
+  if (!/[a-z]/.test(value)) {
+    errors['noLowercase'] = true;
+  }
+  if (!/\d/.test(value)) {
+    errors['noDigit'] = true;
+  }
+  
+  return Object.keys(errors).length ? errors : null;
+}
 
 @Component({
   selector: 'app-register',
@@ -83,9 +112,18 @@ import { ToastService } from '../../../core/services/toast.service';
                 class="input"
                 [class.input-error]="isFieldInvalid('name')"
                 placeholder="Rahul Sharma"
+                maxlength="100"
               >
               @if (isFieldInvalid('name')) {
-                <p class="error-text">Please enter your name</p>
+                <p class="error-text">
+                  @if (registerForm.get('name')?.errors?.['required']) {
+                    Name is required
+                  } @else if (registerForm.get('name')?.errors?.['minlength']) {
+                    Name must be at least 2 characters
+                  } @else if (registerForm.get('name')?.errors?.['maxlength']) {
+                    Name cannot exceed 100 characters
+                  }
+                </p>
               }
             </div>
             
@@ -108,7 +146,7 @@ import { ToastService } from '../../../core/services/toast.service';
             <div>
               <label class="label">WhatsApp Number</label>
               <div class="flex gap-2">
-                <div class="w-24 flex items-center justify-center bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-600 font-medium">
+                <div class="w-20 flex items-center justify-center bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-600 font-medium text-sm">
                   +91
                 </div>
                 <input 
@@ -121,8 +159,9 @@ import { ToastService } from '../../../core/services/toast.service';
                 >
               </div>
               @if (isFieldInvalid('phone')) {
-                <p class="error-text">Please enter a valid 10-digit phone number</p>
+                <p class="error-text">Enter a valid 10-digit mobile number (starting with 6-9)</p>
               }
+              <p class="text-xs text-gray-400 mt-1">We'll send OTP to verify this number</p>
             </div>
             
             <!-- Password -->
@@ -134,7 +173,7 @@ import { ToastService } from '../../../core/services/toast.service';
                   formControlName="password"
                   class="input pr-12"
                   [class.input-error]="isFieldInvalid('password')"
-                  placeholder="Min 6 characters"
+                  placeholder="e.g., Demo@123"
                 >
                 <button 
                   type="button"
@@ -153,8 +192,54 @@ import { ToastService } from '../../../core/services/toast.service';
                   }
                 </button>
               </div>
-              @if (isFieldInvalid('password')) {
-                <p class="error-text">Password must be at least 6 characters</p>
+              
+              <!-- Password Requirements -->
+              @if (registerForm.get('password')?.value || isFieldInvalid('password')) {
+                <div class="mt-2 space-y-1">
+                  <p class="text-xs font-medium text-gray-500 mb-1">Password must have:</p>
+                  <div class="grid grid-cols-2 gap-1">
+                    <p class="text-xs flex items-center gap-1" 
+                       [class.text-green-600]="!registerForm.get('password')?.errors?.['minlength']"
+                       [class.text-red-500]="registerForm.get('password')?.errors?.['minlength']">
+                      @if (!registerForm.get('password')?.errors?.['minlength']) {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                      } @else {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                      }
+                      8+ characters
+                    </p>
+                    <p class="text-xs flex items-center gap-1"
+                       [class.text-green-600]="!registerForm.get('password')?.errors?.['noUppercase']"
+                       [class.text-red-500]="registerForm.get('password')?.errors?.['noUppercase']">
+                      @if (!registerForm.get('password')?.errors?.['noUppercase']) {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                      } @else {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                      }
+                      1 uppercase (A-Z)
+                    </p>
+                    <p class="text-xs flex items-center gap-1"
+                       [class.text-green-600]="!registerForm.get('password')?.errors?.['noLowercase']"
+                       [class.text-red-500]="registerForm.get('password')?.errors?.['noLowercase']">
+                      @if (!registerForm.get('password')?.errors?.['noLowercase']) {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                      } @else {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                      }
+                      1 lowercase (a-z)
+                    </p>
+                    <p class="text-xs flex items-center gap-1"
+                       [class.text-green-600]="!registerForm.get('password')?.errors?.['noDigit']"
+                       [class.text-red-500]="registerForm.get('password')?.errors?.['noDigit']">
+                      @if (!registerForm.get('password')?.errors?.['noDigit']) {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                      } @else {
+                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                      }
+                      1 digit (0-9)
+                    </p>
+                  </div>
+                </div>
               }
             </div>
             
@@ -180,11 +265,11 @@ import { ToastService } from '../../../core/services/toast.service';
             <!-- Error Message -->
             @if (errorMessage()) {
               <div class="bg-red-50 border border-red-100 rounded-xl p-4">
-                <p class="text-sm text-red-700 flex items-center gap-2">
-                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <p class="text-sm text-red-700 flex items-start gap-2">
+                  <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
                   </svg>
-                  {{ errorMessage() }}
+                  <span>{{ errorMessage() }}</span>
                 </p>
               </div>
             }
@@ -241,10 +326,10 @@ export class RegisterComponent {
   ];
   
   registerForm: FormGroup = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(2)]],
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email]],
     phone: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    password: ['', [Validators.required, passwordValidator]],
     terms: [false, [Validators.requiredTrue]]
   });
   
@@ -264,8 +349,8 @@ export class RegisterComponent {
     
     const formValue = this.registerForm.value;
     const registerData = {
-      name: formValue.name,
-      email: formValue.email,
+      name: formValue.name.trim(),
+      email: formValue.email.trim().toLowerCase(),
       phone: '+91' + formValue.phone,
       password: formValue.password
     };

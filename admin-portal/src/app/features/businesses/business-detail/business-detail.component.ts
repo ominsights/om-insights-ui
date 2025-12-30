@@ -280,7 +280,8 @@ export class BusinessDetailComponent implements OnInit, OnDestroy {
   
   ngOnDestroy(): void { this.store.clearSelectedBusiness(); }
   
-  getCategoryLabel(category: string): string {
+  getCategoryLabel(category: string | undefined): string {
+    if (!category) return 'Unknown';
     return BUSINESS_CATEGORIES.find(c => c.value === category)?.label ?? category;
   }
   
