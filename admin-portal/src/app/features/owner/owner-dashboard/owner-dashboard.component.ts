@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { BusinessService, BusinessAnalytics } from '../../../core/services/business.service';
-import { Business, BusinessStatus } from '../../../core/models/business.model';
+import { Business, BusinessStatus, getDomainName, getSubdomainName } from '../../../core/models/business.model';
 
 @Component({
   selector: 'app-owner-dashboard',
@@ -85,12 +85,12 @@ import { Business, BusinessStatus } from '../../../core/models/business.model';
               <div>
                 <h2 class="text-xl font-bold text-gray-900">{{ businessName() }}</h2>
                 <div class="flex items-center gap-2 mt-1">
-                  <span class="badge-success">
-                    <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                    Live
+                  <span [class]="statusLabel().class">
+                    <span class="w-2 h-2 rounded-full" [class]="statusDotClass()"></span>
+                    {{ statusLabel().text }}
                   </span>
                   <span class="text-gray-500">•</span>
-                  <span class="text-gray-600">Cafe</span>
+                  <span class="text-gray-600">{{ businessCategory() }}</span>
                 </div>
               </div>
             </div>
@@ -132,24 +132,37 @@ import { Business, BusinessStatus } from '../../../core/models/business.model';
               <h3 class="font-bold text-gray-900">Recent Conversations</h3>
               <a href="#" class="text-sm text-blue-600 hover:text-blue-700 font-medium">View All</a>
             </div>
-            <div class="divide-y divide-gray-100">
-              @for (conversation of recentConversations; track conversation.id) {
-                <div class="px-6 py-4 hover:bg-gray-50 transition-colors">
-                  <div class="flex items-start gap-4">
-                    <div class="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-medium flex-shrink-0">
-                      {{ conversation.initials }}
-                    </div>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center justify-between gap-2">
-                        <p class="font-medium text-gray-900 truncate">{{ conversation.phone }}</p>
-                        <span class="text-xs text-gray-500 flex-shrink-0">{{ conversation.time }}</span>
+            @if (recentConversations().length > 0) {
+              <div class="divide-y divide-gray-100">
+                @for (conversation of recentConversations(); track conversation.id) {
+                  <div class="px-6 py-4 hover:bg-gray-50 transition-colors">
+                    <div class="flex items-start gap-4">
+                      <div class="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-medium flex-shrink-0">
+                        {{ conversation.initials }}
                       </div>
-                      <p class="text-sm text-gray-600 truncate mt-1">{{ conversation.lastMessage }}</p>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                          <p class="font-medium text-gray-900 truncate">{{ conversation.phone }}</p>
+                          <span class="text-xs text-gray-500 flex-shrink-0">{{ conversation.time }}</span>
+                        </div>
+                        <p class="text-sm text-gray-600 truncate mt-1">{{ conversation.lastMessage }}</p>
+                      </div>
                     </div>
                   </div>
+                }
+              </div>
+            } @else {
+              <!-- Empty State -->
+              <div class="px-6 py-12 text-center">
+                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
+                  <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                  </svg>
                 </div>
-              }
-            </div>
+                <h4 class="font-medium text-gray-900 mb-1">No conversations yet</h4>
+                <p class="text-sm text-gray-500">Conversations will appear here once customers start messaging</p>
+              </div>
+            }
           </div>
           
           <!-- Quick Actions -->
@@ -195,6 +208,22 @@ export class OwnerDashboardComponent implements OnInit {
   businessName = computed(() => this.business()?.business_name || 'Your Business');
   businessStatus = computed(() => this.business()?.status || BusinessStatus.DRAFT);
   
+  // Get business category from domain/subdomain
+  businessCategory = computed(() => {
+    const biz = this.business();
+    if (!biz) return '';
+    
+    // Use subdomain name if available, fallback to domain, then category
+    if (biz.subdomain) {
+      return getSubdomainName(biz.domain, biz.subdomain);
+    }
+    if (biz.domain) {
+      return getDomainName(biz.domain);
+    }
+    // Legacy: use category field
+    return biz.category || '';
+  });
+  
   firstName = computed(() => {
     const name = this.authService.currentUser()?.name || 'User';
     return name.split(' ')[0];
@@ -214,6 +243,18 @@ export class OwnerDashboardComponent implements OnInit {
       'suspended': { text: 'Suspended', class: 'badge-error' }
     };
     return labels[status] || labels['draft'];
+  });
+  
+  statusDotClass = computed(() => {
+    const status = this.businessStatus();
+    const dotClasses: Record<string, string> = {
+      'draft': 'bg-gray-400',
+      'pending': 'bg-yellow-500',
+      'verified': 'bg-blue-500',
+      'live': 'bg-green-500',
+      'suspended': 'bg-red-500'
+    };
+    return dotClasses[status] || 'bg-gray-400';
   });
   
   // Stats computed from analytics
@@ -259,12 +300,8 @@ export class OwnerDashboardComponent implements OnInit {
     }
   ];
   
-  recentConversations = [
-    { id: 1, phone: '+91 98765 43210', initials: 'RS', lastMessage: 'Do you have vegan options?', time: '2 min ago' },
-    { id: 2, phone: '+91 87654 32109', initials: 'AP', lastMessage: 'What are your opening hours?', time: '15 min ago' },
-    { id: 3, phone: '+91 76543 21098', initials: 'MK', lastMessage: 'Is there parking available?', time: '1 hour ago' },
-    { id: 4, phone: '+91 65432 10987', initials: 'SG', lastMessage: 'Can I make a reservation?', time: '2 hours ago' }
-  ];
+  recentConversations = signal<Array<{ id: number; phone: string; initials: string; lastMessage: string; time: string }>>([]);
+  // TODO: Fetch from /businesses/me/conversations API when available
   
   quickActions = [
     {

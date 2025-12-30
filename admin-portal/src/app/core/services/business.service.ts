@@ -205,55 +205,37 @@ export class BusinessService {
 
   /**
    * Get current user's business
+   * Handles multiple response formats from backend for robustness
    */
   getMyBusiness(): Observable<Business | null> {
     this._isLoading.set(true);
 
     return this.http.get<any>(`${this.apiUrl}/businesses/me`).pipe(
-      tap(response => {
-        // Try multiple response formats
+      map(response => {
+        // Handle multiple response formats:
+        // Format 1: { success: true, data: { business: {...} } }
+        // Format 2: { success: true, data: {...} } where data IS the business
+        // Format 3: { business: {...} }
+        // Format 4: Direct business object { business_id: ... }
         let business: Business | null = null;
 
-        // Format 1: { success: true, data: { business: {...} } }
         if (response?.data?.business) {
           business = response.data.business;
-          console.log('Found business in response.data.business');
-        }
-        // Format 2: { success: true, data: {...} } where data IS the business
-        else if (response?.data?.business_id) {
+        } else if (response?.data?.business_id) {
           business = response.data;
-          console.log('Found business in response.data (direct)');
-        }
-        // Format 3: { business: {...} }
-        else if (response?.business) {
+        } else if (response?.business) {
           business = response.business;
-          console.log('Found business in response.business');
-        }
-        // Format 4: Direct business object { business_id: ... }
-        else if (response?.business_id) {
+        } else if (response?.business_id) {
           business = response;
-          console.log('Found business as direct response');
         }
 
         if (business) {
-          console.log('Setting business:', business.business_name, business.business_id);
           this._currentBusiness.set(business);
-        } else {
-          console.warn('Could not extract business from response');
         }
-
         this._isLoading.set(false);
-      }),
-      map(response => {
-        // Same extraction logic
-        if (response?.data?.business) return response.data.business;
-        if (response?.data?.business_id) return response.data;
-        if (response?.business) return response.business;
-        if (response?.business_id) return response;
-        return null;
+        return business;
       }),
       catchError(error => {
-        console.error('getMyBusiness error:', error);
         this._isLoading.set(false);
         if (error.status === 404) {
           this._currentBusiness.set(null);
