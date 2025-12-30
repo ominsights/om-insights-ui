@@ -114,6 +114,11 @@ export const routes: Routes = [
         title: 'Analytics | OmInsights Admin',
       },
       {
+        path: 'users',
+        loadComponent: () => import('./features/settings/settings.component').then(m => m.SettingsComponent), // TODO: Create users component
+        title: 'Users | OmInsights Admin',
+      },
+      {
         path: 'settings',
         loadComponent: () => import('./features/settings/settings.component').then(m => m.SettingsComponent),
         title: 'Settings | OmInsights Admin',
