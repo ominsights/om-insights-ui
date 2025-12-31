@@ -30,10 +30,12 @@ export interface BusinessRegisterRequest {
   area: string;
   address?: string;
   pincode?: string;
+  website_url?: string;           // NEW: For AI enrichment
+  google_business_url?: string;   // NEW: For AI enrichment
   whatsapp_number: string;
   phone?: string;
   email?: string;
-  website?: string;
+  website?: string;               // Legacy field
   owner_name: string;
 }
 
@@ -161,19 +163,34 @@ export class BusinessService {
       }),
       catchError(error => {
         console.error('Registration API error:', error);
+        console.error('Error response body:', error.error);
         this._isLoading.set(false);
 
-        // Extract meaningful error message
+        // Extract meaningful error message from various FastAPI error formats
         let errorMessage = 'Registration failed';
-        if (error.error?.detail) {
-          // FastAPI validation error format
-          if (Array.isArray(error.error.detail)) {
-            errorMessage = error.error.detail.map((e: any) => e.msg || e.message).join(', ');
-          } else if (typeof error.error.detail === 'string') {
-            errorMessage = error.error.detail;
+        
+        if (error.error) {
+          // Log full error for debugging
+          console.error('Full error.error:', JSON.stringify(error.error, null, 2));
+          
+          if (error.error.detail) {
+            // FastAPI validation error format
+            if (Array.isArray(error.error.detail)) {
+              errorMessage = error.error.detail.map((e: any) => {
+                const field = e.loc?.slice(1).join('.') || 'field';
+                return `${field}: ${e.msg || e.message}`;
+              }).join(', ');
+            } else if (typeof error.error.detail === 'string') {
+              errorMessage = error.error.detail;
+            } else if (error.error.detail.message) {
+              errorMessage = error.error.detail.message;
+            }
+          } else if (error.error.error?.message) {
+            // { error: { code: "...", message: "..." } } format
+            errorMessage = error.error.error.message;
+          } else if (error.error.message) {
+            errorMessage = error.error.message;
           }
-        } else if (error.error?.message) {
-          errorMessage = error.error.message;
         } else if (error.message) {
           errorMessage = error.message;
         }
@@ -241,6 +258,28 @@ export class BusinessService {
           this._currentBusiness.set(null);
           return of(null);
         }
+        throw error;
+      })
+    );
+  }
+
+  /**
+   * Start AI enrichment for a draft business
+   * Provides website URL and Google Business URL to begin crawling
+   */
+  startEnrichment(data: { website_url: string; google_business_url: string }): Observable<Business> {
+    this._isLoading.set(true);
+
+    return this.http.post<ApiResponse<{ business: Business }>>(`${this.apiUrl}/businesses/me/enrichment/start`, data).pipe(
+      tap(response => {
+        if (response.success && response.data?.business) {
+          this._currentBusiness.set(response.data.business);
+        }
+        this._isLoading.set(false);
+      }),
+      map(response => response.data.business),
+      catchError(error => {
+        this._isLoading.set(false);
         throw error;
       })
     );

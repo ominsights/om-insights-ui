@@ -1,6 +1,7 @@
 /**
  * Business Domain Models
  * Domain → Subdomain hierarchy for tool selection
+ * Includes Business Enrichment types for AI-powered profile generation
  */
 
 // ============================================================================
@@ -9,10 +10,27 @@
 
 export enum BusinessStatus {
   DRAFT = 'draft',
+  ENRICHING = 'enriching',
+  PENDING_REVIEW = 'pending_review',
   PENDING = 'pending',
   VERIFIED = 'verified',
   LIVE = 'live',
   SUSPENDED = 'suspended'
+}
+
+export enum EnrichmentStatus {
+  PENDING = 'pending',
+  IN_PROGRESS = 'in_progress',
+  COMPLETED = 'completed',
+  FAILED = 'failed'
+}
+
+export enum TaskStatus {
+  PENDING = 'pending',
+  IN_PROGRESS = 'in_progress',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+  SKIPPED = 'skipped'
 }
 
 export enum BusinessPlan {
@@ -192,13 +210,6 @@ export interface ToolConfig {
   disabled_tools: string[];
 }
 
-export interface DataSources {
-  website_crawled: boolean;
-  google_maps_synced: boolean;
-  manual_entry: boolean;
-  last_crawl?: string;
-}
-
 export interface Business {
   business_id: string;
   business_name: string;
@@ -213,6 +224,8 @@ export interface Business {
   whatsapp_verified: boolean;
   tool_config: ToolConfig;
   data_sources?: DataSources;
+  enrichment?: EnrichmentData;
+  verified_data?: VerifiedData;
   plan: BusinessPlan;
   is_active: boolean;
   created_at: string;
@@ -256,7 +269,21 @@ export const STATUS_CONFIGS: Record<BusinessStatus, StatusConfig> = {
     label: 'Draft',
     color: 'gray',
     description: 'Initial state, awaiting OTP verification',
-    allowedTransitions: [BusinessStatus.PENDING, BusinessStatus.SUSPENDED]
+    allowedTransitions: [BusinessStatus.ENRICHING, BusinessStatus.PENDING, BusinessStatus.SUSPENDED]
+  },
+  [BusinessStatus.ENRICHING]: {
+    status: BusinessStatus.ENRICHING,
+    label: 'Setting Up',
+    color: 'blue',
+    description: 'AI is crawling and processing your business data',
+    allowedTransitions: [BusinessStatus.PENDING_REVIEW, BusinessStatus.SUSPENDED]
+  },
+  [BusinessStatus.PENDING_REVIEW]: {
+    status: BusinessStatus.PENDING_REVIEW,
+    label: 'Ready for Review',
+    color: 'yellow',
+    description: 'AI data ready, please review and confirm',
+    allowedTransitions: [BusinessStatus.VERIFIED, BusinessStatus.SUSPENDED]
   },
   [BusinessStatus.PENDING]: {
     status: BusinessStatus.PENDING,
@@ -295,3 +322,121 @@ export function getStatusConfig(status: BusinessStatus): StatusConfig {
 export function canTransitionTo(currentStatus: BusinessStatus, targetStatus: BusinessStatus): boolean {
   return STATUS_CONFIGS[currentStatus].allowedTransitions.includes(targetStatus);
 }
+
+// ============================================================================
+// Enrichment Types (AI Business Profile Generation)
+// ============================================================================
+
+export interface ServiceItem {
+  name: string;
+  description?: string;
+  price?: number;
+  category?: string;
+}
+
+export interface MenuItem {
+  name: string;
+  description?: string;
+  price?: number;
+  category?: string;
+  is_vegetarian?: boolean;
+  is_available?: boolean;
+}
+
+export interface FAQ {
+  question: string;
+  answer: string;
+  category?: string;
+}
+
+export interface Photo {
+  url: string;
+  caption?: string;
+  source: 'website' | 'google' | 'uploaded';
+}
+
+export interface OperatingHours {
+  open: string;
+  close: string;
+  is_24h?: boolean;
+  is_closed?: boolean;
+}
+
+export interface ReviewsSummary {
+  average_rating?: number;
+  total_reviews: number;
+  highlights: string[];
+}
+
+export interface AIGeneratedData {
+  description?: string;
+  hours?: Record<string, OperatingHours>;
+  services: ServiceItem[];
+  menu_items: MenuItem[];
+  faqs: FAQ[];
+  photos: Photo[];
+  reviews_summary?: ReviewsSummary;
+  confidence_scores: Record<string, number>;
+}
+
+export interface EnrichmentProgress {
+  website_crawl: TaskStatus;
+  google_parse: TaskStatus;
+  document_parse: TaskStatus;
+  ai_generation: TaskStatus;
+}
+
+export interface CrawlSource {
+  url: string;
+  status: TaskStatus;
+  crawled_at?: string;
+  pages_crawled?: number;
+  error?: string;
+}
+
+export interface DocumentSource {
+  document_id: string;
+  filename: string;
+  url: string;
+  uploaded_at: string;
+  parsed_at?: string;
+  status?: TaskStatus;
+}
+
+export interface EnrichmentSources {
+  website?: CrawlSource;
+  google?: CrawlSource;
+  documents: DocumentSource[];
+}
+
+export interface EnrichmentData {
+  status: EnrichmentStatus;
+  started_at?: string;
+  completed_at?: string;
+  progress: EnrichmentProgress;
+  ai_data?: AIGeneratedData;
+  sources?: EnrichmentSources;
+  error?: string;
+  estimated_remaining_seconds?: number;
+}
+
+export interface DataSources {
+  website_url?: string;
+  google_business_url?: string;
+  documents: DocumentSource[];
+  website_crawled?: boolean;
+  google_maps_synced?: boolean;
+  manual_entry?: boolean;
+  last_crawl?: string;
+}
+
+export interface VerifiedData {
+  description?: string;
+  hours?: Record<string, OperatingHours>;
+  services: ServiceItem[];
+  menu_items: MenuItem[];
+  faqs: FAQ[];
+  photos: Photo[];
+  verified_at?: string;
+}
+

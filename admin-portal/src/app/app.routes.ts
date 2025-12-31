@@ -57,6 +57,11 @@ export const routes: Routes = [
             loadComponent: () => import('./features/owner/business-register/business-register.component').then(m => m.BusinessRegisterComponent),
             title: 'Register Business | OmInsights',
           },
+          {
+            path: 'review',
+            loadComponent: () => import('./features/owner/business-review/business-review.component').then(m => m.BusinessReviewComponent),
+            title: 'Review Business Profile | OmInsights',
+          },
         ],
       },
       {
