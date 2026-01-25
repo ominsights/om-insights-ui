@@ -10,6 +10,8 @@ import { FormsModule } from '@angular/forms';
 import { BusinessService } from '../../../core/services/business.service';
 import { EnrichmentService } from '../../../core/services/enrichment.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ToolService } from '../../../core/services/tool.service';
+import { ToolRequestFormComponent } from '../../../shared/components/tool-request-form/tool-request-form.component';
 import { 
   Business, 
   EnrichmentData, 
@@ -24,7 +26,7 @@ import {
 @Component({
   selector: 'app-business-review',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, ToolRequestFormComponent],
   template: `
     <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <!-- Header -->
@@ -193,6 +195,33 @@ import {
           </div>
         }
 
+        <!-- Tool Request Section -->
+        <div class="bg-gradient-to-br from-purple-50 to-blue-50 rounded-2xl border border-purple-200 p-6 mb-6">
+          <div class="flex items-start gap-4">
+            <div class="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h3 class="text-lg font-bold text-gray-900 mb-2">What tools would help your business?</h3>
+              <p class="text-gray-600 mb-4">
+                Tell us what you need! We build custom AI tools based on your requests. 
+                The more businesses request a tool, the faster we build it.
+              </p>
+              <button 
+                (click)="showToolRequestForm.set(true)"
+                class="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition-colors"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                Request a Tool
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Action Buttons -->
         <div class="flex flex-col sm:flex-row gap-4 mt-8">
           <button 
@@ -229,6 +258,14 @@ import {
         </div>
       }
     </div>
+    
+    <!-- Tool Request Form Modal -->
+    @if (showToolRequestForm()) {
+      <app-tool-request-form
+        (close)="showToolRequestForm.set(false)"
+        (submitted)="onToolRequestSubmitted()"
+      ></app-tool-request-form>
+    }
   `,
   styles: [`:host { display: block; }`]
 })
@@ -236,6 +273,7 @@ export class BusinessReviewComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly enrichmentService = inject(EnrichmentService);
   private readonly toastService = inject(ToastService);
+  private readonly toolService = inject(ToolService);
   private readonly router = inject(Router);
 
   // State
@@ -243,6 +281,7 @@ export class BusinessReviewComponent implements OnInit {
   enrichment = signal<EnrichmentData | null>(null);
   isLoading = signal(true);
   isSaving = signal(false);
+  showToolRequestForm = signal(false);
 
   // Editable fields
   description = '';
@@ -340,5 +379,9 @@ export class BusinessReviewComponent implements OnInit {
         this.toastService.error('Failed to save. Please try again.');
       }
     });
+  }
+
+  onToolRequestSubmitted(): void {
+    this.toastService.success('Tool request submitted! We\'ll review it soon.');
   }
 }

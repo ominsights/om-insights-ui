@@ -11,3 +11,8 @@ export * from './toast/toast-container.component';
 export * from './spinner/spinner.component';
 export * from './status-badge/status-badge.component';
 export * from './empty-state/empty-state.component';
+
+// New components for tool management
+export * from './tool-request-form/tool-request-form.component';
+export * from './query-interface/query-interface.component';
+export * from './tool-catalog/tool-catalog.component';

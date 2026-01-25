@@ -6,6 +6,7 @@
 export interface Environment {
   production: boolean;
   apiBaseUrl: string;
+  contextEngineUrl: string;  // Context Engine for AI queries
   appName: string;
   version: string;
   
@@ -14,6 +15,8 @@ export interface Environment {
     analytics: boolean;
     darkMode: boolean;
     multiLanguage: boolean;
+    queryInterface: boolean;  // Enable query interface on dashboard
+    toolRequests: boolean;    // Enable tool request feature
   };
   
   // API timeouts (ms)
@@ -42,6 +45,7 @@ export interface Environment {
 export const environment: Environment = {
   production: false,
   apiBaseUrl: 'http://localhost:8005/v1',
+  contextEngineUrl: 'http://localhost:8000',
   appName: 'OmInsights Admin',
   version: '1.0.0',
   
@@ -49,6 +53,8 @@ export const environment: Environment = {
     analytics: false,
     darkMode: false,
     multiLanguage: false,
+    queryInterface: true,
+    toolRequests: true,
   },
   
   timeouts: {
@@ -75,11 +81,14 @@ export const productionEnvironment: Environment = {
   ...environment,
   production: true,
   apiBaseUrl: 'https://api.ominsights.in/v1',
+  contextEngineUrl: 'https://context.ominsights.in',
   
   features: {
     analytics: true,
     darkMode: false,
     multiLanguage: false,
+    queryInterface: true,
+    toolRequests: true,
   },
 };
 

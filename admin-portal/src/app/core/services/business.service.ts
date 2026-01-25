@@ -88,8 +88,11 @@ export class BusinessService {
   /**
    * Register a new business for the current user
    * Backend returns new tokens with business_id after successful registration
+   * 
+   * IMPORTANT: This method updates both localStorage AND returns the new tokens
+   * so the caller can update the AuthService's internal state.
    */
-  registerBusiness(data: BusinessRegisterRequest): Observable<Business> {
+  registerBusiness(data: BusinessRegisterRequest): Observable<{ business: Business; newTokens?: { access_token: string; refresh_token: string } }> {
     this._isLoading.set(true);
 
     const payload = {
@@ -102,64 +105,49 @@ export class BusinessService {
     console.log('Registering business with payload:', payload);
 
     return this.http.post<any>(`${this.apiUrl}/businesses/register`, payload).pipe(
-      tap(response => {
+      map(response => {
         console.log('=== BUSINESS REGISTRATION RESPONSE ===');
         console.log('Full response:', JSON.stringify(response, null, 2));
 
-        // Backend returns new tokens with business_id - update localStorage
-        // Try multiple possible response structures
+        // Extract tokens from response
         const accessToken = response?.data?.access_token || response?.access_token;
         const refreshToken = response?.data?.refresh_token || response?.refresh_token;
+        const businessId = response?.data?.business_id || response?.business_id;
 
         console.log('Extracted access_token:', accessToken ? 'YES' : 'NO');
         console.log('Extracted refresh_token:', refreshToken ? 'YES' : 'NO');
+        console.log('Extracted business_id:', businessId);
 
+        // Update localStorage with new tokens
         if (accessToken && refreshToken) {
           console.log('Updating tokens in localStorage...');
-          this.updateStoredTokens(accessToken, refreshToken);
-
-          // Verify tokens were saved
-          const stored = localStorage.getItem('ominsights_auth');
-          console.log('Stored auth after update:', stored);
-        } else {
-          console.warn('No tokens in response - subsequent /businesses/me calls may fail');
+          this.updateStoredTokens(accessToken, refreshToken, businessId);
         }
-      }),
-      map(response => {
-        // Handle various response formats from backend:
-        // 1. { success: true, data: { business: {...}, access_token, refresh_token } }
-        // 2. { business: {...}, access_token, refresh_token }
-        // 3. { business_id: ... } - Direct business object
-        let business: Business | null = null;
 
+        // Build business object from response
+        let business: Business = {
+          business_id: businessId || 'pending',
+          business_name: data.business_name,
+          domain: data.domain,
+          subdomain: data.subdomain,
+          status: response?.data?.status || 'draft'
+        } as Business;
+
+        // If full business object is in response, use it
         if (response?.data?.business) {
           business = response.data.business;
         } else if (response?.business) {
           business = response.business;
-        } else if (response?.business_id) {
-          business = response;
         }
 
-        console.log('Extracted business:', business);
-        console.log('Business ID:', business?.business_id);
-
-        if (business?.business_id) {
-          this._currentBusiness.set(business);
-          this._isLoading.set(false);
-          return business;
-        }
-
-        // If we got a success response but no business object, create a minimal one
-        // This handles cases where backend returns { success: true, message: "..." }
-        if (response?.success === true) {
-          console.log('Success response without business object, proceeding...');
-          this._isLoading.set(false);
-          // Return a minimal business object - dashboard will fetch full details
-          return { business_id: 'pending', business_name: data.business_name } as Business;
-        }
-
+        this._currentBusiness.set(business);
         this._isLoading.set(false);
-        throw new Error('Invalid response format from server');
+
+        // Return both business and new tokens so caller can update AuthService
+        return {
+          business,
+          newTokens: accessToken && refreshToken ? { access_token: accessToken, refresh_token: refreshToken } : undefined
+        };
       }),
       catchError(error => {
         console.error('Registration API error:', error);
@@ -204,7 +192,7 @@ export class BusinessService {
    * Update stored tokens after business registration
    * Backend returns new tokens with business_id claim
    */
-  private updateStoredTokens(accessToken: string, refreshToken: string): void {
+  private updateStoredTokens(accessToken: string, refreshToken: string, businessId?: string): void {
     const STORAGE_KEY = 'ominsights_auth';
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -212,8 +200,12 @@ export class BusinessService {
         const data = JSON.parse(stored);
         data.access_token = accessToken;
         data.refresh_token = refreshToken;
+        // Also update user's business_id in storage
+        if (businessId && data.user) {
+          data.user.business_id = businessId;
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        console.log('Tokens updated in localStorage');
+        console.log('Tokens and user updated in localStorage');
       }
     } catch (e) {
       console.error('Failed to update tokens:', e);

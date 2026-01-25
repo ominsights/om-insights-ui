@@ -248,6 +248,46 @@ export class AuthService {
       this.updateStorageUser(updatedUser);
     }
   }
+
+  /**
+   * Update tokens after business registration
+   * Called when business service receives new tokens with business_id claim
+   */
+  updateTokens(accessToken: string, refreshToken: string, businessId?: string): void {
+    this._token.set(accessToken);
+    this._refreshToken.set(refreshToken);
+    
+    // Also update user's business_id if provided
+    if (businessId) {
+      this.updateUserBusiness(businessId);
+    }
+    
+    // Update storage
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const data = JSON.parse(stored);
+        data.access_token = accessToken;
+        data.refresh_token = refreshToken;
+        if (businessId && data.user) {
+          data.user.business_id = businessId;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      }
+    } catch {
+      // Ignore errors
+    }
+    
+    console.log('AuthService: Tokens updated, business_id:', businessId);
+  }
+
+  /**
+   * Reload auth state from localStorage
+   * Useful after external token updates
+   */
+  reloadFromStorage(): void {
+    this.loadFromStorage();
+  }
   
   /**
    * Load auth state from localStorage

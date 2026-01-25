@@ -10,12 +10,14 @@
 
 export enum BusinessStatus {
   DRAFT = 'draft',
+  ACTIVE = 'active',        // PRIMARY STATE - business can use tools immediately
+  SUSPENDED = 'suspended',
+  // DEPRECATED - kept for backward compatibility
   ENRICHING = 'enriching',
   PENDING_REVIEW = 'pending_review',
   PENDING = 'pending',
   VERIFIED = 'verified',
-  LIVE = 'live',
-  SUSPENDED = 'suspended'
+  LIVE = 'live'
 }
 
 export enum EnrichmentStatus {
@@ -67,94 +69,50 @@ export interface Domain {
 /**
  * Master list of domains and subdomains
  * This drives the UI dropdowns and tool selection
+ * 
+ * PRIMARY VERTICALS (Jan 2026): Legal and CA
+ * These are professionals who benefit most from RAG + customized tools
  */
 export const BUSINESS_DOMAINS: Domain[] = [
+  // PRIMARY VERTICALS
   {
-    id: 'food_beverage',
-    name: 'Food & Beverage',
-    icon: '🍽️',
+    id: 'legal',
+    name: 'Legal Services',
+    icon: '⚖️',
     subdomains: [
-      { id: 'cafe', name: 'Cafe / Coffee Shop' },
-      { id: 'restaurant', name: 'Restaurant' },
-      { id: 'bar', name: 'Bar / Pub' },
-      { id: 'cloud_kitchen', name: 'Cloud Kitchen' },
-      { id: 'bakery', name: 'Bakery' },
-      { id: 'food_truck', name: 'Food Truck' },
+      { id: 'litigation', name: 'Litigation / Court Practice' },
+      { id: 'corporate', name: 'Corporate Law' },
+      { id: 'property', name: 'Property / Real Estate Law' },
+      { id: 'family', name: 'Family Law' },
+      { id: 'tax', name: 'Tax Law' },
+      { id: 'ip', name: 'Intellectual Property' },
+      { id: 'criminal', name: 'Criminal Law' },
+      { id: 'civil', name: 'Civil Law' },
     ]
   },
   {
-    id: 'healthcare',
-    name: 'Healthcare',
-    icon: '🏥',
+    id: 'ca',
+    name: 'Chartered Accountancy',
+    icon: '📊',
     subdomains: [
-      { id: 'clinic', name: 'Clinic' },
-      { id: 'hospital', name: 'Hospital' },
-      { id: 'pharmacy', name: 'Pharmacy' },
-      { id: 'dental', name: 'Dental Clinic' },
-      { id: 'diagnostic', name: 'Diagnostic Lab' },
-      { id: 'ayurveda', name: 'Ayurveda / Wellness Center' },
+      { id: 'audit', name: 'Audit & Assurance' },
+      { id: 'tax', name: 'Tax Advisory' },
+      { id: 'accounting', name: 'Accounting Services' },
+      { id: 'advisory', name: 'Financial Advisory' },
+      { id: 'compliance', name: 'Compliance Services' },
+      { id: 'gst', name: 'GST Consulting' },
     ]
   },
+  // FUTURE VERTICALS (kept for reference)
   {
-    id: 'beauty_wellness',
-    name: 'Beauty & Wellness',
-    icon: '💇',
+    id: 'consulting',
+    name: 'Consulting',
+    icon: '💼',
     subdomains: [
-      { id: 'salon', name: 'Salon' },
-      { id: 'spa', name: 'Spa' },
-      { id: 'gym', name: 'Gym / Fitness Center' },
-      { id: 'yoga', name: 'Yoga Studio' },
-      { id: 'beauty_parlour', name: 'Beauty Parlour' },
-    ]
-  },
-  {
-    id: 'retail',
-    name: 'Retail',
-    icon: '🛒',
-    subdomains: [
-      { id: 'grocery', name: 'Grocery Store' },
-      { id: 'electronics', name: 'Electronics' },
-      { id: 'clothing', name: 'Clothing / Fashion' },
-      { id: 'jewelry', name: 'Jewelry Store' },
-      { id: 'furniture', name: 'Furniture Store' },
-      { id: 'general_store', name: 'General Store' },
-    ]
-  },
-  {
-    id: 'services',
-    name: 'Professional Services',
-    icon: '🔧',
-    subdomains: [
-      { id: 'repair', name: 'Repair / Maintenance' },
-      { id: 'cleaning', name: 'Cleaning Services' },
-      { id: 'photography', name: 'Photography Studio' },
-      { id: 'event_planning', name: 'Event Planning' },
-      { id: 'consulting', name: 'Consulting' },
-      { id: 'legal', name: 'Legal Services' },
-    ]
-  },
-  {
-    id: 'education',
-    name: 'Education',
-    icon: '📚',
-    subdomains: [
-      { id: 'coaching', name: 'Coaching Center' },
-      { id: 'school', name: 'School' },
-      { id: 'training', name: 'Training Institute' },
-      { id: 'music_dance', name: 'Music / Dance Academy' },
-    ]
-  },
-  {
-    id: 'hospitality',
-    name: 'Hospitality',
-    icon: '🏨',
-    subdomains: [
-      { id: 'hotel', name: 'Hotel' },
-      { id: 'motel', name: 'Motel' },
-      { id: 'resort', name: 'Resort' },
-      { id: 'homestay', name: 'Homestay / B&B' },
-      { id: 'hostel', name: 'Hostel' },
-      { id: 'guest_house', name: 'Guest House' },
+      { id: 'management', name: 'Management Consulting' },
+      { id: 'business', name: 'Business Consulting' },
+      { id: 'it', name: 'IT Consulting' },
+      { id: 'hr', name: 'HR Consulting' },
     ]
   },
 ];
@@ -268,50 +226,58 @@ export const STATUS_CONFIGS: Record<BusinessStatus, StatusConfig> = {
     status: BusinessStatus.DRAFT,
     label: 'Draft',
     color: 'gray',
-    description: 'Initial state, awaiting OTP verification',
-    allowedTransitions: [BusinessStatus.ENRICHING, BusinessStatus.PENDING, BusinessStatus.SUSPENDED]
+    description: 'Initial state during registration',
+    allowedTransitions: [BusinessStatus.ACTIVE, BusinessStatus.SUSPENDED]
   },
-  [BusinessStatus.ENRICHING]: {
-    status: BusinessStatus.ENRICHING,
-    label: 'Setting Up',
-    color: 'blue',
-    description: 'AI is crawling and processing your business data',
-    allowedTransitions: [BusinessStatus.PENDING_REVIEW, BusinessStatus.SUSPENDED]
-  },
-  [BusinessStatus.PENDING_REVIEW]: {
-    status: BusinessStatus.PENDING_REVIEW,
-    label: 'Ready for Review',
-    color: 'yellow',
-    description: 'AI data ready, please review and confirm',
-    allowedTransitions: [BusinessStatus.VERIFIED, BusinessStatus.SUSPENDED]
-  },
-  [BusinessStatus.PENDING]: {
-    status: BusinessStatus.PENDING,
-    label: 'Pending',
-    color: 'yellow',
-    description: 'OTP verified, awaiting profile review',
-    allowedTransitions: [BusinessStatus.VERIFIED, BusinessStatus.SUSPENDED]
-  },
-  [BusinessStatus.VERIFIED]: {
-    status: BusinessStatus.VERIFIED,
-    label: 'Verified',
-    color: 'blue',
-    description: 'Profile reviewed, ready to go live',
-    allowedTransitions: [BusinessStatus.LIVE, BusinessStatus.SUSPENDED]
-  },
-  [BusinessStatus.LIVE]: {
-    status: BusinessStatus.LIVE,
-    label: 'Live',
+  [BusinessStatus.ACTIVE]: {
+    status: BusinessStatus.ACTIVE,
+    label: 'Active',
     color: 'green',
-    description: 'Active, AI assistant is serving customers',
+    description: 'Business is active and can use all tools',
     allowedTransitions: [BusinessStatus.SUSPENDED]
   },
   [BusinessStatus.SUSPENDED]: {
     status: BusinessStatus.SUSPENDED,
     label: 'Suspended',
     color: 'red',
-    description: 'Temporarily disabled',
-    allowedTransitions: [BusinessStatus.DRAFT, BusinessStatus.PENDING, BusinessStatus.VERIFIED, BusinessStatus.LIVE]
+    description: 'Temporarily disabled by admin',
+    allowedTransitions: [BusinessStatus.ACTIVE, BusinessStatus.DRAFT]
+  },
+  // DEPRECATED - kept for backward compatibility
+  [BusinessStatus.ENRICHING]: {
+    status: BusinessStatus.ENRICHING,
+    label: 'Setting Up',
+    color: 'blue',
+    description: '(Deprecated) AI is crawling and processing your business data',
+    allowedTransitions: [BusinessStatus.ACTIVE, BusinessStatus.PENDING_REVIEW, BusinessStatus.SUSPENDED]
+  },
+  [BusinessStatus.PENDING_REVIEW]: {
+    status: BusinessStatus.PENDING_REVIEW,
+    label: 'Ready for Review',
+    color: 'yellow',
+    description: '(Deprecated) AI data ready, please review and confirm',
+    allowedTransitions: [BusinessStatus.ACTIVE, BusinessStatus.VERIFIED, BusinessStatus.SUSPENDED]
+  },
+  [BusinessStatus.PENDING]: {
+    status: BusinessStatus.PENDING,
+    label: 'Pending',
+    color: 'yellow',
+    description: '(Deprecated) OTP verified, awaiting profile review',
+    allowedTransitions: [BusinessStatus.ACTIVE, BusinessStatus.VERIFIED, BusinessStatus.SUSPENDED]
+  },
+  [BusinessStatus.VERIFIED]: {
+    status: BusinessStatus.VERIFIED,
+    label: 'Verified',
+    color: 'blue',
+    description: '(Deprecated) Profile reviewed, ready to go live',
+    allowedTransitions: [BusinessStatus.ACTIVE, BusinessStatus.LIVE, BusinessStatus.SUSPENDED]
+  },
+  [BusinessStatus.LIVE]: {
+    status: BusinessStatus.LIVE,
+    label: 'Live',
+    color: 'green',
+    description: '(Deprecated) Alias for Active',
+    allowedTransitions: [BusinessStatus.ACTIVE, BusinessStatus.SUSPENDED]
   }
 };
 
