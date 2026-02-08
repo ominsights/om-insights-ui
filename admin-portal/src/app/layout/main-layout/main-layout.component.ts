@@ -21,31 +21,8 @@ import { ToastContainerComponent } from '../../shared/components';
     ToastContainerComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="flex h-screen bg-gray-50">
-      <!-- Sidebar -->
-      <app-sidebar 
-        [isOpen]="sidebarOpen()"
-        (close)="closeSidebar()"
-      ></app-sidebar>
-      
-      <!-- Main content area -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <!-- Header -->
-        <app-header 
-          (toggleSidebar)="toggleSidebar()"
-        ></app-header>
-        
-        <!-- Page content -->
-        <main class="flex-1 overflow-y-auto">
-          <router-outlet></router-outlet>
-        </main>
-      </div>
-    </div>
-    
-    <!-- Toast notifications -->
-    <app-toast-container></app-toast-container>
-  `,
+  templateUrl: './main-layout.component.html',
+  styleUrl: './main-layout.component.scss'
 })
 export class MainLayoutComponent {
   readonly sidebarOpen = signal(true);

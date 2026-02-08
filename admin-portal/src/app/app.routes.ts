@@ -74,6 +74,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/owner/owner-settings/owner-settings.component').then(m => m.OwnerSettingsComponent),
         title: 'Settings | OmInsights',
       },
+      {
+        path: 'agents',
+        loadComponent: () => import('./features/owner/owner-agents/owner-agents.component').then(m => m.OwnerAgentsComponent),
+        title: 'AI Agents | OmInsights',
+      },
     ],
   },
   

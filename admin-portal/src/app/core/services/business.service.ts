@@ -361,6 +361,50 @@ export class BusinessService {
   }
 
   /**
+   * Get documents for current business
+   */
+  getDocuments(page: number = 1, pageSize: number = 20): Observable<{
+    documents: Array<{
+      document_id: string;
+      filename: string;
+      mime_type: string;
+      size_bytes: number;
+      url: string;
+      status: string;
+      created_at: string;
+    }>;
+    total: number;
+    page: number;
+    page_size: number;
+  }> {
+    let params = new HttpParams()
+      .set('page', page.toString())
+      .set('page_size', pageSize.toString());
+
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/businesses/me/documents`, { params }).pipe(
+      map(response => response.data)
+    );
+  }
+
+  /**
+   * Delete a document
+   */
+  deleteDocument(documentId: string): Observable<void> {
+    return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/businesses/me/documents/${documentId}`).pipe(
+      map(() => void 0)
+    );
+  }
+
+  /**
+   * Get storage usage
+   */
+  getStorageUsage(): Observable<{ storage_used_bytes: number; documents_count: number }> {
+    return this.http.get<ApiResponse<{ storage_used_bytes: number; documents_count: number }>>(`${this.apiUrl}/businesses/me/storage`).pipe(
+      map(response => response.data)
+    );
+  }
+
+  /**
    * Clear cached business data
    */
   clearCache(): void {
