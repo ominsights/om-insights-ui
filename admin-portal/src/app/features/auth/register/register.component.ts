@@ -41,11 +41,13 @@ export class RegisterComponent {
   showPassword = signal(false);
   isLoading = signal(false);
   errorMessage = signal('');
+  showTermsModal = signal(false);
+  showPrivacyModal = signal(false);
 
   benefits = [
-    'Free 14-day trial, no credit card required',
-    'Set up in under 10 minutes',
-    'Cancel anytime, no questions asked'
+    'Free to start, upgrade when you need',
+    'Upload documents and start querying in minutes',
+    'Your data stays private and secure'
   ];
 
   registerForm: FormGroup = this.fb.group({

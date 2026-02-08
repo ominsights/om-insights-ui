@@ -17,39 +17,39 @@ import { RouterLink } from '@angular/router';
 export class LandingComponent {
   features = [
     {
-      icon: '⚡',
-      title: 'Instant Responses',
-      description: 'Your customers get answers in under 3 seconds, 24 hours a day, 7 days a week.',
-      bgColor: 'bg-yellow-100'
-    },
-    {
-      icon: '🎯',
-      title: '100% Accurate',
-      description: 'Only uses your verified business data. No hallucinations, no wrong information.',
+      icon: '🔍',
+      title: 'Document Search',
+      description: 'Search across all your documents instantly. Find what you need in seconds, not hours.',
       bgColor: 'bg-blue-100'
     },
     {
-      icon: '📱',
-      title: 'WhatsApp Native',
-      description: 'Works directly on WhatsApp - where your customers already are.',
+      icon: '📄',
+      title: 'Smart Summaries',
+      description: 'Get concise summaries of any document. Extract key points automatically.',
       bgColor: 'bg-green-100'
     },
     {
-      icon: '🏪',
-      title: 'Built for Indian SMBs',
-      description: 'Designed specifically for cafes, restaurants, clinics, salons, and retail stores.',
+      icon: '🛠️',
+      title: 'Professional Tools',
+      description: 'AI tools designed for your profession. More tools added based on what you need.',
       bgColor: 'bg-purple-100'
     },
     {
       icon: '🔒',
-      title: 'Your Data, Your Control',
-      description: 'You review and approve all information before it goes live.',
+      title: 'Your Data, Private',
+      description: 'Your documents stay yours. Secure, private, and under your control.',
       bgColor: 'bg-red-100'
     },
     {
+      icon: '⚡',
+      title: 'Instant Answers',
+      description: 'Ask questions in natural language. Get accurate answers from your own data.',
+      bgColor: 'bg-yellow-100'
+    },
+    {
       icon: '📊',
-      title: 'Smart Analytics',
-      description: 'See what customers are asking and improve your business.',
+      title: 'Gets Smarter',
+      description: 'The more you use it, the better it understands your work and needs.',
       bgColor: 'bg-indigo-100'
     }
   ];
@@ -57,21 +57,21 @@ export class LandingComponent {
   steps = [
     {
       number: 1,
-      title: 'Register Your Business',
-      description: 'Sign up and tell us about your business. Takes just 2 minutes.',
-      image: 'small-business.png'
+      title: 'Create Your Account',
+      description: 'Sign up and select your profession. Takes just 2 minutes.',
+      icon: 'user-plus'
     },
     {
       number: 2,
-      title: 'We Set Up Your Assistant',
-      description: 'We automatically gather your business info and create your AI assistant.',
-      image: 'happy_business_owner.png'
+      title: 'Upload Your Documents',
+      description: 'Upload your files - contracts, cases, reports. We process and index them.',
+      icon: 'upload'
     },
     {
       number: 3,
-      title: 'Go Live & Relax',
-      description: 'Your WhatsApp assistant handles customer queries while you focus on your business.',
-      image: 'chat_while_sleep.png'
+      title: 'Start Querying',
+      description: 'Ask questions, use tools, find answers. Your AI workspace is ready.',
+      icon: 'search'
     }
   ];
 }

@@ -64,7 +64,7 @@ export class OwnerDashboardComponent implements OnInit {
 
   benefits = [
     { icon: '⚡', title: 'Instant Access', description: 'Start using AI tools immediately after registration. No waiting.', bgColor: 'bg-yellow-100', delay: '0.1s' },
-    { icon: '🎯', title: 'Domain-Specific Tools', description: 'Tools tailored for Legal and CA professionals.', bgColor: 'bg-blue-100', delay: '0.2s' },
+    { icon: '🎯', title: 'Domain-Specific Tools', description: 'Tools tailored for your profession and practice area.', bgColor: 'bg-blue-100', delay: '0.2s' },
     { icon: '📈', title: 'Grow Your Practice', description: 'Save time on research and focus on what matters.', bgColor: 'bg-green-100', delay: '0.3s' }
   ];
 
@@ -93,15 +93,15 @@ export class OwnerDashboardComponent implements OnInit {
   }
 
   onToolRequestSubmitted(): void {
-    console.log('Tool request submitted');
+    // Tool request submitted - refresh data if needed
   }
 
   onDocumentsUploaded(docs: { documentId: string; filename: string }[]): void {
-    console.log('Documents uploaded:', docs);
+    // Documents uploaded successfully
     this.showUploadModal.set(false);
   }
 
   onToolSelected(tool: any): void {
-    console.log('Tool selected:', tool);
+    // Tool selected - handle tool activation
   }
 }

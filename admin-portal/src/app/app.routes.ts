@@ -11,7 +11,7 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./features/public/landing/landing.component').then(m => m.LandingComponent),
-    title: 'OmInsights - WhatsApp AI Assistant for Your Business',
+    title: 'OmInsights - AI-Powered Tools for Professionals',
   },
   
   // Auth Routes (Guest Only)

@@ -1,36 +1,43 @@
+<!-- Skip to main content link for keyboard users -->
+<a href="#register-form" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 focus:text-white focus:rounded-lg">
+  Skip to registration form
+</a>
+
 <div class="min-h-screen flex">
-  <!-- Left Side - Illustration -->
+  <!-- Left Side - Visual -->
   <div class="hidden lg:flex flex-1 bg-gradient-to-br from-purple-600 to-blue-600 items-center justify-center p-12 relative overflow-hidden">
     <!-- Background Elements -->
-    <div class="absolute inset-0 opacity-10">
+    <div class="absolute inset-0 opacity-10" aria-hidden="true">
       <div class="absolute top-10 left-10 w-72 h-72 rounded-full border-2 border-white"></div>
       <div class="absolute bottom-10 right-10 w-96 h-96 rounded-full border-2 border-white"></div>
     </div>
     
     <div class="relative z-10 text-center text-white max-w-lg">
-      <!-- Success Icon -->
-      <div class="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-xl flex items-center justify-center mx-auto mb-8 animate-float">
-        <img src="success.png" alt="Success" class="w-14 h-14">
+      <!-- Icon -->
+      <div class="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-xl flex items-center justify-center mx-auto mb-8 animate-float" aria-hidden="true">
+        <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
       </div>
       
-      <h2 class="text-3xl font-bold mb-4">Join 500+ Happy Business Owners</h2>
+      <h2 class="text-3xl font-bold mb-4">Work Smarter, Not Harder</h2>
       <p class="text-xl text-white/80 leading-relaxed mb-8">
-        Create your account and get your AI-powered WhatsApp assistant up and running in minutes.
+        Join professionals who save hours every week with AI-powered document tools.
       </p>
       
       <!-- Benefits -->
-      <div class="space-y-4 text-left">
+      <ul class="space-y-4 text-left" aria-label="Benefits of joining">
         @for (benefit of benefits; track benefit) {
-          <div class="flex items-center gap-3 bg-white/10 backdrop-blur-xl rounded-xl p-4">
-            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+          <li class="flex items-center gap-3 bg-white/10 backdrop-blur-xl rounded-xl p-4">
+            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0" aria-hidden="true">
               <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
               </svg>
             </div>
             <span class="text-white/90">{{ benefit }}</span>
-          </div>
+          </li>
         }
-      </div>
+      </ul>
     </div>
   </div>
   
@@ -39,9 +46,9 @@
     <div class="w-full max-w-md animate-slide-up">
       <!-- Logo -->
       <div class="flex items-center gap-3 mb-8">
-        <a routerLink="/" class="flex items-center gap-3">
+        <a routerLink="/" class="flex items-center gap-3" aria-label="OmInsights - Go to homepage">
           <div class="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center">
-            <span class="text-white font-bold text-2xl">O</span>
+            <span class="text-white font-bold text-2xl" aria-hidden="true">O</span>
           </div>
           <span class="text-2xl font-bold text-gray-900">OmInsights</span>
         </a>
@@ -49,25 +56,35 @@
       
       <!-- Welcome Text -->
       <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900 mb-2">Create your account 🚀</h1>
-        <p class="text-gray-600">Start your journey to automated customer service</p>
+        <h1 class="text-3xl font-bold text-gray-900 mb-2">Create your account</h1>
+        <p class="text-gray-600">Get started with your AI-powered workspace</p>
       </div>
       
       <!-- Register Form -->
-      <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="space-y-5">
+      <form 
+        id="register-form"
+        [formGroup]="registerForm" 
+        (ngSubmit)="onSubmit()" 
+        class="space-y-5"
+        aria-label="Registration form"
+      >
         <!-- Name -->
         <div>
-          <label class="label">Full Name</label>
+          <label for="name" class="label">Full Name</label>
           <input 
             type="text" 
+            id="name"
             formControlName="name"
             class="input"
             [class.input-error]="isFieldInvalid('name')"
-            placeholder="Rahul Sharma"
+            placeholder="Your name"
             maxlength="100"
+            autocomplete="name"
+            [attr.aria-invalid]="isFieldInvalid('name')"
+            [attr.aria-describedby]="isFieldInvalid('name') ? 'name-error' : null"
           >
           @if (isFieldInvalid('name')) {
-            <p class="error-text">
+            <p id="name-error" class="error-text" role="alert">
               @if (registerForm.get('name')?.errors?.['required']) {
                 Name is required
               } @else if (registerForm.get('name')?.errors?.['minlength']) {
@@ -81,63 +98,77 @@
         
         <!-- Email -->
         <div>
-          <label class="label">Email Address</label>
+          <label for="email" class="label">Email Address</label>
           <input 
             type="email" 
+            id="email"
             formControlName="email"
             class="input"
             [class.input-error]="isFieldInvalid('email')"
-            placeholder="you@business.com"
+            placeholder="you@company.com"
+            autocomplete="email"
+            [attr.aria-invalid]="isFieldInvalid('email')"
+            [attr.aria-describedby]="isFieldInvalid('email') ? 'email-error' : null"
           >
           @if (isFieldInvalid('email')) {
-            <p class="error-text">Please enter a valid email address</p>
+            <p id="email-error" class="error-text" role="alert">Please enter a valid email address</p>
           }
         </div>
         
         <!-- Phone -->
         <div>
-          <label class="label">WhatsApp Number</label>
+          <label for="phone" class="label">Phone Number</label>
           <div class="flex gap-2">
-            <div class="w-20 flex items-center justify-center bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-600 font-medium text-sm">
+            <div class="w-20 flex items-center justify-center bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-600 font-medium text-sm" aria-hidden="true">
               +91
             </div>
             <input 
               type="tel" 
+              id="phone"
               formControlName="phone"
               class="input flex-1"
               [class.input-error]="isFieldInvalid('phone')"
               placeholder="9876543210"
               maxlength="10"
+              autocomplete="tel-national"
+              [attr.aria-invalid]="isFieldInvalid('phone')"
+              [attr.aria-describedby]="isFieldInvalid('phone') ? 'phone-error' : 'phone-hint'"
             >
           </div>
           @if (isFieldInvalid('phone')) {
-            <p class="error-text">Enter a valid 10-digit mobile number (starting with 6-9)</p>
+            <p id="phone-error" class="error-text" role="alert">Enter a valid 10-digit mobile number</p>
           }
-          <p class="text-xs text-gray-400 mt-1">We'll send OTP to verify this number</p>
+          <p id="phone-hint" class="text-xs text-gray-400 mt-1">We'll send a verification code to this number</p>
         </div>
         
         <!-- Password -->
         <div>
-          <label class="label">Password</label>
+          <label for="password" class="label">Password</label>
           <div class="relative">
             <input 
               [type]="showPassword() ? 'text' : 'password'"
+              id="password"
               formControlName="password"
               class="input pr-12"
               [class.input-error]="isFieldInvalid('password')"
-              placeholder="e.g., Demo@123"
+              placeholder="Create a strong password"
+              autocomplete="new-password"
+              [attr.aria-invalid]="isFieldInvalid('password')"
+              aria-describedby="password-requirements"
             >
             <button 
               type="button"
               (click)="showPassword.set(!showPassword())"
               class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()"
             >
               @if (showPassword()) {
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
                 </svg>
               } @else {
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                 </svg>
@@ -147,48 +178,56 @@
           
           <!-- Password Requirements -->
           @if (registerForm.get('password')?.value || isFieldInvalid('password')) {
-            <div class="mt-2 space-y-1">
+            <div id="password-requirements" class="mt-2 space-y-1" aria-live="polite">
               <p class="text-xs font-medium text-gray-500 mb-1">Password must have:</p>
               <div class="grid grid-cols-2 gap-1">
                 <p class="text-xs flex items-center gap-1" 
                    [class.text-green-600]="!registerForm.get('password')?.errors?.['minlength']"
                    [class.text-red-500]="registerForm.get('password')?.errors?.['minlength']">
-                  @if (!registerForm.get('password')?.errors?.['minlength']) {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                  } @else {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-                  }
-                  8+ characters
+                  <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                    @if (!registerForm.get('password')?.errors?.['minlength']) {
+                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                    } @else {
+                      <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    }
+                  </svg>
+                  <span [attr.aria-label]="!registerForm.get('password')?.errors?.['minlength'] ? '8+ characters requirement met' : '8+ characters requirement not met'">8+ characters</span>
                 </p>
                 <p class="text-xs flex items-center gap-1"
                    [class.text-green-600]="!registerForm.get('password')?.errors?.['noUppercase']"
                    [class.text-red-500]="registerForm.get('password')?.errors?.['noUppercase']">
-                  @if (!registerForm.get('password')?.errors?.['noUppercase']) {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                  } @else {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-                  }
-                  1 uppercase (A-Z)
+                  <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                    @if (!registerForm.get('password')?.errors?.['noUppercase']) {
+                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                    } @else {
+                      <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    }
+                  </svg>
+                  <span>1 uppercase (A-Z)</span>
                 </p>
                 <p class="text-xs flex items-center gap-1"
                    [class.text-green-600]="!registerForm.get('password')?.errors?.['noLowercase']"
                    [class.text-red-500]="registerForm.get('password')?.errors?.['noLowercase']">
-                  @if (!registerForm.get('password')?.errors?.['noLowercase']) {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                  } @else {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-                  }
-                  1 lowercase (a-z)
+                  <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                    @if (!registerForm.get('password')?.errors?.['noLowercase']) {
+                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                    } @else {
+                      <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    }
+                  </svg>
+                  <span>1 lowercase (a-z)</span>
                 </p>
                 <p class="text-xs flex items-center gap-1"
                    [class.text-green-600]="!registerForm.get('password')?.errors?.['noDigit']"
                    [class.text-red-500]="registerForm.get('password')?.errors?.['noDigit']">
-                  @if (!registerForm.get('password')?.errors?.['noDigit']) {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                  } @else {
-                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-                  }
-                  1 digit (0-9)
+                  <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                    @if (!registerForm.get('password')?.errors?.['noDigit']) {
+                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                    } @else {
+                      <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    }
+                  </svg>
+                  <span>1 digit (0-9)</span>
                 </p>
               </div>
             </div>
@@ -202,23 +241,25 @@
             formControlName="terms"
             id="terms"
             class="mt-1 w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            [attr.aria-invalid]="isFieldInvalid('terms')"
+            [attr.aria-describedby]="isFieldInvalid('terms') ? 'terms-error' : null"
           >
           <label for="terms" class="text-sm text-gray-600">
             I agree to the 
-            <a href="#" class="text-blue-600 hover:underline">Terms of Service</a> 
+            <button type="button" (click)="showTermsModal.set(true)" class="text-blue-600 hover:underline font-medium">Terms of Service</button> 
             and 
-            <a href="#" class="text-blue-600 hover:underline">Privacy Policy</a>
+            <button type="button" (click)="showPrivacyModal.set(true)" class="text-blue-600 hover:underline font-medium">Privacy Policy</button>
           </label>
         </div>
         @if (isFieldInvalid('terms')) {
-          <p class="error-text -mt-3">You must accept the terms to continue</p>
+          <p id="terms-error" class="error-text -mt-3" role="alert">You must accept the terms to continue</p>
         }
         
         <!-- Error Message -->
         @if (errorMessage()) {
-          <div class="bg-red-50 border border-red-100 rounded-xl p-4">
+          <div class="bg-red-50 border border-red-100 rounded-xl p-4" role="alert" aria-live="assertive">
             <p class="text-sm text-red-700 flex items-start gap-2">
-              <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+              <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
               </svg>
               <span>{{ errorMessage() }}</span>
@@ -231,13 +272,14 @@
           type="submit" 
           class="btn-primary btn-lg w-full"
           [disabled]="isLoading()"
+          [attr.aria-busy]="isLoading()"
         >
           @if (isLoading()) {
-            <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            Creating account...
+            <span>Creating account...</span>
           } @else {
             Create Account
           }
@@ -252,3 +294,119 @@
     </div>
   </div>
 </div>
+
+<!-- Terms of Service Modal -->
+@if (showTermsModal()) {
+  <div 
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="terms-modal-title"
+    (click)="showTermsModal.set(false)"
+    (keydown.escape)="showTermsModal.set(false)"
+  >
+    <div 
+      class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden animate-scale-in"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-center justify-between p-6 border-b border-gray-100">
+        <h2 id="terms-modal-title" class="text-xl font-bold text-gray-900">Terms of Service</h2>
+        <button 
+          type="button"
+          (click)="showTermsModal.set(false)"
+          class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+          aria-label="Close terms modal"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto max-h-[60vh]">
+        <div class="prose prose-sm max-w-none text-gray-600">
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">1. Acceptance of Terms</h3>
+          <p class="mb-4">By accessing and using OmInsights, you accept and agree to be bound by the terms and provision of this agreement.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">2. Use License</h3>
+          <p class="mb-4">Permission is granted to temporarily use OmInsights for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">3. User Account</h3>
+          <p class="mb-4">You are responsible for maintaining the confidentiality of your account and password. You agree to accept responsibility for all activities that occur under your account.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">4. Service Modifications</h3>
+          <p class="mb-4">OmInsights reserves the right to modify or discontinue, temporarily or permanently, the service with or without notice.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">5. Limitation of Liability</h3>
+          <p>OmInsights shall not be liable for any indirect, incidental, special, consequential or punitive damages resulting from your use of the service.</p>
+        </div>
+      </div>
+      <div class="p-6 border-t border-gray-100 bg-gray-50">
+        <button 
+          type="button"
+          (click)="showTermsModal.set(false)"
+          class="btn-primary btn-md w-full"
+        >
+          I Understand
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Privacy Policy Modal -->
+@if (showPrivacyModal()) {
+  <div 
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="privacy-modal-title"
+    (click)="showPrivacyModal.set(false)"
+    (keydown.escape)="showPrivacyModal.set(false)"
+  >
+    <div 
+      class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden animate-scale-in"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-center justify-between p-6 border-b border-gray-100">
+        <h2 id="privacy-modal-title" class="text-xl font-bold text-gray-900">Privacy Policy</h2>
+        <button 
+          type="button"
+          (click)="showPrivacyModal.set(false)"
+          class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+          aria-label="Close privacy modal"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto max-h-[60vh]">
+        <div class="prose prose-sm max-w-none text-gray-600">
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">Information We Collect</h3>
+          <p class="mb-4">We collect information you provide directly to us, such as when you create an account, upload documents, or contact us for support.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">How We Use Your Information</h3>
+          <p class="mb-4">We use the information we collect to provide, maintain, and improve our services, process transactions, and send you technical notices and support messages.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">Data Security</h3>
+          <p class="mb-4">We take reasonable measures to help protect your personal information from loss, theft, misuse, unauthorized access, disclosure, alteration, and destruction.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">Your Documents</h3>
+          <p class="mb-4">Documents you upload are stored securely and are only accessible by you. We do not share your documents with third parties without your explicit consent.</p>
+          
+          <h3 class="text-lg font-semibold text-gray-900 mb-3">Contact Us</h3>
+          <p>If you have any questions about this Privacy Policy, please contact us at privacy&#64;ominsights.com.</p>
+        </div>
+      </div>
+      <div class="p-6 border-t border-gray-100 bg-gray-50">
+        <button 
+          type="button"
+          (click)="showPrivacyModal.set(false)"
+          class="btn-primary btn-md w-full"
+        >
+          I Understand
+        </button>
+      </div>
+    </div>
+  </div>
+}

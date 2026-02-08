@@ -6,14 +6,14 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, FormsModule],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })
@@ -26,6 +26,13 @@ export class LoginComponent {
   showPassword = signal(false);
   isLoading = signal(false);
   errorMessage = signal('');
+  
+  // Forgot password state
+  showForgotPassword = signal(false);
+  resetEmail = '';
+  isResetting = signal(false);
+  resetError = signal('');
+  resetEmailSent = signal(false);
 
   loginForm: FormGroup = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -67,5 +74,25 @@ export class LoginComponent {
         this.errorMessage.set(err.message || 'An error occurred');
       }
     });
+  }
+
+  onForgotPassword(): void {
+    if (!this.resetEmail || !this.resetEmail.includes('@')) {
+      this.resetError.set('Please enter a valid email address');
+      return;
+    }
+
+    this.isResetting.set(true);
+    this.resetError.set('');
+
+    // Simulate API call - in production, call authService.forgotPassword()
+    setTimeout(() => {
+      this.isResetting.set(false);
+      this.resetEmailSent.set(true);
+      this.toast.success({ 
+        title: 'Email sent', 
+        message: 'Check your inbox for the reset link' 
+      });
+    }, 1500);
   }
 }
