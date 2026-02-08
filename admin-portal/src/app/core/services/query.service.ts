@@ -12,6 +12,7 @@ import { Observable } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { QueryRequest, QueryResponse, ResponseMode, DataType } from '../models/tool.model';
+import { AuthService } from './auth.service';
 
 export interface QueryHistoryItem {
   id: string;
@@ -33,6 +34,7 @@ export interface QueryOptions {
 })
 export class QueryService {
   private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
   
   // Context Engine URL (separate from Business Service)
   private readonly contextEngineUrl = environment.contextEngineUrl || 'http://localhost:8000';
@@ -60,9 +62,13 @@ export class QueryService {
   ): Observable<QueryResponse> {
     this._isQuerying.set(true);
 
+    // Get user_id from auth service for per-user session isolation
+    const userId = this.authService.currentUser()?.id;
+
     const request: QueryRequest = {
       request_id: this.generateRequestId(),
       business_id: businessId,
+      user_id: userId,
       session_id: this._currentSessionId(),
       query,
       active_tools: options?.tools,

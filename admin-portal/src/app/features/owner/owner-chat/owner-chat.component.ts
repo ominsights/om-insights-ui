@@ -1,35 +1,29 @@
 /**
  * Owner Chat Component
- * Beautiful, focused AI chat interface for SMB owners
+ * AI chat interface with tool selection
  * 
  * Features:
- * - Clean, distraction-free chat UI
- * - Session management with sidebar
- * - Conversation history
- * - Smooth animations
+ * - Clean chat UI with session management
+ * - Tool picker panel
+ * - Selected tool chip in input
+ * - Pre-fill from dashboard "Try it" buttons
+ * - Session sync across devices via backend
  */
 
 import { Component, inject, signal, computed, OnInit, ElementRef, ViewChild, AfterViewChecked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { QueryService, QueryHistoryItem } from '../../../core/services/query.service';
+import { QueryService } from '../../../core/services/query.service';
 import { BusinessService } from '../../../core/services/business.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToolService } from '../../../core/services/tool.service';
+import { SessionService, ChatSession, ChatMessage } from '../../../core/services/session.service';
+import { Tool, getToolCategoryIcon } from '../../../core/models/tool.model';
 
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-  isLoading?: boolean;
-}
-
-interface ChatSession {
-  id: string;
-  title: string;
-  messages: ChatMessage[];
-  createdAt: Date;
-  updatedAt: Date;
+interface SelectedTool {
+  tool_id: string;
+  name: string;
+  slug: string;
 }
 
 @Component({
@@ -46,16 +40,25 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly queryService = inject(QueryService);
   private readonly businessService = inject(BusinessService);
   private readonly authService = inject(AuthService);
+  private readonly toolService = inject(ToolService);
+  private readonly sessionService = inject(SessionService);
 
   // UI State
   queryText = '';
   showSidebar = signal(true);
+  showToolPicker = signal(false);
   isQuerying = this.queryService.isQuerying;
+  isLoadingSessions = this.sessionService.isLoading;
   error = signal<string | null>(null);
   private shouldScrollToBottom = false;
 
-  // Session State
-  sessions = signal<ChatSession[]>([]);
+  // Tool State
+  tools = this.toolService.tools;
+  toolsLoading = this.toolService.isLoading;
+  selectedTool = signal<SelectedTool | null>(null);
+
+  // Session State - now from service
+  sessions = this.sessionService.sessions;
   activeSessionId = signal<string | null>(null);
   
   // Business State
@@ -69,12 +72,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   messages = computed(() => this.activeSession()?.messages || []);
 
+  availableTools = computed(() => this.tools().filter(t => t.available));
+
   firstName = computed(() => {
     const name = this.authService.currentUser()?.name || 'there';
     return name.split(' ')[0];
   });
 
-  // Suggested prompts for empty state
+  // Suggested prompts
   suggestedPrompts = [
     { icon: '📊', text: 'What insights can you give me about my business?' },
     { icon: '📈', text: 'How can I improve my operations?' },
@@ -85,6 +90,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   ngOnInit(): void {
     this.loadBusiness();
     this.loadSessions();
+    this.loadTools();
+    this.checkForPreSelectedTool();
   }
 
   ngAfterViewChecked(): void {
@@ -104,54 +111,94 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     });
   }
 
-  private loadSessions(): void {
-    // Load from localStorage for persistence
-    const saved = localStorage.getItem('om_chat_sessions');
-    if (saved) {
+  private loadTools(): void {
+    this.toolService.getToolCatalog().subscribe({
+      error: (err) => console.error('Failed to load tools:', err)
+    });
+  }
+
+  /**
+   * Check if user came from dashboard with a pre-selected tool
+   */
+  private checkForPreSelectedTool(): void {
+    const stored = sessionStorage.getItem('om_selected_tool');
+    if (stored) {
       try {
-        const parsed = JSON.parse(saved);
-        this.sessions.set(parsed.map((s: any) => ({
-          ...s,
-          createdAt: new Date(s.createdAt),
-          updatedAt: new Date(s.updatedAt),
-          messages: s.messages.map((m: any) => ({
-            ...m,
-            timestamp: new Date(m.timestamp)
-          }))
-        })));
-        
-        // Set active session to most recent
-        if (parsed.length > 0) {
-          this.activeSessionId.set(parsed[0].id);
-        }
+        const tool = JSON.parse(stored) as SelectedTool;
+        this.selectedTool.set(tool);
+        sessionStorage.removeItem('om_selected_tool');
+        // Focus input after tool is selected
+        setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
       } catch (e) {
-        this.createNewSession();
+        sessionStorage.removeItem('om_selected_tool');
       }
-    } else {
-      this.createNewSession();
     }
   }
 
+  private loadSessions(): void {
+    // First sync any local sessions to backend
+    this.sessionService.syncLocalToBackend().subscribe({
+      next: () => {
+        // Then load sessions from backend
+        this.sessionService.loadSessions().subscribe({
+          next: (sessions) => {
+            if (sessions.length > 0) {
+              this.activeSessionId.set(sessions[0].id);
+            } else {
+              this.createNewSession();
+            }
+          },
+          error: () => this.createNewSession()
+        });
+      },
+      error: () => {
+        // If sync fails, still try to load
+        this.sessionService.loadSessions().subscribe({
+          next: (sessions) => {
+            if (sessions.length > 0) {
+              this.activeSessionId.set(sessions[0].id);
+            } else {
+              this.createNewSession();
+            }
+          },
+          error: () => this.createNewSession()
+        });
+      }
+    });
+  }
+
   private saveSessions(): void {
-    localStorage.setItem('om_chat_sessions', JSON.stringify(this.sessions()));
+    // Save active session to backend
+    const session = this.activeSession();
+    if (session) {
+      this.sessionService.saveSession(session).subscribe();
+    }
   }
 
   createNewSession(): void {
-    const newSession: ChatSession = {
-      id: `session_${Date.now()}`,
-      title: 'New Chat',
-      messages: [],
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
-
-    this.sessions.update(sessions => [newSession, ...sessions]);
-    this.activeSessionId.set(newSession.id);
-    this.queryService.newSession();
-    this.saveSessions();
-    
-    // Focus input
-    setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
+    this.sessionService.createSession('New Chat').subscribe({
+      next: (session) => {
+        this.activeSessionId.set(session.id);
+        this.queryService.newSession();
+        this.selectedTool.set(null);
+        setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
+      },
+      error: () => {
+        // Fallback - create locally
+        const newSession: ChatSession = {
+          id: `session_${Date.now()}`,
+          title: 'New Chat',
+          messages: [],
+          createdAt: new Date(),
+          updatedAt: new Date()
+        };
+        this.sessionService.updateLocalSession(newSession);
+        this.activeSessionId.set(newSession.id);
+        this.queryService.newSession();
+        this.selectedTool.set(null);
+        setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
+      }
+    });
   }
 
   selectSession(sessionId: string): void {
@@ -162,43 +209,79 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   deleteSession(sessionId: string, event: Event): void {
     event.stopPropagation();
-    
-    this.sessions.update(sessions => sessions.filter(s => s.id !== sessionId));
-    
-    // If deleted active session, switch to another or create new
-    if (this.activeSessionId() === sessionId) {
-      const remaining = this.sessions();
-      if (remaining.length > 0) {
-        this.activeSessionId.set(remaining[0].id);
-      } else {
-        this.createNewSession();
+    this.sessionService.deleteSession(sessionId).subscribe({
+      next: () => {
+        if (this.activeSessionId() === sessionId) {
+          const remaining = this.sessions();
+          if (remaining.length > 0) {
+            this.activeSessionId.set(remaining[0].id);
+          } else {
+            this.createNewSession();
+          }
+        }
       }
+    });
+  }
+
+  // Tool Selection
+  toggleToolPicker(): void {
+    this.showToolPicker.update(v => !v);
+  }
+
+  selectTool(tool: Tool): void {
+    this.selectedTool.set({
+      tool_id: tool.tool_id,
+      name: tool.name,
+      slug: tool.slug
+    });
+    this.showToolPicker.set(false);
+    this.queryInput?.nativeElement?.focus();
+  }
+
+  clearSelectedTool(): void {
+    this.selectedTool.set(null);
+  }
+
+  getToolIcon(tool: Tool): string {
+    if (tool.icon) {
+      const iconMap: Record<string, string> = {
+        'building': '🏢', 'help-circle': '❓', 'file-text': '📄',
+        'tag': '🏷️', 'utensils': '🍽️', 'wifi': '📶',
+        'stethoscope': '🩺', 'shopping-bag': '🛍️', 'chart': '📊',
+        'tool': '🔧', 'search': '🔍', 'scale': '⚖️',
+        'calculator': '🧮', 'document': '📑', 'gavel': '⚖️'
+      };
+      return iconMap[tool.icon] || getToolCategoryIcon(tool.category as any);
     }
-    
-    this.saveSessions();
+    return getToolCategoryIcon(tool.category as any);
   }
 
   onSubmit(): void {
     if (!this.queryText.trim() || this.isQuerying()) return;
+    
+    // Ensure business is loaded before sending query
+    if (!this.businessId()) {
+      this.error.set('Business not loaded yet. Please wait a moment and try again.');
+      return;
+    }
 
     const userMessage = this.queryText.trim();
+    const toolUsed = this.selectedTool()?.name;
     this.queryText = '';
     this.error.set(null);
 
-    // Ensure we have an active session
     if (!this.activeSessionId()) {
       this.createNewSession();
     }
 
-    // Add user message
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}`,
       role: 'user',
       content: userMessage,
-      timestamp: new Date()
+      timestamp: new Date(),
+      toolUsed
     };
 
-    // Add loading message for assistant
     const loadingMsg: ChatMessage = {
       id: `msg_${Date.now()}_loading`,
       role: 'assistant',
@@ -216,10 +299,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     this.shouldScrollToBottom = true;
 
-    // Send to Context Engine
-    this.queryService.executeQuery(this.businessId(), userMessage).subscribe({
+    // Build options with active_tools if tool is selected
+    const options = this.selectedTool() ? { tools: [this.selectedTool()!.slug] } : undefined;
+
+    this.queryService.executeQuery(this.businessId(), userMessage, options).subscribe({
       next: (response) => {
-        // Replace loading message with actual response
         this.updateActiveSession(session => ({
           ...session,
           messages: session.messages.map(m => 
@@ -227,16 +311,18 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
               id: `msg_${Date.now()}_response`,
               role: 'assistant' as const,
               content: response.data?.response || 'I apologize, but I couldn\'t process that request.',
-              timestamp: new Date()
+              timestamp: new Date(),
+              toolUsed: response.data?.tools_used?.[0]
             } : m
           ),
           updatedAt: new Date()
         }));
         this.saveSessions();
         this.shouldScrollToBottom = true;
+        // Clear tool after successful query
+        this.selectedTool.set(null);
       },
       error: (err) => {
-        // Remove loading message and show error
         this.updateActiveSession(session => ({
           ...session,
           messages: session.messages.filter(m => !m.isLoading)
@@ -248,7 +334,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   onKeydown(event: Event): void {
     const keyEvent = event as KeyboardEvent;
-    if (!keyEvent.shiftKey) {
+    if (keyEvent.key === 'Enter' && !keyEvent.shiftKey) {
       event.preventDefault();
       this.onSubmit();
     }
@@ -262,14 +348,15 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private updateActiveSession(updater: (session: ChatSession) => ChatSession): void {
     const activeId = this.activeSessionId();
     if (!activeId) return;
-
-    this.sessions.update(sessions => 
-      sessions.map(s => s.id === activeId ? updater(s) : s)
-    );
+    
+    const currentSession = this.sessions().find(s => s.id === activeId);
+    if (currentSession) {
+      const updated = updater(currentSession);
+      this.sessionService.updateLocalSession(updated);
+    }
   }
 
   private generateTitle(message: string): string {
-    // Generate a short title from the first message
     const words = message.split(' ').slice(0, 5).join(' ');
     return words.length > 30 ? words.substring(0, 30) + '...' : words;
   }
@@ -289,9 +376,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   formatTime(date: Date): string {
     return new Date(date).toLocaleTimeString('en-US', { 
-      hour: 'numeric', 
-      minute: '2-digit',
-      hour12: true 
+      hour: 'numeric', minute: '2-digit', hour12: true 
     });
   }
 
@@ -300,14 +385,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-
-    if (d.toDateString() === today.toDateString()) {
-      return 'Today';
-    } else if (d.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday';
-    } else {
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    }
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }
 
   trackByMessageId(index: number, message: ChatMessage): string {

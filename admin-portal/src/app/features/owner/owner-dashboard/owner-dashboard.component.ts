@@ -1,16 +1,18 @@
 /**
  * Owner Dashboard Component
- * Clean, focused dashboard for business owners
+ * Dashboard with tool catalog and Ask AI integration
  */
 
 import { Component, inject, computed, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { BusinessService } from '../../../core/services/business.service';
+import { ToolService } from '../../../core/services/tool.service';
 import { ToolRequestFormComponent } from '../../../shared/components/tool-request-form/tool-request-form.component';
 import { DocumentUploadModalComponent } from '../../../shared/components/document-upload-modal/document-upload-modal.component';
 import { Business, getDomainName, getSubdomainName } from '../../../core/models/business.model';
+import { Tool, getTierBadgeClass, getToolCategoryIcon } from '../../../core/models/tool.model';
 
 @Component({
   selector: 'app-owner-dashboard',
@@ -27,6 +29,8 @@ import { Business, getDomainName, getSubdomainName } from '../../../core/models/
 export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
+  private readonly toolService = inject(ToolService);
+  private readonly router = inject(Router);
 
   // Modal State
   showToolRequestForm = signal(false);
@@ -35,10 +39,13 @@ export class OwnerDashboardComponent implements OnInit {
   // Data State
   business = signal<Business | null>(null);
   isLoading = signal(true);
+  tools = this.toolService.tools;
+  toolsLoading = this.toolService.isLoading;
 
   // Computed
   hasBusiness = computed(() => !!this.business());
   businessStatus = computed(() => this.business()?.status || 'active');
+  availableToolsCount = computed(() => this.tools().filter(t => t.available).length);
 
   businessCategory = computed(() => {
     const biz = this.business();
@@ -59,10 +66,13 @@ export class OwnerDashboardComponent implements OnInit {
   });
 
   benefits = [
-    { icon: '⚡', title: 'Instant Access', description: 'Start using AI tools immediately after registration. No waiting.', bgColor: 'bg-yellow-100', delay: '0.1s' },
-    { icon: '🎯', title: 'Domain-Specific Tools', description: 'Tools tailored for your profession and practice area.', bgColor: 'bg-blue-100', delay: '0.2s' },
-    { icon: '📈', title: 'Grow Your Practice', description: 'Save time on research and focus on what matters.', bgColor: 'bg-green-100', delay: '0.3s' }
+    { icon: '⚡', title: 'Instant Access', description: 'Start using AI tools immediately after registration.', bgColor: 'bg-yellow-100' },
+    { icon: '🎯', title: 'Domain-Specific Tools', description: 'Tools tailored for your profession and practice area.', bgColor: 'bg-blue-100' },
+    { icon: '📈', title: 'Grow Your Practice', description: 'Save time on research and focus on what matters.', bgColor: 'bg-green-100' }
   ];
+
+  // Helper functions exposed to template
+  getTierBadgeClass = getTierBadgeClass;
 
   ngOnInit(): void {
     this.loadDashboardData();
@@ -78,23 +88,56 @@ export class OwnerDashboardComponent implements OnInit {
           if (business.business_id) {
             this.authService.updateUserBusiness(business.business_id);
           }
+          // Load tools after business is loaded
+          this.loadTools();
         }
         this.isLoading.set(false);
       },
-      error: (err) => {
-        // On error, just show the "no business" state
+      error: () => {
         this.business.set(null);
         this.isLoading.set(false);
       }
     });
   }
 
+  private loadTools(): void {
+    this.toolService.getToolCatalog().subscribe({
+      error: (err) => console.error('Failed to load tools:', err)
+    });
+  }
+
+  getToolIcon(tool: Tool): string {
+    if (tool.icon) {
+      const iconMap: Record<string, string> = {
+        'building': '🏢', 'help-circle': '❓', 'file-text': '📄',
+        'tag': '🏷️', 'utensils': '🍽️', 'wifi': '📶',
+        'stethoscope': '🩺', 'shopping-bag': '🛍️', 'chart': '📊',
+        'tool': '🔧', 'search': '🔍', 'scale': '⚖️',
+        'calculator': '🧮', 'document': '📑', 'gavel': '⚖️'
+      };
+      return iconMap[tool.icon] || getToolCategoryIcon(tool.category as any);
+    }
+    return getToolCategoryIcon(tool.category as any);
+  }
+
+  /**
+   * Navigate to Ask AI with pre-selected tool
+   */
+  tryTool(tool: Tool): void {
+    // Store selected tool in sessionStorage for chat to pick up
+    sessionStorage.setItem('om_selected_tool', JSON.stringify({
+      tool_id: tool.tool_id,
+      name: tool.name,
+      slug: tool.slug
+    }));
+    this.router.navigate(['/my/chat']);
+  }
+
   onToolRequestSubmitted(): void {
-    // Tool request submitted - refresh data if needed
+    this.showToolRequestForm.set(false);
   }
 
   onDocumentsUploaded(docs: { documentId: string; filename: string }[]): void {
-    // Documents uploaded successfully
     this.showUploadModal.set(false);
   }
 }
