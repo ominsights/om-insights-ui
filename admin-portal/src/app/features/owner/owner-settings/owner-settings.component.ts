@@ -14,7 +14,7 @@ import { ToastService } from '../../../core/services/toast.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './owner-settings.component.html',
-  styleUrl: './owner-settings.component.scss'
+  styleUrls: ['./owner-settings.component.scss']
 })
 export class OwnerSettingsComponent {
   private readonly fb = inject(FormBuilder);

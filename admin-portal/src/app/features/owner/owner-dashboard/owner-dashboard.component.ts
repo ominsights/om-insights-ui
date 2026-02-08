@@ -1,6 +1,6 @@
 /**
  * Owner Dashboard Component
- * Main dashboard for business owners
+ * Clean, focused dashboard for business owners
  */
 
 import { Component, inject, computed, OnInit, signal } from '@angular/core';
@@ -8,8 +8,6 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { BusinessService } from '../../../core/services/business.service';
-import { QueryInterfaceComponent } from '../../../shared/components/query-interface/query-interface.component';
-import { ToolCatalogComponent } from '../../../shared/components/tool-catalog/tool-catalog.component';
 import { ToolRequestFormComponent } from '../../../shared/components/tool-request-form/tool-request-form.component';
 import { DocumentUploadModalComponent } from '../../../shared/components/document-upload-modal/document-upload-modal.component';
 import { Business, getDomainName, getSubdomainName } from '../../../core/models/business.model';
@@ -20,13 +18,11 @@ import { Business, getDomainName, getSubdomainName } from '../../../core/models/
   imports: [
     CommonModule,
     RouterLink,
-    QueryInterfaceComponent,
-    ToolCatalogComponent,
     ToolRequestFormComponent,
     DocumentUploadModalComponent
   ],
   templateUrl: './owner-dashboard.component.html',
-  styleUrl: './owner-dashboard.component.scss'
+  styleUrls: ['./owner-dashboard.component.scss']
 })
 export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
@@ -85,7 +81,8 @@ export class OwnerDashboardComponent implements OnInit {
         }
         this.isLoading.set(false);
       },
-      error: () => {
+      error: (err) => {
+        // On error, just show the "no business" state
         this.business.set(null);
         this.isLoading.set(false);
       }
@@ -99,9 +96,5 @@ export class OwnerDashboardComponent implements OnInit {
   onDocumentsUploaded(docs: { documentId: string; filename: string }[]): void {
     // Documents uploaded successfully
     this.showUploadModal.set(false);
-  }
-
-  onToolSelected(tool: any): void {
-    // Tool selected - handle tool activation
   }
 }

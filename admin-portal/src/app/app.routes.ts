@@ -45,6 +45,11 @@ export const routes: Routes = [
         title: 'Dashboard | OmInsights',
       },
       {
+        path: 'chat',
+        loadComponent: () => import('./features/owner/owner-chat/owner-chat.component').then(m => m.OwnerChatComponent),
+        title: 'Ask AI | OmInsights',
+      },
+      {
         path: 'business',
         children: [
           {

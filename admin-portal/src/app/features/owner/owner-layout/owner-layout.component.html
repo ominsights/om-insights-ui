@@ -4,12 +4,15 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-16">
         <!-- Logo -->
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
-            <span class="text-white font-bold text-xl">O</span>
+        <a routerLink="/my/dashboard" class="flex items-center gap-3 hover:opacity-90 transition-opacity" aria-label="OmInsights - Go to dashboard">
+          <div class="w-10 h-10 flex-shrink-0">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+              <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#1a2744"/>
+              <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
+            </svg>
           </div>
           <span class="text-xl font-bold text-gray-900">OmInsights</span>
-        </div>
+        </a>
         
         <!-- Navigation Links -->
         <div class="hidden md:flex items-center gap-1">

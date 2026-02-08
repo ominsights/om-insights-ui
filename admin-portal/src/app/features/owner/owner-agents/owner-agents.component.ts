@@ -17,6 +17,6 @@ import { RouterLink } from '@angular/router';
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './owner-agents.component.html',
-  styleUrl: './owner-agents.component.scss'
+  styleUrls: ['./owner-agents.component.scss']
 })
 export class OwnerAgentsComponent {}

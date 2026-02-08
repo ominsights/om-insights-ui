@@ -28,7 +28,7 @@ import {
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule, DocumentUploadModalComponent],
   templateUrl: './owner-business.component.html',
-  styleUrl: './owner-business.component.scss'
+  styleUrls: ['./owner-business.component.scss']
 })
 export class OwnerBusinessComponent implements OnInit {
   private readonly businessService = inject(BusinessService);

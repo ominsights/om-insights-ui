@@ -30,7 +30,7 @@ function passwordValidator(control: AbstractControl): ValidationErrors | null {
   standalone: true,
   imports: [CommonModule, RouterLink, ReactiveFormsModule],
   templateUrl: './register.component.html',
-  styleUrl: './register.component.scss'
+  styleUrls: ['./register.component.scss']
 })
 export class RegisterComponent {
   private readonly fb = inject(FormBuilder);

@@ -1,211 +1,108 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-  <!-- Welcome Section -->
-  <div class="mb-8 animate-slide-up">
-    <h1 class="text-3xl font-bold text-gray-900">Welcome back, {{ firstName() }}! 👋</h1>
-    <p class="text-gray-600 mt-1">What would you like to do today?</p>
-  </div>
-  
-  <!-- Loading State -->
-  @if (isLoading()) {
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
-      <div class="w-12 h-12 mx-auto mb-4 rounded-full bg-blue-100 flex items-center justify-center">
-        <svg class="w-6 h-6 text-blue-600 animate-spin" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-        </svg>
-      </div>
-      <p class="text-gray-600">Loading your dashboard...</p>
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-8">
+      <h1 class="text-3xl font-bold text-gray-900">Welcome back, {{ firstName() }}!</h1>
+      <p class="text-gray-500 mt-1">Here's what's happening with your business today.</p>
     </div>
-  }
-  
-  <!-- STATE: No Business Registered -->
-  @else if (!hasBusiness()) {
-    <div class="bg-gradient-to-br from-blue-600 to-purple-600 rounded-3xl p-8 md:p-12 text-white mb-8 animate-slide-up relative overflow-hidden">
-      <div class="absolute inset-0 opacity-10">
-        <div class="absolute top-0 right-0 w-64 h-64 rounded-full border-2 border-white transform translate-x-1/2 -translate-y-1/2"></div>
-        <div class="absolute bottom-0 left-0 w-96 h-96 rounded-full border-2 border-white transform -translate-x-1/2 translate-y-1/2"></div>
-      </div>
-      
-      <div class="relative z-10 flex flex-col md:flex-row items-center gap-8">
-        <div class="flex-1">
-          <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/20 backdrop-blur-sm mb-6">
-            <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-            <span class="text-sm font-medium">Get started in 3 minutes</span>
-          </div>
-          
-          <h2 class="text-3xl md:text-4xl font-bold mb-4">Register Your Business & Start Using AI Tools Today!</h2>
-          <p class="text-lg text-white/80 mb-8 max-w-xl">Set up your AI-powered assistant. Get immediate access to professional tools tailored for your practice.</p>
-          
-          <a routerLink="/my/business/register" class="inline-flex items-center gap-2 px-8 py-4 bg-white text-blue-600 rounded-xl font-bold text-lg hover:bg-gray-100 transition-all hover:scale-105 shadow-xl">
-            Register Your Business
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-            </svg>
-          </a>
-        </div>
-        
-        <div class="hidden md:block">
-          <div class="w-48 h-48 rounded-full bg-white/10 flex items-center justify-center">
-            <svg class="w-24 h-24 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+    @if (isLoading()) {
+      <div class="flex items-center justify-center py-20">
+        <div class="text-center">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-emerald-100 flex items-center justify-center">
+            <svg class="w-8 h-8 text-emerald-600 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
             </svg>
           </div>
+          <p class="text-gray-500">Loading...</p>
         </div>
       </div>
-    </div>
-    
-    <!-- Benefits Cards -->
-    <div class="grid md:grid-cols-3 gap-6 mb-8">
-      @for (benefit of benefits; track benefit.title) {
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-lg transition-all animate-slide-up" [style.animation-delay]="benefit.delay">
-          <div class="w-14 h-14 rounded-2xl flex items-center justify-center mb-4" [class]="benefit.bgColor">
-            <span class="text-3xl">{{ benefit.icon }}</span>
-          </div>
-          <h3 class="text-lg font-bold text-gray-900 mb-2">{{ benefit.title }}</h3>
-          <p class="text-gray-600">{{ benefit.description }}</p>
+    } @else if (!hasBusiness()) {
+      <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8 md:p-12 mb-8">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/20 border border-emerald-500/30 mb-6">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-emerald-300 text-sm font-medium">Get started in 3 minutes</span>
         </div>
-      }
-    </div>
-  }
-  
-  <!-- HAS BUSINESS - Show Dashboard with Tools -->
-  @else {
-    <!-- Business Header Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6 animate-slide-up">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-          <div class="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center text-white text-2xl font-bold">
-            {{ businessInitials() }}
+        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">Register Your Business<br/><span class="text-emerald-400">& Start Using AI Tools!</span></h2>
+        <p class="text-lg text-slate-300 mb-8 max-w-xl">Set up your AI-powered assistant and get immediate access to professional tools.</p>
+        <a routerLink="/my/business/register" class="inline-flex items-center gap-3 px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl font-bold text-lg transition-all hover:scale-105 shadow-lg">Register Your Business</a>
+      </div>
+      <div class="grid md:grid-cols-3 gap-6">
+        @for (benefit of benefits; track benefit.title) {
+          <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all">
+            <div class="w-14 h-14 rounded-2xl flex items-center justify-center mb-4 text-3xl" [class]="benefit.bgColor">{{ benefit.icon }}</div>
+            <h3 class="text-lg font-bold text-gray-900 mb-2">{{ benefit.title }}</h3>
+            <p class="text-gray-500">{{ benefit.description }}</p>
           </div>
-          <div>
-            <h2 class="text-xl font-bold text-gray-900">{{ business()?.business_name }}</h2>
-            <div class="flex items-center gap-2 mt-1">
-              <span class="badge-success">
-                <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                Active
-              </span>
-              <span class="text-gray-500">•</span>
-              <span class="text-gray-600">{{ businessCategory() }}</span>
+        }
+      </div>
+    } @else {
+      <a routerLink="/my/chat" class="block mb-8 group">
+        <div class="rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 p-8 shadow-xl hover:shadow-2xl transition-all hover:scale-[1.01]">
+          <div class="flex items-center gap-6">
+            <div class="w-20 h-20 rounded-2xl bg-white/20 flex items-center justify-center group-hover:scale-110 transition-all">
+              <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+            </div>
+            <div class="flex-1">
+              <h2 class="text-2xl md:text-3xl font-bold text-white mb-2">Ask AI Anything</h2>
+              <p class="text-emerald-100 text-lg">Get instant insights about your business.</p>
+            </div>
+            <div class="hidden md:flex items-center gap-2 px-6 py-3 bg-white/20 rounded-xl font-semibold text-white group-hover:bg-white group-hover:text-emerald-600 transition-all">Start Chatting</div>
+          </div>
+        </div>
+      </a>
+      <div class="grid md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+          <div class="flex items-center gap-4 mb-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center text-white text-xl font-bold">{{ businessInitials() }}</div>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-bold text-gray-900 truncate">{{ business()?.business_name }}</h3>
+              <p class="text-sm text-gray-500 truncate">{{ businessCategory() }}</p>
             </div>
           </div>
+          <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-sm font-medium"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Active</span>
         </div>
-        <div class="flex items-center gap-3">
-          <a routerLink="/my/analytics" class="btn-secondary btn-sm">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-            </svg>
-            Analytics
-          </a>
-          <a routerLink="/my/business" class="btn-secondary btn-sm">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-            </svg>
-            Settings
-          </a>
+        <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+          <span class="text-gray-500 text-sm font-medium">AI Conversations</span>
+          <p class="text-3xl font-bold text-gray-900 mt-2">--</p>
+          <p class="text-sm text-gray-400 mt-1">This month</p>
+        </div>
+        <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+          <span class="text-gray-500 text-sm font-medium">Documents</span>
+          <p class="text-3xl font-bold text-gray-900 mt-2">--</p>
+          <p class="text-sm text-gray-400 mt-1">Uploaded</p>
         </div>
       </div>
-    </div>
-
-    <!-- Query Interface - Primary Feature -->
-    <div class="mb-8">
-      <app-query-interface [businessId]="business()?.business_id || ''"></app-query-interface>
-    </div>
-    
-    <!-- Tool Catalog -->
-    <div class="grid lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
-        <app-tool-catalog 
-          (requestTool)="showToolRequestForm.set(true)"
-          (toolSelected)="onToolSelected($event)"
-        ></app-tool-catalog>
+      <h3 class="text-lg font-bold text-gray-900 mb-4">Quick Actions</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <button (click)="showUploadModal.set(true)" class="flex items-center gap-4 p-5 bg-white rounded-xl border border-gray-100 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all group text-left">
+          <div class="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center"><svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg></div>
+          <div><p class="font-semibold text-gray-900">Upload Documents</p><p class="text-sm text-gray-500">Add files for AI</p></div>
+        </button>
+        <a routerLink="/my/business" class="flex items-center gap-4 p-5 bg-white rounded-xl border border-gray-100 shadow-sm hover:border-blue-300 hover:shadow-md transition-all group">
+          <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center"><svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg></div>
+          <div class="text-left"><p class="font-semibold text-gray-900">Business Profile</p><p class="text-sm text-gray-500">View details</p></div>
+        </a>
+        <button (click)="showToolRequestForm.set(true)" class="flex items-center gap-4 p-5 bg-white rounded-xl border border-gray-100 shadow-sm hover:border-purple-300 hover:shadow-md transition-all group text-left">
+          <div class="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center"><svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg></div>
+          <div><p class="font-semibold text-gray-900">Request a Tool</p><p class="text-sm text-gray-500">Tell us what you need</p></div>
+        </button>
+        <a routerLink="/my/settings" class="flex items-center gap-4 p-5 bg-white rounded-xl border border-gray-100 shadow-sm hover:border-gray-300 hover:shadow-md transition-all group">
+          <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center"><svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg></div>
+          <div class="text-left"><p class="font-semibold text-gray-900">Settings</p><p class="text-sm text-gray-500">Preferences</p></div>
+        </a>
       </div>
-      
-      <!-- Quick Actions Sidebar -->
-      <div class="space-y-6">
-        <!-- Request Tool Card -->
-        <div class="bg-gradient-to-br from-purple-50 to-blue-50 rounded-2xl p-6 border border-purple-100">
-          <h3 class="font-bold text-gray-900 mb-2">Need a custom tool?</h3>
-          <p class="text-sm text-gray-600 mb-4">Tell us what you need and we'll build it for you.</p>
-          <button (click)="showToolRequestForm.set(true)" class="w-full btn-primary btn-sm">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-            </svg>
-            Request a Tool
-          </button>
+      <div class="bg-gradient-to-r from-amber-50 to-orange-50 rounded-2xl border border-amber-200/50 p-6">
+        <div class="flex items-start gap-4">
+          <div class="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0 text-2xl">💡</div>
+          <div><h3 class="font-bold text-gray-900 mb-1">Pro Tip</h3><p class="text-gray-600">Upload your business documents to get more personalized AI insights.</p></div>
         </div>
-        
-        <!-- Help Card -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 class="font-bold text-gray-900 mb-3">Getting Started</h3>
-          <ul class="space-y-3 text-sm">
-            <li class="flex items-start gap-2">
-              <span class="text-green-500 mt-0.5">✓</span>
-              <span class="text-gray-600">Use the Query Interface to ask questions</span>
-            </li>
-            <li class="flex items-start gap-2">
-              <span class="text-green-500 mt-0.5">✓</span>
-              <span class="text-gray-600">Browse tools tailored for your practice</span>
-            </li>
-            <li class="flex items-start gap-2">
-              <span class="text-green-500 mt-0.5">✓</span>
-              <span class="text-gray-600">Upload documents to enhance AI responses</span>
-            </li>
-            <li class="flex items-start gap-2">
-              <span class="text-blue-500 mt-0.5">→</span>
-              <button (click)="showUploadModal.set(true)" class="text-blue-600 hover:underline text-left">Upload Documents</button>
-            </li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <!-- AI Agents - Coming Soon -->
-    <div class="mt-8 bg-gradient-to-br from-purple-50 to-blue-50 rounded-2xl border border-purple-100 p-6">
-      <div class="flex items-center gap-4">
-        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center flex-shrink-0">
-          <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-          </svg>
-        </div>
-        <div class="flex-1">
-          <div class="flex items-center gap-2 mb-1">
-            <h3 class="font-bold text-gray-900">AI Agents</h3>
-            <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">Coming Soon</span>
-          </div>
-          <p class="text-sm text-gray-600">Automated workflows that proactively notify you about deadlines, compliance updates, and important case developments.</p>
-        </div>
-        <a routerLink="/my/agents" class="btn-secondary btn-sm flex-shrink-0">Learn More</a>
-      </div>
-    </div>
-
-    <!-- Suspended Notice (only if suspended) -->
-    @if (businessStatus() === 'suspended') {
-      <div class="bg-red-50 border border-red-200 rounded-2xl p-6 mt-6 text-center">
-        <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-red-100 flex items-center justify-center">
-          <svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-          </svg>
-        </div>
-        <h3 class="font-bold text-gray-900 mb-1">Business Suspended</h3>
-        <p class="text-sm text-gray-600">Your business has been temporarily suspended. Please contact support.</p>
       </div>
     }
-  }
+  </div>
 </div>
-
-<!-- Tool Request Form Modal -->
 @if (showToolRequestForm()) {
-  <app-tool-request-form
-    (close)="showToolRequestForm.set(false)"
-    (submitted)="onToolRequestSubmitted()"
-  ></app-tool-request-form>
+  <app-tool-request-form (close)="showToolRequestForm.set(false)" (submitted)="onToolRequestSubmitted()"></app-tool-request-form>
 }
-
-<!-- Document Upload Modal -->
 @if (showUploadModal()) {
-  <app-document-upload-modal
-    (close)="showUploadModal.set(false)"
-    (uploaded)="onDocumentsUploaded($event)"
-  ></app-document-upload-modal>
+  <app-document-upload-modal (close)="showUploadModal.set(false)" (uploaded)="onDocumentsUploaded($event)"></app-document-upload-modal>
 }

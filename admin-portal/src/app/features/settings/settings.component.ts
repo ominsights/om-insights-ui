@@ -13,6 +13,6 @@ import { CardComponent, EmptyStateComponent } from '../../shared/components';
   imports: [CommonModule, CardComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.component.html',
-  styleUrl: './settings.component.scss'
+  styleUrls: ['./settings.component.scss']
 })
 export class SettingsComponent {}

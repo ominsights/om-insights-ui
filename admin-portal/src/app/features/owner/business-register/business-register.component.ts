@@ -17,7 +17,7 @@ import { BUSINESS_DOMAINS, getDomainById, getDomainName, getSubdomainName } from
   standalone: true,
   imports: [CommonModule, RouterLink, ReactiveFormsModule],
   templateUrl: './business-register.component.html',
-  styleUrl: './business-register.component.scss'
+  styleUrls: ['./business-register.component.scss']
 })
 export class BusinessRegisterComponent {
   private readonly fb = inject(FormBuilder);

@@ -5,15 +5,18 @@
 >
   <!-- Logo & Brand -->
   <div class="px-6 py-6">
-    <div class="flex items-center gap-3">
-      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
-        <span class="text-white font-bold text-2xl">O</span>
+    <a routerLink="/admin/dashboard" class="flex items-center gap-3 hover:opacity-90 transition-opacity" aria-label="OmInsights - Go to dashboard">
+      <div class="w-12 h-12 flex-shrink-0">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+          <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#1a2744"/>
+          <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
+        </svg>
       </div>
       <div>
         <h1 class="text-xl font-bold text-gray-900">OmInsights</h1>
         <p class="text-xs text-gray-500 font-medium">Admin Portal</p>
       </div>
-    </div>
+    </a>
   </div>
   
   <!-- TODO: Stats Banner - needs real API data -->

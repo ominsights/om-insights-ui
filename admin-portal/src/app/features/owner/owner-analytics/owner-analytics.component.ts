@@ -12,7 +12,7 @@ import { BusinessService, BusinessAnalytics } from '../../../core/services/busin
   standalone: true,
   imports: [CommonModule],
   templateUrl: './owner-analytics.component.html',
-  styleUrl: './owner-analytics.component.scss'
+  styleUrls: ['./owner-analytics.component.scss']
 })
 export class OwnerAnalyticsComponent implements OnInit {
   private readonly businessService = inject(BusinessService);

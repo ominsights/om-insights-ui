@@ -28,7 +28,7 @@ import {
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule, ToolRequestFormComponent],
   templateUrl: './business-review.component.html',
-  styleUrl: './business-review.component.scss'
+  styleUrls: ['./business-review.component.scss']
 })
 export class BusinessReviewComponent implements OnInit {
   private readonly businessService = inject(BusinessService);

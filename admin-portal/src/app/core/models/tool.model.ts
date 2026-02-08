@@ -107,20 +107,40 @@ export interface UpvoteResponse {
 // Query Types (for Context Engine)
 // ============================================================================
 
+export type ResponseMode = 'auto' | 'summary' | 'tabular' | 'chart' | 'raw_json';
+export type DataType = 'general' | 'sales' | 'inventory' | 'marketing' | 'customer' | 'finance';
+
 export interface QueryRequest {
+  request_id: string;
   business_id: string;
-  session_id: string;
   query: string;
-  tools?: string[];
+  domain?: string;
+  tier?: 'free' | 'pro' | 'enterprise';
+  user_id?: string;
+  session_id?: string;
+  conversation_id?: string;
+  active_tools?: string[];
+  region?: string;
+  data_type?: DataType;
+  metadata?: Record<string, unknown>;
+  filters?: Record<string, unknown>;
+  preferences?: Record<string, unknown>;
+  response_mode?: ResponseMode;
+  debug?: boolean;
+}
+
+export interface QueryResponseData {
+  response: string;
+  response_mode?: string;
+  tools_used?: string[];
+  debug_logs?: unknown[];
+  trace_id?: string;
 }
 
 export interface QueryResponse {
   success: boolean;
-  response: string;
-  tools_used: string[];
-  sources: unknown[];
-  route: string;
-  latency_ms: number;
+  data: QueryResponseData;
+  error?: string;
 }
 
 // ============================================================================

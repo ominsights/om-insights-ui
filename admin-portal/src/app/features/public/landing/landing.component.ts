@@ -3,18 +3,25 @@
  * Marketing landing page for OmInsights
  */
 
-import { Component } from '@angular/core';
+import { Component, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-landing',
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './landing.component.html',
-  styleUrl: './landing.component.scss'
+  styleUrls: ['./landing.component.scss']
 })
 export class LandingComponent {
+  private readonly authService = inject(AuthService);
+  
+  isLoggedIn = computed(() => this.authService.isAuthenticated());
+  isAdmin = computed(() => this.authService.isAdmin());
+  dashboardLink = computed(() => this.isAdmin() ? '/admin/dashboard' : '/my/dashboard');
+
   features = [
     {
       icon: '🔍',

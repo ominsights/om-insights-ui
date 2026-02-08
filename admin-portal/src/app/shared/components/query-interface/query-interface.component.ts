@@ -111,7 +111,6 @@ import { Tool, getToolCategoryIcon } from '../../../core/models/tool.model';
                     @for (tool of currentToolsUsed(); track tool) {
                       <span class="px-2 py-0.5 bg-gray-200 rounded">{{ tool }}</span>
                     }
-                    <span class="ml-auto">{{ currentLatency() }}ms</span>
                   </div>
                 }
               </div>
@@ -159,7 +158,6 @@ export class QueryInterfaceComponent implements OnInit {
   
   currentResponse = signal<string | null>(null);
   currentToolsUsed = signal<string[]>([]);
-  currentLatency = signal<number>(0);
   error = signal<string | null>(null);
   selectedTools = signal<string[]>([]);
 
@@ -192,15 +190,18 @@ export class QueryInterfaceComponent implements OnInit {
 
     const tools = this.selectedTools().length > 0 ? this.selectedTools() : undefined;
 
-    this.queryService.executeQuery(this.businessId, this.queryText.trim(), tools).subscribe({
+    this.queryService.executeQuery(this.businessId, this.queryText.trim(), { tools }).subscribe({
       next: (response) => {
-        this.currentResponse.set(response.response);
-        this.currentToolsUsed.set(response.tools_used);
-        this.currentLatency.set(response.latency_ms);
-        this.queryText = '';
+        if (response.success && response.data) {
+          this.currentResponse.set(response.data.response);
+          this.currentToolsUsed.set(response.data.tools_used || []);
+          this.queryText = '';
+        } else {
+          this.error.set(response.error || 'Query failed. Please try again.');
+        }
       },
       error: (err) => {
-        this.error.set(err.error?.message || err.message || 'Query failed. Please try again.');
+        this.error.set(err.error?.error || err.error?.message || err.message || 'Query failed. Please try again.');
       }
     });
   }

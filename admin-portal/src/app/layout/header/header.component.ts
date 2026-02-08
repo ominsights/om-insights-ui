@@ -19,7 +19,7 @@ import { AuthService } from '../../core/services/auth.service';
   imports: [CommonModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './header.component.html',
-  styleUrl: './header.component.scss'
+  styleUrls: ['./header.component.scss']
 })
 export class HeaderComponent {
   private readonly authService = inject(AuthService);
