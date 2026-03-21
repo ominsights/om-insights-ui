@@ -4,7 +4,7 @@
 > **Status:** Production Ready  
 > **Last Updated:** December 30, 2025
 
-A modern Angular 18 admin portal for OmInsights - the AI-powered WhatsApp assistant platform for Indian SMBs (cafes, restaurants, clinics, salons, etc.).
+A modern Angular 18 admin portal for OmInsights - the AI-powered professional WorkBench for professionals (lawyers, CAs, consultants, etc.).
 
 ---
 
@@ -28,7 +28,7 @@ A modern Angular 18 admin portal for OmInsights - the AI-powered WhatsApp assist
 
 ### For Business Owners (Customer-Facing)
 - **Register Account** - Create account with email/phone
-- **Verify Phone** - OTP verification via WhatsApp
+- **Verify Email** - OTP verification
 - **Register Business** - Multi-step wizard to onboard business
 - **View Dashboard** - See business status, quick stats
 - **Manage Business** - Edit business details, contact info
@@ -86,7 +86,6 @@ A modern Angular 18 admin portal for OmInsights - the AI-powered WhatsApp assist
 | Service | Port | Purpose |
 |---------|------|---------|
 | mcp-server | 8000 | AI tool execution |
-| channel-gateway | 8002 | WhatsApp message routing |
 | context-engine | 8003 | LLM orchestration |
 
 ### NPM Dependencies
@@ -189,7 +188,6 @@ admin-portal/
 │   │   │   ├── happy_business_owner.png
 │   │   │   ├── small-business.png
 │   │   │   ├── success.png
-│   │   │   └── whatsapp.png
 │   │   │
 │   │   ├── core/                     # Core module (singleton services)
 │   │   │   ├── guards/
@@ -260,7 +258,7 @@ admin-portal/
 ### Flow 1: Business Owner Registration
 
 ```
-Landing Page → Register → Verify Phone → Login → Register Business → Dashboard
+Landing Page → Register → Verify Email → Login → Register Business → Dashboard
 ```
 
 | Step | Page | API Called |
@@ -308,7 +306,7 @@ Login (admin account) → Admin Dashboard → Manage Businesses
 | Register | POST | `/v1/auth/register` | `AuthService.register()` |
 | Login | POST | `/v1/auth/login` | `AuthService.login()` |
 | Logout | POST | `/v1/auth/logout` | `AuthService.logout()` |
-| Verify Phone | POST | `/v1/auth/verify-otp` | `AuthService.verifyOtp()` |
+| Verify Email | POST | `/v1/auth/verify-otp` | `AuthService.verifyOtp()` |
 | Resend OTP | POST | `/v1/auth/resend-otp` | `AuthService.resendOtp()` |
 | Refresh Token | POST | `/v1/auth/refresh` | `AuthService.refreshToken()` |
 | Get Profile | GET | `/v1/auth/me` | `AuthService.getCurrentUser()` |
@@ -322,8 +320,6 @@ Login (admin account) → Admin Dashboard → Manage Businesses
 | Register Business | POST | `/v1/businesses/register` | `BusinessService.registerBusiness()` |
 | Get My Business | GET | `/v1/businesses/me` | `BusinessService.getMyBusiness()` |
 | Update My Business | PUT | `/v1/businesses/me` | `BusinessService.updateMyBusiness()` |
-| Verify WhatsApp | POST | `/v1/businesses/me/verify-whatsapp` | `BusinessService.verifyWhatsApp()` |
-| Verify WhatsApp OTP | POST | `/v1/businesses/me/verify-whatsapp-otp` | `BusinessService.verifyWhatsAppOtp()` |
 | Get Analytics | GET | `/v1/businesses/me/analytics` | `BusinessService.getAnalytics()` |
 | Get Tools | GET | `/v1/businesses/me/tools` | `BusinessService.getToolConfig()` |
 | Update Tools | POST | `/v1/businesses/me/tools` | `BusinessService.updateToolConfig()` |
@@ -480,7 +476,7 @@ EXPOSE 80
 | `Cannot connect to API` | Verify business-service is running on port 8005 |
 | `Build errors` | Run `npm install` and check TypeScript errors |
 | `Blank page after login` | Check browser console for routing errors |
-| `OTP not received` | Check Gupshup configuration in business-service |
+| `OTP not received` | Check email/SMTP configuration in business-service |
 
 ### Debug Mode
 
@@ -498,7 +494,6 @@ Open browser DevTools:
 | Backend API | `docs/Business_service_README.md` | Full API reference (35+ endpoints) |
 | Integration Summary | `docs/Front_end_INTEGRATION_COMPLETE.md` | What was integrated |
 | Platform Architecture | `docs/OMINSIGHTS_PLATFORM_ARCHITECTURE.md` | Overall system design |
-| WhatsApp Integration | `docs/WHATSAPP_INTEGRATION_ARCHITECTURE.md` | WhatsApp/Gupshup setup |
 
 ---
 

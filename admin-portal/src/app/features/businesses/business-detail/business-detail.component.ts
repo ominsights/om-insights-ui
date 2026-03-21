@@ -135,13 +135,6 @@ import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent,
                   <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Phone</label>
                   <p class="mt-1 text-gray-900 font-medium flex items-center gap-2"><lucide-icon name="phone" [size]="16" class="text-gray-400"></lucide-icon>{{ business.contact.phone }}</p>
                 </div>
-                <div>
-                  <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">WhatsApp</label>
-                  <p class="mt-1 text-gray-900 font-medium flex items-center gap-2">
-                    <lucide-icon name="message-circle" [size]="16" class="text-emerald-500"></lucide-icon>{{ business.contact.whatsapp }}
-                    @if (business.whatsapp_verified) { <lucide-icon name="check-circle" [size]="16" class="text-emerald-500"></lucide-icon> }
-                  </p>
-                </div>
                 @if (business.contact.email) {
                   <div><label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email</label><p class="mt-1 text-gray-900 font-medium flex items-center gap-2"><lucide-icon name="mail" [size]="16" class="text-gray-400"></lucide-icon>{{ business.contact.email }}</p></div>
                 }
@@ -211,11 +204,6 @@ import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent,
               </div>
               <div class="space-y-4">
                 <div class="flex items-center justify-between"><span class="text-sm text-gray-500">Current Status</span><app-status-badge [status]="business.status"></app-status-badge></div>
-                <div class="flex items-center justify-between">
-                  <span class="text-sm text-gray-500">WhatsApp Verified</span>
-                  @if (business.whatsapp_verified) { <span class="badge badge-success"><lucide-icon name="check" [size]="12"></lucide-icon> Yes</span> }
-                  @else { <span class="badge badge-warning"><lucide-icon name="x" [size]="12"></lucide-icon> No</span> }
-                </div>
                 @if (availableTransitions(business.status).length > 0) {
                   <div class="pt-4 border-t border-gray-100">
                     <p class="text-sm font-semibold text-gray-700 mb-3">Change Status</p>

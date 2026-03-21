@@ -12,7 +12,6 @@ import { Business, BusinessToolConfig } from '../models/business.model';
 import {
   ApiResponse,
   RegisterBusinessRequest,
-  VerifyOtpRequest,
   UpdateBusinessRequest,
   ChangeStatusRequest,
   UpdateToolsRequest,
@@ -30,9 +29,8 @@ export interface BusinessRegisterRequest {
   area: string;
   address?: string;
   pincode?: string;
-  website_url?: string;           // NEW: For AI enrichment
-  google_business_url?: string;   // NEW: For AI enrichment
-  whatsapp_number: string;
+  website_url?: string;           // For AI enrichment
+  google_business_url?: string;   // For AI enrichment
   phone?: string;
   email?: string;
   website?: string;               // Legacy field
@@ -62,7 +60,6 @@ export interface BusinessAnalytics {
     count: number;
   }>;
   channel_breakdown: {
-    whatsapp: number;
     web: number;
   };
 }
@@ -95,12 +92,7 @@ export class BusinessService {
   registerBusiness(data: BusinessRegisterRequest): Observable<{ business: Business; newTokens?: { access_token: string; refresh_token: string } }> {
     this._isLoading.set(true);
 
-    const payload = {
-      ...data,
-      whatsapp_number: data.whatsapp_number.startsWith('+')
-        ? data.whatsapp_number
-        : `+91${data.whatsapp_number}`
-    };
+    const payload = { ...data };
 
     console.log('Registering business with payload:', payload);
 
@@ -299,37 +291,6 @@ export class BusinessService {
   }
 
   /**
-   * Initiate WhatsApp verification
-   */
-  verifyWhatsApp(whatsappNumber: string): Observable<{ expires_in: number }> {
-    const formattedNumber = whatsappNumber.startsWith('+')
-      ? whatsappNumber
-      : `+91${whatsappNumber}`;
-
-    return this.http.post<ApiResponse<{ expires_in: number }>>(`${this.apiUrl}/businesses/me/verify-whatsapp`, {
-      whatsapp: formattedNumber
-    }).pipe(
-      map(response => response.data)
-    );
-  }
-
-  /**
-   * Verify WhatsApp OTP
-   */
-  verifyWhatsAppOtp(otp: string): Observable<Business> {
-    return this.http.post<ApiResponse<{ business: Business }>>(`${this.apiUrl}/businesses/me/verify-whatsapp-otp`, {
-      otp
-    }).pipe(
-      tap(response => {
-        if (response.success && response.data?.business) {
-          this._currentBusiness.set(response.data.business);
-        }
-      }),
-      map(response => response.data.business)
-    );
-  }
-
-  /**
    * Get business analytics
    */
   getAnalytics(startDate?: string, endDate?: string): Observable<BusinessAnalytics> {
@@ -415,39 +376,6 @@ export class BusinessService {
   // ============================================================================
   // Legacy/Admin Methods (for business.store.ts compatibility)
   // ============================================================================
-
-  /**
-   * Register business (legacy method for store)
-   */
-  register(request: RegisterBusinessRequest): Observable<{ business_id: string; otp_sent_to: string }> {
-    return this.http.post<ApiResponse<{ business: Business; otp_sent_to: string }>>(`${this.apiUrl}/business/register`, request).pipe(
-      map(response => ({
-        business_id: response.data.business.business_id,
-        otp_sent_to: response.data.otp_sent_to
-      }))
-    );
-  }
-
-  /**
-   * Verify OTP (legacy method for store)
-   */
-  verifyOtp(request: VerifyOtpRequest): Observable<{ success: boolean; message: string }> {
-    return this.http.post<ApiResponse<void>>(`${this.apiUrl}/business/verify-otp`, request).pipe(
-      map(response => ({
-        success: response.success,
-        message: response.message || 'Verified'
-      }))
-    );
-  }
-
-  /**
-   * Resend OTP (legacy method for store)
-   */
-  resendOtp(businessId: string): Observable<{ success: boolean }> {
-    return this.http.post<ApiResponse<void>>(`${this.apiUrl}/business/${businessId}/resend-otp`, {}).pipe(
-      map(response => ({ success: response.success }))
-    );
-  }
 
   /**
    * Get list of businesses (admin)

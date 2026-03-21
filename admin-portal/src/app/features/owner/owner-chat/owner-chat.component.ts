@@ -26,6 +26,8 @@ interface SelectedTool {
   slug: string;
 }
 
+type SelectedTools = SelectedTool[];
+
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
@@ -55,7 +57,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Tool State
   tools = this.toolService.tools;
   toolsLoading = this.toolService.isLoading;
-  selectedTool = signal<SelectedTool | null>(null);
+  selectedTools = signal<SelectedTools>([]);
 
   // Session State - now from service
   sessions = this.sessionService.sessions;
@@ -125,7 +127,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (stored) {
       try {
         const tool = JSON.parse(stored) as SelectedTool;
-        this.selectedTool.set(tool);
+        this.selectedTools.set([tool]);
         sessionStorage.removeItem('om_selected_tool');
         // Focus input after tool is selected
         setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
@@ -180,7 +182,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       next: (session) => {
         this.activeSessionId.set(session.id);
         this.queryService.newSession();
-        this.selectedTool.set(null);
+        this.selectedTools.set([]);
         setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
       },
       error: () => {
@@ -195,7 +197,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.sessionService.updateLocalSession(newSession);
         this.activeSessionId.set(newSession.id);
         this.queryService.newSession();
-        this.selectedTool.set(null);
+        this.selectedTools.set([]);
         setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
       }
     });
@@ -223,23 +225,39 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     });
   }
 
-  // Tool Selection
+  // Tool Selection - Toggle (add/remove)
   toggleToolPicker(): void {
     this.showToolPicker.update(v => !v);
   }
 
   selectTool(tool: Tool): void {
-    this.selectedTool.set({
-      tool_id: tool.tool_id,
-      name: tool.name,
-      slug: tool.slug
-    });
-    this.showToolPicker.set(false);
+    const current = this.selectedTools();
+    const exists = current.find(t => t.tool_id === tool.tool_id);
+    
+    if (exists) {
+      // Remove if already selected
+      this.selectedTools.set(current.filter(t => t.tool_id !== tool.tool_id));
+    } else {
+      // Add to selection
+      this.selectedTools.set([...current, {
+        tool_id: tool.tool_id,
+        name: tool.name,
+        slug: tool.slug
+      }]);
+    }
     this.queryInput?.nativeElement?.focus();
   }
 
-  clearSelectedTool(): void {
-    this.selectedTool.set(null);
+  isToolSelected(tool: Tool): boolean {
+    return this.selectedTools().some(t => t.tool_id === tool.tool_id);
+  }
+
+  clearSelectedTools(): void {
+    this.selectedTools.set([]);
+  }
+
+  removeSelectedTool(toolId: string): void {
+    this.selectedTools.update(tools => tools.filter(t => t.tool_id !== toolId));
   }
 
   getToolIcon(tool: Tool): string {
@@ -266,7 +284,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     }
 
     const userMessage = this.queryText.trim();
-    const toolUsed = this.selectedTool()?.name;
+    const toolsUsed = this.selectedTools().map(t => t.name).join(', ') || undefined;
     this.queryText = '';
     this.error.set(null);
 
@@ -279,7 +297,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       role: 'user',
       content: userMessage,
       timestamp: new Date(),
-      toolUsed
+      toolUsed: toolsUsed
     };
 
     const loadingMsg: ChatMessage = {
@@ -299,8 +317,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     this.shouldScrollToBottom = true;
 
-    // Build options with active_tools if tool is selected
-    const options = this.selectedTool() ? { tools: [this.selectedTool()!.slug] } : undefined;
+    // Build options with active_tools if tools are selected
+    const selectedSlugs = this.selectedTools().map(t => t.slug);
+    const options = selectedSlugs.length > 0 ? { tools: selectedSlugs } : undefined;
 
     this.queryService.executeQuery(this.businessId(), userMessage, options).subscribe({
       next: (response) => {
@@ -319,8 +338,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         }));
         this.saveSessions();
         this.shouldScrollToBottom = true;
-        // Clear tool after successful query
-        this.selectedTool.set(null);
+        // Clear tools after successful query
+        this.selectedTools.set([]);
       },
       error: (err) => {
         this.updateActiveSession(session => ({

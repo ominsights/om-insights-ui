@@ -315,7 +315,7 @@ export class DocumentUploadModalComponent {
       const token = this.auth.getToken();
       
       this.http.post<{success: boolean; data: {document_id: string; filename: string; url: string}}>(
-        `${environment.apiUrl}/v1/businesses/me/documents`,
+        `${environment.apiUrl}/businesses/me/documents`,
         formData,
         {
           headers: {

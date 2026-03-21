@@ -13,7 +13,6 @@ import {
   BusinessStatus,
   BusinessToolConfig,
   RegisterBusinessRequest,
-  VerifyOtpRequest,
   UpdateBusinessRequest,
   ChangeStatusRequest,
   UpdateToolsRequest,
@@ -36,11 +35,6 @@ export interface BusinessState {
   selectedBusiness: Business | null;
   selectedBusinessTools: BusinessToolConfig | null;
   
-  // Registration flow state
-  registrationBusinessId: string | null;
-  registrationStep: 'form' | 'otp' | 'complete' | null;
-  otpSentTo: string | null;
-  
   // Loading states
   isLoading: boolean;
   isLoadingList: boolean;
@@ -61,9 +55,6 @@ const initialState: BusinessState = {
   pageSize: 10,
   selectedBusiness: null,
   selectedBusinessTools: null,
-  registrationBusinessId: null,
-  registrationStep: null,
-  otpSentTo: null,
   isLoading: false,
   isLoadingList: false,
   isLoadingTools: false,
@@ -97,9 +88,6 @@ export class BusinessStore {
   readonly pageSize = computed(() => this._state().pageSize);
   readonly selectedBusiness = computed(() => this._state().selectedBusiness);
   readonly selectedBusinessTools = computed(() => this._state().selectedBusinessTools);
-  readonly registrationBusinessId = computed(() => this._state().registrationBusinessId);
-  readonly registrationStep = computed(() => this._state().registrationStep);
-  readonly otpSentTo = computed(() => this._state().otpSentTo);
   readonly isLoading = computed(() => this._state().isLoading);
   readonly isLoadingList = computed(() => this._state().isLoadingList);
   readonly isLoadingTools = computed(() => this._state().isLoadingTools);
@@ -152,123 +140,6 @@ export class BusinessStore {
   
   private setError(error: string | null): void {
     this.updateState({ error });
-  }
-  
-  // ============================================================================
-  // Actions - Registration Flow
-  // ============================================================================
-  
-  /**
-   * Start business registration
-   */
-  register(request: RegisterBusinessRequest): void {
-    this.updateState({ isSaving: true, error: null });
-    
-    this.businessService.register(request).pipe(
-      tap(response => {
-        this.updateState({
-          registrationBusinessId: response.business_id,
-          registrationStep: 'otp',
-          otpSentTo: response.otp_sent_to,
-        });
-        this.toast.success({
-          title: 'OTP Sent',
-          message: `Verification code sent to ${response.otp_sent_to}`,
-        });
-      }),
-      catchError(error => {
-        this.updateState({ error: error.message });
-        this.toast.error({
-          title: 'Registration Failed',
-          message: error.message,
-        });
-        return of(null);
-      }),
-      finalize(() => this.updateState({ isSaving: false }))
-    ).subscribe();
-  }
-  
-  /**
-   * Verify OTP
-   */
-  verifyOtp(otp: string): void {
-    const businessId = this._state().registrationBusinessId;
-    if (!businessId) {
-      this.toast.error('No registration in progress');
-      return;
-    }
-    
-    this.updateState({ isSaving: true, error: null });
-    
-    const request: VerifyOtpRequest = { business_id: businessId, otp };
-    
-    this.businessService.verifyOtp(request).pipe(
-      tap(response => {
-        if (response.success) {
-          this.updateState({ registrationStep: 'complete' });
-          this.toast.success({
-            title: 'Verified!',
-            message: 'Your WhatsApp number has been verified.',
-          });
-        } else {
-          this.updateState({ error: response.message });
-          this.toast.error({
-            title: 'Verification Failed',
-            message: response.message,
-          });
-        }
-      }),
-      catchError(error => {
-        this.updateState({ error: error.message });
-        this.toast.error({
-          title: 'Verification Failed',
-          message: error.message,
-        });
-        return of(null);
-      }),
-      finalize(() => this.updateState({ isSaving: false }))
-    ).subscribe();
-  }
-  
-  /**
-   * Resend OTP
-   */
-  resendOtp(): void {
-    const businessId = this._state().registrationBusinessId;
-    if (!businessId) {
-      this.toast.error('No registration in progress');
-      return;
-    }
-    
-    this.updateState({ isSaving: true });
-    
-    this.businessService.resendOtp(businessId).pipe(
-      tap(response => {
-        if (response.success) {
-          this.toast.success('OTP resent successfully');
-        }
-      }),
-      catchError(error => {
-        this.toast.error({
-          title: 'Failed to resend OTP',
-          message: error.message,
-        });
-        return of(null);
-      }),
-      finalize(() => this.updateState({ isSaving: false }))
-    ).subscribe();
-  }
-  
-  /**
-   * Reset registration flow
-   */
-  resetRegistration(): void {
-    this.updateState({
-      registrationBusinessId: null,
-      registrationStep: null,
-      otpSentTo: null,
-      error: null,
-    });
   }
   
   // ============================================================================

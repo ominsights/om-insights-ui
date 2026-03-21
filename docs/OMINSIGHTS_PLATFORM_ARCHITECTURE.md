@@ -6,21 +6,20 @@
 
 ## Executive Summary
 
-OmInsights is a multi-tenant AI platform that modernizes SMB websites in India with intelligent chatbots. The platform enables coffee shops, restaurants, retail stores, and service businesses to deploy AI-powered customer assistants across multiple channels (WhatsApp, Web, etc.).
+OmInsights is a multi-tenant AI platform that provides intelligent professional WorkBench tools for professionals in India. The platform enables lawyers, CAs, consultants, and other professionals to work faster with AI-powered document search, analysis, and generation tools.
 
 ---
 
 ## Platform Overview
 
 ### Vision
-Convert any SMB's static website into an intelligent, conversational experience without requiring technical expertise from business owners.
+Provide professionals with an AI-powered WorkBench that makes them more productive through document-based AI tools, without requiring technical expertise.
 
 ### Current State
 - **Context Engine**: ✅ Exists (LLM orchestration)
 - **MCP Server**: ✅ Exists (tool execution, multi-tenant)
 - **Business Registry**: ⚠️ MongoDB collection (needs proper service)
 - **Onboarding**: ❌ None
-- **Channel Integration**: ❌ None
 - **Admin UI**: ❌ None
 
 ---
@@ -29,46 +28,27 @@ Convert any SMB's static website into an intelligent, conversational experience 
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                         CHANNELS                                 │
-│  WhatsApp │ Web Widget │ Instagram │ Voice (future)             │
-└─────────────────────────┬───────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    CHANNEL-GATEWAY                               │
-│  • Receives messages from all channels                          │
-│  • Maps channel_id → business_id                                │
-│  • Normalizes message format                                    │
-│  • Routes to Context Engine                                     │
-│  • Handles delivery/failures                                    │
-└─────────────────────────┬───────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    CONTEXT-ENGINE                                │
-│  • Session memory                                               │
-│  • Tool selection                                               │
-│  • LLM orchestration                                            │
-│  • Response generation                                          │
+│                         ADMIN-PORTAL                            │
+│  • Business owner: register, edit, query                        │
+│  • Admin: manage, support, approve                              │
 └─────────────────────────┬───────────────────────────────────────┘
                           │
           ┌───────────────┴───────────────┐
           ▼                               ▼
 ┌─────────────────────┐   ┌─────────────────────────────────────┐
-│     MCP-SERVER      │   │         BUSINESS-SERVICE            │
-│  • Tool execution   │   │  • Business registration            │
-│  • Data fetching    │   │  • Profile management               │
-│  • Multi-tenant     │   │  • Verification (OTP)               │
-│                     │   │  • Tool configuration               │
-│  Reads from ────────┼───│  • Status lifecycle                 │
-│  Business Service   │   │  • Source of Record                 │
-└─────────────────────┘   └─────────────────────────────────────┘
-                                          │
-                                          ▼
+│   BUSINESS-SERVICE  │   │         CONTEXT-ENGINE              │
+│  • Business CRUD    │   │  • Session memory                   │
+│  • User auth        │   │  • Tool selection                   │
+│  • Profile mgmt     │   │  • LLM orchestration                │
+│  • Tool config      │   │  • Response generation              │
+│  • Status lifecycle │   └─────────────────┬───────────────────┘
+│  • Source of Record │                     │
+└─────────────────────┘                     ▼
                           ┌─────────────────────────────────────┐
-                          │          ADMIN-PORTAL               │
-                          │  • Business owner: register, edit   │
-                          │  • Admin: manage, support, approve  │
+                          │          MCP-SERVER                 │
+                          │  • Tool execution                   │
+                          │  • Data fetching                    │
+                          │  • Multi-tenant                     │
                           └─────────────────────────────────────┘
 ```
 
@@ -82,7 +62,6 @@ ominsights/
 ├── mcp-server/                  ✅ EXISTS - Tool execution
 │
 ├── business-service/            🆕 MUST BUILD (onboarding + SOR)
-├── channel-gateway/             🆕 MUST BUILD (multi-channel)
 └── admin-portal/                🆕 MUST BUILD (unified frontend)
 ```
 
@@ -145,7 +124,7 @@ tools/
 **Responsibilities:**
 - Business registration and onboarding
 - Profile management (CRUD)
-- WhatsApp number verification (OTP)
+- OTP verification
 - Tool enable/disable per business
 - Status lifecycle (Draft → Verified → Live)
 - Data versioning and approval
@@ -207,92 +186,11 @@ business-service/
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/businesses/register` | POST | Start registration |
-| `/businesses/verify-otp` | POST | Verify WhatsApp OTP |
+| `/businesses/verify-otp` | POST | Verify OTP |
 | `/businesses/{id}` | GET | Get business profile |
 | `/businesses/{id}` | PUT | Update business profile |
 | `/businesses/{id}/tools` | GET | List enabled tools |
 | `/businesses/{id}/status` | POST | Change status |
-
----
-
-### 3. Channel Gateway (🆕 MUST BUILD)
-
-**Purpose:** Unified message routing for all communication channels.
-
-**Why Not Just "WhatsApp Gateway":**
-- Avoid provider lock-in
-- Future channels: Web widget, Instagram DM, Voice
-- Single routing logic
-- Consistent message format
-
-**Responsibilities:**
-- Receive messages from all channels
-- Map channel_id → business_id
-- Normalize message format
-- Route to Context Engine
-- Handle delivery status and failures
-- Rate limiting per channel
-
-**Proposed Structure:**
-```
-channel-gateway/
-├── adapters/
-│   ├── base.py              # Abstract channel adapter
-│   ├── whatsapp/
-│   │   ├── gupshup.py       # Gupshup integration
-│   │   ├── webhook.py       # Incoming webhook handler
-│   │   └── sender.py        # Outbound message sender
-│   │
-│   ├── web/
-│   │   ├── websocket.py     # WebSocket for widget
-│   │   └── rest.py          # REST fallback
-│   │
-│   └── instagram/           # Future
-│       └── dm.py
-│
-├── router/
-│   ├── message_router.py    # Route to Context Engine
-│   ├── business_mapper.py   # channel_id → business_id
-│   └── session_manager.py   # Conversation sessions
-│
-├── delivery/
-│   ├── outbound.py          # Send responses back
-│   ├── retry.py             # Retry failed deliveries
-│   └── status.py            # Delivery status tracking
-│
-├── models/
-│   ├── message.py           # Normalized message format
-│   ├── channel.py           # Channel configuration
-│   └── delivery.py          # Delivery status
-│
-└── middleware/
-    ├── rate_limiter.py      # Per-channel rate limits
-    └── validator.py         # Message validation
-```
-
-**Normalized Message Format:**
-```python
-@dataclass
-class NormalizedMessage:
-    message_id: str
-    channel: str              # "whatsapp", "web", "instagram"
-    channel_message_id: str   # Original message ID
-    business_id: str
-    sender_id: str            # Phone number, user ID, etc.
-    content: str
-    content_type: str         # "text", "image", "audio"
-    timestamp: datetime
-    metadata: Dict[str, Any]  # Channel-specific data
-```
-
-**WhatsApp (Gupshup) Integration:**
-```python
-# Webhook endpoint
-POST /webhooks/whatsapp/gupshup
-
-# Outbound
-POST https://api.gupshup.io/sm/api/v1/msg
-```
 
 ---
 
@@ -304,7 +202,7 @@ POST https://api.gupshup.io/sm/api/v1/msg
 - Same tech stack
 - Shared components
 - Faster to build
-- Business owners rarely need a "portal" - they need WhatsApp + simple web form
+- Business owners need a simple web interface for managing their account and tools
 
 **Role-Based Views:**
 
@@ -348,7 +246,7 @@ admin-portal/
 1. **Registration Flow** (Business Owner)
    - Landing page
    - Business details form
-   - WhatsApp verification
+   - Phone verification
    - Data review & approve
    - Go live
 
@@ -368,39 +266,28 @@ admin-portal/
 
 ## Data Flow
 
-### Message Flow (WhatsApp → Response)
+### Query Flow (User → Response)
 
 ```
-1. Customer sends WhatsApp message
+1. User submits query via Admin Portal
    │
    ▼
-2. Gupshup webhook → Channel Gateway
+2. Admin Portal → Context Engine
    │
    ▼
-3. Channel Gateway normalizes message
-   │  - Maps phone → business_id
-   │  - Creates NormalizedMessage
-   │
-   ▼
-4. Channel Gateway → Context Engine
-   │
-   ▼
-5. Context Engine orchestrates
+3. Context Engine orchestrates
    │  - Loads session memory
    │  - Selects tools via MCP
    │  - Generates response
    │
    ▼
-6. Context Engine → MCP Server (tool calls)
+4. Context Engine → MCP Server (tool calls)
    │  - MCP Server checks access control
    │  - Executes tool
    │  - Returns data
    │
    ▼
-7. Context Engine → Channel Gateway (response)
-   │
-   ▼
-8. Channel Gateway → Gupshup → Customer
+5. Context Engine → Admin Portal (response)
 ```
 
 ### Business Onboarding Flow
@@ -411,12 +298,12 @@ admin-portal/
    ▼
 2. Fills registration form
    │  - Business name, domain, location
-   │  - WhatsApp number
+   │  - Phone number
    │
    ▼
 3. Admin Portal → Business Service
    │  - Creates business (status: DRAFT)
-   │  - Sends OTP to WhatsApp
+   │  - Sends OTP
    │
    ▼
 4. Business owner enters OTP
@@ -427,7 +314,7 @@ admin-portal/
    │
    ▼
 6. Business owner uploads data
-   │  - Menu, FAQs, policies
+   │  - Documents, FAQs, policies
    │
    ▼
 7. Admin reviews and approves
@@ -436,7 +323,6 @@ admin-portal/
    ▼
 8. Business goes LIVE
    │  - MCP Server can now serve tools
-   │  - Channel Gateway routes messages
 ```
 
 ---
@@ -448,7 +334,6 @@ admin-portal/
 | Component | Priority | Reason |
 |-----------|----------|--------|
 | **business-service** | P0 | Can't onboard without it. Current business_registry is a hack. |
-| **channel-gateway** | P0 | Can't receive WhatsApp messages without it. |
 
 ### Phase 2: User Interface (P1)
 
@@ -460,7 +345,6 @@ admin-portal/
 
 | Component | Priority | Reason |
 |-----------|----------|--------|
-| **Web widget** | P2 | After WhatsApp works, add web channel. |
 | **Analytics** | P2 | Business insights and platform metrics. |
 
 ---
@@ -484,12 +368,6 @@ admin-portal/
 - Simpler architecture
 - Fewer API calls
 - Easier to maintain
-
-### Why Multi-Channel Gateway
-- Provider flexibility
-- Future expansion
-- Consistent routing
-- Single integration point
 
 ---
 
@@ -517,9 +395,8 @@ http://localhost:8000/sse
 ## Next Steps
 
 1. **Design business-service API schema** - Define all endpoints and models
-2. **Set up channel-gateway skeleton** - Gupshup webhook integration
-3. **Create admin-portal wireframes** - Registration flow first
-4. **Integrate services** - Connect all components
+2. **Create admin-portal wireframes** - Registration flow first
+3. **Integrate services** - Connect all components
 
 ---
 
@@ -551,14 +428,10 @@ MCP_PORT=8000
 
 # MongoDB
 MONGODB_URI=mongodb+srv://...
-MONGODB_DATABASE=summarization
+MONGODB_DATABASE=business-service
 
 # Business Service (future)
 BUSINESS_SERVICE_URL=http://localhost:8001
-
-# Channel Gateway (future)
-GUPSHUP_API_KEY=xxx
-GUPSHUP_APP_NAME=xxx
 ```
 
 ---

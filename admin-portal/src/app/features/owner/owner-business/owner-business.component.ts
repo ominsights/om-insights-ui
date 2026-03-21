@@ -152,7 +152,7 @@ export class OwnerBusinessComponent implements OnInit {
       city: biz.location?.city || '',
       area: biz.location?.area || '',
       address: biz.location?.address || '',
-      phone: biz.contact?.phone || biz.contact?.whatsapp || '',
+      phone: biz.contact?.phone || '',
       email: biz.contact?.email || '',
       website: biz.contact?.website || ''
     };

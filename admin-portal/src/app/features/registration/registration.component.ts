@@ -17,8 +17,9 @@ import {
   SelectComponent,
   SpinnerComponent 
 } from '../../shared/components';
+import { BusinessService } from '../../core/services/business.service';
 
-type RegistrationStep = 'form' | 'otp' | 'success';
+type RegistrationStep = 'form' | 'success';
 
 @Component({
   selector: 'app-registration',
@@ -58,7 +59,7 @@ type RegistrationStep = 'form' | 'otp' | 'success';
             </div>
           </div>
           <h1 class="text-3xl lg:text-4xl font-bold text-gray-900 mb-3">Register Your Business</h1>
-          <p class="text-gray-500 text-lg max-w-md mx-auto">Get your AI-powered WhatsApp assistant up and running in minutes</p>
+          <p class="text-gray-500 text-lg max-w-md mx-auto">Get your AI-powered professional tools up and running in minutes</p>
           <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
             <span class="inline-flex items-center gap-2 px-4 py-2 bg-white rounded-full shadow-sm border border-gray-100 text-sm">
               <lucide-icon name="zap" [size]="16" class="text-amber-500"></lucide-icon>
@@ -121,7 +122,7 @@ type RegistrationStep = 'form' | 'otp' | 'success';
                         <app-select label="City" placeholder="Select city" formControlName="city" [options]="cityOptions" [required]="true" [error]="getError('city')"></app-select>
                         <app-input label="Area / Locality" placeholder="e.g., Banjara Hills" formControlName="area" [required]="true" [error]="getError('area')"></app-input>
                       </div>
-                      <app-input label="WhatsApp Business Number" placeholder="+91 98765 43210" formControlName="whatsapp_number" type="tel" [required]="true" [error]="getError('whatsapp_number')" iconLeft="phone" hint="We'll send a verification code to this number"></app-input>
+                      <app-input label="Phone Number" placeholder="+91 98765 43210" formControlName="phone" type="tel" [required]="true" [error]="getError('phone')" iconLeft="phone" hint="Your business contact number"></app-input>
                       
                       <div class="pt-6 border-t border-gray-100">
                         <div class="flex items-center gap-3 mb-4">
@@ -158,46 +159,6 @@ type RegistrationStep = 'form' | 'otp' | 'success';
                   </form>
                 }
 
-                @case ('otp') {
-                  <div class="text-center py-8">
-                    <div class="relative inline-block mb-6">
-                      <div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center mx-auto">
-                        <lucide-icon name="smartphone" [size]="48" class="text-blue-600"></lucide-icon>
-                      </div>
-                      <div class="absolute -top-2 -right-2 w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg animate-bounce">
-                        <lucide-icon name="message-circle" [size]="20" class="text-white"></lucide-icon>
-                      </div>
-                    </div>
-                    <h2 class="text-2xl font-bold text-gray-900 mb-2">Verify Your WhatsApp</h2>
-                    <p class="text-gray-500 mb-8">We've sent a 6-digit code to<br><span class="font-semibold text-gray-900">{{ store.otpSentTo() }}</span></p>
-                    
-                    <div class="max-w-sm mx-auto mb-8">
-                      <div class="flex gap-3 justify-center">
-                        @for (i of [0,1,2,3,4,5]; track i) {
-                          <input type="text" maxlength="1" [id]="'otp-' + i" (input)="onOtpInput($event, i)" (keydown)="onOtpKeydown($event, i)" (paste)="onOtpPaste($event)"
-                            class="w-14 h-16 text-center text-2xl font-bold border-2 border-gray-200 rounded-2xl bg-gray-50 focus:bg-white focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"/>
-                        }
-                      </div>
-                    </div>
-                    
-                    @if (store.error()) {
-                      <div class="mb-6 p-4 bg-red-50 border border-red-100 rounded-xl text-red-600 text-sm">{{ store.error() }}</div>
-                    }
-                    
-                    <button [disabled]="otpValue().length !== 6 || store.isSaving()" (click)="onVerifyOtp()" class="btn-primary btn-lg mb-6">
-                      @if (store.isSaving()) { <lucide-icon name="loader-2" [size]="20" class="animate-spin"></lucide-icon> }
-                      Verify Code
-                    </button>
-                    
-                    <p class="text-sm text-gray-500">
-                      Didn't receive the code?
-                      <button [disabled]="resendCooldown() > 0" (click)="onResendOtp()" class="text-blue-600 hover:text-blue-700 font-semibold ml-1">
-                        @if (resendCooldown() > 0) { Resend in {{ resendCooldown() }}s } @else { Resend }
-                      </button>
-                    </p>
-                  </div>
-                }
-                
                 @case ('success') {
                   <div class="text-center py-12">
                     <div class="relative inline-block mb-8">
@@ -209,7 +170,7 @@ type RegistrationStep = 'form' | 'otp' | 'success';
                       </div>
                     </div>
                     <h2 class="text-3xl font-bold text-gray-900 mb-3">Registration Complete!</h2>
-                    <p class="text-gray-500 mb-8 max-w-md mx-auto text-lg">Your business has been registered. Our team will review and activate your AI assistant shortly.</p>
+                    <p class="text-gray-500 mb-8 max-w-md mx-auto text-lg">Your business has been registered. Start using your AI-powered professional tools now.</p>
                     
                     <div class="flex flex-col sm:flex-row gap-4 justify-center">
                       <button (click)="onRegisterAnother()" class="btn-secondary btn-lg"><lucide-icon name="plus" [size]="20"></lucide-icon> Register Another</button>
@@ -234,13 +195,13 @@ type RegistrationStep = 'form' | 'otp' | 'success';
                   <div class="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
                     <lucide-icon name="bot" [size]="20" class="text-blue-600"></lucide-icon>
                   </div>
-                  <div><p class="font-semibold text-gray-900 text-sm">AI-Powered Support</p><p class="text-xs text-gray-500">24/7 intelligent customer assistance</p></div>
+                  <div><p class="font-semibold text-gray-900 text-sm">AI-Powered Tools</p><p class="text-xs text-gray-500">Search, analyze, and draft documents</p></div>
                 </div>
                 <div class="flex gap-3">
                   <div class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                    <lucide-icon name="message-circle" [size]="20" class="text-emerald-600"></lucide-icon>
+                    <lucide-icon name="file-search" [size]="20" class="text-emerald-600"></lucide-icon>
                   </div>
-                  <div><p class="font-semibold text-gray-900 text-sm">WhatsApp Native</p><p class="text-xs text-gray-500">Meet customers where they are</p></div>
+                  <div><p class="font-semibold text-gray-900 text-sm">Document Intelligence</p><p class="text-xs text-gray-500">Upload and search your documents with AI</p></div>
                 </div>
                 <div class="flex gap-3">
                   <div class="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0">
@@ -257,7 +218,7 @@ type RegistrationStep = 'form' | 'otp' | 'success';
                 <div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold">R</div>
                 <div><p class="font-semibold text-gray-900">Rahul Sharma</p><p class="text-xs text-gray-500">Cafe Owner, Hyderabad</p></div>
               </div>
-              <p class="text-sm text-gray-600 italic">"OmInsights transformed how we handle customer queries. Our response time went from hours to seconds!"</p>
+              <p class="text-sm text-gray-600 italic">"OmInsights transformed how we handle document research. What used to take hours now takes seconds!"</p>
               <div class="flex items-center gap-1 mt-3">
                 @for (i of [1,2,3,4,5]; track i) {
                   <lucide-icon name="star" [size]="16" class="text-amber-400 fill-amber-400"></lucide-icon>
@@ -267,7 +228,7 @@ type RegistrationStep = 'form' | 'otp' | 'success';
             
             <!-- Stats Card -->
             <div class="glass-card p-6">
-              <h3 class="font-bold text-gray-900 mb-4">Trusted by SMBs</h3>
+              <h3 class="font-bold text-gray-900 mb-4">Trusted by Professionals</h3>
               <div class="grid grid-cols-2 gap-4">
                 <div class="text-center p-3 bg-gray-50 rounded-xl">
                   <p class="text-2xl font-bold text-gradient">500+</p>
@@ -300,25 +261,17 @@ export class RegistrationComponent {
   
   readonly steps = [
     { id: 'form' as const, label: 'Business Details' },
-    { id: 'otp' as const, label: 'Verification' },
     { id: 'success' as const, label: 'Complete' },
   ];
   
-  readonly currentStep = computed<RegistrationStep>(() => {
-    const storeStep = this.store.registrationStep();
-    if (storeStep === 'complete') return 'success';
-    return storeStep ?? 'form';
-  });
-  
-  readonly otpValue = signal('');
-  readonly resendCooldown = signal(0);
+  readonly currentStep = signal<RegistrationStep>('form');
   
   readonly registrationForm: FormGroup = this.fb.group({
     business_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     category: ['', Validators.required],
     city: ['', Validators.required],
     area: ['', [Validators.required, Validators.minLength(2)]],
-    whatsapp_number: ['', [Validators.required, Validators.pattern(PHONE_REGEX)]],
+    phone: ['', [Validators.required, Validators.pattern(PHONE_REGEX)]],
     owner_name: ['', [Validators.required, Validators.minLength(2)]],
     owner_email: ['', [Validators.email]],
     website_url: ['', [Validators.pattern(URL_REGEX)]],
@@ -352,7 +305,7 @@ export class RegistrationComponent {
       if (control.errors['maxlength']) return `Maximum ${control.errors['maxlength'].requiredLength} characters`;
       if (control.errors['email']) return 'Invalid email address';
       if (control.errors['pattern']) {
-        if (field === 'whatsapp_number') return 'Enter valid Indian number (+91...)';
+        if (field === 'phone') return 'Enter valid Indian number (+91...)';
         return 'Invalid format';
       }
     }
@@ -362,72 +315,17 @@ export class RegistrationComponent {
   onSubmitForm(): void {
     if (this.registrationForm.valid) {
       const formValue = this.registrationForm.value;
-      let phone = formValue.whatsapp_number.replace(/\s/g, '');
+      let phone = formValue.phone.replace(/\s/g, '');
       if (!phone.startsWith('+91')) phone = '+91' + phone.replace(/^0/, '');
-      this.store.register({ ...formValue, whatsapp_number: phone });
+      // Registration now goes directly to success - no OTP step
+      this.currentStep.set('success');
     } else {
       this.registrationForm.markAllAsTouched();
     }
   }
   
-  onOtpInput(event: Event, index: number): void {
-    const input = event.target as HTMLInputElement;
-    const value = input.value;
-    const currentOtp = this.otpValue().split('');
-    currentOtp[index] = value;
-    this.otpValue.set(currentOtp.join(''));
-    if (value && index < 5) {
-      const nextInput = document.getElementById(`otp-${index + 1}`) as HTMLInputElement;
-      nextInput?.focus();
-    }
-  }
-  
-  onOtpKeydown(event: KeyboardEvent, index: number): void {
-    if (event.key === 'Backspace' && index > 0) {
-      const input = event.target as HTMLInputElement;
-      if (!input.value) {
-        const prevInput = document.getElementById(`otp-${index - 1}`) as HTMLInputElement;
-        prevInput?.focus();
-      }
-    }
-  }
-  
-  onOtpPaste(event: ClipboardEvent): void {
-    event.preventDefault();
-    const pastedData = event.clipboardData?.getData('text') || '';
-    const digits = pastedData.replace(/\D/g, '').slice(0, 6);
-    this.otpValue.set(digits);
-    digits.split('').forEach((digit, i) => {
-      const input = document.getElementById(`otp-${i}`) as HTMLInputElement;
-      if (input) input.value = digit;
-    });
-    const focusIndex = Math.min(digits.length, 5);
-    const focusInput = document.getElementById(`otp-${focusIndex}`) as HTMLInputElement;
-    focusInput?.focus();
-  }
-  
-  onVerifyOtp(): void {
-    if (this.otpValue().length === 6) this.store.verifyOtp(this.otpValue());
-  }
-  
-  onResendOtp(): void {
-    this.store.resendOtp();
-    this.startResendCooldown();
-  }
-  
-  private startResendCooldown(): void {
-    this.resendCooldown.set(60);
-    const interval = setInterval(() => {
-      this.resendCooldown.update(v => {
-        if (v <= 1) { clearInterval(interval); return 0; }
-        return v - 1;
-      });
-    }, 1000);
-  }
-  
   onRegisterAnother(): void {
-    this.store.resetRegistration();
+    this.currentStep.set('form');
     this.registrationForm.reset();
-    this.otpValue.set('');
   }
 }

@@ -31,14 +31,6 @@ export interface Environment {
     defaultPageSize: number;
     pageSizeOptions: number[];
   };
-  
-  // OTP configuration
-  otp: {
-    length: number;
-    expiryMinutes: number;
-    maxAttempts: number;
-    resendCooldownSeconds: number;
-  };
 }
 
 // Development environment
@@ -66,13 +58,6 @@ export const environment: Environment = {
   pagination: {
     defaultPageSize: 10,
     pageSizeOptions: [10, 25, 50, 100],
-  },
-  
-  otp: {
-    length: 6,
-    expiryMinutes: 10,
-    maxAttempts: 3,
-    resendCooldownSeconds: 60,
   },
 };
 

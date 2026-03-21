@@ -207,11 +207,6 @@ import {
               
               <div class="flex items-center justify-between pt-4 border-t border-gray-100">
                 <div class="flex items-center gap-2">
-                  @if (business.whatsapp_verified) {
-                    <span class="inline-flex items-center gap-1 px-2 py-1 bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-lg">
-                      <lucide-icon name="check-circle" [size]="12"></lucide-icon> Verified
-                    </span>
-                  }
                   <span class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-600 text-xs font-semibold rounded-lg capitalize">{{ business.plan }}</span>
                 </div>
                 <lucide-icon name="chevron-right" [size]="20" class="text-gray-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all duration-200"></lucide-icon>

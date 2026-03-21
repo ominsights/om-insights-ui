@@ -158,7 +158,6 @@ export interface BusinessLocation {
 
 export interface BusinessContact {
   phone: string;
-  whatsapp: string;
   email?: string;
   website?: string;
 }
@@ -179,7 +178,6 @@ export interface Business {
   owner_name: string;
   owner_email?: string;
   status: BusinessStatus;
-  whatsapp_verified: boolean;
   tool_config: ToolConfig;
   data_sources?: DataSources;
   enrichment?: EnrichmentData;

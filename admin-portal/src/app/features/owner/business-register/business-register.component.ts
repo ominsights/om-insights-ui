@@ -172,7 +172,7 @@ export class BusinessRegisterComponent {
       category: f.subdomain,
       city: f.city,
       area: f.area,
-      whatsapp_number: f.phone,
+      phone: f.phone,
       email: f.email,
       owner_name: f.owner_name,
       website: f.website || undefined
