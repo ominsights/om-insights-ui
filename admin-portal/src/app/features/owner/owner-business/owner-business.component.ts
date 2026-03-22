@@ -12,6 +12,8 @@ import { Component, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { marked } from 'marked';
 import { BusinessService } from '../../../core/services/business.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DocumentUploadModalComponent } from '../../../shared/components/document-upload-modal/document-upload-modal.component';
@@ -35,6 +37,10 @@ export class OwnerBusinessComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly toast = inject(ToastService);
   private readonly authService = inject(AuthService);
+  private readonly sanitizer = inject(DomSanitizer);
+  
+  // Markdown cache
+  private markdownCache = new Map<string, SafeHtml>();
   
   business = signal<Business | null>(null);
   isLoading = signal(true);
@@ -42,6 +48,12 @@ export class OwnerBusinessComponent implements OnInit {
   isSaving = signal(false);
   showUploadModal = signal(false);
   documents = signal<Array<{id: string; name: string; size: string; uploadedAt: string}>>([]);
+  
+  // Preview Modal state
+  showPreviewModal = signal(false);
+  previewContent = signal<string | null>(null);
+  previewDocumentTitle = signal('');
+  isPreviewLoading = signal(false);
   
   editForm = {
     business_name: '',
@@ -209,5 +221,35 @@ export class OwnerBusinessComponent implements OnInit {
         this.toast.error({ title: 'Error', message: 'Failed to delete document' });
       }
     });
+  }
+  
+  previewDocument(docId: string, docName: string): void {
+    this.previewDocumentTitle.set(docName);
+    this.previewContent.set(null);
+    this.isPreviewLoading.set(true);
+    this.showPreviewModal.set(true);
+
+    this.businessService.getDocumentParsedContent(docId).subscribe({
+      next: (res) => {
+        this.previewContent.set(res.content);
+        this.isPreviewLoading.set(false);
+      },
+      error: () => {
+        this.isPreviewLoading.set(false);
+        this.toast.error({ title: 'Not Ready', message: 'Document is still processing or could not be loaded.' });
+        this.showPreviewModal.set(false);
+      }
+    });
+  }
+  
+  parseMarkdown(content: string | null): SafeHtml {
+    if (!content) return '';
+    const cached = this.markdownCache.get(content);
+    if (cached) return cached;
+
+    const html = marked.parse(content, { async: false, breaks: true }) as string;
+    const safe = this.sanitizer.bypassSecurityTrustHtml(html);
+    this.markdownCache.set(content, safe);
+    return safe;
   }
 }

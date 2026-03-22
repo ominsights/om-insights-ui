@@ -357,6 +357,15 @@ export class BusinessService {
   }
 
   /**
+   * Get parsed document content (markdown)
+   */
+  getDocumentParsedContent(documentId: string): Observable<{ content: string }> {
+    return this.http.get<ApiResponse<{ content: string }>>(`${this.apiUrl}/businesses/me/documents/${documentId}/parsed`).pipe(
+      map(response => response.data)
+    );
+  }
+
+  /**
    * Get storage usage
    */
   getStorageUsage(): Observable<{ storage_used_bytes: number; documents_count: number }> {

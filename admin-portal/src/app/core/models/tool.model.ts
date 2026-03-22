@@ -10,7 +10,7 @@
 // ============================================================================
 
 export type ToolTier = 'free' | 'pro' | 'enterprise';
-export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation';
+export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation' | 'lookup';
 
 export interface Tool {
   tool_id: string;
@@ -152,7 +152,8 @@ export function getToolCategoryIcon(category: ToolCategory): string {
     search: '🔍',
     analysis: '📊',
     info: 'ℹ️',
-    generation: '✨'
+    generation: '✨',
+    lookup: '📖'
   };
   return icons[category] || '🔧';
 }
@@ -162,7 +163,8 @@ export function getToolCategoryLabel(category: ToolCategory): string {
     search: 'Search',
     analysis: 'Analysis',
     info: 'Information',
-    generation: 'Generation'
+    generation: 'Generation',
+    lookup: 'Lookup'
   };
   return labels[category] || category;
 }
