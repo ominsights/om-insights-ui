@@ -14,6 +14,8 @@ import { Component, inject, signal, computed, OnInit, ElementRef, ViewChild, Aft
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { marked } from 'marked';
 import { QueryService } from '../../../core/services/query.service';
 import { BusinessService } from '../../../core/services/business.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -45,6 +47,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly authService = inject(AuthService);
   private readonly toolService = inject(ToolService);
   private readonly sessionService = inject(SessionService);
+  private readonly sanitizer = inject(DomSanitizer);
+
+  // Markdown cache to avoid re-parsing on every change detection cycle
+  private markdownCache = new Map<string, SafeHtml>();
 
   // UI State
   queryText = '';
@@ -419,5 +425,17 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   trackBySessionId(index: number, session: ChatSession): string {
     return session.id;
+  }
+
+  /** Parse markdown content to sanitized HTML for assistant messages */
+  parseMarkdown(content: string): SafeHtml {
+    if (!content) return '';
+    const cached = this.markdownCache.get(content);
+    if (cached) return cached;
+
+    const html = marked.parse(content, { async: false, breaks: true }) as string;
+    const safe = this.sanitizer.bypassSecurityTrustHtml(html);
+    this.markdownCache.set(content, safe);
+    return safe;
   }
 }

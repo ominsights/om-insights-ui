@@ -160,7 +160,11 @@
                       <span class="text-sm text-gray-500">Thinking...</span>
                     </div>
                   } @else {
-                    <p class="whitespace-pre-wrap text-sm" [class]="message.role === 'user' ? '' : 'text-gray-800'">{{ message.content }}</p>
+                    @if (message.role === 'user') {
+                      <p class="whitespace-pre-wrap text-sm">{{ message.content }}</p>
+                    } @else {
+                      <div class="prose prose-sm prose-emerald max-w-none" [innerHTML]="parseMarkdown(message.content)"></div>
+                    }
                   }
                 </div>
                 <p class="text-xs mt-1" [class]="message.role === 'user' ? 'text-right text-gray-400' : 'text-gray-400'">{{ formatTime(message.timestamp) }}</p>
