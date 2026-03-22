@@ -8,7 +8,7 @@
  * - Multiple file support
  */
 
-import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Output, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
@@ -30,10 +30,46 @@ interface UploadingFile {
   template: `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <!-- Backdrop -->
-      <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" (click)="close.emit()"></div>
+      <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" (click)="onBackdropClick()"></div>
       
       <!-- Modal -->
       <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-slide-up">
+
+        <!-- ═══ COMPLETION STATE ═══ -->
+        @if (uploadComplete()) {
+          <div class="p-8 text-center">
+            <!-- Success Icon -->
+            <div class="w-20 h-20 mx-auto mb-5 rounded-full bg-emerald-100 flex items-center justify-center">
+              <svg class="w-10 h-10 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+              </svg>
+            </div>
+            
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">Upload Complete</h2>
+            <p class="text-gray-500 mb-1">
+              {{ successCount() }} document{{ successCount() > 1 ? 's' : '' }} uploaded successfully.
+            </p>
+            <p class="text-sm text-gray-400 mb-6">
+              Processing will take a few moments. Your documents will be ready for AI search shortly.
+            </p>
+
+            @if (errorCount() > 0) {
+              <div class="mb-6 p-3 rounded-lg bg-red-50 border border-red-100">
+                <p class="text-sm text-red-700">
+                  {{ errorCount() }} file{{ errorCount() > 1 ? 's' : '' }} failed to upload.
+                  You can try again later.
+                </p>
+              </div>
+            }
+
+            <button (click)="onDone()" class="btn-primary px-8 py-3 text-base">
+              Done
+            </button>
+          </div>
+        }
+
+        <!-- ═══ UPLOAD STATE ═══ -->
+        @else {
         <!-- Header -->
         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
@@ -170,6 +206,7 @@ interface UploadingFile {
             </button>
           </div>
         </div>
+        }
       </div>
     </div>
   `
@@ -185,9 +222,13 @@ export class DocumentUploadModalComponent {
   isDragging = signal(false);
   files = signal<UploadingFile[]>([]);
   isUploading = signal(false);
+  uploadComplete = signal(false);
   
-  pendingCount = () => this.files().filter(f => f.status === 'pending').length;
-  successCount = () => this.files().filter(f => f.status === 'success').length;
+  pendingCount = computed(() => this.files().filter(f => f.status === 'pending').length);
+  successCount = computed(() => this.files().filter(f => f.status === 'success').length);
+  errorCount = computed(() => this.files().filter(f => f.status === 'error').length);
+  
+  private uploadedDocs: {documentId: string; filename: string}[] = [];
   
   private readonly MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
   private readonly ALLOWED_TYPES = [
@@ -275,7 +316,7 @@ export class DocumentUploadModalComponent {
     if (pending.length === 0) return;
     
     this.isUploading.set(true);
-    const uploadedDocs: {documentId: string; filename: string}[] = [];
+    this.uploadedDocs = [];
     
     for (const item of pending) {
       try {
@@ -286,7 +327,7 @@ export class DocumentUploadModalComponent {
         
         item.status = 'success';
         item.documentId = result.document_id;
-        uploadedDocs.push({ documentId: result.document_id, filename: item.file.name });
+        this.uploadedDocs.push({ documentId: result.document_id, filename: item.file.name });
         
       } catch (err: any) {
         item.status = 'error';
@@ -298,12 +339,29 @@ export class DocumentUploadModalComponent {
     
     this.isUploading.set(false);
     
-    if (uploadedDocs.length > 0) {
-      this.toast.success({ 
-        title: 'Upload complete', 
-        message: `${uploadedDocs.length} document${uploadedDocs.length > 1 ? 's' : ''} uploaded` 
-      });
-      this.uploaded.emit(uploadedDocs);
+    // Show completion state — don't auto-close
+    if (this.uploadedDocs.length > 0) {
+      this.uploadComplete.set(true);
+    }
+  }
+
+  /**
+   * Called when user clicks "Done" on the completion screen.
+   * Emits uploaded docs to parent and closes.
+   */
+  onDone(): void {
+    this.uploaded.emit(this.uploadedDocs);
+    this.close.emit();
+  }
+
+  /**
+   * Backdrop click — only close if not in completion state (let user see results)
+   */
+  onBackdropClick(): void {
+    if (this.uploadComplete()) {
+      this.onDone();
+    } else if (!this.isUploading()) {
+      this.close.emit();
     }
   }
   

@@ -1,5 +1,6 @@
 <div class="flex h-[calc(100vh-4rem)] bg-gray-50">
   <!-- Sidebar -->
+  @if (hasBusinessRegistered()) {
   <aside class="w-72 bg-white border-r border-gray-200 flex flex-col transition-all duration-300"
          [class.hidden]="!showSidebar()" [class.md:flex]="showSidebar()">
     <!-- New Chat Button -->
@@ -29,9 +30,27 @@
       }
     </div>
   </aside>
+  }
 
   <!-- Main Chat Area -->
   <main class="flex-1 flex flex-col min-w-0">
+    @if (!hasBusinessRegistered()) {
+      <!-- No Business Guardrail -->
+      <div class="flex-1 flex flex-col items-center justify-center p-8">
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center mb-6 shadow-lg">
+          <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+        </div>
+        <h2 class="text-2xl font-bold text-gray-900 mb-2">Register Your Business First</h2>
+        <p class="text-gray-500 text-center max-w-md mb-4">To use Ask AI, you need to register your business and upload documents. The AI tools work with your business data to give you accurate, relevant answers.</p>
+        <div class="flex flex-col items-center gap-3">
+          <a routerLink="/my/business/register" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium transition-colors inline-flex items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Register Business
+          </a>
+          <p class="text-xs text-gray-400">It only takes a minute</p>
+        </div>
+      </div>
+    } @else {
     <!-- Chat Header -->
     <header class="h-14 px-4 border-b border-gray-200 bg-white flex items-center justify-between flex-shrink-0">
       <div class="flex items-center gap-3">
@@ -204,5 +223,6 @@
         </div>
       </div>
     </div>
+    }
   </main>
 </div>

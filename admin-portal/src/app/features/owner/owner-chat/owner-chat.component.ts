@@ -13,6 +13,7 @@
 import { Component, inject, signal, computed, OnInit, ElementRef, ViewChild, AfterViewChecked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { QueryService } from '../../../core/services/query.service';
 import { BusinessService } from '../../../core/services/business.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -31,7 +32,7 @@ type SelectedTools = SelectedTool[];
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './owner-chat.component.html',
   styleUrls: ['./owner-chat.component.scss']
 })
@@ -65,6 +66,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   
   // Business State
   businessId = signal<string>('');
+
+  // Guardrail: block chat if no business registered
+  hasBusinessRegistered = computed(() => !!this.authService.currentUser()?.business_id);
 
   // Computed
   activeSession = computed(() => {
@@ -104,6 +108,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadBusiness(): void {
+    const user = this.authService.currentUser();
+    if (!user?.business_id) return;
+
     this.businessService.getMyBusiness().subscribe({
       next: (business) => {
         if (business?.business_id) {
@@ -114,6 +121,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadTools(): void {
+    const user = this.authService.currentUser();
+    if (!user?.business_id) return;
+
     this.toolService.getToolCatalog().subscribe({
       error: (err) => console.error('Failed to load tools:', err)
     });
@@ -275,13 +285,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   onSubmit(): void {
-    if (!this.queryText.trim() || this.isQuerying()) return;
-    
-    // Ensure business is loaded before sending query
-    if (!this.businessId()) {
-      this.error.set('Business not loaded yet. Please wait a moment and try again.');
-      return;
-    }
+    if (!this.queryText.trim() || this.isQuerying() || !this.hasBusinessRegistered()) return;
 
     const userMessage = this.queryText.trim();
     const toolsUsed = this.selectedTools().map(t => t.name).join(', ') || undefined;

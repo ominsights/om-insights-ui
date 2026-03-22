@@ -15,6 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { BusinessService } from '../../../core/services/business.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DocumentUploadModalComponent } from '../../../shared/components/document-upload-modal/document-upload-modal.component';
+import { AuthService } from '../../../core/services/auth.service';
 import { 
   Business, 
   BusinessStatus, 
@@ -33,6 +34,7 @@ import {
 export class OwnerBusinessComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly toast = inject(ToastService);
+  private readonly authService = inject(AuthService);
   
   business = signal<Business | null>(null);
   isLoading = signal(true);
@@ -107,6 +109,13 @@ export class OwnerBusinessComponent implements OnInit {
   
   private loadBusiness(): void {
     this.isLoading.set(true);
+
+    const user = this.authService.currentUser();
+    if (!user?.business_id) {
+      this.business.set(null);
+      this.isLoading.set(false);
+      return;
+    }
     
     this.businessService.getMyBusiness().subscribe({
       next: (business) => {
@@ -121,6 +130,9 @@ export class OwnerBusinessComponent implements OnInit {
   }
   
   private loadDocuments(): void {
+    const user = this.authService.currentUser();
+    if (!user?.business_id) return;
+
     this.businessService.getDocuments().subscribe({
       next: (result) => {
         const docs = result.documents.map(doc => ({

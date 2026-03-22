@@ -28,7 +28,7 @@ export class OwnerSettingsComponent {
   
   profileForm: FormGroup = this.fb.group({
     name: [this.user?.name || '', Validators.required],
-    email: [this.user?.email || ''],
+    email: [{value: this.user?.email || '', disabled: true}],
     phone: [this.user?.phone || '']
   });
   

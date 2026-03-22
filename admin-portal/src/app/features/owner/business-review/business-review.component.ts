@@ -11,6 +11,7 @@ import { BusinessService } from '../../../core/services/business.service';
 import { EnrichmentService } from '../../../core/services/enrichment.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ToolService } from '../../../core/services/tool.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToolRequestFormComponent } from '../../../shared/components/tool-request-form/tool-request-form.component';
 import { 
   Business, 
@@ -36,6 +37,7 @@ export class BusinessReviewComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly toolService = inject(ToolService);
   private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
 
   // State
   business = signal<Business | null>(null);
@@ -73,6 +75,13 @@ export class BusinessReviewComponent implements OnInit {
 
   private loadData(): void {
     this.isLoading.set(true);
+
+    const user = this.authService.currentUser();
+    if (!user?.business_id) {
+      this.business.set(null);
+      this.isLoading.set(false);
+      return;
+    }
 
     this.businessService.getMyBusiness().subscribe({
       next: (business) => {
