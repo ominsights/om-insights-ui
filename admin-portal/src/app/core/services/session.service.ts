@@ -60,13 +60,13 @@ export class SessionService {
   loadSessions(): Observable<ChatSession[]> {
     this._isLoading.set(true);
     // Fetch list of sessions
-    return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/businesses/me/sessions`).pipe(
+    return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`).pipe(
       catchError(() => {
         // use fallback url if needed, wait, the backend route is actually /sessions?
         // Wait, the API routes are included in user router: prefix=/sessions in session_routes.py.
         // And user router is included at /businesses/me in v1/user/__init__.py! 
         // So the path is /businesses/me/sessions
-        return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/businesses/me/sessions`);
+        return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`);
       }),
       switchMap(res => {
         if (!res.sessions || res.sessions.length === 0) {
@@ -103,7 +103,7 @@ export class SessionService {
    * Get a single session by ID
    */
   getSession(sessionId: string): Observable<ChatSession | null> {
-    return this.http.get<{success: boolean, session: any}>(`${this.apiUrl}/businesses/me/sessions/${sessionId}`).pipe(
+    return this.http.get<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sessionId}`).pipe(
       map(res => {
         if (res.session) {
           return this.mapBackendSession(res.session);
@@ -138,7 +138,7 @@ export class SessionService {
       updated_at: session.updatedAt
     };
 
-    return this.http.put<{success: boolean, session: any}>(`${this.apiUrl}/businesses/me/sessions/${session.id}`, payload).pipe(
+    return this.http.put<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${session.id}`, payload).pipe(
       map(res => {
         const updated = this.mapBackendSession(res.session);
         this.updateLocalSession(updated); // ensure UI reflects exactly
@@ -152,7 +152,7 @@ export class SessionService {
    * Create a new session in backend
    */
   createSession(title: string = 'New Chat'): Observable<ChatSession> {
-    return this.http.post<{success: boolean, session: any}>(`${this.apiUrl}/businesses/me/sessions`, { title }).pipe(
+    return this.http.post<{success: boolean, session: any}>(`${this.apiUrl}/sessions`, { title }).pipe(
       map(res => {
         const newSession = this.mapBackendSession(res.session);
         this._sessions.update(sessions => [newSession, ...sessions]);
@@ -183,7 +183,7 @@ export class SessionService {
     this._sessions.update(sessions => sessions.filter(s => s.id !== sessionId));
     this.saveToLocalStorage(this._sessions());
 
-    return this.http.delete(`${this.apiUrl}/businesses/me/sessions/${sessionId}`).pipe(
+    return this.http.delete(`${this.apiUrl}/sessions/${sessionId}`).pipe(
       map(() => true),
       catchError(() => of(true))
     );
@@ -212,7 +212,7 @@ export class SessionService {
       updated_at: s.updatedAt
     }));
 
-    return this.http.post<{success: boolean, synced_count: number}>(`${this.apiUrl}/businesses/me/sessions/sync`, payloads).pipe(
+    return this.http.post<{success: boolean, synced_count: number}>(`${this.apiUrl}/sessions/sync`, payloads).pipe(
       map(res => {
         this._isSyncing.set(false);
         // Clean local storage since synced? Keeping it as fallback cache is okay

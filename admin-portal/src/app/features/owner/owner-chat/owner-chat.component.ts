@@ -70,6 +70,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   sessions = this.sessionService.sessions;
   activeSessionId = signal<string | null>(null);
   
+  // Edit Session State
+  editingSessionId = signal<string | null>(null);
+  editSessionTitleValue = '';
+  
   // Business State
   businessId = signal<string>('');
 
@@ -239,6 +243,27 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         }
       }
     });
+  }
+
+  startEditSession(session: ChatSession, event: Event): void {
+    event.stopPropagation();
+    this.editingSessionId.set(session.id);
+    this.editSessionTitleValue = session.title;
+  }
+
+  saveEditSession(session: ChatSession, event?: Event): void {
+    if (event) event.stopPropagation();
+    const newTitle = this.editSessionTitleValue.trim();
+    if (newTitle && newTitle !== session.title) {
+      const updatedSession = { ...session, title: newTitle };
+      this.sessionService.saveSession(updatedSession).subscribe();
+    }
+    this.editingSessionId.set(null);
+  }
+
+  cancelEditSession(event: Event): void {
+    event.stopPropagation();
+    this.editingSessionId.set(null);
   }
 
   // Tool Selection - Toggle (add/remove)
