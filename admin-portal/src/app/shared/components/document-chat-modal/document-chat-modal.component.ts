@@ -3,14 +3,16 @@
  * 
  * A premium modal chat interface for chatting with a specific document.
  * Queries are scoped to a single document's chunks via the document_id filter.
+ * Chat history is persisted to MongoDB via SessionService for cross-session continuity.
  * 
  * Design:
  * - Standalone Angular 17+ component using signals
- * - Self-contained ephemeral chat state (no session persistence)
+ * - Persistent chat state via SessionService (MongoDB-backed)
  * - Uses QueryService with document_id filter for scoped retrieval
  * - Markdown rendering via `marked` (consistent with owner-chat)
  * - Keyboard: Enter to send, Escape to close
  * - Responsive: modal on desktop, full-screen sheet on mobile
+ * - Clear chat button for user flexibility
  */
 
 import {
@@ -32,6 +34,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
 import { QueryService } from '../../../core/services/query.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { SessionService, ChatSession, ChatMessage } from '../../../core/services/session.service';
 
 interface DocChatMessage {
   id: string;
@@ -59,6 +62,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
 
   private readonly queryService = inject(QueryService);
   private readonly authService = inject(AuthService);
+  private readonly sessionService = inject(SessionService);
   private readonly sanitizer = inject(DomSanitizer);
 
   // Markdown cache
@@ -68,11 +72,17 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   messages = signal<DocChatMessage[]>([]);
   queryText = '';
   isQuerying = signal(false);
+  isLoadingHistory = signal(true);
   error = signal<string | null>(null);
   private shouldScrollToBottom = false;
 
   // Business context
   private businessId = '';
+
+  // Deterministic session ID for this document
+  private get sessionId(): string {
+    return `doc_chat_${this.documentId}`;
+  }
 
   // Suggested prompts (document-focused)
   suggestedPrompts = [
@@ -101,8 +111,12 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     if (user?.business_id) {
       this.businessId = user.business_id;
     }
+
+    // Load existing chat history from backend
+    this.loadChatHistory();
+
     // Focus input on open
-    setTimeout(() => this.chatInput?.nativeElement?.focus(), 200);
+    setTimeout(() => this.chatInput?.nativeElement?.focus(), 300);
   }
 
   ngAfterViewChecked(): void {
@@ -115,6 +129,62 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     this.close.emit();
+  }
+
+  /**
+   * Load existing chat history from MongoDB via SessionService.
+   * Uses deterministic session ID: doc_chat_{documentId}
+   */
+  private loadChatHistory(): void {
+    this.isLoadingHistory.set(true);
+
+    this.sessionService.getSession(this.sessionId).subscribe({
+      next: (session) => {
+        if (session && session.messages.length > 0) {
+          // Convert SessionService messages to local format
+          const restored: DocChatMessage[] = session.messages.map(m => ({
+            id: m.id,
+            role: m.role,
+            content: m.content,
+            timestamp: new Date(m.timestamp)
+          }));
+          this.messages.set(restored);
+          this.shouldScrollToBottom = true;
+        }
+        this.isLoadingHistory.set(false);
+      },
+      error: () => {
+        // No existing session — start fresh (not an error)
+        this.isLoadingHistory.set(false);
+      }
+    });
+  }
+
+  /**
+   * Persist current messages to MongoDB via SessionService upsert.
+   */
+  private persistMessages(): void {
+    const currentMessages = this.messages();
+    // Don't persist loading placeholders
+    const cleanMessages: ChatMessage[] = currentMessages
+      .filter(m => !m.isLoading)
+      .map(m => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        timestamp: m.timestamp
+      }));
+
+    const session: ChatSession = {
+      id: this.sessionId,
+      title: `Chat: ${this.documentName}`,
+      messages: cleanMessages,
+      createdAt: cleanMessages[0]?.timestamp || new Date(),
+      updatedAt: new Date()
+    };
+
+    // Fire-and-forget save — don't block on it
+    this.sessionService.saveSession(session).subscribe();
   }
 
   onSubmit(): void {
@@ -159,6 +229,9 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
         );
         this.isQuerying.set(false);
         this.shouldScrollToBottom = true;
+
+        // Persist after each successful response
+        this.persistMessages();
       },
       error: (err) => {
         this.messages.update(msgs => msgs.filter(m => !m.isLoading));
@@ -166,6 +239,21 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
         this.isQuerying.set(false);
       }
     });
+  }
+
+  /**
+   * Clear all chat history for this document.
+   * Deletes from MongoDB and resets local state.
+   */
+  clearChat(): void {
+    if (this.isQuerying()) return;
+
+    this.messages.set([]);
+    this.error.set(null);
+    this.markdownCache.clear();
+
+    // Delete from MongoDB
+    this.sessionService.deleteSession(this.sessionId).subscribe();
   }
 
   onKeydown(event: Event): void {
