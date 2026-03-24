@@ -16,3 +16,6 @@ export * from './empty-state/empty-state.component';
 export * from './tool-request-form/tool-request-form.component';
 export * from './query-interface/query-interface.component';
 export * from './tool-catalog/tool-catalog.component';
+
+// Document chat
+export * from './document-chat-modal/document-chat-modal.component';

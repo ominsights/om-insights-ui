@@ -27,6 +27,7 @@ export interface QueryOptions {
   responseMode?: ResponseMode;
   dataType?: DataType;
   debug?: boolean;
+  document_id?: string;    // Scope retrieval to a single document's chunks
 }
 
 @Injectable({
@@ -74,6 +75,7 @@ export class QueryService {
       active_tools: options?.tools,
       response_mode: options?.responseMode || 'auto',
       data_type: options?.dataType,
+      filters: options?.document_id ? { document_id: options.document_id } : undefined,
       debug: options?.debug || false
     };
 

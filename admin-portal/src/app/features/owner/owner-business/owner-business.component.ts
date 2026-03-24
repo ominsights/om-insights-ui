@@ -17,6 +17,7 @@ import { marked } from 'marked';
 import { BusinessService } from '../../../core/services/business.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DocumentUploadModalComponent } from '../../../shared/components/document-upload-modal/document-upload-modal.component';
+import { DocumentChatModalComponent } from '../../../shared/components/document-chat-modal/document-chat-modal.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { 
   Business, 
@@ -29,7 +30,7 @@ import {
 @Component({
   selector: 'app-owner-business',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, DocumentUploadModalComponent],
+  imports: [CommonModule, RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent],
   templateUrl: './owner-business.component.html',
   styleUrls: ['./owner-business.component.scss']
 })
@@ -54,6 +55,11 @@ export class OwnerBusinessComponent implements OnInit {
   previewContent = signal<string | null>(null);
   previewDocumentTitle = signal('');
   isPreviewLoading = signal(false);
+
+  // Document Chat Modal state
+  showDocumentChat = signal(false);
+  chatDocumentId = signal('');
+  chatDocumentName = signal('');
   
   editForm = {
     business_name: '',
@@ -221,6 +227,12 @@ export class OwnerBusinessComponent implements OnInit {
         this.toast.error({ title: 'Error', message: 'Failed to delete document' });
       }
     });
+  }
+
+  openDocumentChat(docId: string, docName: string): void {
+    this.chatDocumentId.set(docId);
+    this.chatDocumentName.set(docName);
+    this.showDocumentChat.set(true);
   }
   
   previewDocument(docId: string, docName: string): void {
