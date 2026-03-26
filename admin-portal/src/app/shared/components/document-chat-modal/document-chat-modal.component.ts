@@ -213,10 +213,11 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     this.shouldScrollToBottom = true;
     this.isQuerying.set(true);
 
-    // The backend uses this to anchor the LLM, but strips it for the actual vector search
-    const backendQuery = `[System Context: The user is chatting about a specific document named "${this.documentName}". You MUST use the document_search tool results to answer their queries about it. The search tool is already auto-filtered to this document.]\n\nUser Question: ${userMessage}`;
+    // Document-scoped context is now handled by the backend system prompt
+    // (message_builder.py detects document_id in filters and adds doc-chat instructions)
+    // No need to hack system context into the user query anymore
 
-    this.queryService.executeQuery(this.businessId, backendQuery, {
+    this.queryService.executeQuery(this.businessId, userMessage, {
       document_id: this.documentId,
       session_id: this.sessionId,
       tools: ['document_search'] // Force tool selection to save 1.5s latency
