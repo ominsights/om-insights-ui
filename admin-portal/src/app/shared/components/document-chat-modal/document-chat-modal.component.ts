@@ -213,8 +213,13 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     this.shouldScrollToBottom = true;
     this.isQuerying.set(true);
 
-    this.queryService.executeQuery(this.businessId, userMessage, {
-      document_id: this.documentId
+    // The backend uses this to anchor the LLM, but strips it for the actual vector search
+    const backendQuery = `[System Context: The user is chatting about a specific document named "${this.documentName}". You MUST use the document_search tool results to answer their queries about it. The search tool is already auto-filtered to this document.]\n\nUser Question: ${userMessage}`;
+
+    this.queryService.executeQuery(this.businessId, backendQuery, {
+      document_id: this.documentId,
+      session_id: this.sessionId,
+      tools: ['document_search'] // Force tool selection to save 1.5s latency
     }).subscribe({
       next: (response) => {
         this.messages.update(msgs =>

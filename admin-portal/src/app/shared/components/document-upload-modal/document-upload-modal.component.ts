@@ -8,7 +8,7 @@
  * - Multiple file support
  */
 
-import { Component, EventEmitter, Output, inject, signal, computed } from '@angular/core';
+import { Component, EventEmitter, Output, Input, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
@@ -85,6 +85,16 @@ interface UploadingFile {
         
         <!-- Content -->
         <div class="p-6">
+          <!-- Hidden file input OUTSIDE the drop zone to prevent click event loop -->
+          <input 
+            #fileInput
+            type="file" 
+            style="display: none;" 
+            multiple 
+            accept=".pdf,.doc,.docx,.txt"
+            (change)="onFileSelect($event)"
+          >
+
           <!-- Drop Zone -->
           <div 
             class="border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer"
@@ -94,14 +104,6 @@ interface UploadingFile {
             (drop)="onDrop($event)"
             (click)="fileInput.click()"
           >
-            <input 
-              #fileInput 
-              type="file" 
-              class="hidden" 
-              multiple 
-              accept=".pdf,.doc,.docx,.txt"
-              (change)="onFileSelect($event)"
-            >
             
             <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center"
                  [class]="isDragging() ? 'bg-blue-100' : 'bg-gray-100'">
@@ -111,10 +113,13 @@ interface UploadingFile {
             </div>
             
             @if (isDragging()) {
-              <p class="text-lg font-medium text-blue-600 mb-1">Drop files here</p>
+              <p class="text-lg font-medium text-blue-600 mb-2">Drop files to upload</p>
             } @else {
-              <p class="text-lg font-medium text-gray-900 mb-1">Drag & drop files here</p>
-              <p class="text-sm text-gray-500 mb-3">or click to browse</p>
+              <p class="text-lg font-medium text-gray-900 mb-3">Drag & drop files here</p>
+              <div class="inline-flex items-center justify-center px-4 py-2 bg-blue-600 text-white font-semibold text-sm rounded-lg shadow-sm mb-4 hover:bg-blue-700 transition-colors">
+                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+                Browse Files
+              </div>
             }
             
             <p class="text-xs text-gray-400">
@@ -212,6 +217,7 @@ interface UploadingFile {
   `
 })
 export class DocumentUploadModalComponent {
+  @Input() projectId?: string;
   @Output() close = new EventEmitter<void>();
   @Output() uploaded = new EventEmitter<{documentId: string; filename: string}[]>();
   
@@ -369,6 +375,9 @@ export class DocumentUploadModalComponent {
     return new Promise((resolve, reject) => {
       const formData = new FormData();
       formData.append('file', item.file);
+      if (this.projectId) {
+        formData.append('project_id', this.projectId);
+      }
       
       const token = this.auth.getToken();
       

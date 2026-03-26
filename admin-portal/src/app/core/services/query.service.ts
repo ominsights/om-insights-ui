@@ -28,6 +28,7 @@ export interface QueryOptions {
   dataType?: DataType;
   debug?: boolean;
   document_id?: string;    // Scope retrieval to a single document's chunks
+  session_id?: string;     // Override session ID for backend persistence
 }
 
 @Injectable({
@@ -70,7 +71,7 @@ export class QueryService {
       request_id: this.generateRequestId(),
       business_id: businessId,
       user_id: userId,
-      session_id: this._currentSessionId(),
+      session_id: options?.session_id || this._currentSessionId(),
       query,
       active_tools: options?.tools,
       response_mode: options?.responseMode || 'auto',

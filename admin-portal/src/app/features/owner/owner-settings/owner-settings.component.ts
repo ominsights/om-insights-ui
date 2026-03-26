@@ -8,6 +8,8 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { BusinessService } from '../../../core/services/business.service';
+import { Business, getDomainName } from '../../../core/models/business.model';
 
 @Component({
   selector: 'app-owner-settings',
@@ -20,16 +22,30 @@ export class OwnerSettingsComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly businessService = inject(BusinessService);
   
   isSaving = signal(false);
+  isSavingBusiness = signal(false);
   
   user = this.authService.currentUser();
   userInitials = this.user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
   
+  business = signal<Business | null>(null);
+
   profileForm: FormGroup = this.fb.group({
     name: [this.user?.name || '', Validators.required],
     email: [{value: this.user?.email || '', disabled: true}],
     phone: [this.user?.phone || '']
+  });
+  
+  businessForm: FormGroup = this.fb.group({
+    business_name: ['', Validators.required],
+    city: [''],
+    area: [''],
+    address: [''],
+    phone: [''],
+    email: [''],
+    website: ['']
   });
   
   passwordForm: FormGroup = this.fb.group({
@@ -45,6 +61,29 @@ export class OwnerSettingsComponent {
     { key: 'marketing', title: 'Marketing Updates', description: 'Receive tips and product updates', enabled: true }
   ];
   
+  getDomainName = getDomainName;
+
+  ngOnInit(): void {
+    if (this.user?.business_id) {
+      this.businessService.getMyBusiness().subscribe({
+        next: (biz) => {
+          this.business.set(biz);
+          if (biz) {
+            this.businessForm.patchValue({
+              business_name: biz.business_name || '',
+              city: biz.location?.city || '',
+              area: biz.location?.area || '',
+              address: biz.location?.address || '',
+              phone: biz.contact?.phone || '',
+              email: biz.contact?.email || '',
+              website: biz.contact?.website || ''
+            });
+          }
+        }
+      });
+    }
+  }
+
   saveProfile(): void {
     if (this.profileForm.invalid) {
       return;
@@ -96,5 +135,24 @@ export class OwnerSettingsComponent {
     if (notification) {
       notification.enabled = !notification.enabled;
     }
+  }
+
+  saveBusinessProfile(): void {
+    if (this.businessForm.invalid) return;
+
+    this.isSavingBusiness.set(true);
+    const formValue = this.businessForm.value;
+
+    this.businessService.updateMyBusiness(formValue).subscribe({
+      next: (updated) => {
+        this.business.set(updated);
+        this.isSavingBusiness.set(false);
+        this.toast.success({ title: 'Saved', message: 'Business information updated' });
+      },
+      error: () => {
+        this.isSavingBusiness.set(false);
+        this.toast.error({ title: 'Error', message: 'Failed to update business information' });
+      }
+    });
   }
 }

@@ -24,13 +24,15 @@ import {
   BusinessStatus, 
   STATUS_CONFIGS,
   getDomainName,
-  getSubdomainName 
+  getSubdomainName,
+  Project
 } from '../../../core/models/business.model';
+import { ProjectCardComponent } from '../../../shared/components/project-card/project-card.component';
 
 @Component({
   selector: 'app-owner-business',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent],
+  imports: [CommonModule, RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ProjectCardComponent],
   templateUrl: './owner-business.component.html',
   styleUrls: ['./owner-business.component.scss']
 })
@@ -42,13 +44,36 @@ export class OwnerBusinessComponent implements OnInit {
   
   // Markdown cache
   private markdownCache = new Map<string, SafeHtml>();
-  
   business = signal<Business | null>(null);
   isLoading = signal(true);
-  isEditing = signal(false);
-  isSaving = signal(false);
+  
+  // Modals state
   showUploadModal = signal(false);
-  documents = signal<Array<{id: string; name: string; size: string; uploadedAt: string}>>([]);
+  selectedProjectId = signal<string | undefined>(undefined);
+  
+  showCreateProjectModal = signal(false);
+  newProjectName = signal('');
+  newProjectDesc = signal('');
+  isCreatingProject = signal(false);
+  
+  projects = signal<Project[]>([]);
+  searchQuery = signal('');
+
+  filteredProjects = computed(() => {
+    const query = this.searchQuery().toLowerCase().trim();
+    const allProjects = this.projects();
+    
+    if (!query) return allProjects;
+    
+    return allProjects.map(proj => {
+      const projMatch = proj.name.toLowerCase().includes(query) || (proj.tags && proj.tags.some(t => t.toLowerCase().includes(query)));
+      const matchingDocs = proj.documents.filter(d => d.name.toLowerCase().includes(query));
+      
+      if (projMatch) return proj;
+      if (matchingDocs.length > 0) return { ...proj, documents: matchingDocs };
+      return null;
+    }).filter(p => p !== null) as Project[];
+  });
   
   // Preview Modal state
   showPreviewModal = signal(false);
@@ -60,16 +85,6 @@ export class OwnerBusinessComponent implements OnInit {
   showDocumentChat = signal(false);
   chatDocumentId = signal('');
   chatDocumentName = signal('');
-  
-  editForm = {
-    business_name: '',
-    city: '',
-    area: '',
-    address: '',
-    phone: '',
-    email: '',
-    website: ''
-  };
 
   hasBusiness = computed(() => !!this.business());
   
@@ -93,16 +108,13 @@ export class OwnerBusinessComponent implements OnInit {
     return 'Active';
   });
   
-  usageStats = computed(() => {
-    // TODO: Get real stats from API
-    return {
-      queries: 47,
-      queriesPercent: 47,
-      documents: 3,
-      documentsPercent: 6,
-      storage: '156 MB',
-      storagePercent: 1.5
-    };
+  usageStats = signal({
+    queries: 0,
+    queriesPercent: 0,
+    documents: 0,
+    documentsPercent: 0,
+    storage: '0 MB',
+    storagePercent: 0
   });
   
   getDomainName = getDomainName;
@@ -123,6 +135,7 @@ export class OwnerBusinessComponent implements OnInit {
   ngOnInit(): void {
     this.loadBusiness();
     this.loadDocuments();
+    this.loadUsageStats();
   }
   
   private loadBusiness(): void {
@@ -151,19 +164,47 @@ export class OwnerBusinessComponent implements OnInit {
     const user = this.authService.currentUser();
     if (!user?.business_id) return;
 
-    this.businessService.getDocuments().subscribe({
-      next: (result) => {
-        const docs = result.documents.map(doc => ({
-          id: doc.document_id,
-          name: doc.filename,
-          size: this.formatFileSize(doc.size_bytes),
-          uploadedAt: this.formatDate(doc.created_at)
+    this.businessService.getProjectsWithDocuments().subscribe({
+      next: (projectsData: any[]) => {
+        const mappedProjects: Project[] = projectsData.map(p => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          tags: p.tags,
+          updatedAt: this.formatDate(p.updated_at || p.updatedAt),
+          documents: (p.documents || []).map((d: any) => ({
+            id: d.document_id || d.id,
+            name: d.filename || d.name,
+            size: this.formatFileSize(d.size_bytes || d.size),
+            uploadedAt: this.formatDate(d.created_at || d.uploadedAt)
+          }))
         }));
-        this.documents.set(docs);
+        
+        this.projects.set(mappedProjects);
       },
       error: () => {
-        // Silently fail - documents section will show empty state
+        this.projects.set([]);
+        this.toast.error({ title: 'Error', message: 'Failed to load projects' });
       }
+    });
+  }
+  
+  private loadUsageStats(): void {
+    this.businessService.getStorageUsage().subscribe({
+      next: (data) => {
+        const storageMB = data.storage_used_bytes / (1024 * 1024);
+        const maxStorageGB = 10; // Plan limit
+        const maxDocs = 50; // Plan limit
+        this.usageStats.set({
+          queries: 0,
+          queriesPercent: 0,
+          documents: data.documents_count,
+          documentsPercent: Math.min(100, (data.documents_count / maxDocs) * 100),
+          storage: storageMB < 1 ? (data.storage_used_bytes / 1024).toFixed(1) + ' KB' : storageMB.toFixed(1) + ' MB',
+          storagePercent: Math.min(100, (storageMB / (maxStorageGB * 1024)) * 100)
+        });
+      },
+      error: () => {} // Silently fail — usage stats are non-critical
     });
   }
   
@@ -173,51 +214,49 @@ export class OwnerBusinessComponent implements OnInit {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
   
-  startEditing(): void {
-    const biz = this.business();
-    if (!biz) return;
-    
-    this.editForm = {
-      business_name: biz.business_name || '',
-      city: biz.location?.city || '',
-      area: biz.location?.area || '',
-      address: biz.location?.address || '',
-      phone: biz.contact?.phone || '',
-      email: biz.contact?.email || '',
-      website: biz.contact?.website || ''
-    };
-    
-    this.isEditing.set(true);
+  openUploadModal(projectId?: string): void {
+    this.selectedProjectId.set(projectId);
+    this.showUploadModal.set(true);
   }
-  
-  cancelEditing(): void {
-    this.isEditing.set(false);
-  }
-  
-  saveChanges(): void {
-    this.isSaving.set(true);
-    
-    this.businessService.updateMyBusiness(this.editForm).subscribe({
-      next: (updated) => {
-        this.business.set(updated);
-        this.isEditing.set(false);
-        this.isSaving.set(false);
-        this.toast.success({ title: 'Saved', message: 'Business information updated' });
-      },
-      error: (err) => {
-        this.isSaving.set(false);
-        this.toast.error({ title: 'Error', message: 'Failed to save changes' });
-      }
-    });
-  }
-  
+
   onDocumentsUploaded(docs: {documentId: string; filename: string}[]): void {
     // Refresh documents list
     this.loadDocuments();
     this.showUploadModal.set(false);
+    this.selectedProjectId.set(undefined);
+  }
+
+  // --- Project Creation ---
+  openCreateProjectModal(): void {
+    this.newProjectName.set('');
+    this.newProjectDesc.set('');
+    this.showCreateProjectModal.set(true);
+  }
+
+  createProject(): void {
+    const name = this.newProjectName().trim();
+    if (!name) return;
+
+    this.isCreatingProject.set(true);
+    this.businessService.createProject(name, this.newProjectDesc().trim()).subscribe({
+      next: () => {
+        this.toast.success({ title: 'Success', message: 'Project created' });
+        this.showCreateProjectModal.set(false);
+        this.isCreatingProject.set(false);
+        this.loadDocuments(); // Refresh list
+      },
+      error: () => {
+        this.toast.error({ title: 'Error', message: 'Failed to create project' });
+        this.isCreatingProject.set(false);
+      }
+    });
   }
   
   deleteDocument(docId: string): void {
+    if (!window.confirm('Are you sure you want to delete this case file?')) {
+      return;
+    }
+
     this.businessService.deleteDocument(docId).subscribe({
       next: () => {
         this.loadDocuments();
@@ -229,19 +268,19 @@ export class OwnerBusinessComponent implements OnInit {
     });
   }
 
-  openDocumentChat(docId: string, docName: string): void {
-    this.chatDocumentId.set(docId);
-    this.chatDocumentName.set(docName);
+  openDocumentChat(evt: {id: string, name: string}): void {
+    this.chatDocumentId.set(evt.id);
+    this.chatDocumentName.set(evt.name);
     this.showDocumentChat.set(true);
   }
   
-  previewDocument(docId: string, docName: string): void {
-    this.previewDocumentTitle.set(docName);
+  previewDocument(evt: {id: string, name: string}): void {
+    this.previewDocumentTitle.set(evt.name);
     this.previewContent.set(null);
     this.isPreviewLoading.set(true);
     this.showPreviewModal.set(true);
 
-    this.businessService.getDocumentParsedContent(docId).subscribe({
+    this.businessService.getDocumentParsedContent(evt.id).subscribe({
       next: (res) => {
         this.previewContent.set(res.content);
         this.isPreviewLoading.set(false);
@@ -263,5 +302,9 @@ export class OwnerBusinessComponent implements OnInit {
     const safe = this.sanitizer.bypassSecurityTrustHtml(html);
     this.markdownCache.set(content, safe);
     return safe;
+  }
+
+  chatWithProject(projectId: string): void {
+    this.toast.info({ title: 'Coming Soon', message: 'Project-level AI Chat is currently in Beta and will be available shortly.' });
   }
 }

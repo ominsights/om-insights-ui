@@ -427,3 +427,12 @@ export interface VerifiedData {
   verified_at?: string;
 }
 
+export interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  tags?: string[];
+  documents: Array<{id: string; name: string; size: string; uploadedAt: string}>;
+  updatedAt?: string;
+}

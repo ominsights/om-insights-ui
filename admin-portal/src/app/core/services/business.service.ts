@@ -8,7 +8,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, tap, catchError } from 'rxjs/operators';
-import { Business, BusinessToolConfig } from '../models/business.model';
+import { Business, BusinessToolConfig, Project } from '../models/business.model';
 import {
   ApiResponse,
   RegisterBusinessRequest,
@@ -366,11 +366,62 @@ export class BusinessService {
   }
 
   /**
+   * Upload a document
+   */
+  uploadDocument(file: File, projectId?: string): Observable<{ document_id: string; filename: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (projectId) {
+      formData.append('project_id', projectId);
+    }
+
+    return this.http.post<ApiResponse<{ document_id: string; filename: string }>>(
+      `${this.apiUrl}/businesses/me/documents`,
+      formData
+    ).pipe(
+      map(response => response.data)
+    );
+  }
+
+  /**
    * Get storage usage
    */
   getStorageUsage(): Observable<{ storage_used_bytes: number; documents_count: number }> {
     return this.http.get<ApiResponse<{ storage_used_bytes: number; documents_count: number }>>(`${this.apiUrl}/businesses/me/storage`).pipe(
       map(response => response.data)
+    );
+  }
+
+  // ============================================================================
+  // Projects Methods
+  // ============================================================================
+
+  /**
+   * Get projects with associated documents
+   */
+  getProjectsWithDocuments(): Observable<Project[]> {
+    return this.http.get<ApiResponse<Project[]>>(`${this.apiUrl}/businesses/me/projects/with-documents`).pipe(
+      map(response => response.data)
+    );
+  }
+
+  /**
+   * Create a new project
+   */
+  createProject(name: string, description: string = '', tags: string[] = []): Observable<Project> {
+    return this.http.post<ApiResponse<Project>>(`${this.apiUrl}/businesses/me/projects`, {
+      name, description, tags
+    }).pipe(
+      map(response => response.data)
+    );
+  }
+
+  /**
+   * Delete a project
+   */
+  deleteProject(projectId: string): Observable<void> {
+    return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/businesses/me/projects/${projectId}`).pipe(
+      map(() => void 0)
     );
   }
 
