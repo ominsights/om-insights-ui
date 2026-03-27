@@ -27,6 +27,9 @@ The UI must be **vertical-agnostic**. The platform supports multiple professiona
    - ❌ Using ⚖️ (legal) emoji in dashboard hero sections
    - ✅ Using generic professional icons (laptop, briefcase, etc.)
    - Exception: Domain selection UI can show domain-specific icons
+   
+5. **Strictly No hard coding in the coed base everything should be comming from business servicecs API's**
+   
 
 ## Naming Conventions
 
