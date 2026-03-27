@@ -1,0 +1,50 @@
+import { Component, input, output, signal } from '@angular/core';
+
+import { Project } from '@core/models/business.model';
+
+@Component({
+  selector: 'app-project-card',
+  standalone: true,
+  imports: [],
+  templateUrl: './project-card.component.html',
+  styleUrls: ['./project-card.component.scss']
+})
+export class ProjectCardComponent {
+  readonly project = input.required<Project>();
+  readonly previewDoc = output<{id: string, name: string}>();
+  readonly chatDoc = output<{id: string, name: string}>();
+  readonly deleteDoc = output<string>();
+  readonly chatProject = output<string>();
+  readonly uploadDoc = output<string>();
+
+  isExpanded = signal(false);
+
+  toggleExpand(): void {
+    this.isExpanded.update(v => !v);
+  }
+
+  onPreview(id: string, name: string, event: Event) {
+    event.stopPropagation();
+    this.previewDoc.emit({ id, name });
+  }
+
+  onChat(id: string, name: string, event: Event) {
+    event.stopPropagation();
+    this.chatDoc.emit({ id, name });
+  }
+
+  onDelete(id: string, event: Event) {
+    event.stopPropagation();
+    this.deleteDoc.emit(id);
+  }
+
+  onProjectChat(event: Event) {
+    event.stopPropagation();
+    this.chatProject.emit(this.project().id);
+  }
+
+  onUploadDoc(event: Event) {
+    event.stopPropagation();
+    this.uploadDoc.emit(this.project().id);
+  }
+}

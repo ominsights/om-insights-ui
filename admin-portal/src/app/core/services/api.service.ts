@@ -7,7 +7,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable, throwError, timer } from 'rxjs';
 import { catchError, retry, timeout } from 'rxjs/operators';
-import { getEnvironment } from '@core/config/environment';
+import { environment } from '@env';
 import { ApiError } from '@core/models';
 
 export interface RequestOptions {
@@ -23,14 +23,13 @@ export interface RequestOptions {
 })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly env = getEnvironment();
   
   private get baseUrl(): string {
-    return this.env.apiBaseUrl;
+    return environment.apiBaseUrl;
   }
   
   private get defaultTimeout(): number {
-    return this.env.timeouts.default;
+    return environment.timeouts.default;
   }
   
   /**

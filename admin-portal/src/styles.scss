@@ -308,36 +308,10 @@ body {
   }
   
   // ---------------------------------------------------------------------------
-  // CARDS - With hover lift effect
+  // CARDS
   // ---------------------------------------------------------------------------
-  .card {
-    @apply bg-white rounded-2xl overflow-hidden;
-    @apply transition-all duration-300 ease-out;
-    border: 1px solid rgba(0, 0, 0, 0.05);
-    box-shadow: 
-      0 1px 3px 0 rgba(0, 0, 0, 0.04),
-      0 1px 2px 0 rgba(0, 0, 0, 0.02);
-    
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 
-        0 12px 24px -4px rgba(0, 0, 0, 0.08),
-        0 4px 8px -2px rgba(0, 0, 0, 0.04);
-    }
-  }
-  
-  .card-header {
-    @apply px-6 py-5 border-b border-gray-100;
-  }
-  
-  .card-body {
-    @apply p-6;
-  }
-  
-  .card-footer {
-    @apply px-6 py-4 bg-gray-50/50 border-t border-gray-100;
-  }
-  
+  // NOTE: .card, .card-header, .card-body, .card-footer removed — handled by CardComponent
+
   // Feature Card - For landing page
   .feature-card {
     @apply bg-white rounded-2xl p-8 overflow-hidden;
@@ -354,128 +328,24 @@ body {
     }
   }
   
-  // Stat cards
-  .stat-card {
-    @apply relative overflow-hidden rounded-2xl p-6 text-white;
-    @apply transition-all duration-300 ease-out cursor-pointer;
-    
-    &:hover {
-      transform: translateY(-3px) scale(1.01);
-      box-shadow: 0 20px 40px -8px rgba(0, 0, 0, 0.2);
-    }
-    
-    &::before {
-      content: '';
-      @apply absolute inset-0 opacity-10;
-      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-    }
-  }
-  
-  // ---------------------------------------------------------------------------
-  // BADGES
-  // ---------------------------------------------------------------------------
-  .badge {
-    @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide;
-  }
-  
-  .badge-primary {
-    @apply badge bg-emerald-100 text-emerald-700;
-  }
-  
-  .badge-success {
-    @apply badge bg-emerald-100 text-emerald-700;
-  }
-  
-  .badge-warning {
-    @apply badge bg-amber-100 text-amber-700;
-  }
-  
-  .badge-danger {
-    @apply badge bg-red-100 text-red-700;
-  }
-  
-  .badge-gray {
-    @apply badge bg-gray-100 text-gray-700;
-  }
-  
-  .badge-navy {
-    @apply badge text-white;
-    background: linear-gradient(135deg, #1a2744 0%, #243b53 100%);
-  }
-  
+  // NOTE: .stat-card removed — not used in any template
+  // NOTE: .badge-* removed — handled by BadgeComponent (not used directly in templates)
+
   // Status dots
   .status-dot {
     @apply w-2.5 h-2.5 rounded-full;
     animation: pulse-dot 2s ease-in-out infinite;
   }
   
-  // ---------------------------------------------------------------------------
-  // PAGE LAYOUTS
-  // ---------------------------------------------------------------------------
-  .page-container {
-    @apply max-w-7xl mx-auto px-6 lg:px-8 py-8;
-  }
-  
-  .page-header {
-    @apply mb-8;
-  }
-  
-  .page-title {
-    @apply text-3xl font-extrabold text-gray-900 tracking-tight;
-  }
-  
-  .page-subtitle {
-    @apply mt-2 text-base text-gray-500;
-  }
-  
-  // ---------------------------------------------------------------------------
-  // TABLES
-  // ---------------------------------------------------------------------------
-  .table-container {
-    @apply overflow-x-auto rounded-xl;
-  }
-  
-  .table {
-    @apply min-w-full;
-  }
-  
-  .table-header {
-    @apply bg-gray-50/80;
-  }
-  
-  .table-header-cell {
-    @apply px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider;
-  }
-  
-  .table-body {
-    @apply bg-white divide-y divide-gray-100;
-  }
-  
-  .table-cell {
-    @apply px-6 py-5 whitespace-nowrap text-sm text-gray-700;
-  }
-  
-  .table-row {
-    @apply transition-colors duration-150;
-    
-    &:hover {
-      @apply bg-emerald-50/50;
-    }
-  }
-  
-  // ---------------------------------------------------------------------------
-  // AVATARS
-  // ---------------------------------------------------------------------------
-  .avatar {
-    @apply rounded-full flex items-center justify-center text-white font-bold;
-    background: linear-gradient(135deg, #1a2744 0%, #334e68 100%);
-  }
-  
-  .avatar-sm { @apply w-8 h-8 text-xs; }
-  .avatar-md { @apply w-10 h-10 text-sm; }
-  .avatar-lg { @apply w-12 h-12 text-base; }
-  .avatar-xl { @apply w-16 h-16 text-xl; }
 }
+
+// =============================================================================
+// SHARED SCSS PARTIALS
+// Page layout, table, and avatar classes extracted for maintainability
+// =============================================================================
+@import 'app/shared/styles/layout';
+@import 'app/shared/styles/tables';
+@import 'app/shared/styles/avatars';
 
 // =============================================================================
 // ANIMATIONS

@@ -9,15 +9,15 @@
  */
 
 import { Component, inject, signal, OnInit, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
-import { DocumentUploadModalComponent } from '@shared/components/document-upload-modal/document-upload-modal.component';
-import { DocumentChatModalComponent } from '@shared/components/document-chat-modal/document-chat-modal.component';
+import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
+import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
 import { AuthService } from '@core/services/auth.service';
 import { 
   Business, 
@@ -27,12 +27,12 @@ import {
   getSubdomainName,
   Project
 } from '@core/models/business.model';
-import { ProjectCardComponent } from '@shared/components/project-card/project-card.component';
+import { ProjectCardComponent } from '@shared/components/data-display/project-card/project-card.component';
 
 @Component({
   selector: 'app-owner-business',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ProjectCardComponent],
+  imports: [RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ProjectCardComponent],
   templateUrl: './owner-business.component.html',
   styleUrls: ['./owner-business.component.scss']
 })
@@ -42,8 +42,9 @@ export class OwnerBusinessComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
   
-  // Markdown cache
+  // Markdown cache — capped to prevent unbounded memory growth
   private markdownCache = new Map<string, SafeHtml>();
+  private static readonly MAX_CACHE_SIZE = 100;
   business = signal<Business | null>(null);
   isLoading = signal(true);
   
@@ -297,6 +298,12 @@ export class OwnerBusinessComponent implements OnInit {
     if (!content) return '';
     const cached = this.markdownCache.get(content);
     if (cached) return cached;
+
+    // Evict oldest entries when cache is full
+    if (this.markdownCache.size >= OwnerBusinessComponent.MAX_CACHE_SIZE) {
+      const firstKey = this.markdownCache.keys().next().value;
+      if (firstKey !== undefined) this.markdownCache.delete(firstKey);
+    }
 
     const html = marked.parse(content, { async: false, breaks: true }) as string;
     const safe = this.sanitizer.bypassSecurityTrustHtml(html);

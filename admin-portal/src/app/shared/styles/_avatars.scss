@@ -1,0 +1,16 @@
+// =============================================================================
+// AVATAR STYLES
+// Shared partial for avatar-related classes
+// =============================================================================
+
+@layer components {
+  .avatar {
+    @apply rounded-full flex items-center justify-center text-white font-bold;
+    background: linear-gradient(135deg, #1a2744 0%, #334e68 100%);
+  }
+
+  .avatar-sm { @apply w-8 h-8 text-xs; }
+  .avatar-md { @apply w-10 h-10 text-sm; }
+  .avatar-lg { @apply w-12 h-12 text-base; }
+  .avatar-xl { @apply w-16 h-16 text-xl; }
+}

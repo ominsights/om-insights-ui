@@ -4,7 +4,7 @@
  */
 
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { BusinessService } from '@core/services/business.service';
@@ -12,7 +12,7 @@ import { EnrichmentService } from '@core/services/enrichment.service';
 import { ToastService } from '@core/services/toast.service';
 import { ToolService } from '@core/services/tool.service';
 import { AuthService } from '@core/services/auth.service';
-import { ToolRequestFormComponent } from '@shared/components/tool-request-form/tool-request-form.component';
+import { ToolRequestFormComponent } from '@shared/components/modals/tool-request-form/tool-request-form.component';
 import { 
   Business, 
   EnrichmentData, 
@@ -27,7 +27,7 @@ import {
 @Component({
   selector: 'app-business-review',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, ToolRequestFormComponent],
+  imports: [RouterLink, FormsModule, ToolRequestFormComponent, DecimalPipe],
   templateUrl: './business-review.component.html',
   styleUrls: ['./business-review.component.scss']
 })

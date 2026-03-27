@@ -55,19 +55,12 @@ export class SessionService {
   readonly isSyncing = this._isSyncing.asReadonly();
 
   /**
-   * Load sessions from Backend, with local storage fallback
+   * Load sessions from Backend, with local storage fallback.
+   * Excludes document-specific chat sessions (doc_chat_*) from the Ask AI sidebar.
    */
   loadSessions(): Observable<ChatSession[]> {
     this._isLoading.set(true);
-    // Fetch list of sessions
     return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`).pipe(
-      catchError(() => {
-        // use fallback url if needed, wait, the backend route is actually /sessions?
-        // Wait, the API routes are included in user router: prefix=/sessions in session_routes.py.
-        // And user router is included at /businesses/me in v1/user/__init__.py! 
-        // So the path is /businesses/me/sessions
-        return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`);
-      }),
       switchMap(res => {
         if (!res.sessions || res.sessions.length === 0) {
           const localSessions = this.loadFromLocalStorage();
@@ -76,21 +69,34 @@ export class SessionService {
           return of(localSessions);
         }
 
-        // Fetch top 10 full sessions to load messages
-        const topSessions = res.sessions.slice(0, 10);
+        // Filter out document chat sessions — they belong in the document chat modal, not Ask AI
+        const askAiSessions = res.sessions.filter(s => !s.id?.startsWith('doc_chat_') && !s.document_id);
+
+        // Backend returns sorted by updated_at desc — preserve this order
+        const topSessions = askAiSessions.slice(0, 10);
+
+        if (topSessions.length === 0) {
+          this._sessions.set([]);
+          this._isLoading.set(false);
+          return of([]);
+        }
+
         const fetchObs = topSessions.map(s => this.getSession(s.id));
         
         return forkJoin(fetchObs).pipe(
           map(fullSessions => {
             const valid = fullSessions.filter((s): s is ChatSession => s !== null);
+            // Re-sort by updatedAt descending to preserve backend order
+            // (forkJoin returns in HTTP response order, not request order)
+            valid.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
             this._sessions.set(valid);
-            this.saveToLocalStorage(valid); // backup cache
+            this.saveToLocalStorage(valid);
             this._isLoading.set(false);
             return valid;
           })
         );
       }),
-      catchError(err => {
+      catchError(() => {
         const local = this.loadFromLocalStorage();
         this._sessions.set(local);
         this._isLoading.set(false);
@@ -282,9 +288,19 @@ export class SessionService {
 
   private saveToLocalStorage(sessions: ChatSession[]): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+      // Cap local storage to most recent 20 sessions to prevent quota overflow
+      const trimmed = sessions.slice(0, 20);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
     } catch (e) {
-      console.error('Failed to save sessions to localStorage:', e);
+      // QuotaExceededError — aggressively trim and retry once
+      console.warn('localStorage quota exceeded, trimming sessions:', e);
+      try {
+        const minimal = sessions.slice(0, 5);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(minimal));
+      } catch {
+        // Last resort: clear session cache entirely
+        localStorage.removeItem(STORAGE_KEY);
+      }
     }
   }
 }

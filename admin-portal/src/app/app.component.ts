@@ -4,7 +4,7 @@
 
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { LoadingBarComponent } from '@shared/components/loading-bar/loading-bar.component';
+import { LoadingBarComponent } from '@shared/components/feedback/loading-bar/loading-bar.component';
 
 @Component({
   selector: 'app-root',

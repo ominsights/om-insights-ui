@@ -4,7 +4,7 @@
  */
 
 import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -25,9 +25,15 @@ type RegistrationStep = 'form' | 'success';
   selector: 'app-registration',
   standalone: true,
   imports: [
-    CommonModule, RouterModule, ReactiveFormsModule, LucideAngularModule,
-    CardComponent, ButtonComponent, InputComponent, SelectComponent, SpinnerComponent
-  ],
+    RouterModule,
+    ReactiveFormsModule,
+    LucideAngularModule,
+    CardComponent,
+    ButtonComponent,
+    InputComponent,
+    SelectComponent,
+    SpinnerComponent
+],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen gradient-mesh py-8 px-4 relative overflow-hidden">

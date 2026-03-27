@@ -10,18 +10,18 @@
  * - Session sync across devices via backend
  */
 
-import { Component, inject, signal, computed, OnInit, ElementRef, ViewChild, AfterViewChecked } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { marked } from 'marked';
 import { QueryService } from '@core/services/query.service';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
 import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
-import { Tool, getToolCategoryIcon } from '@core/models/tool.model';
+import { Tool } from '@core/models/tool.model';
+import { getToolIcon } from '@core/utils/tool-icon.util';
+import { MarkdownPipe } from '@shared/pipes';
 
 interface SelectedTool {
   tool_id: string;
@@ -34,23 +34,19 @@ type SelectedTools = SelectedTool[];
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, MarkdownPipe],
   templateUrl: './owner-chat.component.html',
   styleUrls: ['./owner-chat.component.scss']
 })
 export class OwnerChatComponent implements OnInit, AfterViewChecked {
-  @ViewChild('messagesContainer') private messagesContainer!: ElementRef;
-  @ViewChild('queryInput') private queryInput!: ElementRef;
+  private readonly messagesContainer = viewChild<ElementRef>('messagesContainer');
+  private readonly queryInput = viewChild<ElementRef>('queryInput');
 
   private readonly queryService = inject(QueryService);
   private readonly businessService = inject(BusinessService);
   private readonly authService = inject(AuthService);
   private readonly toolService = inject(ToolService);
   private readonly sessionService = inject(SessionService);
-  private readonly sanitizer = inject(DomSanitizer);
-
-  // Markdown cache to avoid re-parsing on every change detection cycle
-  private markdownCache = new Map<string, SafeHtml>();
 
   // UI State
   queryText = '';
@@ -65,6 +61,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   tools = this.toolService.tools;
   toolsLoading = this.toolService.isLoading;
   selectedTools = signal<SelectedTools>([]);
+  readonly getToolIcon = getToolIcon;
 
   // Session State - now from service
   sessions = this.sessionService.sessions;
@@ -150,7 +147,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.selectedTools.set([tool]);
         sessionStorage.removeItem('om_selected_tool');
         // Focus input after tool is selected
-        setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
+        setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       } catch (e) {
         sessionStorage.removeItem('om_selected_tool');
       }
@@ -203,7 +200,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.activeSessionId.set(session.id);
         this.queryService.newSession();
         this.selectedTools.set([]);
-        setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
+        setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       },
       error: () => {
         // Fallback - create locally
@@ -218,7 +215,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.activeSessionId.set(newSession.id);
         this.queryService.newSession();
         this.selectedTools.set([]);
-        setTimeout(() => this.queryInput?.nativeElement?.focus(), 100);
+        setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       }
     });
   }
@@ -286,7 +283,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         slug: tool.slug
       }]);
     }
-    this.queryInput?.nativeElement?.focus();
+    this.queryInput()?.nativeElement?.focus();
   }
 
   isToolSelected(tool: Tool): boolean {
@@ -299,20 +296,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   removeSelectedTool(toolId: string): void {
     this.selectedTools.update(tools => tools.filter(t => t.tool_id !== toolId));
-  }
-
-  getToolIcon(tool: Tool): string {
-    if (tool.icon) {
-      const iconMap: Record<string, string> = {
-        'building': '🏢', 'help-circle': '❓', 'file-text': '📄',
-        'tag': '🏷️', 'utensils': '🍽️', 'wifi': '📶',
-        'stethoscope': '🩺', 'shopping-bag': '🛍️', 'chart': '📊',
-        'tool': '🔧', 'search': '🔍', 'scale': '⚖️',
-        'calculator': '🧮', 'document': '📑', 'gavel': '⚖️'
-      };
-      return iconMap[tool.icon] || getToolCategoryIcon(tool.category as any);
-    }
-    return getToolCategoryIcon(tool.category as any);
   }
 
   onSubmit(): void {
@@ -417,7 +400,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   private scrollToBottom(): void {
     try {
-      const container = this.messagesContainer?.nativeElement;
+      const container = this.messagesContainer()?.nativeElement;
       if (container) {
         container.scrollTop = container.scrollHeight;
       }
@@ -432,6 +415,17 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return new Date(date).toLocaleTimeString('en-US', { 
       hour: 'numeric', minute: '2-digit', hour12: true 
     });
+  }
+
+  /**
+   * Get the most accurate "last activity" date for a session.
+   * Uses the last message timestamp (most reliable), falls back to updatedAt.
+   */
+  getSessionDate(session: ChatSession): Date {
+    if (session.messages.length > 0) {
+      return session.messages[session.messages.length - 1].timestamp;
+    }
+    return session.updatedAt;
   }
 
   formatDate(date: Date): string {
@@ -452,15 +446,5 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return session.id;
   }
 
-  /** Parse markdown content to sanitized HTML for assistant messages */
-  parseMarkdown(content: string): SafeHtml {
-    if (!content) return '';
-    const cached = this.markdownCache.get(content);
-    if (cached) return cached;
 
-    const html = marked.parse(content, { async: false, breaks: true }) as string;
-    const safe = this.sanitizer.bypassSecurityTrustHtml(html);
-    this.markdownCache.set(content, safe);
-    return safe;
-  }
 }

@@ -3,8 +3,8 @@
  * Modern business listing with filters and beautiful table
  */
 
-import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, signal, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -21,10 +21,18 @@ import {
   selector: 'app-business-list',
   standalone: true,
   imports: [
-    CommonModule, RouterModule, FormsModule, LucideAngularModule,
-    CardComponent, ButtonComponent, InputComponent, SelectComponent,
-    StatusBadgeComponent, SpinnerComponent, EmptyStateComponent, BadgeComponent
-  ],
+    RouterModule,
+    FormsModule,
+    LucideAngularModule,
+    CardComponent,
+    ButtonComponent,
+    InputComponent,
+    SelectComponent,
+    StatusBadgeComponent,
+    SpinnerComponent,
+    EmptyStateComponent,
+    BadgeComponent
+],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-container relative">
@@ -252,9 +260,12 @@ export class BusinessListComponent implements OnInit {
   selectedStatus = '';
   selectedCity = '';
   private searchTimeout?: ReturnType<typeof setTimeout>;
+  private readonly destroyRef = inject(DestroyRef);
   
   ngOnInit(): void {
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(params => {
       if (params['status']) this.selectedStatus = params['status'];
       this.loadBusinesses();
     });

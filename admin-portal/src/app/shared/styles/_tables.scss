@@ -1,0 +1,38 @@
+// =============================================================================
+// TABLE STYLES
+// Shared partial for table-related classes
+// =============================================================================
+
+@layer components {
+  .table-container {
+    @apply overflow-x-auto rounded-xl;
+  }
+
+  .table {
+    @apply min-w-full;
+  }
+
+  .table-header {
+    @apply bg-gray-50/80;
+  }
+
+  .table-header-cell {
+    @apply px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider;
+  }
+
+  .table-body {
+    @apply bg-white divide-y divide-gray-100;
+  }
+
+  .table-cell {
+    @apply px-6 py-5 whitespace-nowrap text-sm text-gray-700;
+  }
+
+  .table-row {
+    @apply transition-colors duration-150;
+
+    &:hover {
+      @apply bg-emerald-50/50;
+    }
+  }
+}

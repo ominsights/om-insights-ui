@@ -4,26 +4,26 @@
  */
 
 import { Component, inject, computed, OnInit, signal, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
 import { ToolService } from '@core/services/tool.service';
 import { ToastService } from '@core/services/toast.service';
-import { ToolRequestFormComponent } from '@shared/components/tool-request-form/tool-request-form.component';
-import { DocumentUploadModalComponent } from '@shared/components/document-upload-modal/document-upload-modal.component';
+import { ToolRequestFormComponent } from '@shared/components/modals/tool-request-form/tool-request-form.component';
+import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { Business, getDomainName, getSubdomainName } from '@core/models/business.model';
-import { Tool, getTierBadgeClass, getToolCategoryIcon } from '@core/models/tool.model';
+import { Tool, getTierBadgeClass } from '@core/models/tool.model';
+import { getToolIcon } from '@core/utils/tool-icon.util';
 
 @Component({
   selector: 'app-owner-dashboard',
   standalone: true,
   imports: [
-    CommonModule,
     RouterLink,
     ToolRequestFormComponent,
     DocumentUploadModalComponent
-  ],
+],
   templateUrl: './owner-dashboard.component.html',
   styleUrls: ['./owner-dashboard.component.scss']
 })
@@ -80,6 +80,7 @@ export class OwnerDashboardComponent implements OnInit, OnDestroy {
 
   // Helper functions exposed to template
   getTierBadgeClass = getTierBadgeClass;
+  readonly getToolIcon = getToolIcon;
 
   ngOnInit(): void {
     this.loadDashboardData();
@@ -118,20 +119,6 @@ export class OwnerDashboardComponent implements OnInit, OnDestroy {
     this.toolService.getToolCatalog().subscribe({
       error: (err) => console.error('Failed to load tools:', err)
     });
-  }
-
-  getToolIcon(tool: Tool): string {
-    if (tool.icon) {
-      const iconMap: Record<string, string> = {
-        'building': '🏢', 'help-circle': '❓', 'file-text': '📄',
-        'tag': '🏷️', 'utensils': '🍽️', 'wifi': '📶',
-        'stethoscope': '🩺', 'shopping-bag': '🛍️', 'chart': '📊',
-        'tool': '🔧', 'search': '🔍', 'scale': '⚖️',
-        'calculator': '🧮', 'document': '📑', 'gavel': '⚖️'
-      };
-      return iconMap[tool.icon] || getToolCategoryIcon(tool.category as any);
-    }
-    return getToolCategoryIcon(tool.category as any);
   }
 
   /**

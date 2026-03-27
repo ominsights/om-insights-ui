@@ -44,6 +44,7 @@ export class ToastService {
   readonly hasToasts = computed(() => this._toasts().length > 0);
   
   private idCounter = 0;
+  private timerMap = new Map<string, ReturnType<typeof setTimeout>>();
   
   /**
    * Show success toast
@@ -77,6 +78,12 @@ export class ToastService {
    * Dismiss a specific toast
    */
   dismiss(id: string): void {
+    // Clear auto-dismiss timer if it exists
+    const timer = this.timerMap.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      this.timerMap.delete(id);
+    }
     this._toasts.update(toasts => toasts.filter(t => t.id !== id));
   }
   
@@ -84,6 +91,9 @@ export class ToastService {
    * Dismiss all toasts
    */
   dismissAll(): void {
+    // Clear all pending timers
+    this.timerMap.forEach(timer => clearTimeout(timer));
+    this.timerMap.clear();
     this._toasts.set([]);
   }
   
@@ -109,7 +119,11 @@ export class ToastService {
     
     // Auto-dismiss after duration
     if (toast.duration > 0) {
-      setTimeout(() => this.dismiss(toast.id), toast.duration);
+      const timer = setTimeout(() => {
+        this.timerMap.delete(toast.id);
+        this.dismiss(toast.id);
+      }, toast.duration);
+      this.timerMap.set(toast.id, timer);
     }
   }
   

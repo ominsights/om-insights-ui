@@ -37,7 +37,7 @@
             } @else {
               <div class="flex-1 min-w-0">
                 <p class="font-medium text-gray-900 truncate text-sm" [title]="session.title">{{ session.title }}</p>
-                <p class="text-xs text-gray-500 mt-0.5">{{ formatDate(session.updatedAt) }}</p>
+                <p class="text-xs text-gray-500 mt-0.5">{{ formatDate(getSessionDate(session)) }}</p>
               </div>
               <div class="flex items-center opacity-0 group-hover:opacity-100 transition-all flex-shrink-0">
                 <button (click)="startEditSession(session, $event)" class="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500 transition-all" title="Rename chat">
@@ -186,7 +186,7 @@
                     @if (message.role === 'user') {
                       <p class="whitespace-pre-wrap text-sm">{{ message.content }}</p>
                     } @else {
-                      <div class="prose prose-sm prose-emerald max-w-none" [innerHTML]="parseMarkdown(message.content)"></div>
+                      <div class="prose prose-sm prose-emerald max-w-none" [innerHTML]="message.content | markdown"></div>
                     }
                   }
                 </div>

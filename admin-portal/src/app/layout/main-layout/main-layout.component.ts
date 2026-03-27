@@ -4,7 +4,7 @@
  */
 
 import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule } from '@angular/router';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { HeaderComponent } from '../header/header.component';
@@ -14,12 +14,11 @@ import { ToastContainerComponent } from '@shared/components';
   selector: 'app-main-layout',
   standalone: true,
   imports: [
-    CommonModule, 
-    RouterModule, 
-    SidebarComponent, 
+    RouterModule,
+    SidebarComponent,
     HeaderComponent,
     ToastContainerComponent
-  ],
+],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './main-layout.component.html',
   styleUrls: ['./main-layout.component.scss']

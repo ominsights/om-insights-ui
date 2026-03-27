@@ -4,7 +4,7 @@
  */
 
 import { Component, inject, OnInit, OnDestroy, signal, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { TitleCasePipe } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { BusinessStore } from '@core/store';
@@ -16,7 +16,7 @@ import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent,
 @Component({
   selector: 'app-business-detail',
   standalone: true,
-  imports: [CommonModule, RouterModule, LucideAngularModule, CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent],
+  imports: [RouterModule, LucideAngularModule, CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent, TitleCasePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-container">

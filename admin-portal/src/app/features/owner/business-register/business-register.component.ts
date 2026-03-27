@@ -4,7 +4,7 @@
  */
 
 import { Component, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '@core/services/auth.service';
@@ -15,7 +15,7 @@ import { BUSINESS_DOMAINS, getDomainById, getDomainName, getSubdomainName } from
 @Component({
   selector: 'app-business-register',
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule],
   templateUrl: './business-register.component.html',
   styleUrls: ['./business-register.component.scss']
 })
