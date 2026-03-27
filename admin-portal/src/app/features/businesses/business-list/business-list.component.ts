@@ -8,14 +8,14 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
-import { BusinessStore } from '../../../core/store';
-import { BusinessStatus, BusinessListParams } from '../../../core/models';
-import { BUSINESS_CATEGORIES, INDIAN_CITIES } from '../../../core/config/app.config';
-import { getGradientForName, getInitials } from '../../../core/utils/avatar.util';
+import { BusinessStore } from '@core/store';
+import { BusinessStatus, BusinessListParams } from '@core/models';
+import { BUSINESS_CATEGORIES, INDIAN_CITIES } from '@core/config/app.config';
+import { getGradientForName, getInitials } from '@core/utils/avatar.util';
 import {
   CardComponent, ButtonComponent, InputComponent, SelectComponent,
   StatusBadgeComponent, SpinnerComponent, EmptyStateComponent, BadgeComponent
-} from '../../../shared/components';
+} from '@shared/components';
 
 @Component({
   selector: 'app-business-list',

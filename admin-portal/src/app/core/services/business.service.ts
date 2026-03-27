@@ -8,7 +8,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, tap, catchError } from 'rxjs/operators';
-import { Business, BusinessToolConfig, Project } from '../models/business.model';
+import { Business, BusinessToolConfig, Project } from '@core/models/business.model';
 import {
   ApiResponse,
   RegisterBusinessRequest,
@@ -17,8 +17,8 @@ import {
   UpdateToolsRequest,
   BusinessListParams,
   PaginatedResponse
-} from '../models/api.model';
-import { environment } from '../../../environments/environment';
+} from '@core/models/api.model';
+import { environment } from '@env';
 
 export interface BusinessRegisterRequest {
   business_name: string;

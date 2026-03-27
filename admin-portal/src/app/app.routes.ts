@@ -4,7 +4,7 @@
  */
 
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, adminGuard, businessOwnerGuard } from './core/guards/auth.guard';
+import { authGuard, guestGuard, adminGuard, businessOwnerGuard } from '@core/guards';
 
 export const routes: Routes = [
   // Public Routes

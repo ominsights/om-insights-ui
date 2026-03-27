@@ -6,14 +6,14 @@
 import { Component, inject, computed, OnInit, signal, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
-import { BusinessService } from '../../../core/services/business.service';
-import { ToolService } from '../../../core/services/tool.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { ToolRequestFormComponent } from '../../../shared/components/tool-request-form/tool-request-form.component';
-import { DocumentUploadModalComponent } from '../../../shared/components/document-upload-modal/document-upload-modal.component';
-import { Business, getDomainName, getSubdomainName } from '../../../core/models/business.model';
-import { Tool, getTierBadgeClass, getToolCategoryIcon } from '../../../core/models/tool.model';
+import { AuthService } from '@core/services/auth.service';
+import { BusinessService } from '@core/services/business.service';
+import { ToolService } from '@core/services/tool.service';
+import { ToastService } from '@core/services/toast.service';
+import { ToolRequestFormComponent } from '@shared/components/tool-request-form/tool-request-form.component';
+import { DocumentUploadModalComponent } from '@shared/components/document-upload-modal/document-upload-modal.component';
+import { Business, getDomainName, getSubdomainName } from '@core/models/business.model';
+import { Tool, getTierBadgeClass, getToolCategoryIcon } from '@core/models/tool.model';
 
 @Component({
   selector: 'app-owner-dashboard',

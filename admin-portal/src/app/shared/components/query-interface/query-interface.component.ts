@@ -14,9 +14,9 @@
 import { Component, Input, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { QueryService, QueryHistoryItem } from '../../../core/services/query.service';
-import { ToolService } from '../../../core/services/tool.service';
-import { Tool, getToolCategoryIcon } from '../../../core/models/tool.model';
+import { QueryService, QueryHistoryItem } from '@core/services/query.service';
+import { ToolService } from '@core/services/tool.service';
+import { Tool, getToolCategoryIcon } from '@core/models/tool.model';
 
 @Component({
   selector: 'app-query-interface',

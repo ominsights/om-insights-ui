@@ -7,8 +7,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable, throwError, timer } from 'rxjs';
 import { catchError, retry, timeout } from 'rxjs/operators';
-import { getEnvironment } from '../config/environment';
-import { ApiError } from '../models';
+import { getEnvironment } from '@core/config/environment';
+import { ApiError } from '@core/models';
 
 export interface RequestOptions {
   headers?: HttpHeaders | { [header: string]: string | string[] };

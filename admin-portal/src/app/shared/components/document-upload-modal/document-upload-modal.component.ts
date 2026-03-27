@@ -11,9 +11,9 @@
 import { Component, EventEmitter, Output, Input, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpEventType } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
-import { ToastService } from '../../../core/services/toast.service';
-import { AuthService } from '../../../core/services/auth.service';
+import { environment } from '@env';
+import { ToastService } from '@core/services/toast.service';
+import { AuthService } from '@core/services/auth.service';
 
 interface UploadingFile {
   file: File;

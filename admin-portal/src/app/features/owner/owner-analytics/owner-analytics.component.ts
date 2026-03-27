@@ -5,7 +5,7 @@
 
 import { Component, inject, signal, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { BusinessService, BusinessAnalytics } from '../../../core/services/business.service';
+import { BusinessService, BusinessAnalytics } from '@core/services/business.service';
 
 @Component({
   selector: 'app-owner-analytics',

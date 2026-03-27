@@ -6,7 +6,7 @@
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
-import { BusinessStatus, STATUS_CONFIGS } from '../../../core/models';
+import { BusinessStatus, STATUS_CONFIGS } from '@core/models';
 
 @Component({
   selector: 'app-status-badge',

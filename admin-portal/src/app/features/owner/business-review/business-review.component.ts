@@ -7,12 +7,12 @@ import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { BusinessService } from '../../../core/services/business.service';
-import { EnrichmentService } from '../../../core/services/enrichment.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { ToolService } from '../../../core/services/tool.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { ToolRequestFormComponent } from '../../../shared/components/tool-request-form/tool-request-form.component';
+import { BusinessService } from '@core/services/business.service';
+import { EnrichmentService } from '@core/services/enrichment.service';
+import { ToastService } from '@core/services/toast.service';
+import { ToolService } from '@core/services/tool.service';
+import { AuthService } from '@core/services/auth.service';
+import { ToolRequestFormComponent } from '@shared/components/tool-request-form/tool-request-form.component';
 import { 
   Business, 
   EnrichmentData, 
@@ -22,7 +22,7 @@ import {
   FAQ,
   getDomainName,
   getSubdomainName
-} from '../../../core/models/business.model';
+} from '@core/models/business.model';
 
 @Component({
   selector: 'app-business-review',

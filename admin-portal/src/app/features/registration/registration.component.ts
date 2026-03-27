@@ -8,16 +8,16 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
-import { BusinessStore } from '../../core/store';
-import { BUSINESS_CATEGORIES, INDIAN_CITIES, PHONE_REGEX, URL_REGEX } from '../../core/config/app.config';
+import { BusinessStore } from '@core/store';
+import { BUSINESS_CATEGORIES, INDIAN_CITIES, PHONE_REGEX, URL_REGEX } from '@core/config/app.config';
 import { 
   CardComponent, 
   ButtonComponent, 
   InputComponent, 
   SelectComponent,
   SpinnerComponent 
-} from '../../shared/components';
-import { BusinessService } from '../../core/services/business.service';
+} from '@shared/components';
+import { BusinessService } from '@core/services/business.service';
 
 type RegistrationStep = 'form' | 'success';
 

@@ -7,11 +7,11 @@ import { Component, inject, OnInit, OnDestroy, signal, ChangeDetectionStrategy }
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { BusinessStore } from '../../../core/store';
-import { ToastService } from '../../../core/services';
-import { BusinessStatus, STATUS_CONFIGS, canTransitionTo } from '../../../core/models';
-import { BUSINESS_CATEGORIES } from '../../../core/config/app.config';
-import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent } from '../../../shared/components';
+import { BusinessStore } from '@core/store';
+import { ToastService } from '@core/services';
+import { BusinessStatus, STATUS_CONFIGS, canTransitionTo } from '@core/models';
+import { BUSINESS_CATEGORIES } from '@core/config/app.config';
+import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent } from '@shared/components';
 
 @Component({
   selector: 'app-business-detail',

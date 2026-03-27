@@ -32,9 +32,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
-import { QueryService } from '../../../core/services/query.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { SessionService, ChatSession, ChatMessage } from '../../../core/services/session.service';
+import { QueryService } from '@core/services/query.service';
+import { AuthService } from '@core/services/auth.service';
+import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
 
 interface DocChatMessage {
   id: string;

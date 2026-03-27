@@ -9,9 +9,9 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, throwError, of } from 'rxjs';
 import { tap, map, catchError } from 'rxjs/operators';
-import { User, UserRole, LoginRequest, RegisterRequest, AuthResponse } from '../models/user.model';
-import { ApiResponse, AuthData, RefreshData, OtpData } from '../models/api.model';
-import { environment } from '../../../environments/environment';
+import { User, UserRole, LoginRequest, RegisterRequest, AuthResponse } from '@core/models/user.model';
+import { ApiResponse, AuthData, RefreshData, OtpData } from '@core/models/api.model';
+import { environment } from '@env';
 
 const STORAGE_KEY = 'ominsights_auth';
 

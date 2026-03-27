@@ -16,12 +16,12 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
-import { QueryService } from '../../../core/services/query.service';
-import { BusinessService } from '../../../core/services/business.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { ToolService } from '../../../core/services/tool.service';
-import { SessionService, ChatSession, ChatMessage } from '../../../core/services/session.service';
-import { Tool, getToolCategoryIcon } from '../../../core/models/tool.model';
+import { QueryService } from '@core/services/query.service';
+import { BusinessService } from '@core/services/business.service';
+import { AuthService } from '@core/services/auth.service';
+import { ToolService } from '@core/services/tool.service';
+import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { Tool, getToolCategoryIcon } from '@core/models/tool.model';
 
 interface SelectedTool {
   tool_id: string;

@@ -5,7 +5,7 @@
 
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LoadingService } from '../../../core/services/loading.service';
+import { LoadingService } from '@core/services/loading.service';
 
 @Component({
   selector: 'app-loading-bar',

@@ -13,14 +13,14 @@
 
 import { Component, EventEmitter, Output, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ToolService } from '../../../core/services/tool.service';
+import { ToolService } from '@core/services/tool.service';
 import { 
   Tool, 
   ToolCategory, 
   getToolCategoryIcon, 
   getToolCategoryLabel,
   getTierBadgeClass 
-} from '../../../core/models/tool.model';
+} from '@core/models/tool.model';
 
 @Component({
   selector: 'app-tool-catalog',

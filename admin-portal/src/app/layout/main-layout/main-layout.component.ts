@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { HeaderComponent } from '../header/header.component';
-import { ToastContainerComponent } from '../../shared/components';
+import { ToastContainerComponent } from '@shared/components';
 
 @Component({
   selector: 'app-main-layout',

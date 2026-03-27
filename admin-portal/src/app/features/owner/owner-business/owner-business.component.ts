@@ -14,11 +14,11 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
-import { BusinessService } from '../../../core/services/business.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { DocumentUploadModalComponent } from '../../../shared/components/document-upload-modal/document-upload-modal.component';
-import { DocumentChatModalComponent } from '../../../shared/components/document-chat-modal/document-chat-modal.component';
-import { AuthService } from '../../../core/services/auth.service';
+import { BusinessService } from '@core/services/business.service';
+import { ToastService } from '@core/services/toast.service';
+import { DocumentUploadModalComponent } from '@shared/components/document-upload-modal/document-upload-modal.component';
+import { DocumentChatModalComponent } from '@shared/components/document-chat-modal/document-chat-modal.component';
+import { AuthService } from '@core/services/auth.service';
 import { 
   Business, 
   BusinessStatus, 
@@ -26,8 +26,8 @@ import {
   getDomainName,
   getSubdomainName,
   Project
-} from '../../../core/models/business.model';
-import { ProjectCardComponent } from '../../../shared/components/project-card/project-card.component';
+} from '@core/models/business.model';
+import { ProjectCardComponent } from '@shared/components/project-card/project-card.component';
 
 @Component({
   selector: 'app-owner-business',

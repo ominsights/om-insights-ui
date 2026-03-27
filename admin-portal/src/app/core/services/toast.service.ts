@@ -4,7 +4,7 @@
  */
 
 import { Injectable, signal, computed } from '@angular/core';
-import { TOAST_DURATIONS } from '../config/app.config';
+import { TOAST_DURATIONS } from '@core/config/app.config';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 

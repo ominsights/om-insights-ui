@@ -6,7 +6,7 @@
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
-import { ToastService, Toast, ToastType } from '../../../core/services/toast.service';
+import { ToastService, Toast, ToastType } from '@core/services/toast.service';
 
 @Component({
   selector: 'app-toast-container',

@@ -10,8 +10,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
-import { environment } from '../../../environments/environment';
-import { QueryRequest, QueryResponse, ResponseMode, DataType } from '../models/tool.model';
+import { environment } from '@env';
+import { QueryRequest, QueryResponse, ResponseMode, DataType } from '@core/models/tool.model';
 import { AuthService } from './auth.service';
 
 export interface QueryHistoryItem {

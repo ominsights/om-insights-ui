@@ -12,8 +12,8 @@
 import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ToolService } from '../../../core/services/tool.service';
-import { CreateToolRequestInput, ToolRequestFrequency } from '../../../core/models/tool.model';
+import { ToolService } from '@core/services/tool.service';
+import { CreateToolRequestInput, ToolRequestFrequency } from '@core/models/tool.model';
 
 @Component({
   selector: 'app-tool-request-form',

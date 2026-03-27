@@ -16,7 +16,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, tap, catchError } from 'rxjs/operators';
-import { environment } from '../../../environments/environment';
+import { environment } from '@env';
 import {
   Tool,
   ToolDetails,
@@ -28,7 +28,7 @@ import {
   ToolRequestResponse,
   UpvoteResponse,
   ToolCategory
-} from '../models/tool.model';
+} from '@core/models/tool.model';
 
 @Injectable({
   providedIn: 'root'

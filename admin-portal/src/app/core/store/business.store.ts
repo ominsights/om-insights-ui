@@ -7,7 +7,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { catchError, finalize, tap } from 'rxjs/operators';
 import { of } from 'rxjs';
-import { BusinessService, ToastService } from '../services';
+import { BusinessService, ToastService } from '@core/services';
 import {
   Business,
   BusinessStatus,
@@ -18,7 +18,7 @@ import {
   UpdateToolsRequest,
   BusinessListParams,
   PaginatedResponse,
-} from '../models';
+} from '@core/models';
 
 // ============================================================================
 // State Interface

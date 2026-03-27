@@ -7,10 +7,10 @@ import { Component, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { AuthService } from '../../../core/services/auth.service';
-import { BusinessService } from '../../../core/services/business.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { BUSINESS_DOMAINS, getDomainById, getDomainName, getSubdomainName } from '../../../core/models/business.model';
+import { AuthService } from '@core/services/auth.service';
+import { BusinessService } from '@core/services/business.service';
+import { ToastService } from '@core/services/toast.service';
+import { BUSINESS_DOMAINS, getDomainById, getDomainName, getSubdomainName } from '@core/models/business.model';
 
 @Component({
   selector: 'app-business-register',

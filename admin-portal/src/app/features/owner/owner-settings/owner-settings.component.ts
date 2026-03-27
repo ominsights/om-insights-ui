@@ -6,10 +6,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { AuthService } from '../../../core/services/auth.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { BusinessService } from '../../../core/services/business.service';
-import { Business, getDomainName } from '../../../core/models/business.model';
+import { AuthService } from '@core/services/auth.service';
+import { ToastService } from '@core/services/toast.service';
+import { BusinessService } from '@core/services/business.service';
+import { Business, getDomainName } from '@core/models/business.model';
 
 @Component({
   selector: 'app-owner-settings',
