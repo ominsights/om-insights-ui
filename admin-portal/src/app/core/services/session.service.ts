@@ -8,8 +8,8 @@
 
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of, forkJoin, BehaviorSubject, from } from 'rxjs';
-import { map, switchMap, catchError, tap } from 'rxjs/operators';
+import { Observable, of, forkJoin } from 'rxjs';
+import { map, switchMap, catchError } from 'rxjs/operators';
 import { environment } from '@env';
 
 export interface ChatMessage {
@@ -27,14 +27,6 @@ export interface ChatSession {
   messages: ChatMessage[];
   createdAt: Date;
   updatedAt: Date;
-}
-
-interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  session?: T; // session endpoints return { success: true, session: ... } from backend
-  sessions?: any[];
-  message?: string;
 }
 
 const STORAGE_KEY = 'om_chat_sessions';
@@ -96,7 +88,8 @@ export class SessionService {
           })
         );
       }),
-      catchError(() => {
+      catchError((err) => {
+        console.error('SessionService: Failed to load sessions from backend, falling back to localStorage', err?.status, err?.message);
         const local = this.loadFromLocalStorage();
         this._sessions.set(local);
         this._isLoading.set(false);
@@ -116,7 +109,8 @@ export class SessionService {
         }
         return null;
       }),
-      catchError(() => {
+      catchError((err) => {
+        console.error(`SessionService: Failed to fetch session ${sessionId}, falling back to localStorage`, err?.status, err?.message);
         const sessions = this.loadFromLocalStorage();
         return of(sessions.find(s => s.id === sessionId) || null);
       })
@@ -150,7 +144,10 @@ export class SessionService {
         this.updateLocalSession(updated); // ensure UI reflects exactly
         return updated;
       }),
-      catchError(() => of(session))
+      catchError((err) => {
+        console.error(`SessionService: Failed to save session ${session.id}`, err?.status, err?.message);
+        return of(session);
+      })
     );
   }
 
@@ -165,7 +162,8 @@ export class SessionService {
         this.saveToLocalStorage(this._sessions());
         return newSession;
       }),
-      catchError(() => {
+      catchError((err) => {
+        console.error('SessionService: Failed to create session on backend, creating locally', err?.status, err?.message);
         // Fallback local
         const now = new Date();
         const session: ChatSession = {
@@ -196,35 +194,54 @@ export class SessionService {
   }
 
   /**
-   * Sync localStorage sessions to backend
+   * Sync localStorage-only sessions to backend.
+   *
+   * IMPORTANT: Only syncs sessions that do NOT already exist on the backend.
+   * This prevents overwriting newer backend data (e.g. 26 messages) with
+   * stale localStorage data (e.g. 2 messages from an earlier snapshot).
    */
   syncLocalToBackend(): Observable<number> {
     const localSessions = this.loadFromLocalStorage();
     if (localSessions.length === 0) return of(0);
 
     this._isSyncing.set(true);
-    
-    const payloads = localSessions.map(s => ({
-      id: s.id,
-      title: s.title,
-      messages: s.messages.filter(m => !m.isLoading).map(m => ({
-        id: m.id,
-        role: m.role,
-        content: m.content,
-        timestamp: m.timestamp,
-        tool_used: m.toolUsed
-      })),
-      created_at: s.createdAt,
-      updated_at: s.updatedAt
-    }));
 
-    return this.http.post<{success: boolean, synced_count: number}>(`${this.apiUrl}/sessions/sync`, payloads).pipe(
-      map(res => {
-        this._isSyncing.set(false);
-        // Clean local storage since synced? Keeping it as fallback cache is okay
-        return res.synced_count;
+    // First, fetch the session list from backend to know which already exist
+    return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`).pipe(
+      switchMap(res => {
+        const backendIds = new Set((res.sessions || []).map((s: any) => s.id));
+
+        // Only sync sessions that are NOT already on the backend
+        const localOnly = localSessions.filter(s => !backendIds.has(s.id));
+
+        if (localOnly.length === 0) {
+          this._isSyncing.set(false);
+          return of(0);
+        }
+
+        const payloads = localOnly.map(s => ({
+          id: s.id,
+          title: s.title,
+          messages: s.messages.filter(m => !m.isLoading).map(m => ({
+            id: m.id,
+            role: m.role,
+            content: m.content,
+            timestamp: m.timestamp,
+            tool_used: m.toolUsed
+          })),
+          created_at: s.createdAt,
+          updated_at: s.updatedAt
+        }));
+
+        return this.http.post<{success: boolean, synced_count: number}>(`${this.apiUrl}/sessions/sync`, payloads).pipe(
+          map(res => {
+            this._isSyncing.set(false);
+            return res.synced_count;
+          })
+        );
       }),
-      catchError(() => {
+      catchError((err) => {
+        console.error('SessionService: Sync failed', err?.status, err?.message);
         this._isSyncing.set(false);
         return of(0);
       })
