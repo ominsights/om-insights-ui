@@ -18,6 +18,7 @@ import {
   BusinessListParams,
   PaginatedResponse
 } from '@core/models/api.model';
+import { DocumentSearchResponse } from '@core/models/document.model';
 import { environment } from '@env';
 
 export interface BusinessRegisterRequest {
@@ -344,6 +345,18 @@ export class BusinessService {
 
     return this.http.get<ApiResponse<any>>(`${this.apiUrl}/businesses/me/documents`, { params }).pipe(
       map(response => response.data)
+    );
+  }
+
+  /**
+   * Search documents by filename across all projects
+   */
+  searchDocuments(q: string): Observable<DocumentSearchResponse> {
+    return this.http.get<{ success: boolean; data: DocumentSearchResponse }>(
+      `${this.apiUrl}/businesses/me/documents/search`,
+      { params: { q } }
+    ).pipe(
+      map(res => res.data)
     );
   }
 

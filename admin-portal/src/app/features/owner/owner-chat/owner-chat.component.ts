@@ -10,7 +10,7 @@
  * - Session sync across devices via backend
  */
 
-import { Component, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -22,6 +22,7 @@ import { SessionService, ChatSession, ChatMessage } from '@core/services/session
 import { Tool } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { MarkdownPipe } from '@shared/pipes';
+import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 
 interface SelectedTool {
   tool_id: string;
@@ -34,7 +35,7 @@ type SelectedTools = SelectedTool[];
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
-  imports: [FormsModule, RouterLink, MarkdownPipe],
+  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent],
   templateUrl: './owner-chat.component.html',
   styleUrls: ['./owner-chat.component.scss']
 })
@@ -62,6 +63,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   toolsLoading = this.toolService.isLoading;
   selectedTools = signal<SelectedTools>([]);
   readonly getToolIcon = getToolIcon;
+
+  // Document picker state
+  readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
+  readonly showDocumentPicker = signal(false);
 
   // Session State - now from service
   sessions = this.sessionService.sessions;
@@ -265,7 +270,29 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   // Tool Selection - Toggle (add/remove)
   toggleToolPicker(): void {
-    this.showToolPicker.update(v => !v);
+    const newState = !this.showToolPicker();
+    this.showToolPicker.set(newState);
+    if (newState) this.showDocumentPicker.set(false);
+  }
+
+  toggleDocumentPicker(): void {
+    const newState = !this.showDocumentPicker();
+    this.showDocumentPicker.set(newState);
+    if (newState) this.showToolPicker.set(false);
+  }
+
+  closeAllPopovers(): void {
+    this.showToolPicker.set(false);
+    this.showDocumentPicker.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.closeAllPopovers();
+  }
+
+  onMainAreaClick(): void {
+    this.closeAllPopovers();
   }
 
   selectTool(tool: Tool): void {
@@ -296,6 +323,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   removeSelectedTool(toolId: string): void {
     this.selectedTools.update(tools => tools.filter(t => t.tool_id !== toolId));
+  }
+
+  onDocumentSelected(doc: { document_id: string; filename: string }): void {
+    this.selectedDocument.set(doc);
+  }
+
+  onDocumentRemoved(): void {
+    this.selectedDocument.set(null);
   }
 
   onSubmit(): void {
@@ -337,9 +372,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     // Build options with active_tools if tools are selected
     const selectedSlugs = this.selectedTools().map(t => t.slug);
-    const options = selectedSlugs.length > 0 ? { tools: selectedSlugs } : undefined;
+    const options: any = {};
+    if (selectedSlugs.length > 0) options.tools = selectedSlugs;
+    if (this.selectedDocument()) options.document_id = this.selectedDocument()!.document_id;
 
-    this.queryService.executeQuery(this.businessId(), userMessage, options).subscribe({
+    this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
       next: (response) => {
         this.updateActiveSession(session => ({
           ...session,
@@ -356,8 +393,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         }));
         this.saveSessions();
         this.shouldScrollToBottom = true;
-        // Clear tools after successful query
+        // Clear tools and document after successful query
         this.selectedTools.set([]);
+        this.selectedDocument.set(null);
       },
       error: (err) => {
         this.updateActiveSession(session => ({
