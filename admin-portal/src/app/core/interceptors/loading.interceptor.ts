@@ -19,6 +19,8 @@ const SILENT_URL_PATTERNS = [
   '/sessions',        // Session list/create
   '/auth/refresh',    // Token refresh (silent)
   '/me/storage',      // Storage usage (stat card, non-blocking)
+  '/context-engine',  // AI queries (chat has its own "Thinking..." indicator)
+  '/documents/search', // Document picker search (inline spinner)
 ];
 
 function isSilentRequest(url: string): boolean {

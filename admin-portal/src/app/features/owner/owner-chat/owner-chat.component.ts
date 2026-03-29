@@ -53,10 +53,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   queryText = '';
   showSidebar = signal(true);
   showToolPicker = signal(false);
-  isQuerying = this.queryService.isQuerying;
   isLoadingSessions = this.sessionService.isLoading;
   error = signal<string | null>(null);
   private shouldScrollToBottom = false;
+
+  // Per-session query tracking — allows concurrent queries across sessions
+  private readonly queryingSessionIds = signal<Set<string>>(new Set());
+  readonly isActiveSessionQuerying = computed(() => {
+    const activeId = this.activeSessionId();
+    return activeId ? this.queryingSessionIds().has(activeId) : false;
+  });
 
   // Tool State
   tools = this.toolService.tools;
@@ -191,9 +197,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     });
   }
 
-  private saveSessions(): void {
-    // Save active session to backend
-    const session = this.activeSession();
+  /** Save a specific session to backend by ID */
+  private saveSession(sessionId: string): void {
+    const session = this.sessions().find(s => s.id === sessionId);
     if (session) {
       this.sessionService.saveSession(session).subscribe();
     }
@@ -334,7 +340,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   onSubmit(): void {
-    if (!this.queryText.trim() || this.isQuerying() || !this.hasBusinessRegistered()) return;
+    if (!this.queryText.trim() || this.isActiveSessionQuerying() || !this.hasBusinessRegistered()) return;
 
     const userMessage = this.queryText.trim();
     const toolsUsed = this.selectedTools().map(t => t.name).join(', ') || undefined;
@@ -344,6 +350,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (!this.activeSessionId()) {
       this.createNewSession();
     }
+
+    // Track this session as querying
+    const querySessionId = this.activeSessionId()!;
+    this.queryingSessionIds.update(ids => { const next = new Set(ids); next.add(querySessionId); return next; });
 
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}`,
@@ -378,7 +388,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
       next: (response) => {
-        this.updateActiveSession(session => ({
+        // Update the specific session that initiated this query (not necessarily the active one)
+        this.updateSession(querySessionId, session => ({
           ...session,
           messages: session.messages.map(m => 
             m.isLoading ? {
@@ -391,18 +402,30 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           ),
           updatedAt: new Date()
         }));
-        this.saveSessions();
-        this.shouldScrollToBottom = true;
-        // Clear tools and document after successful query
-        this.selectedTools.set([]);
-        this.selectedDocument.set(null);
+        // Save the session that received the response (not the active one)
+        this.saveSession(querySessionId);
+        if (this.activeSessionId() === querySessionId) {
+          this.shouldScrollToBottom = true;
+        }
+        // Only clear tools/document if user is still on the same session
+        if (this.activeSessionId() === querySessionId) {
+          this.selectedTools.set([]);
+          this.selectedDocument.set(null);
+        }
+        // Clear querying state for this session
+        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
       },
       error: (err) => {
-        this.updateActiveSession(session => ({
+        this.updateSession(querySessionId, session => ({
           ...session,
           messages: session.messages.filter(m => !m.isLoading)
         }));
-        this.error.set(err.error?.message || 'Something went wrong. Please try again.');
+        // Only show error if user is still on the session that errored
+        if (this.activeSessionId() === querySessionId) {
+          this.error.set(err.error?.message || 'Something went wrong. Please try again.');
+        }
+        // Clear querying state for this session
+        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
       }
     });
   }
@@ -423,10 +446,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private updateActiveSession(updater: (session: ChatSession) => ChatSession): void {
     const activeId = this.activeSessionId();
     if (!activeId) return;
-    
-    const currentSession = this.sessions().find(s => s.id === activeId);
-    if (currentSession) {
-      const updated = updater(currentSession);
+    this.updateSession(activeId, updater);
+  }
+
+  /** Update a specific session by ID — works even if it's not the active session */
+  private updateSession(sessionId: string, updater: (session: ChatSession) => ChatSession): void {
+    const session = this.sessions().find(s => s.id === sessionId);
+    if (session) {
+      const updated = updater(session);
       this.sessionService.updateLocalSession(updated);
     }
   }

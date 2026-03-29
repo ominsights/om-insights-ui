@@ -93,7 +93,7 @@
       @if (messages().length === 0) {
         <!-- Compact Empty State — positioned near bottom to draw eye to input -->
         <div class="h-full flex flex-col justify-end pb-8 px-4">
-          <div class="max-w-3xl mx-auto w-full">
+          <div class="max-w-5xl mx-auto w-full">
             <div class="text-center mb-6">
               <h2 class="text-xl font-semibold text-gray-800 mb-1">What can I help you with?</h2>
               <p class="text-sm text-gray-400">Ask about your documents, cases, or business</p>
@@ -111,7 +111,7 @@
         </div>
       } @else {
         <!-- Messages -->
-        <div class="max-w-4xl mx-auto px-4 py-4 space-y-5">
+        <div class="mx-auto px-8 lg:px-16 xl:px-24 py-4 space-y-5">
           @for (message of messages(); track trackByMessageId($index, message)) {
             <div class="flex gap-4" [class]="message.role === 'user' ? 'justify-end' : ''">
               @if (message.role === 'assistant') {
@@ -175,7 +175,7 @@
       <!-- Tool Picker Popover -->
       @if (showToolPicker()) {
         <div class="absolute bottom-full left-0 right-0 z-20 px-4 pb-2" (click)="$event.stopPropagation()">
-          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl border border-gray-200 p-4 animate-slide-up">
+          <div class="mx-8 lg:mx-16 xl:mx-24 bg-white rounded-xl shadow-2xl border border-gray-200 p-4 animate-slide-up">
             <div class="flex items-center justify-between mb-3">
               <span class="text-sm font-medium text-gray-700">Select tools</span>
               <div class="flex items-center gap-2">
@@ -211,7 +211,7 @@
       <!-- Document Picker Popover -->
       @if (showDocumentPicker()) {
         <div class="absolute bottom-full left-0 right-0 z-20 px-4 pb-2" (click)="$event.stopPropagation()">
-          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
+          <div class="mx-8 lg:mx-16 xl:mx-24 bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
             <app-document-picker
               [visible]="true"
               (documentSelected)="onDocumentSelected($event); showDocumentPicker.set(false)"
@@ -222,7 +222,7 @@
       }
 
       <!-- Composer -->
-      <div class="max-w-4xl mx-auto px-4 py-3">
+      <div class="mx-auto px-8 lg:px-16 xl:px-24 py-3">
         <!-- Context Chips (selected tools + document) -->
         @if (selectedTools().length > 0 || selectedDocument()) {
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
@@ -270,13 +270,13 @@
                       placeholder="Ask anything about your documents..."
                       rows="1"
                       class="w-full px-3 py-2.5 border border-gray-200 rounded-xl resize-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm bg-gray-50 focus:bg-white transition-colors"
-                      [disabled]="isQuerying()"></textarea>
+                      [disabled]="isActiveSessionQuerying()"></textarea>
           </div>
 
           <!-- Send button -->
-          <button (click)="onSubmit()" [disabled]="!queryText.trim() || isQuerying()"
+          <button (click)="onSubmit()" [disabled]="!queryText.trim() || isActiveSessionQuerying()"
                   class="p-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:cursor-not-allowed text-white rounded-xl transition-colors flex-shrink-0 mb-0.5">
-            @if (isQuerying()) {
+            @if (isActiveSessionQuerying()) {
               <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
             } @else {
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
