@@ -1,0 +1,132 @@
+/**
+ * Document Picker Component
+ * Inline document search and selection for the chat input area.
+ * Shows recent documents by default, with search across all uploaded docs.
+ */
+import { Component, inject, signal, computed, input, output, effect, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime, distinctUntilChanged, switchMap, of } from 'rxjs';
+import { BusinessService } from '@core/services/business.service';
+import { DocumentSearchResult } from '@core/models';
+
+@Component({
+  selector: 'app-document-picker',
+  standalone: true,
+  imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './document-picker.component.html',
+})
+export class DocumentPickerComponent {
+  private readonly businessService = inject(BusinessService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  // Inputs/Outputs
+  readonly visible = input<boolean>(false);
+  readonly documentSelected = output<{ document_id: string; filename: string }>();
+  readonly documentRemoved = output<void>();
+
+  // State
+  readonly searchQuery = signal('');
+  readonly searchResults = signal<DocumentSearchResult[]>([]);
+  readonly recentDocuments = signal<DocumentSearchResult[]>([]);
+  readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
+  readonly isSearching = signal(false);
+  readonly isLoadingRecent = signal(false);
+  readonly showResults = computed(() => this.searchQuery().length >= 2);
+
+  // Search debounce
+  private readonly searchSubject = new Subject<string>();
+
+  constructor() {
+    // Load recent docs when picker becomes visible
+    effect(() => {
+      if (this.visible() && this.recentDocuments().length === 0 && !this.selectedDocument()) {
+        this.loadRecentDocuments();
+      }
+    });
+
+    // Debounced search
+    this.searchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      switchMap(q => {
+        if (q.length < 2) {
+          this.searchResults.set([]);
+          this.isSearching.set(false);
+          return of(null);
+        }
+        this.isSearching.set(true);
+        return this.businessService.searchDocuments(q);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: (res) => {
+        if (res) {
+          this.searchResults.set(res.documents);
+        }
+        this.isSearching.set(false);
+      },
+      error: () => {
+        this.isSearching.set(false);
+        this.searchResults.set([]);
+      }
+    });
+  }
+
+  onSearchInput(query: string): void {
+    this.searchQuery.set(query);
+    this.searchSubject.next(query);
+  }
+
+  selectDocument(doc: DocumentSearchResult): void {
+    const selected = { document_id: doc.document_id, filename: doc.filename };
+    this.selectedDocument.set(selected);
+    this.documentSelected.emit(selected);
+    this.searchQuery.set('');
+    this.searchResults.set([]);
+  }
+
+  removeDocument(): void {
+    this.selectedDocument.set(null);
+    this.documentRemoved.emit();
+  }
+
+  truncateFilename(name: string, maxLen: number = 30): string {
+    return name.length > maxLen ? name.substring(0, maxLen) + '…' : name;
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  formatDate(dateStr: string): string {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  private loadRecentDocuments(): void {
+    this.isLoadingRecent.set(true);
+    this.businessService.getDocuments(1, 5).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: (res) => {
+        const docs: DocumentSearchResult[] = (res.documents || []).map((d: any) => ({
+          document_id: d.document_id || d._id,
+          filename: d.filename,
+          project_name: d.project_name || null,
+          uploaded_at: d.uploaded_at || d.created_at,
+          file_size: d.size_bytes || d.file_size || 0,
+          status: d.status,
+        }));
+        this.recentDocuments.set(docs);
+        this.isLoadingRecent.set(false);
+      },
+      error: () => {
+        this.isLoadingRecent.set(false);
+      }
+    });
+  }
+}
