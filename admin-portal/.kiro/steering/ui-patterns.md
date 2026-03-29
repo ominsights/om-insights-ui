@@ -460,7 +460,51 @@ Display with:
 
 ---
 
-## 16. Checklist Before Submitting Changes
+## 16. Timestamp Standardization
+
+All timestamps across the platform follow one rule: **store UTC, display local**.
+
+### Backend (Python)
+```python
+from datetime import datetime, timezone
+
+# ✅ Correct — timezone-aware UTC
+now = datetime.now(timezone.utc)
+
+# ❌ Wrong — naive datetime, no timezone info
+now = datetime.utcnow()  # NEVER use this
+```
+
+Pydantic serializes `datetime.now(timezone.utc)` as `"2026-03-29T20:27:31.123456+00:00"` which JavaScript parses correctly as UTC.
+
+### Frontend (TypeScript)
+```typescript
+// Creating timestamps — new Date() is always UTC internally, this is fine
+const timestamp = new Date();
+
+// Parsing backend timestamps — use parseUtcTimestamp() from SessionService
+// It handles both "2026-03-29T20:27:31Z" and "2026-03-29T20:27:31" (appends Z)
+
+// Displaying — always use toLocaleTimeString/toLocaleDateString
+// This converts UTC to the user's local timezone automatically
+formatTime(date: Date): string {
+  return new Date(date).toLocaleTimeString('en-US', {
+    hour: 'numeric', minute: '2-digit', hour12: true
+  });
+}
+```
+
+### Rules
+- Backend MUST use `datetime.now(timezone.utc)` — never `datetime.utcnow()`
+- Backend timestamps are always serialized with timezone info (`+00:00` or `Z`)
+- Frontend parses with `parseUtcTimestamp()` which handles naive timestamps as UTC fallback
+- Frontend displays with `toLocaleTimeString()` / `toLocaleDateString()` for user's local timezone
+- MongoDB stores all dates as UTC (ISODate is always UTC)
+- Never format timestamps on the backend for display — that's the frontend's job
+
+---
+
+## 17. Checklist Before Submitting Changes
 
 - [ ] Component uses `standalone: true` and `OnPush`
 - [ ] Selector starts with `app-`
@@ -474,3 +518,4 @@ Display with:
 - [ ] Assets in `src/assets/`, referenced via registry
 - [ ] Feature routes in feature-scoped route file
 - [ ] `ng build --configuration=production` passes with zero errors and zero budget warnings
+- [ ] Timestamps use `datetime.now(timezone.utc)` on backend, never `datetime.utcnow()`

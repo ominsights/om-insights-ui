@@ -266,17 +266,31 @@ export class SessionService {
   // Private Helpers
   // ============================================================================
 
+  /**
+   * Parse a timestamp string as UTC.
+   * Handles both ISO 8601 with Z suffix and naive timestamps (assumes UTC).
+   */
+  private parseUtcTimestamp(ts: any): Date {
+    if (!ts) return new Date();
+    const str = typeof ts === 'string' ? ts : String(ts);
+    // If no timezone info, append Z to treat as UTC
+    if (!str.endsWith('Z') && !str.includes('+') && !str.includes('-', 10)) {
+      return new Date(str + 'Z');
+    }
+    return new Date(str);
+  }
+
   private mapBackendSession(s: any): ChatSession {
     return {
       id: s.id,
       title: s.title || 'New Chat',
-      createdAt: new Date(s.created_at || s.createdAt),
-      updatedAt: new Date(s.updated_at || s.updatedAt),
+      createdAt: this.parseUtcTimestamp(s.created_at || s.createdAt),
+      updatedAt: this.parseUtcTimestamp(s.updated_at || s.updatedAt),
       messages: (s.messages || []).map((m: any) => ({
         id: m.id,
         role: m.role || 'user',
         content: m.content || '',
-        timestamp: new Date(m.timestamp),
+        timestamp: this.parseUtcTimestamp(m.timestamp),
         toolUsed: m.tool_used || m.toolUsed
       }))
     };
