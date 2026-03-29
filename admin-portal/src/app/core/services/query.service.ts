@@ -29,6 +29,7 @@ export interface QueryOptions {
   debug?: boolean;
   document_id?: string;    // Scope retrieval to a single document's chunks
   session_id?: string;     // Override session ID for backend persistence
+  document_filenames?: string[];  // User's uploaded doc filenames for context-aware tool selection
 }
 
 @Injectable({
@@ -74,6 +75,7 @@ export class QueryService {
       session_id: options?.session_id || this._currentSessionId(),
       query,
       active_tools: options?.tools,
+      document_filenames: options?.document_filenames,
       response_mode: options?.responseMode || 'auto',
       data_type: options?.dataType,
       filters: options?.document_id ? { document_id: options.document_id } : undefined,

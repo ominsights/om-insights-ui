@@ -120,6 +120,7 @@ export interface QueryRequest {
   session_id?: string;
   conversation_id?: string;
   active_tools?: string[];
+  document_filenames?: string[];
   region?: string;
   data_type?: DataType;
   metadata?: Record<string, unknown>;

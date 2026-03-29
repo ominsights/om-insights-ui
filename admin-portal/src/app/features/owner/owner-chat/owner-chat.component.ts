@@ -74,6 +74,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
   readonly showDocumentPicker = signal(false);
 
+  // Cached document filenames for context-aware tool selection (loaded once on init)
+  private cachedDocFilenames = signal<string[]>([]);
+
   // Onboarding tooltip — shows when analyzer tool selected, max 3 times
   readonly showDocTip = signal(false);
   private readonly DOC_TIP_KEY = 'om_doc_tip_count';
@@ -139,6 +142,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       next: (business) => {
         if (business?.business_id) {
           this.businessId.set(business.business_id);
+          // Load document filenames for context-aware tool selection (fire-and-forget)
+          this.businessService.getDocuments(1, 20).subscribe({
+            next: (res) => this.cachedDocFilenames.set(
+              (res.documents || []).map((d: any) => d.filename).filter(Boolean)
+            ),
+            error: () => {} // Non-critical — tool selection works without it
+          });
         }
       }
     });
@@ -418,6 +428,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const options: any = {};
     if (selectedSlugs.length > 0) options.tools = selectedSlugs;
     if (this.selectedDocument()) options.document_id = this.selectedDocument()!.document_id;
+    if (this.cachedDocFilenames().length > 0) options.document_filenames = this.cachedDocFilenames();
 
     this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
       next: (response) => {
