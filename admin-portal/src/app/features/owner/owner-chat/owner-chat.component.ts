@@ -74,6 +74,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
   readonly showDocumentPicker = signal(false);
 
+  // Onboarding tooltip — shows when analyzer tool selected, max 3 times
+  readonly showDocTip = signal(false);
+  private readonly DOC_TIP_KEY = 'om_doc_tip_count';
+  private readonly DOC_REQUIRING_SLUGS = ['document_analyzer', 'contract_analyzer', 'risk_analyzer', 'financial_analyzer'];
+  private docTipTimer: ReturnType<typeof setTimeout> | null = null;
+
   // Session State - now from service
   sessions = this.sessionService.sessions;
   activeSessionId = signal<string | null>(null);
@@ -306,15 +312,19 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const exists = current.find(t => t.tool_id === tool.tool_id);
     
     if (exists) {
-      // Remove if already selected
       this.selectedTools.set(current.filter(t => t.tool_id !== tool.tool_id));
     } else {
-      // Add to selection
       this.selectedTools.set([...current, {
         tool_id: tool.tool_id,
         name: tool.name,
         slug: tool.slug
       }]);
+      // Show doc tip when an analyzer tool is selected (if no doc already picked)
+      const isAnalyzer = this.DOC_REQUIRING_SLUGS.includes(tool.slug) ||
+        tool.name.toLowerCase().includes('analyzer');
+      if (isAnalyzer && !this.selectedDocument()) {
+        this.maybeShowDocTip();
+      }
     }
     this.queryInput()?.nativeElement?.focus();
   }
@@ -333,10 +343,33 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   onDocumentSelected(doc: { document_id: string; filename: string }): void {
     this.selectedDocument.set(doc);
+    this.dismissDocTip();
   }
 
   onDocumentRemoved(): void {
     this.selectedDocument.set(null);
+  }
+
+  /** Show onboarding tooltip for document picker — max 3 times */
+  private maybeShowDocTip(): void {
+    try {
+      const count = parseInt(localStorage.getItem(this.DOC_TIP_KEY) || '0', 10);
+      if (count >= 3) return;
+      // Show quickly after tool selection
+      setTimeout(() => {
+        this.showDocTip.set(true);
+        localStorage.setItem(this.DOC_TIP_KEY, String(count + 1));
+        // Auto-dismiss after 5 seconds
+        this.docTipTimer = setTimeout(() => this.showDocTip.set(false), 5000);
+      }, 300);
+    } catch { /* localStorage unavailable */ }
+  }
+
+  dismissDocTip(): void {
+    this.showDocTip.set(false);
+    if (this.docTipTimer) { clearTimeout(this.docTipTimer); this.docTipTimer = null; }
+    // Mark as fully dismissed — won't show again
+    try { localStorage.setItem(this.DOC_TIP_KEY, '3'); } catch {}
   }
 
   onSubmit(): void {
