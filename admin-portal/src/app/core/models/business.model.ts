@@ -433,6 +433,7 @@ export interface Project {
   description?: string;
   icon?: string;
   tags?: string[];
+  isDefault?: boolean;
   documents: Array<{id: string; name: string; size: string; uploadedAt: string}>;
   updatedAt?: string;
 }

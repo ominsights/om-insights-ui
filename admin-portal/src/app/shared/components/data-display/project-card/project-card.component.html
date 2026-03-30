@@ -16,7 +16,12 @@
       <div>
         <h3 class="font-bold text-gray-900 text-lg flex items-center gap-2">
           {{ project().name }}
-          @if (project().tags?.length) {
+          @if (project().isDefault) {
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700">
+              Default
+            </span>
+          }
+          @if (project().tags?.length && !(project().isDefault && project().tags![0] === 'default')) {
             <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-gray-100 text-gray-600">
               {{ project().tags![0] }}
             </span>

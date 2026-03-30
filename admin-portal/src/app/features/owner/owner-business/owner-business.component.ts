@@ -172,6 +172,7 @@ export class OwnerBusinessComponent implements OnInit {
           name: p.name,
           description: p.description,
           tags: p.tags,
+          isDefault: p.is_default || false,
           updatedAt: this.formatDate(p.updated_at || p.updatedAt),
           documents: (p.documents || []).map((d: any) => ({
             id: d.document_id || d.id,
@@ -181,6 +182,8 @@ export class OwnerBusinessComponent implements OnInit {
           }))
         }));
         
+        // Sort: default project always first
+        mappedProjects.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
         this.projects.set(mappedProjects);
       },
       error: () => {
