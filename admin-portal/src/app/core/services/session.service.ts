@@ -255,7 +255,9 @@ export class SessionService {
     this._sessions.update(sessions => {
       const existing = sessions.find(s => s.id === session.id);
       if (existing) {
-        return sessions.map(s => s.id === session.id ? session : s);
+        // Move updated session to top (most recently active first)
+        const others = sessions.filter(s => s.id !== session.id);
+        return [session, ...others];
       }
       return [session, ...sessions];
     });
