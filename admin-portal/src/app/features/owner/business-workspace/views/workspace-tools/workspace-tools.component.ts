@@ -9,20 +9,23 @@ import { FormsModule } from '@angular/forms';
 import { ToolService } from '@core/services/tool.service';
 import { Tool, getTierBadgeClass } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
+import { CreateToolDialogComponent } from './create-tool-dialog/create-tool-dialog.component';
 
 @Component({
   selector: 'app-workspace-tools',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CreateToolDialogComponent],
   templateUrl: './workspace-tools.component.html',
   styleUrls: ['./workspace-tools.component.scss']
 })
 export class WorkspaceToolsComponent implements OnInit {
-  private readonly toolService = inject(ToolService);
+  readonly toolService = inject(ToolService);
   private readonly router = inject(Router);
 
-  tools = this.toolService.tools;
-  isLoading = this.toolService.isLoading;
+  tools = computed(() => this.toolService.tools().filter(t => t.source !== 'custom'));
+  customTools = this.toolService.customTools;
+  
+  isLoading = computed(() => this.toolService.isLoading());
   searchQuery = signal('');
 
   filteredTools = computed(() => {
@@ -36,13 +39,29 @@ export class WorkspaceToolsComponent implements OnInit {
     );
   });
 
+  filteredCustomTools = computed(() => {
+    const q = this.searchQuery().toLowerCase().trim();
+    const all = this.customTools();
+    if (!q) return all;
+    return all.filter(t =>
+      t.name.toLowerCase().includes(q) ||
+      t.description.toLowerCase().includes(q) ||
+      t.category?.toLowerCase().includes(q)
+    );
+  });
+
   availableCount = computed(() => this.tools().filter(t => t.available).length);
+  
+  // Custom tool state
+  isDialogOpen = signal(false);
+  editingTool = signal<Tool | null>(null);
 
   readonly getTierBadgeClass = getTierBadgeClass;
   readonly getToolIcon = getToolIcon;
 
   ngOnInit(): void {
     this.toolService.getToolCatalog().subscribe();
+    this.toolService.getCustomTools().subscribe();
   }
 
   useTool(tool: Tool): void {
@@ -52,5 +71,31 @@ export class WorkspaceToolsComponent implements OnInit {
       slug: tool.slug
     }));
     this.router.navigate(['/my/chat']);
+  }
+
+  // --- Custom Tool Actions ---
+
+  openCreateDialog(): void {
+    this.editingTool.set(null);
+    this.isDialogOpen.set(true);
+  }
+
+  openEditDialog(tool: Tool): void {
+    this.editingTool.set(tool);
+    this.isDialogOpen.set(true);
+  }
+
+  toggleTool(tool: Tool): void {
+    this.toolService.toggleCustomTool(tool.tool_id).subscribe();
+  }
+
+  deleteTool(tool: Tool): void {
+    if (confirm(`Are you sure you want to delete "${tool.name}"? This action cannot be undone.`)) {
+      this.toolService.deleteCustomTool(tool.tool_id).subscribe();
+    }
+  }
+
+  refreshCustomTools(): void {
+    this.toolService.getCustomTools().subscribe();
   }
 }

@@ -23,12 +23,34 @@ export interface Tool {
   icon: string;
   is_featured: boolean;
   available: boolean;
+  enabled?: boolean;
   tags: string[];
+  source?: 'system' | 'custom';
 }
+
+export interface CreateCustomToolInput {
+  name: string;
+  description: string;
+  short_description: string;
+  category: ToolCategory;
+  tags?: string[];
+  icon?: string;
+  usage_examples?: string[];
+  selection_hint?: string;
+  prompt_template: string;
+  system_prompt?: string;
+  model?: string;
+  temperature?: number;
+  max_tokens?: number;
+}
+
+export interface UpdateCustomToolInput extends Partial<CreateCustomToolInput> {}
 
 export interface ToolDetails extends Tool {
   input_schema: Record<string, unknown>;
-  output_schema: Record<string, unknown>;
+  output_schema?: Record<string, unknown>;
+  implementation?: Record<string, unknown>;
+  selection_hint?: string;
   analytics: {
     total_executions: number;
     success_rate: number;
