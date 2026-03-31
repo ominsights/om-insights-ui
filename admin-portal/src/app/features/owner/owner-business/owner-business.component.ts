@@ -109,15 +109,6 @@ export class OwnerBusinessComponent implements OnInit {
     return 'Active';
   });
   
-  usageStats = signal({
-    queries: 0,
-    queriesPercent: 0,
-    documents: 0,
-    documentsPercent: 0,
-    storage: '0 MB',
-    storagePercent: 0
-  });
-  
   getDomainName = getDomainName;
   
   formatDate(dateStr?: string): string {
@@ -136,7 +127,6 @@ export class OwnerBusinessComponent implements OnInit {
   ngOnInit(): void {
     this.loadBusiness();
     this.loadDocuments();
-    this.loadUsageStats();
   }
   
   private loadBusiness(): void {
@@ -190,25 +180,6 @@ export class OwnerBusinessComponent implements OnInit {
         this.projects.set([]);
         this.toast.error({ title: 'Error', message: 'Failed to load projects' });
       }
-    });
-  }
-  
-  private loadUsageStats(): void {
-    this.businessService.getStorageUsage().subscribe({
-      next: (data) => {
-        const storageMB = data.storage_used_bytes / (1024 * 1024);
-        const maxStorageGB = 10; // Plan limit
-        const maxDocs = 50; // Plan limit
-        this.usageStats.set({
-          queries: 0,
-          queriesPercent: 0,
-          documents: data.documents_count,
-          documentsPercent: Math.min(100, (data.documents_count / maxDocs) * 100),
-          storage: storageMB < 1 ? (data.storage_used_bytes / 1024).toFixed(1) + ' KB' : storageMB.toFixed(1) + ' MB',
-          storagePercent: Math.min(100, (storageMB / (maxStorageGB * 1024)) * 100)
-        });
-      },
-      error: () => {} // Silently fail — usage stats are non-critical
     });
   }
   

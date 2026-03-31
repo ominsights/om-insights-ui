@@ -1,86 +1,122 @@
 /**
  * Owner Dashboard Component
- * Dashboard with tool catalog and Ask AI integration
+ *
+ * The "attention layer" — surfaces things that need the user's attention NOW.
+ * - Notifications & alerts (deadlines, processing complete, tool request updates)
+ * - Account health (plan, usage vitals)
+ * - Activity feed (recent actions across the platform)
+ * - Platform announcements
+ *
+ * This component does NOT show work data (projects, documents, tools).
+ * That lives in My Business (/my/business).
  */
 
-import { Component, inject, computed, OnInit, signal, OnDestroy } from '@angular/core';
-
-import { Router, RouterLink } from '@angular/router';
+import { Component, inject, computed, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
-import { ToolService } from '@core/services/tool.service';
-import { ToastService } from '@core/services/toast.service';
-import { ToolRequestFormComponent } from '@shared/components/modals/tool-request-form/tool-request-form.component';
-import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
-import { Business, getDomainName, getSubdomainName } from '@core/models/business.model';
-import { Tool, getTierBadgeClass } from '@core/models/tool.model';
-import { getToolIcon } from '@core/utils/tool-icon.util';
+import { Business, getDomainName, getSubdomainName, BUSINESS_DOMAINS } from '@core/models/business.model';
+
+/** A notification/alert item surfaced on the dashboard */
+export interface DashboardAlert {
+  id: string;
+  type: 'deadline' | 'info' | 'success' | 'warning';
+  title: string;
+  message: string;
+  actionLabel?: string;
+  actionRoute?: string;
+  timestamp: string;
+  icon: string;
+}
+
+/** An activity feed entry */
+export interface ActivityItem {
+  id: string;
+  type: 'query' | 'upload' | 'tool' | 'project';
+  title: string;
+  subtitle: string;
+  timestamp: string;
+  icon: string;
+}
 
 @Component({
   selector: 'app-owner-dashboard',
   standalone: true,
-  imports: [
-    RouterLink,
-    ToolRequestFormComponent,
-    DocumentUploadModalComponent
-],
+  imports: [RouterLink],
   templateUrl: './owner-dashboard.component.html',
   styleUrls: ['./owner-dashboard.component.scss']
 })
-export class OwnerDashboardComponent implements OnInit, OnDestroy {
+export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
-  private readonly toolService = inject(ToolService);
-  private readonly toastService = inject(ToastService);
-  private readonly router = inject(Router);
 
-  // Modal State
-  showToolRequestForm = signal(false);
-  showUploadModal = signal(false);
-
-  // Data State
+  // State
   business = signal<Business | null>(null);
   isLoading = signal(true);
-  tools = this.toolService.tools;
-  toolsLoading = this.toolService.isLoading;
 
-  // Document stats
-  documentCount = signal<number | null>(null);
-  documentsProcessing = signal(false);
-  private processingPollTimer: ReturnType<typeof setInterval> | null = null;
+  // Usage vitals
+  usageStats = signal({
+    queries: 0,
+    queryLimit: 50,
+    storage: '0 KB',
+    storageLimit: '500 MB',
+    documentsCount: 0,
+  });
+
+  // Alerts & notifications (will come from API in future)
+  alerts = signal<DashboardAlert[]>([]);
+
+  // Activity feed (will come from API in future)
+  activities = signal<ActivityItem[]>([]);
 
   // Computed
   hasBusiness = computed(() => !!this.business());
-  businessStatus = computed(() => this.business()?.status || 'active');
-  availableToolsCount = computed(() => this.tools().filter(t => t.available).length);
-
-  businessCategory = computed(() => {
-    const biz = this.business();
-    if (!biz) return '';
-    if (biz.subdomain) return getSubdomainName(biz.domain, biz.subdomain);
-    if (biz.domain) return getDomainName(biz.domain);
-    return biz.category || '';
-  });
 
   firstName = computed(() => {
     const name = this.authService.currentUser()?.name || 'User';
     return name.split(' ')[0];
   });
 
-  businessInitials = computed(() => {
-    const name = this.business()?.business_name || '';
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'BZ';
+  businessName = computed(() => this.business()?.business_name || '');
+
+  businessCategory = computed(() => {
+    const biz = this.business();
+    if (!biz) return '';
+    if (biz.subdomain) return getSubdomainName(biz.domain, biz.subdomain);
+    if (biz.domain) return getDomainName(biz.domain);
+    return '';
   });
 
+  domainIcon = computed(() => {
+    const biz = this.business();
+    if (!biz) return '🏢';
+    const domain = BUSINESS_DOMAINS.find(d => d.id === biz.domain);
+    return domain?.icon || '🏢';
+  });
+
+  planLabel = computed(() => {
+    const plan = this.business()?.plan;
+    if (plan === 'pro') return 'Pro';
+    if (plan === 'starter') return 'Starter';
+    if (plan === 'growth') return 'Growth';
+    return 'Free';
+  });
+
+  queryUsagePercent = computed(() => {
+    const stats = this.usageStats();
+    if (!stats.queryLimit) return 0;
+    return Math.min(100, Math.round((stats.queries / stats.queryLimit) * 100));
+  });
+
+  hasAlerts = computed(() => this.alerts().length > 0);
+  hasActivities = computed(() => this.activities().length > 0);
+
+  // Benefits for no-business state
   benefits = [
     { icon: '⚡', title: 'Instant Access', description: 'Start using AI tools immediately after registration.', bgColor: 'bg-yellow-100' },
     { icon: '🎯', title: 'Domain-Specific Tools', description: 'Tools tailored for your profession and practice area.', bgColor: 'bg-blue-100' },
     { icon: '📈', title: 'Grow Your Practice', description: 'Save time on research and focus on what matters.', bgColor: 'bg-green-100' }
   ];
-
-  // Helper functions exposed to template
-  getTierBadgeClass = getTierBadgeClass;
-  readonly getToolIcon = getToolIcon;
 
   ngOnInit(): void {
     this.loadDashboardData();
@@ -103,8 +139,9 @@ export class OwnerDashboardComponent implements OnInit, OnDestroy {
           if (business.business_id) {
             this.authService.updateUserBusiness(business.business_id);
           }
-          this.loadTools();
-          this.loadDocumentCount();
+          this.loadUsageStats();
+          this.loadAlerts();
+          this.loadActivities();
         }
         this.isLoading.set(false);
       },
@@ -115,93 +152,61 @@ export class OwnerDashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  private loadTools(): void {
-    this.toolService.getToolCatalog().subscribe({
-      error: (err) => console.error('Failed to load tools:', err)
+  private loadUsageStats(): void {
+    this.businessService.getStorageUsage().subscribe({
+      next: (usage) => {
+        const storageMB = usage.storage_used_bytes / (1024 * 1024);
+        this.usageStats.set({
+          queries: 0, // TODO: wire to actual query count when backend tracks it
+          queryLimit: 50,
+          storage: storageMB < 1
+            ? (usage.storage_used_bytes / 1024).toFixed(1) + ' KB'
+            : storageMB.toFixed(1) + ' MB',
+          storageLimit: '500 MB',
+          documentsCount: usage.documents_count,
+        });
+      },
+      error: () => {}
     });
   }
 
   /**
-   * Navigate to Ask AI with pre-selected tool
+   * Load alerts/notifications.
+   * Empty until wired to a real notifications API.
    */
-  tryTool(tool: Tool): void {
-    // Store selected tool in sessionStorage for chat to pick up
-    sessionStorage.setItem('om_selected_tool', JSON.stringify({
-      tool_id: tool.tool_id,
-      name: tool.name,
-      slug: tool.slug
-    }));
-    this.router.navigate(['/my/chat']);
+  private loadAlerts(): void {
+    // Will be populated from backend notifications API
+    this.alerts.set([]);
   }
 
-  onToolRequestSubmitted(): void {
-    this.showToolRequestForm.set(false);
+  /**
+   * Load recent activity feed.
+   * Empty until wired to a real activity/audit API.
+   */
+  private loadActivities(): void {
+    // Will be populated from backend activity API
+    this.activities.set([]);
   }
 
-  onDocumentsUploaded(docs: { documentId: string; filename: string }[]): void {
-    this.showUploadModal.set(false);
-
-    // Show processing indicator and refresh count
-    this.documentsProcessing.set(true);
-    this.loadDocumentCount();
-
-    this.toastService.info({
-      title: 'Processing documents',
-      message: `${docs.length} document${docs.length > 1 ? 's' : ''} being prepared for AI search.`,
-      duration: 5000
-    });
-
-    // Poll for processing completion — check every 10s for up to 2 minutes
-    let pollCount = 0;
-    this.clearProcessingPoll();
-    this.processingPollTimer = setInterval(() => {
-      pollCount++;
-      this.businessService.getDocuments(1, 50).subscribe({
-        next: (result) => {
-          // Update count
-          this.documentCount.set(result.total);
-
-          // Check if any docs are still processing
-          const stillProcessing = result.documents.some(
-            d => d.status === 'uploaded' || d.status === 'processing'
-          );
-
-          if (!stillProcessing || pollCount >= 12) {
-            this.documentsProcessing.set(false);
-            this.clearProcessingPoll();
-
-            if (!stillProcessing && pollCount < 12) {
-              this.toastService.success({
-                title: 'Documents ready',
-                message: 'Your documents are now available for AI search.'
-              });
-            }
-          }
-        },
-        error: () => {
-          // Stop polling on error
-          this.documentsProcessing.set(false);
-          this.clearProcessingPoll();
-        }
-      });
-    }, 10000);
+  dismissAlert(alertId: string): void {
+    this.alerts.update(alerts => alerts.filter(a => a.id !== alertId));
   }
 
-  private loadDocumentCount(): void {
-    this.businessService.getStorageUsage().subscribe({
-      next: (usage) => this.documentCount.set(usage.documents_count),
-      error: () => {} // Silently fail — stat card will show --
-    });
-  }
-
-  private clearProcessingPoll(): void {
-    if (this.processingPollTimer) {
-      clearInterval(this.processingPollTimer);
-      this.processingPollTimer = null;
+  getAlertColorClass(type: string): string {
+    switch (type) {
+      case 'deadline': return 'border-amber-200 bg-amber-50';
+      case 'warning': return 'border-red-200 bg-red-50';
+      case 'success': return 'border-emerald-200 bg-emerald-50';
+      default: return 'border-blue-200 bg-blue-50';
     }
   }
 
-  ngOnDestroy(): void {
-    this.clearProcessingPoll();
+  getAlertTextClass(type: string): string {
+    switch (type) {
+      case 'deadline': return 'text-amber-700';
+      case 'warning': return 'text-red-700';
+      case 'success': return 'text-emerald-700';
+      default: return 'text-blue-700';
+    }
   }
 }

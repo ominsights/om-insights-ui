@@ -8,7 +8,7 @@
  * - Multiple file support
  */
 
-import { Component, output, input, inject, signal, computed } from '@angular/core';
+import { Component, output, input, inject, signal, computed, ViewChild, ElementRef } from '@angular/core';
 
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { environment } from '@env';
@@ -102,7 +102,7 @@ interface UploadingFile {
             (dragover)="onDragOver($event)"
             (dragleave)="onDragLeave($event)"
             (drop)="onDrop($event)"
-            (click)="fileInput.click()"
+            (click)="openFilePicker()"
           >
             
             <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center"
@@ -221,6 +221,8 @@ export class DocumentUploadModalComponent {
   readonly close = output<void>();
   readonly uploaded = output<{documentId: string; filename: string}[]>();
   
+  @ViewChild('fileInput') fileInputRef!: ElementRef<HTMLInputElement>;
+  
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
@@ -244,6 +246,10 @@ export class DocumentUploadModalComponent {
     'text/plain'
   ];
   
+  openFilePicker(): void {
+    this.fileInputRef?.nativeElement?.click();
+  }
+
   onDragOver(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();

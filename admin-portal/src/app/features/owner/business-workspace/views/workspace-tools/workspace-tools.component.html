@@ -1,0 +1,62 @@
+<div class="p-6 lg:p-8 max-w-[1200px]">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900">AI Tools</h1>
+      <p class="text-sm text-gray-500 mt-1">{{ availableCount() }} tools available for your practice</p>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="relative mb-6">
+    <svg class="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    <input
+      type="text"
+      [(ngModel)]="searchQuery"
+      placeholder="Search tools..."
+      class="w-full bg-white border border-gray-200 rounded-xl py-3 pl-12 pr-4 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition-all hover:border-gray-300"
+    >
+  </div>
+
+  @if (isLoading()) {
+    <div class="flex items-center justify-center py-16">
+      <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      @for (tool of filteredTools(); track tool.tool_id) {
+        <div class="bg-white rounded-xl border border-gray-100 p-5 hover:border-gray-200 hover:shadow-sm transition-all group">
+          <div class="flex items-start gap-3 mb-3">
+            <span class="text-2xl">{{ getToolIcon(tool) }}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <h3 class="font-semibold text-gray-900 text-sm truncate">{{ tool.name }}</h3>
+                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded" [class]="getTierBadgeClass(tool.tier)">
+                  {{ tool.tier }}
+                </span>
+              </div>
+              <p class="text-xs text-gray-500 mt-1 line-clamp-2">{{ tool.short_description || tool.description }}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between mt-4 pt-3 border-t border-gray-50">
+            @if (tool.available) {
+              <button (click)="useTool(tool)" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors">
+                Use Tool →
+              </button>
+            } @else {
+              <span class="text-xs text-gray-400 font-medium">Upgrade to unlock</span>
+            }
+            @if (tool.is_featured) {
+              <span class="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">Featured</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (filteredTools().length === 0) {
+      <div class="text-center py-16 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50">
+        <p class="text-gray-500">No tools match your search.</p>
+      </div>
+    }
+  }
+</div>

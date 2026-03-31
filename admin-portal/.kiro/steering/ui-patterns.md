@@ -205,6 +205,27 @@ src/app/
 4. Feature-specific components live inside the feature directory
 5. Shared components go in `shared/components/{category}/`
 
+### Business Workspace Pattern (Nested Layout with Sidebar)
+The `/my/business` route uses a nested layout pattern:
+- `BusinessWorkspaceComponent` provides a collapsible left sidebar + `<router-outlet>`
+- Child views are lazy-loaded into the outlet via `business-workspace.routes.ts`
+- Sidebar items are data-driven from the business domain (vertical-specific labels)
+- New workspace sections are added by: creating a view component in `views/`, adding a route, adding a sidebar item
+
+```
+business-workspace/
+├── business-workspace.component.ts    # Layout shell (sidebar + outlet)
+├── business-workspace.routes.ts       # Child routes
+└── views/
+    ├── workspace-overview/            # Landing page (work-level data)
+    ├── workspace-projects/            # Project management
+    ├── workspace-documents/           # Flat document browser
+    ├── workspace-tools/               # AI tool catalog
+    ├── workspace-workflows/           # Workflow automation (coming soon)
+    ├── workspace-tool-requests/       # Tool request submission
+    └── workspace-knowledge/           # Knowledge base (vertical-specific)
+```
+
 ### Adding a New Shared Component
 Pick the right category:
 - `ui/` — Generic UI primitives (buttons, cards, badges)

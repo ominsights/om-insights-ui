@@ -1,0 +1,17 @@
+:host { display: block; }
+
+.stat-card {
+  @apply flex items-center gap-4 bg-white rounded-xl p-5 border border-gray-100;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  transition: all 200ms ease;
+
+  &:hover {
+    @apply border-gray-200;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    transform: translateY(-1px);
+  }
+}
+
+.stat-card-icon {
+  @apply w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0;
+}

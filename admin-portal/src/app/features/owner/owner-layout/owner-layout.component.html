@@ -19,7 +19,7 @@
           @for (item of navItems; track item.path) {
             <a 
               [routerLink]="item.path"
-              routerLinkActive="bg-blue-50 text-blue-700"
+              routerLinkActive="bg-emerald-50 text-emerald-700"
               [routerLinkActiveOptions]="{ exact: item.exact }"
               class="flex items-center gap-2 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 font-medium transition-colors"
             >
@@ -128,7 +128,7 @@
       @for (item of navItems; track item.path) {
         <a 
           [routerLink]="item.path"
-          routerLinkActive="text-blue-600"
+          routerLinkActive="text-emerald-600"
           [routerLinkActiveOptions]="{ exact: item.exact }"
           class="flex flex-col items-center gap-1 px-3 py-2 text-gray-500"
         >

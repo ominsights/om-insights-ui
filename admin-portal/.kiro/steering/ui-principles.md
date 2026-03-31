@@ -1,5 +1,49 @@
 # OmInsights UI Principles & Guidelines
 
+## Information Architecture — The Three Pillars
+
+The owner portal is organized into three distinct areas, each with a clear job.
+No information should be duplicated across these areas.
+
+### 1. Dashboard = Attention + Account ("What needs me NOW")
+- The user's morning briefing — surfaces things that need attention right now
+- Notifications, alerts, deadlines (vertical-specific: hearing dates for legal, filing deadlines for CA)
+- Account health: subscription plan, usage vitals (queries remaining, storage)
+- Platform announcements (new tools, feature updates)
+- Activity feed (what happened since last login)
+- The Dashboard does NOT own any work data — it surfaces it from other parts of the system
+- Clicking any notification/alert takes the user into My Business or Ask AI
+
+### 2. My Business = Work ("My practice, my command center")
+- The operational command center with its own left sidebar navigation
+- Projects, documents, knowledge base — the actual work
+- AI Tools specific to the business vertical
+- Workflows, tool requests
+- Practice analytics (tool usage, query patterns, document insights)
+- Everything here changes based on the business vertical (legal vs CA vs consulting)
+- The sidebar structure is vertical-agnostic; the content/labels adapt per domain
+
+### 3. Ask AI = Action ("Do the thing")
+- The primary product action — always one click away from any screen
+- Stays as a top-level nav item, never buried inside My Business
+- Context-aware: can be launched with a pre-selected tool or document
+
+### Rules
+- NEVER duplicate information across Dashboard and My Business
+- Dashboard shows account/platform-level data; My Business shows practice/work-level data
+- Analytics about the practice (tool usage, queries) lives in My Business, not Dashboard
+- Account/billing analytics (plan usage, limits) lives in Dashboard
+- New features that are vertical-agnostic go in Dashboard
+- New features that are vertical-specific go in My Business
+- When in doubt, ask: "Is this about the user's account or their work?" Account → Dashboard, Work → My Business
+
+### Scalability Principle
+- My Business sidebar can grow indefinitely (workflows, integrations, team, etc.) without touching the top nav
+- Dashboard sections are pluggable — new notification types, deadline sources, and activity types can be added without restructuring
+- The top nav stays clean: Dashboard, Ask AI, My Business, Settings — that's it
+
+---
+
 ## Core Principle: Vertical-Agnostic Design
 
 The UI must be **vertical-agnostic**. The platform supports multiple professional verticals (legal, CA, consulting, healthcare, etc.), and the UI should NOT hardcode any vertical-specific content.
