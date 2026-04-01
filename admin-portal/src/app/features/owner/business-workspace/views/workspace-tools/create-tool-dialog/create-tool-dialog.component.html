@@ -43,7 +43,7 @@
                   required
                   minlength="3"
                   class="w-full border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm"
-                  placeholder="e.g. GST Compliance Checker"
+                  [placeholder]="hints().toolName"
                 >
               </div>
 
@@ -55,7 +55,7 @@
                   name="short_description"
                   required
                   class="w-full border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm"
-                  placeholder="One sentence description for the tool card"
+                  [placeholder]="hints().shortDesc"
                 >
               </div>
 
@@ -67,7 +67,7 @@
                   required
                   rows="3"
                   class="w-full border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm resize-none"
-                  placeholder="Detailed explanation of what this tool does..."
+                  [placeholder]="hints().fullDesc"
                 ></textarea>
               </div>
 
@@ -95,55 +95,51 @@
                   (ngModelChange)="updateTags($event)"
                   name="tags"
                   class="w-full border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm"
-                  placeholder="gst, compliance, tax"
+                  [placeholder]="hints().tags"
                 >
               </div>
             </div>
           </div>
 
-          <!-- Section 2: AI Configuration -->
+          <!-- Section 2: What should this tool do? -->
           <div class="space-y-4">
             <div class="flex items-center gap-2 pb-2 border-b border-gray-100">
               <span class="flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">2</span>
-              <h3 class="font-semibold text-gray-900">AI Configuration</h3>
+              <h3 class="font-semibold text-gray-900">What should this tool do?</h3>
             </div>
 
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">
-                  Prompt Template *
-                  <span class="text-xs text-gray-400 font-normal ml-2">Must include {{'{query}'}} placeholder</span>
+                  Instructions *
+                  <span class="text-xs text-gray-400 font-normal ml-2">Describe what the AI should do when this tool runs</span>
                 </label>
                 <textarea
-                  [(ngModel)]="formData.prompt_template"
-                  name="prompt_template"
+                  [(ngModel)]="formData.tool_instruction"
+                  name="tool_instruction"
                   required
+                  minlength="20"
                   rows="5"
-                  class="w-full font-mono border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm resize-y"
-                  placeholder="You are an expert...&#10;&#10;User Query: {query}&#10;&#10;Context: {document_text}"
+                  class="w-full border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm resize-y"
+                  [placeholder]="hints().instruction"
                 ></textarea>
+                <p class="text-xs text-gray-400 mt-1">
+                  When this tool runs, the AI will follow these instructions using the user's question and any selected document.
+                </p>
               </div>
 
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">System Prompt / Persona (Optional)</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1">AI Persona (Optional)</label>
                 <input
                   type="text"
                   [(ngModel)]="formData.system_prompt"
                   name="system_prompt"
                   class="w-full border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm"
-                  placeholder="e.g. You are a highly experienced Indian Chartered Accountant"
+                  [placeholder]="hints().systemPrompt"
                 >
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Selection Hint (Optional)</label>
-                <input
-                  type="text"
-                  [(ngModel)]="formData.selection_hint"
-                  name="selection_hint"
-                  class="w-full border-gray-200 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-sm"
-                  placeholder="When the user asks about X, Y, or Z, run this tool."
-                >
+                <p class="text-xs text-gray-400 mt-1">
+                  Give the AI a role or expertise, e.g. "You are a senior tax consultant"
+                </p>
               </div>
             </div>
           </div>
