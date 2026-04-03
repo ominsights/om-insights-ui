@@ -3,28 +3,36 @@
  * Modern business listing with filters and beautiful table
  */
 
-import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, signal, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
-import { BusinessStore } from '../../../core/store';
-import { BusinessStatus, BusinessListParams } from '../../../core/models';
-import { BUSINESS_CATEGORIES, INDIAN_CITIES } from '../../../core/config/app.config';
-import { getGradientForName, getInitials } from '../../../core/utils/avatar.util';
+import { BusinessStore } from '@core/store';
+import { BusinessStatus, BusinessListParams } from '@core/models';
+import { BUSINESS_CATEGORIES, INDIAN_CITIES } from '@core/config/app.config';
+import { getGradientForName, getInitials } from '@core/utils/avatar.util';
 import {
   CardComponent, ButtonComponent, InputComponent, SelectComponent,
   StatusBadgeComponent, SpinnerComponent, EmptyStateComponent, BadgeComponent
-} from '../../../shared/components';
+} from '@shared/components';
 
 @Component({
   selector: 'app-business-list',
   standalone: true,
   imports: [
-    CommonModule, RouterModule, FormsModule, LucideAngularModule,
-    CardComponent, ButtonComponent, InputComponent, SelectComponent,
-    StatusBadgeComponent, SpinnerComponent, EmptyStateComponent, BadgeComponent
-  ],
+    RouterModule,
+    FormsModule,
+    LucideAngularModule,
+    CardComponent,
+    ButtonComponent,
+    InputComponent,
+    SelectComponent,
+    StatusBadgeComponent,
+    SpinnerComponent,
+    EmptyStateComponent,
+    BadgeComponent
+],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-container relative">
@@ -207,11 +215,6 @@ import {
               
               <div class="flex items-center justify-between pt-4 border-t border-gray-100">
                 <div class="flex items-center gap-2">
-                  @if (business.whatsapp_verified) {
-                    <span class="inline-flex items-center gap-1 px-2 py-1 bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-lg">
-                      <lucide-icon name="check-circle" [size]="12"></lucide-icon> Verified
-                    </span>
-                  }
                   <span class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-600 text-xs font-semibold rounded-lg capitalize">{{ business.plan }}</span>
                 </div>
                 <lucide-icon name="chevron-right" [size]="20" class="text-gray-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all duration-200"></lucide-icon>
@@ -257,9 +260,12 @@ export class BusinessListComponent implements OnInit {
   selectedStatus = '';
   selectedCity = '';
   private searchTimeout?: ReturnType<typeof setTimeout>;
+  private readonly destroyRef = inject(DestroyRef);
   
   ngOnInit(): void {
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(params => {
       if (params['status']) this.selectedStatus = params['status'];
       this.loadBusinesses();
     });

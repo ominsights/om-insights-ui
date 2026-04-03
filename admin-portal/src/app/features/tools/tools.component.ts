@@ -4,13 +4,13 @@
  */
 
 import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { CardComponent, EmptyStateComponent } from '../../shared/components';
+
+import { CardComponent, EmptyStateComponent } from '@shared/components';
 
 @Component({
   selector: 'app-tools',
   standalone: true,
-  imports: [CommonModule, CardComponent, EmptyStateComponent],
+  imports: [CardComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-container">

@@ -131,8 +131,6 @@ A complete backend architecture with JWT authentication, role-based access contr
 │  ├── POST /register   Register business for current user                     │
 │  ├── GET  /me         Get my business                                        │
 │  ├── PUT  /me         Update my business                                     │
-│  ├── POST /me/verify-whatsapp      Initiate WhatsApp verification            │
-│  ├── POST /me/verify-whatsapp-otp  Verify WhatsApp OTP                       │
 │  ├── GET  /me/tools   Get my tool configuration                              │
 │  ├── POST /me/tools   Update my tool configuration                           │
 │  └── GET  /me/analytics  Get my business analytics                           │
@@ -158,7 +156,7 @@ A complete backend architecture with JWT authentication, role-based access contr
 | **JWT Authentication** | Access tokens (24h) + Refresh tokens (7 days) |
 | **Password Security** | bcrypt hashing with salt |
 | **Role-Based Access** | `business_owner`, `admin`, `super_admin` |
-| **OTP Verification** | Phone verification via WhatsApp |
+| **Email OTP Verification** | Email-based OTP verification |
 | **Session Management** | MongoDB-backed sessions with invalidation |
 | **Rate Limiting** | OTP requests limited to 3/hour |
 
@@ -305,7 +303,7 @@ curl -X POST "http://localhost:8005/v1/businesses/register" \
     "category": "cafe",
     "city": "Mumbai",
     "area": "Bandra",
-    "whatsapp_number": "+919876543210",
+    "phone": "+919876543210",
     "owner_name": "Rahul Sharma"
   }'
 ```
@@ -357,7 +355,7 @@ curl -X POST "http://localhost:8005/v1/admin/businesses/drunken_monkey_hyd_001/s
 | PUT | `/profile` | Yes | Update profile |
 | POST | `/change-password` | Yes | Change password |
 
-### User Business (`/v1/businesses/*`) - 13 endpoints
+### User Business (`/v1/businesses/*`) - 11 endpoints
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | POST | `/register` | Yes | Register my business |
@@ -368,8 +366,6 @@ curl -X POST "http://localhost:8005/v1/admin/businesses/drunken_monkey_hyd_001/s
 | POST | `/me/go-live` | Yes | Activate business |
 | POST | `/me/enrichment/retry` | Yes | Retry failed enrichment |
 | POST | `/me/documents` | Yes | Upload documents |
-| POST | `/me/verify-whatsapp` | Yes | Start WhatsApp verification |
-| POST | `/me/verify-whatsapp-otp` | Yes | Verify WhatsApp OTP |
 | GET | `/me/tools` | Yes | Get my tools |
 | POST | `/me/tools` | Yes | Update my tools |
 | GET | `/me/analytics` | Yes | Get my analytics |
@@ -411,11 +407,9 @@ The Business Service is the **single source of truth** for all business data and
 - **User Authentication** - Register, login, JWT tokens, password management
 - **Business Registration & Onboarding** - New businesses sign up and get verified
 - **AI Business Enrichment** - Automatically crawl websites and generate business profiles
-- **WhatsApp OTP Verification** - Verify business owner's phone via Gupshup
 - **Profile Management** - CRUD operations for business data
 - **Tool Configuration** - Enable/disable AI tools per business
-- **Status Lifecycle** - Manage business states (Draft → Enriching → Pending Review → Verified → Live)
-- **Phone Mapping** - Map WhatsApp numbers to businesses for message routing
+- **Status Lifecycle** - Manage business states (Draft → Active → Suspended)
 - **Admin Portal Support** - List, search, statistics, and user management
 
 ### Platform Architecture
@@ -424,12 +418,12 @@ The Business Service is the **single source of truth** for all business data and
 ┌─────────────────────────────────────────────────────────────────┐
 │                    OMINSIGHTS PLATFORM                           │
 ├─────────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
-│  │  Channel    │  │  Context    │  │    MCP      │              │
-│  │  Gateway    │  │  Engine     │  │   Server    │              │
-│  │ (WhatsApp)  │  │ (LLM/AI)    │  │  (Tools)    │              │
-│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘              │
-│         └────────────────┼────────────────┘                      │
+│  ┌─────────────┐  ┌─────────────┐              │
+│  │  Context    │  │    MCP      │              │
+│  │  Engine     │  │   Server    │              │
+│  │ (LLM/AI)    │  │  (Tools)    │              │
+│  └──────┬──────┘  └──────┬──────┘              │
+│         └────────────────┘                      │
 │                          ▼                                       │
 │              ┌───────────────────────┐                          │
 │              │   BUSINESS SERVICE    │  ◀── YOU ARE HERE        │
@@ -448,7 +442,6 @@ The Business Service is the **single source of truth** for all business data and
 |----------|-------------|
 | [API Architecture](docs/API_ARCHITECTURE.md) | Complete API structure & auth flow |
 | [Platform Architecture](docs/OMINSIGHTS_PLATFORM_ARCHITECTURE.md) | Overall OmInsights platform design |
-| [WhatsApp Integration](docs/WHATSAPP_INTEGRATION_ARCHITECTURE.md) | WhatsApp/Gupshup integration details |
 | [Hierarchical Tool Loading](docs/HIERARCHICAL_TOOL_LOADING.md) | How tools are assigned to businesses |
 | [Admin Guide](docs/ADMIN_GUIDE.md) | Platform administration |
 | [Business Guide](docs/BUSINESS_GUIDE.md) | Guide for business owners |
@@ -469,7 +462,7 @@ pip install -r requirements.txt
 
 # Configure environment
 cp .env.example .env
-# Edit .env with your MongoDB URI, Gupshup API key, and JWT secret
+# Edit .env with your MongoDB URI and JWT secret
 ```
 
 ### 2. Run the Service
@@ -528,25 +521,21 @@ om-insights-business-service/
 │   ├── business.py             # Business entity & enums
 │   ├── user.py                 # User, Session, OTPCode entities
 │   ├── auth.py                 # Auth request/response models
-│   ├── requests.py             # Business request/response models
-│   └── verification.py         # OTP models
+│   └── requests.py             # Business request/response models
 │
 ├── services/
 │   ├── auth_service.py         # Authentication & JWT logic
 │   ├── registration_service.py # Business registration flow
-│   ├── verification_service.py # OTP logic
 │   ├── profile_service.py      # Profile CRUD + list/stats
 │   ├── status_service.py       # Status transitions
 │   └── tool_service.py         # Tool configuration
 │
 ├── repositories/
 │   ├── user_repository.py      # User, Session, OTP database ops
-│   ├── business_repository.py  # Business CRUD + list/stats
-│   ├── verification_repository.py
-│   └── phone_mapping_repository.py
+│   └── business_repository.py  # Business CRUD + list/stats
 │
 ├── adapters/
-│   └── gupshup_adapter.py      # WhatsApp OTP via Gupshup
+│   └── email_adapter.py        # Email OTP adapter
 │
 ├── config/
 │   └── settings.py             # Environment config
@@ -572,9 +561,6 @@ om-insights-business-service/
 |----------|----------|---------|-------------|
 | `MONGODB_URI` | ✅ | - | MongoDB Atlas connection string |
 | `MONGODB_DATABASE` | No | `summarization` | Database name |
-| `GUPSHUP_API_KEY` | ✅ | - | Gupshup API key for WhatsApp |
-| `GUPSHUP_APP_NAME` | ✅ | - | Gupshup app name |
-| `GUPSHUP_SOURCE_NUMBER` | ✅ | - | WhatsApp source number |
 | `JWT_SECRET_KEY` | ✅ | - | Secret key for JWT signing |
 | `JWT_ALGORITHM` | No | `HS256` | JWT algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `1440` | Access token expiry (24h) |
@@ -594,25 +580,18 @@ om-insights-business-service/
 ## Business Status Lifecycle
 
 ```
-┌─────────┐    ┌───────────┐    ┌────────────────┐    ┌──────────┐    ┌──────┐
-│  DRAFT  │───▶│ ENRICHING │───▶│ PENDING_REVIEW │───▶│ VERIFIED │───▶│ LIVE │
-└─────────┘    └───────────┘    └────────────────┘    └──────────┘    └──────┘
-     │              │                   │                  │              │
-     └──────────────┴───────────────────┴──────────────────┴──────────────┘
-                                        │
-                                        ▼
-                                 ┌─────────────┐
-                                 │  SUSPENDED  │
-                                 └─────────────┘
+┌──────────┐    ┌──────────┐    ┌─────────────┐
+│  DRAFT   │───▶│  ACTIVE  │───▶│  SUSPENDED  │
+└──────────┘    └──────────┘    └─────────────┘
+                     │                  │
+                     └──────────────────┘
+                     (Admin can reactivate)
 ```
 
 | Status | Description | Trigger |
 |--------|-------------|---------|
 | `draft` | Initial state | Business registered |
-| `enriching` | AI crawling in progress | Registration with website URL |
-| `pending_review` | AI data ready for review | Enrichment completed |
-| `verified` | User reviewed and submitted | User submits enrichment data |
-| `live` | Active, AI serving customers | User clicks "Go Live" |
+| `active` | Business is live and operational | Admin approval or auto-activation |
 | `suspended` | Temporarily disabled | Admin action |
 
 ---
@@ -733,7 +712,6 @@ this.http.get('/v1/businesses/me').subscribe(business => {
 | `ModuleNotFoundError: shared_layer` | Copy `shared_layer/` folder from main repo |
 | `MongoDB connection failed` | Check `MONGODB_URI` in `.env` |
 | `Port 8005 already in use` | `lsof -ti:8005 \| xargs kill` |
-| `Gupshup OTP not sending` | Check `GUPSHUP_API_KEY` in `.env` |
 | `JWT decode error` | Check `JWT_SECRET_KEY` in `.env` |
 | `401 Unauthorized` | Token expired, use refresh endpoint |
 

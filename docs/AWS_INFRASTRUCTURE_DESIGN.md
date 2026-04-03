@@ -44,12 +44,12 @@ This document defines the AWS infrastructure architecture for OmInsights platfor
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                  │
 │  EXTERNAL                                                                        │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                           │
-│  │  WhatsApp    │  │  Admin       │  │  Business    │                           │
-│  │  (Gupshup)   │  │  Portal      │  │  Owners      │                           │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘                           │
-│         │                 │                 │                                    │
-│         └─────────────────┴─────────────────┘                                    │
+│  ┌──────────────┐  ┌──────────────┐                                             │
+│  │  Admin       │  │  Business    │                                             │
+│  │  Portal      │  │  Owners      │                                             │
+│  └──────┬───────┘  └──────┬───────┘                                             │
+│         │                 │                                                      │
+│         └─────────────────┘                                                      │
 │                           │                                                      │
 │                           ▼                                                      │
 │  ┌─────────────────────────────────────────────────────────────────────────┐    │
@@ -60,29 +60,29 @@ This document defines the AWS infrastructure architecture for OmInsights platfor
 │  │                      • Cost: ~$3.50 per million requests                 │    │
 │  └─────────────────────────────────────────────────────────────────────────┘    │
 │         │                           │                           │                │
-│         │ /v1/whatsapp/*           │ /v1/business/*            │ /v1/context-*  │
-│         ▼                           ▼                           ▼                │
-│  ┌─────────────────┐        ┌─────────────────┐        ┌─────────────────┐      │
-│  │  AWS LAMBDA     │        │  AWS LAMBDA     │        │  ECS FARGATE    │      │
-│  │  channel-gateway│        │  business-svc   │        │  context-engine │      │
-│  │                 │        │                 │        │  + mcp-server   │      │
-│  │  • 256MB RAM    │        │  • 256MB RAM    │        │                 │      │
-│  │  • 10s timeout  │        │  • 15s timeout  │        │  • 0.5 vCPU     │      │
-│  │  • Python 3.11  │        │  • Python 3.11  │        │  • 1GB RAM      │      │
-│  └────────┬────────┘        └────────┬────────┘        └────────┬────────┘      │
-│           │                          │                          │                │
-│           │                          │                          │                │
-│           └──────────────────────────┴──────────────────────────┘                │
+│         │ /v1/business/*            │ /v1/context-*                                │
+│         ▼                           ▼                                            │
+│  ┌─────────────────┐        ┌─────────────────┐                                │
+│  │  AWS LAMBDA     │        │  ECS FARGATE    │                                │
+│  │  business-svc   │        │  context-engine │                                │
+│  │                 │        │  + mcp-server   │                                │
+│  │  • 256MB RAM    │        │                 │                                │
+│  │  • 15s timeout  │        │  • 0.5 vCPU     │                                │
+│  │  • Python 3.11  │        │  • 1GB RAM      │                                │
+│  └────────┬────────┘        └────────┬────────┘                                │
+│           │                          │                                          │
+│           │                          │                                          │
+│           └──────────────────────────┘                                          │
 │                                      │                                           │
 │           ┌──────────────────────────┼──────────────────────────┐               │
 │           ▼                          ▼                          ▼               │
 │  ┌─────────────────┐        ┌─────────────────┐        ┌─────────────────┐      │
-│  │  DYNAMODB       │        │  MONGODB ATLAS  │        │  ELASTICACHE    │      │
-│  │  (Phone Mapping)│        │  (External)     │        │  SERVERLESS     │      │
+│  │  S3             │        │  MONGODB ATLAS  │        │  ELASTICACHE    │      │
+│  │  (Documents)    │        │  (External)     │        │  SERVERLESS     │      │
 │  │                 │        │                 │        │  (Redis)        │      │
-│  │  • On-demand    │        │  • M0 Free Tier │        │                 │      │
-│  │  • Single table │        │  • → M10 later  │        │  • Pay per use  │      │
-│  │  • ~$0.25/1M RW │        │  • $0 → $57/mo  │        │  • ~$0.125/hr   │      │
+│  │  • ~$0.023/GB   │        │  • M0 Free Tier │        │                 │      │
+│  │                 │        │  • → M10 later  │        │  • Pay per use  │      │
+│  │                 │        │  • $0 → $57/mo  │        │  • ~$0.125/hr   │      │
 │  └─────────────────┘        └─────────────────┘        └─────────────────┘      │
 │                                                                                  │
 │  ┌─────────────────────────────────────────────────────────────────────────┐    │
@@ -105,12 +105,10 @@ This document defines the AWS infrastructure architecture for OmInsights platfor
 |-----------|-------------|-----------------|
 | API Gateway | API Gateway (REST) | Pay-per-request, built-in throttling |
 | Business Service | Lambda | Bursty traffic, scales to zero |
-| Channel Gateway | Lambda | Event-driven, auto-scales |
 | Context Engine | ECS Fargate | Persistent connections, memory-intensive |
 | MCP Server | ECS Fargate (sidecar) | SSE transport, co-located with Context Engine |
 | Session Memory | ElastiCache Serverless | Pay-per-use Redis, no idle costs |
 | Business Data | MongoDB Atlas | Free tier available, managed service |
-| Phone Mapping | DynamoDB | Single-digit ms latency, serverless |
 | Assets | S3 | Cheap storage, CDN-ready |
 | Secrets | Secrets Manager | Secure API key storage |
 | LLM | Bedrock | AWS-native, no external API calls |
@@ -144,34 +142,6 @@ This is EXTREMELY bursty and low-volume.
 | Ops overhead | None | Low | High |
 
 **Decision:** Lambda is 1000x cheaper for this workload.
-
----
-
-### Decision 2: Lambda for Channel Gateway
-
-**Choice:** AWS Lambda (not ECS, not EC2)
-
-**Rationale:**
-```
-Traffic Pattern Analysis:
-- WhatsApp messages: Event-driven (webhook)
-- Peak: 100 messages/minute during business hours
-- Off-peak: Near zero at night
-
-This is WEBHOOK-DRIVEN and BURSTY.
-```
-
-**Why Lambda Wins:**
-| Factor | Lambda | ECS Fargate |
-|--------|--------|-------------|
-| Webhook handling | Native integration | Need ALB |
-| Auto-scaling | Instant (1000s concurrent) | Minutes to scale |
-| Cost at 10K msg/day | ~$0.05/month | ~$30/month |
-| Cold start | ~200ms (acceptable) | N/A |
-
-**Gupshup Timeout:** 30 seconds → Lambda 10s timeout is safe.
-
-**Decision:** Lambda is perfect for webhook-driven workloads.
 
 ---
 
@@ -300,33 +270,6 @@ Serverless: Pay per ECPU + storage = ~$5-15/month (scales to near-zero)
 
 ---
 
-### Decision 7: DynamoDB for Phone Mapping
-
-**Choice:** DynamoDB (not MongoDB, not RDS)
-
-**Rationale:**
-```
-Access Pattern:
-- Lookup: phone_number → business_id
-- Single key lookup, no complex queries
-- Needs sub-10ms latency (in webhook path)
-- ~10K lookups/day initially
-
-This is a PERFECT DynamoDB use case.
-```
-
-**Why DynamoDB Wins:**
-| Factor | DynamoDB | MongoDB | RDS |
-|--------|----------|---------|-----|
-| Latency | 1-5ms | 5-20ms | 10-50ms |
-| Cost (10K reads/day) | ~$0.01/month | Included | ~$15/month |
-| Serverless | ✅ Yes | ❌ No | ❌ No |
-| Ops overhead | None | Low | Medium |
-
-**Decision:** DynamoDB for simple, high-performance key-value lookups.
-
----
-
 ### Decision 8: API Gateway (REST) vs ALB
 
 **Choice:** API Gateway REST API (not ALB, not HTTP API)
@@ -381,15 +324,13 @@ REST API: Full features, slightly more expensive
 │  ┌─────────────────────────────────────────────────────────────────────┐    │
 │  │  MONGODB_URI: (from Secrets Manager)                                 │    │
 │  │  MONGODB_DATABASE: summarization                                     │    │
-│  │  GUPSHUP_API_KEY: (from Secrets Manager)                             │    │
-│  │  GUPSHUP_APP_NAME: OmInsights                                        │    │
 │  │  ENVIRONMENT: prod                                                   │    │
 │  └─────────────────────────────────────────────────────────────────────┘    │
 │                                                                              │
 │  API Endpoints:                                                              │
 │  ┌─────────────────────────────────────────────────────────────────────┐    │
 │  │  POST   /v1/business/register        → Start registration            │    │
-│  │  POST   /v1/business/verify-otp      → Verify WhatsApp OTP           │    │
+│  │  POST   /v1/business/verify-otp      → Verify OTP                    │    │
 │  │  GET    /v1/business/{id}            → Get business profile          │    │
 │  │  PUT    /v1/business/{id}            → Update business profile       │    │
 │  │  DELETE /v1/business/{id}            → Soft delete business          │    │
@@ -401,8 +342,6 @@ REST API: Full features, slightly more expensive
 │  Dependencies:                                                               │
 │  ┌─────────────────────────────────────────────────────────────────────┐    │
 │  │  → MongoDB Atlas (business data)                                     │    │
-│  │  → Gupshup API (send OTP via WhatsApp)                               │    │
-│  │  → DynamoDB (write phone mapping after verification)                 │    │
 │  │  → Secrets Manager (API keys)                                        │    │
 │  └─────────────────────────────────────────────────────────────────────┘    │
 │                                                                              │
@@ -424,16 +363,6 @@ REST API: Full features, slightly more expensive
     {
       "Effect": "Allow",
       "Action": [
-        "dynamodb:PutItem",
-        "dynamodb:GetItem",
-        "dynamodb:UpdateItem",
-        "dynamodb:DeleteItem"
-      ],
-      "Resource": "arn:aws:dynamodb:ap-south-1:*:table/ominsights-phone-mapping"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
         "logs:CreateLogGroup",
         "logs:CreateLogStream",
         "logs:PutLogEvents"
@@ -443,69 +372,6 @@ REST API: Full features, slightly more expensive
   ]
 }
 ```
-
----
-
-### 3.2 Channel Gateway (Lambda)
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                        CHANNEL GATEWAY (Lambda)                              │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  Configuration:                                                              │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  Function Name: ominsights-channel-gateway                           │    │
-│  │  Runtime: Python 3.11                                                │    │
-│  │  Architecture: arm64 (Graviton2)                                     │    │
-│  │  Memory: 256 MB                                                      │    │
-│  │  Timeout: 10 seconds                                                 │    │
-│  │  Reserved Concurrency: 100 (prevent runaway scaling)                 │    │
-│  │  Provisioned Concurrency: 2 (optional - reduces cold starts)         │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-│  Environment Variables:                                                      │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  CONTEXT_ENGINE_URL: http://context-engine.internal:8000             │    │
-│  │  GUPSHUP_API_KEY: (from Secrets Manager)                             │    │
-│  │  GUPSHUP_APP_NAME: OmInsights                                        │    │
-│  │  DYNAMODB_TABLE: ominsights-phone-mapping                            │    │
-│  │  ENVIRONMENT: prod                                                   │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-│  API Endpoints:                                                              │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  POST   /v1/whatsapp/webhook         → Receive Gupshup webhook       │    │
-│  │  POST   /v1/whatsapp/status          → Delivery status callback      │    │
-│  │  POST   /v1/web/message              → Web widget messages (future)  │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-│  Message Flow:                                                               │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  1. Receive webhook from Gupshup                                     │    │
-│  │  2. Validate webhook signature                                       │    │
-│  │  3. Extract: sender_phone, business_phone, message                   │    │
-│  │  4. DynamoDB lookup: business_phone → business_id                    │    │
-│  │  5. Call Context Engine with normalized message                      │    │
-│  │  6. Send response back via Gupshup API                               │    │
-│  │  7. Return 200 OK to Gupshup                                         │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-│  Dependencies:                                                               │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  → DynamoDB (phone mapping lookup)                                   │    │
-│  │  → Context Engine (ECS - via VPC)                                    │    │
-│  │  → Gupshup API (send response)                                       │    │
-│  │  → Secrets Manager (API keys)                                        │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-**VPC Configuration:**
-- Lambda must be in VPC to reach ECS (private subnet)
-- NAT Gateway needed for Gupshup API calls (or VPC endpoints)
-- Consider Lambda in public subnet with IGW for cost savings
 
 ---
 
@@ -586,55 +452,6 @@ REST API: Full features, slightly more expensive
 
 ---
 
-### 3.4 DynamoDB (Phone Mapping)
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                        DYNAMODB (Phone Mapping)                              │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  Table Configuration:                                                        │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  Table Name: ominsights-phone-mapping                                │    │
-│  │  Billing Mode: PAY_PER_REQUEST (on-demand)                           │    │
-│  │  Point-in-time Recovery: Enabled                                     │    │
-│  │  Encryption: AWS managed key                                         │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-│  Schema:                                                                     │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  Partition Key: phone_number (String)  # Business WhatsApp number    │    │
-│  │                                                                      │    │
-│  │  Attributes:                                                         │    │
-│  │  • phone_number: "+919876543210"                                     │    │
-│  │  • business_id: "drunken_monkey_hyd_001"                             │    │
-│  │  • business_name: "Drunken Monkey"                                   │    │
-│  │  • status: "active"                                                  │    │
-│  │  • created_at: "2024-12-29T10:00:00Z"                                │    │
-│  │  • updated_at: "2024-12-29T10:00:00Z"                                │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-│  Access Patterns:                                                            │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  1. GetItem(phone_number) → Get business_id for routing              │    │
-│  │  2. PutItem → Create mapping after OTP verification                  │    │
-│  │  3. UpdateItem → Update status (active/suspended)                    │    │
-│  │  4. DeleteItem → Remove mapping when business deleted                │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-│  Cost Estimate:                                                              │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  Reads: 10,000/day × $0.25/million = $0.0025/day                     │    │
-│  │  Writes: 100/day × $1.25/million = $0.000125/day                     │    │
-│  │  Storage: 1MB × $0.25/GB = ~$0                                       │    │
-│  │  Total: ~$0.10/month                                                 │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
 ### 3.5 ElastiCache Serverless (Redis)
 
 ```
@@ -679,10 +496,8 @@ REST API: Full features, slightly more expensive
 |---------|---------------|--------------|
 | API Gateway | 50K requests | $0.18 |
 | Lambda (business-service) | 5K invocations, 256MB | $0.01 |
-| Lambda (channel-gateway) | 20K invocations, 256MB | $0.05 |
 | ECS Fargate | 1 task, 0.5 vCPU, 1GB, 24/7 | $15.00 |
 | ElastiCache Serverless | Minimal usage | $10.00 |
-| DynamoDB | On-demand, minimal | $0.10 |
 | MongoDB Atlas | M0 Free Tier | $0.00 |
 | S3 | 1GB storage | $0.03 |
 | CloudWatch | Logs + basic metrics | $5.00 |
@@ -696,16 +511,14 @@ REST API: Full features, slightly more expensive
 |---------|---------------|--------------|
 | API Gateway | 500K requests | $1.75 |
 | Lambda (business-service) | 20K invocations | $0.10 |
-| Lambda (channel-gateway) | 200K invocations | $1.00 |
 | ECS Fargate | 2 tasks | $30.00 |
 | ElastiCache Serverless | Medium usage | $30.00 |
-| DynamoDB | On-demand | $1.00 |
 | MongoDB Atlas | M10 | $57.00 |
 | S3 | 10GB storage | $0.30 |
 | CloudWatch | Logs + metrics + alarms | $15.00 |
 | Secrets Manager | 10 secrets | $4.00 |
 | ECR | 2 images | $0.50 |
-| **Total** | | **~$141/month** |
+| **Total** | | **~$139/month** |
 
 ### P2 Phase (500-2000 businesses, ~1M messages/month)
 
@@ -713,16 +526,14 @@ REST API: Full features, slightly more expensive
 |---------|---------------|--------------|
 | API Gateway | 5M requests | $17.50 |
 | Lambda (business-service) | 100K invocations | $0.50 |
-| Lambda (channel-gateway) | 2M invocations | $5.00 |
 | ECS Fargate | 4 tasks | $60.00 |
 | ElastiCache Serverless | High usage | $60.00 |
-| DynamoDB | On-demand | $5.00 |
 | MongoDB Atlas | M30 | $150.00 |
 | S3 | 50GB storage | $1.50 |
 | CloudWatch | Full observability | $30.00 |
 | Secrets Manager | 15 secrets | $6.00 |
 | ECR | 2 images | $1.00 |
-| **Total** | | **~$337/month** |
+| **Total** | | **~$327/month** |
 
 ### Cost Optimization Tips
 
@@ -779,7 +590,6 @@ REST API: Full features, slightly more expensive
 | Secret | Service | Rotation |
 |--------|---------|----------|
 | `ominsights/mongodb-uri` | All services | Manual |
-| `ominsights/gupshup-api-key` | Business Service, Channel Gateway | Manual |
 | `ominsights/openai-api-key` | Context Engine | Manual |
 | `ominsights/langfuse-keys` | Context Engine | Manual |
 
@@ -787,8 +597,7 @@ REST API: Full features, slightly more expensive
 
 | Role | Services | Permissions |
 |------|----------|-------------|
-| `ominsights-lambda-business-role` | Business Service Lambda | Secrets, DynamoDB, CloudWatch |
-| `ominsights-lambda-gateway-role` | Channel Gateway Lambda | Secrets, DynamoDB, CloudWatch, VPC |
+| `ominsights-lambda-business-role` | Business Service Lambda | Secrets, CloudWatch |
 | `ominsights-ecs-task-role` | ECS Tasks | Secrets, Bedrock, CloudWatch |
 | `ominsights-ecs-execution-role` | ECS Task Execution | ECR, CloudWatch, Secrets |
 
@@ -820,20 +629,6 @@ jobs:
           zip -r function.zip .
           aws lambda update-function-code \
             --function-name ominsights-business-service \
-            --zip-file fileb://function.zip
-
-  deploy-channel-gateway:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
-      - name: Deploy Lambda
-        run: |
-          cd channel-gateway
-          pip install -r requirements.txt -t .
-          zip -r function.zip .
-          aws lambda update-function-code \
-            --function-name ominsights-channel-gateway \
             --zip-file fileb://function.zip
 
   deploy-context-engine:
@@ -909,7 +704,6 @@ Current (Blue)                    New (Green)
 |---------|-----------|-----------|
 | API Gateway | `/aws/apigateway/ominsights` | 14 days |
 | Lambda (business) | `/aws/lambda/ominsights-business-service` | 14 days |
-| Lambda (gateway) | `/aws/lambda/ominsights-channel-gateway` | 14 days |
 | ECS (context-engine) | `/ecs/ominsights-context-engine` | 30 days |
 | ECS (mcp-server) | `/ecs/ominsights-mcp-server` | 30 days |
 
@@ -939,7 +733,6 @@ Scale-in cooldown: 300 seconds
 **Lambda Concurrency:**
 ```
 Business Service: Account default (1000)
-Channel Gateway: Reserved 100 (prevent runaway)
 ```
 
 ### Scaling Triggers
@@ -1027,11 +820,6 @@ infrastructure/
 │   │   │   ├── variables.tf
 │   │   │   └── outputs.tf
 │   │   │
-│   │   ├── dynamodb/
-│   │   │   ├── main.tf          # Phone mapping table
-│   │   │   ├── variables.tf
-│   │   │   └── outputs.tf
-│   │   │
 │   │   ├── secrets/
 │   │   │   ├── main.tf          # Secrets Manager
 │   │   │   ├── variables.tf
@@ -1088,7 +876,6 @@ terraform {
 
 Examples:
 - ominsights-business-service-prod
-- ominsights-channel-gateway-dev
 - ominsights-context-engine-staging
 ```
 

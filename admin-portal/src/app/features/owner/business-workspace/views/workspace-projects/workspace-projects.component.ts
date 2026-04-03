@@ -1,0 +1,208 @@
+/**
+ * Workspace Projects View
+ * Manages projects and their documents — the core of the command center.
+ * Extracted from the original OwnerBusinessComponent.
+ */
+
+import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { marked } from 'marked';
+import { BusinessService } from '@core/services/business.service';
+import { ToastService } from '@core/services/toast.service';
+import { AuthService } from '@core/services/auth.service';
+import { Project } from '@core/models/business.model';
+import { ProjectCardComponent } from '@shared/components/data-display/project-card/project-card.component';
+import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
+import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
+
+@Component({
+  selector: 'app-workspace-projects',
+  standalone: true,
+  imports: [FormsModule, ProjectCardComponent, DocumentUploadModalComponent, DocumentChatModalComponent],
+  templateUrl: './workspace-projects.component.html',
+  styleUrls: ['./workspace-projects.component.scss']
+})
+export class WorkspaceProjectsComponent implements OnInit {
+  private readonly businessService = inject(BusinessService);
+  private readonly toast = inject(ToastService);
+  private readonly authService = inject(AuthService);
+  private readonly sanitizer = inject(DomSanitizer);
+
+  private markdownCache = new Map<string, SafeHtml>();
+  private static readonly MAX_CACHE_SIZE = 100;
+
+  projects = signal<Project[]>([]);
+  searchQuery = signal('');
+  isLoading = signal(true);
+
+  // Modals
+  showUploadModal = signal(false);
+  selectedProjectId = signal<string | undefined>(undefined);
+  showCreateProjectModal = signal(false);
+  newProjectName = signal('');
+  newProjectDesc = signal('');
+  isCreatingProject = signal(false);
+
+  // Preview
+  showPreviewModal = signal(false);
+  previewContent = signal<string | null>(null);
+  previewDocumentTitle = signal('');
+  isPreviewLoading = signal(false);
+
+  // Document Chat
+  showDocumentChat = signal(false);
+  chatDocumentId = signal('');
+  chatDocumentName = signal('');
+
+  filteredProjects = computed(() => {
+    const query = this.searchQuery().toLowerCase().trim();
+    const all = this.projects();
+    if (!query) return all;
+
+    return all.map(proj => {
+      const projMatch = proj.name.toLowerCase().includes(query) ||
+        (proj.tags && proj.tags.some(t => t.toLowerCase().includes(query)));
+      const matchingDocs = proj.documents.filter(d => d.name.toLowerCase().includes(query));
+      if (projMatch) return proj;
+      if (matchingDocs.length > 0) return { ...proj, documents: matchingDocs };
+      return null;
+    }).filter(p => p !== null) as Project[];
+  });
+
+  ngOnInit(): void {
+    this.loadProjects();
+  }
+
+  private loadProjects(): void {
+    this.isLoading.set(true);
+    const user = this.authService.currentUser();
+    if (!user?.business_id) {
+      this.isLoading.set(false);
+      return;
+    }
+
+    this.businessService.getProjectsWithDocuments().subscribe({
+      next: (data: any[]) => {
+        const mapped: Project[] = data.map(p => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          tags: p.tags,
+          isDefault: p.is_default || false,
+          updatedAt: this.formatDate(p.updated_at || p.updatedAt),
+          documents: (p.documents || []).map((d: any) => ({
+            id: d.document_id || d.id,
+            name: d.filename || d.name,
+            size: this.formatFileSize(d.size_bytes || d.size),
+            uploadedAt: this.formatDate(d.created_at || d.uploadedAt)
+          }))
+        }));
+        mapped.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
+        this.projects.set(mapped);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.projects.set([]);
+        this.isLoading.set(false);
+        this.toast.error({ title: 'Error', message: 'Failed to load projects' });
+      }
+    });
+  }
+
+  private formatDate(dateStr?: string): string {
+    if (!dateStr) return '-';
+    try {
+      return new Date(dateStr).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+    } catch { return dateStr; }
+  }
+
+  private formatFileSize(bytes: number): string {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  openUploadModal(projectId?: string): void {
+    this.selectedProjectId.set(projectId);
+    this.showUploadModal.set(true);
+  }
+
+  onDocumentsUploaded(): void {
+    this.loadProjects();
+    this.showUploadModal.set(false);
+    this.selectedProjectId.set(undefined);
+  }
+
+  openCreateProjectModal(): void {
+    this.newProjectName.set('');
+    this.newProjectDesc.set('');
+    this.showCreateProjectModal.set(true);
+  }
+
+  createProject(): void {
+    const name = this.newProjectName().trim();
+    if (!name) return;
+    this.isCreatingProject.set(true);
+    this.businessService.createProject(name, this.newProjectDesc().trim()).subscribe({
+      next: () => {
+        this.toast.success({ title: 'Success', message: 'Project created' });
+        this.showCreateProjectModal.set(false);
+        this.isCreatingProject.set(false);
+        this.loadProjects();
+      },
+      error: () => {
+        this.toast.error({ title: 'Error', message: 'Failed to create project' });
+        this.isCreatingProject.set(false);
+      }
+    });
+  }
+
+  deleteDocument(docId: string): void {
+    if (!window.confirm('Are you sure you want to delete this document?')) return;
+    this.businessService.deleteDocument(docId).subscribe({
+      next: () => { this.loadProjects(); this.toast.success({ title: 'Deleted', message: 'Document deleted' }); },
+      error: () => this.toast.error({ title: 'Error', message: 'Failed to delete document' })
+    });
+  }
+
+  openDocumentChat(evt: { id: string; name: string }): void {
+    this.chatDocumentId.set(evt.id);
+    this.chatDocumentName.set(evt.name);
+    this.showDocumentChat.set(true);
+  }
+
+  previewDocument(evt: { id: string; name: string }): void {
+    this.previewDocumentTitle.set(evt.name);
+    this.previewContent.set(null);
+    this.isPreviewLoading.set(true);
+    this.showPreviewModal.set(true);
+
+    this.businessService.getDocumentParsedContent(evt.id).subscribe({
+      next: (res) => { this.previewContent.set(res.content); this.isPreviewLoading.set(false); },
+      error: () => {
+        this.isPreviewLoading.set(false);
+        this.toast.error({ title: 'Not Ready', message: 'Document is still processing.' });
+        this.showPreviewModal.set(false);
+      }
+    });
+  }
+
+  parseMarkdown(content: string | null): SafeHtml {
+    if (!content) return '';
+    const cached = this.markdownCache.get(content);
+    if (cached) return cached;
+    if (this.markdownCache.size >= WorkspaceProjectsComponent.MAX_CACHE_SIZE) {
+      const firstKey = this.markdownCache.keys().next().value;
+      if (firstKey !== undefined) this.markdownCache.delete(firstKey);
+    }
+    const html = marked.parse(content, { async: false, breaks: true }) as string;
+    const safe = this.sanitizer.bypassSecurityTrustHtml(html);
+    this.markdownCache.set(content, safe);
+    return safe;
+  }
+
+  chatWithProject(projectId: string): void {
+    this.toast.info({ title: 'Coming Soon', message: 'Project-level AI Chat is in Beta.' });
+  }
+}

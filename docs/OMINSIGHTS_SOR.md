@@ -1,3 +1,10 @@
+> ⚠️ **DEPRECATED DOCUMENT** — This SOR was written for the original "WhatsApp AI Assistant for SMBs" concept. 
+> The platform has since pivoted to an **AI-powered Professional WorkBench** for lawyers, CAs, and consultants.
+> WhatsApp integration, Gupshup, Channel Gateway, and consumer-facing flows have been removed.
+> For current architecture, see: `BUSINESS_SERVICE_ARCHITECTURE.md` and `Om_docs/OMINSIGHTS_WORKBENCH_COMPLETE_REFERENCE.md`
+
+---
+
 # OmInsights - System of Record (SOR)
 
 ## Executive Summary

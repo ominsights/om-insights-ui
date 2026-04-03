@@ -7,9 +7,9 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { EnrichmentData } from '../models/business.model';
-import { ApiResponse } from '../models/api.model';
-import { environment } from '../../../environments/environment';
+import { EnrichmentData } from '@core/models/business.model';
+import { ApiResponse } from '@core/models/api.model';
+import { environment } from '@env';
 
 @Injectable({
   providedIn: 'root'

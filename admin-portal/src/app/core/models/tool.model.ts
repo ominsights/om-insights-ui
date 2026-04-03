@@ -10,7 +10,7 @@
 // ============================================================================
 
 export type ToolTier = 'free' | 'pro' | 'enterprise';
-export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation';
+export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation' | 'lookup';
 
 export interface Tool {
   tool_id: string;
@@ -23,12 +23,34 @@ export interface Tool {
   icon: string;
   is_featured: boolean;
   available: boolean;
+  enabled?: boolean;
   tags: string[];
+  source?: 'system' | 'custom';
 }
+
+export interface CreateCustomToolInput {
+  name: string;
+  description: string;
+  short_description: string;
+  category: ToolCategory;
+  tags?: string[];
+  icon?: string;
+  usage_examples?: string[];
+  selection_hint?: string;
+  prompt_template: string;
+  system_prompt?: string;
+  model?: string;
+  temperature?: number;
+  max_tokens?: number;
+}
+
+export interface UpdateCustomToolInput extends Partial<CreateCustomToolInput> {}
 
 export interface ToolDetails extends Tool {
   input_schema: Record<string, unknown>;
-  output_schema: Record<string, unknown>;
+  output_schema?: Record<string, unknown>;
+  implementation?: Record<string, unknown>;
+  selection_hint?: string;
   analytics: {
     total_executions: number;
     success_rate: number;
@@ -107,20 +129,41 @@ export interface UpvoteResponse {
 // Query Types (for Context Engine)
 // ============================================================================
 
+export type ResponseMode = 'auto' | 'summary' | 'tabular' | 'chart' | 'raw_json';
+export type DataType = 'general' | 'sales' | 'inventory' | 'marketing' | 'customer' | 'finance';
+
 export interface QueryRequest {
+  request_id: string;
   business_id: string;
-  session_id: string;
   query: string;
-  tools?: string[];
+  domain?: string;
+  tier?: 'free' | 'pro' | 'enterprise';
+  user_id?: string;
+  session_id?: string;
+  conversation_id?: string;
+  active_tools?: string[];
+  document_filenames?: string[];
+  region?: string;
+  data_type?: DataType;
+  metadata?: Record<string, unknown>;
+  filters?: Record<string, unknown>;
+  preferences?: Record<string, unknown>;
+  response_mode?: ResponseMode;
+  debug?: boolean;
+}
+
+export interface QueryResponseData {
+  response: string;
+  response_mode?: string;
+  tools_used?: string[];
+  debug_logs?: unknown[];
+  trace_id?: string;
 }
 
 export interface QueryResponse {
   success: boolean;
-  response: string;
-  tools_used: string[];
-  sources: unknown[];
-  route: string;
-  latency_ms: number;
+  data: QueryResponseData;
+  error?: string;
 }
 
 // ============================================================================
@@ -132,7 +175,8 @@ export function getToolCategoryIcon(category: ToolCategory): string {
     search: '🔍',
     analysis: '📊',
     info: 'ℹ️',
-    generation: '✨'
+    generation: '✨',
+    lookup: '📖'
   };
   return icons[category] || '🔧';
 }
@@ -142,7 +186,8 @@ export function getToolCategoryLabel(category: ToolCategory): string {
     search: 'Search',
     analysis: 'Analysis',
     info: 'Information',
-    generation: 'Generation'
+    generation: 'Generation',
+    lookup: 'Lookup'
   };
   return labels[category] || category;
 }

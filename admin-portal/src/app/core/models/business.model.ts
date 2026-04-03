@@ -80,14 +80,10 @@ export const BUSINESS_DOMAINS: Domain[] = [
     name: 'Legal Services',
     icon: '⚖️',
     subdomains: [
-      { id: 'litigation', name: 'Litigation / Court Practice' },
-      { id: 'corporate', name: 'Corporate Law' },
-      { id: 'property', name: 'Property / Real Estate Law' },
-      { id: 'family', name: 'Family Law' },
-      { id: 'tax', name: 'Tax Law' },
-      { id: 'ip', name: 'Intellectual Property' },
-      { id: 'criminal', name: 'Criminal Law' },
-      { id: 'civil', name: 'Civil Law' },
+      { id: 'general', name: 'General Practice' },
+      { id: 'litigation', name: 'Litigation & Disputes' },
+      { id: 'corporate', name: 'Corporate & Commercial' },
+      { id: 'tax_advisory', name: 'Tax & Regulatory' },
     ]
   },
   {
@@ -95,24 +91,21 @@ export const BUSINESS_DOMAINS: Domain[] = [
     name: 'Chartered Accountancy',
     icon: '📊',
     subdomains: [
+      { id: 'general', name: 'General Practice' },
       { id: 'audit', name: 'Audit & Assurance' },
-      { id: 'tax', name: 'Tax Advisory' },
-      { id: 'accounting', name: 'Accounting Services' },
-      { id: 'advisory', name: 'Financial Advisory' },
-      { id: 'compliance', name: 'Compliance Services' },
-      { id: 'gst', name: 'GST Consulting' },
+      { id: 'tax', name: 'Tax & GST' },
+      { id: 'advisory', name: 'Accounting & Advisory' },
     ]
   },
-  // FUTURE VERTICALS (kept for reference)
+  // FUTURE VERTICALS
   {
     id: 'consulting',
     name: 'Consulting',
     icon: '💼',
     subdomains: [
-      { id: 'management', name: 'Management Consulting' },
-      { id: 'business', name: 'Business Consulting' },
-      { id: 'it', name: 'IT Consulting' },
-      { id: 'hr', name: 'HR Consulting' },
+      { id: 'general', name: 'General Consulting' },
+      { id: 'management', name: 'Management & Strategy' },
+      { id: 'technology', name: 'Technology & HR' },
     ]
   },
 ];
@@ -130,9 +123,39 @@ export function getDomainName(domainId: string): string {
   return getDomainById(domainId)?.name || domainId;
 }
 
+/**
+ * Map old subdomain IDs to new consolidated IDs.
+ * Existing MongoDB documents may have these old values.
+ */
+const SUBDOMAIN_MIGRATION: Record<string, Record<string, string>> = {
+  legal: {
+    criminal: 'litigation', civil: 'litigation', family: 'litigation',
+    property: 'corporate', ip: 'corporate',
+    tax: 'tax_advisory',
+  },
+  ca: {
+    compliance: 'audit',
+    gst: 'tax',
+    accounting: 'advisory',
+  },
+  consulting: {
+    business: 'management',
+    it: 'technology', hr: 'technology',
+  },
+};
+
 export function getSubdomainName(domainId: string, subdomainId: string): string {
   const domain = getDomainById(domainId);
-  return domain?.subdomains.find(s => s.id === subdomainId)?.name || subdomainId;
+  if (!domain) return subdomainId;
+  // Try direct match first, then migrate old ID
+  const direct = domain.subdomains.find(s => s.id === subdomainId);
+  if (direct) return direct.name;
+  const migrated = SUBDOMAIN_MIGRATION[domainId]?.[subdomainId];
+  if (migrated) {
+    const mapped = domain.subdomains.find(s => s.id === migrated);
+    if (mapped) return mapped.name;
+  }
+  return subdomainId;
 }
 
 
@@ -158,7 +181,6 @@ export interface BusinessLocation {
 
 export interface BusinessContact {
   phone: string;
-  whatsapp: string;
   email?: string;
   website?: string;
 }
@@ -179,7 +201,6 @@ export interface Business {
   owner_name: string;
   owner_email?: string;
   status: BusinessStatus;
-  whatsapp_verified: boolean;
   tool_config: ToolConfig;
   data_sources?: DataSources;
   enrichment?: EnrichmentData;
@@ -406,3 +427,13 @@ export interface VerifiedData {
   verified_at?: string;
 }
 
+export interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  tags?: string[];
+  isDefault?: boolean;
+  documents: Array<{id: string; name: string; size: string; uploadedAt: string}>;
+  updatedAt?: string;
+}

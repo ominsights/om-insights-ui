@@ -1,0 +1,272 @@
+<div class="min-h-screen flex">
+  <!-- Skip to main content link for accessibility -->
+  <a href="#login-form" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 focus:text-white focus:rounded-lg">
+    Skip to login form
+  </a>
+  
+  <!-- Left Side - Form -->
+  <div class="flex-1 flex items-center justify-center p-8 bg-white">
+    <div class="w-full max-w-md animate-slide-up">
+      <!-- Logo -->
+      <div class="flex items-center gap-3 mb-8">
+        <a routerLink="/" class="flex items-center gap-3 hover:opacity-90 transition-opacity" aria-label="OmInsights - Go to home">
+          <div class="w-12 h-12 flex-shrink-0">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+              <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#1a2744"/>
+              <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
+            </svg>
+          </div>
+          <span class="text-2xl font-bold text-gray-900">OmInsights</span>
+        </a>
+      </div>
+      
+      <!-- Welcome Text -->
+      <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 mb-2">Welcome back</h1>
+        <p class="text-gray-600">Sign in to access your workspace</p>
+      </div>
+      
+      <!-- Demo Credentials Notice -->
+      <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6" role="note" aria-label="Demo credentials">
+        <p class="text-sm text-blue-800 font-medium mb-2">🔑 Demo Credentials:</p>
+        <div class="text-sm text-blue-700 space-y-1">
+          <p><strong>Admin:</strong> <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">admin&#64;demo.ominsights.in</span> / <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">Demo&#64;Admin123</span></p>
+          <p><strong>User:</strong> <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">owner&#64;demo.ominsights.in</span> / <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">Demo&#64;Owner123</span></p>
+        </div>
+      </div>
+      
+      <!-- Login Form -->
+      <form id="login-form" [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="space-y-6" aria-label="Login form">
+        <!-- Email -->
+        <div>
+          <label for="email" class="label">Email Address</label>
+          <input 
+            id="email"
+            type="email" 
+            formControlName="email"
+            class="input"
+            [class.input-error]="isFieldInvalid('email')"
+            placeholder="you@company.com"
+            autocomplete="email"
+            [attr.aria-invalid]="isFieldInvalid('email')"
+            [attr.aria-describedby]="isFieldInvalid('email') ? 'email-error' : null"
+          >
+          @if (isFieldInvalid('email')) {
+            <p id="email-error" class="error-text" role="alert">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+              </svg>
+              Please enter a valid email address
+            </p>
+          }
+        </div>
+        
+        <!-- Password -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label for="password" class="label mb-0">Password</label>
+            <button 
+              type="button" 
+              (click)="showForgotPassword.set(true)"
+              class="text-sm text-blue-600 hover:text-blue-700 font-medium"
+            >
+              Forgot password?
+            </button>
+          </div>
+          <div class="relative">
+            <input 
+              id="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              class="input pr-12"
+              [class.input-error]="isFieldInvalid('password')"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              [attr.aria-invalid]="isFieldInvalid('password')"
+              [attr.aria-describedby]="isFieldInvalid('password') ? 'password-error' : null"
+            >
+            <button 
+              type="button"
+              (click)="showPassword.set(!showPassword())"
+              class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()"
+            >
+              @if (showPassword()) {
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                </svg>
+              } @else {
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+              }
+            </button>
+          </div>
+          @if (isFieldInvalid('password')) {
+            <p id="password-error" class="error-text" role="alert">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+              </svg>
+              Password is required
+            </p>
+          }
+        </div>
+        
+        <!-- Error Message -->
+        @if (errorMessage()) {
+          <div class="bg-red-50 border border-red-100 rounded-xl p-4" role="alert">
+            <p class="text-sm text-red-700 flex items-center gap-2">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+              </svg>
+              {{ errorMessage() }}
+            </p>
+          </div>
+        }
+        
+        <!-- Submit Button -->
+        <button 
+          type="submit" 
+          class="btn-primary btn-lg w-full"
+          [disabled]="isLoading()"
+          [attr.aria-busy]="isLoading()"
+        >
+          @if (isLoading()) {
+            <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Signing in...</span>
+          } @else {
+            Sign In
+          }
+        </button>
+      </form>
+      
+      <!-- Register Link -->
+      <p class="mt-8 text-center text-gray-600">
+        Don't have an account? 
+        <a routerLink="/register" class="text-blue-600 hover:text-blue-700 font-semibold">Create one</a>
+      </p>
+    </div>
+  </div>
+
+<!-- Forgot Password Modal -->
+@if (showForgotPassword()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-labelledby="forgot-password-title">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-scale-in" (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between mb-6">
+        <h2 id="forgot-password-title" class="text-xl font-bold text-gray-900">Reset Password</h2>
+        <button 
+          type="button" 
+          (click)="showForgotPassword.set(false)"
+          class="text-gray-400 hover:text-gray-600 p-1"
+          aria-label="Close dialog"
+        >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      
+      @if (!resetEmailSent()) {
+        <p class="text-gray-600 mb-6">Enter your email address and we'll send you a link to reset your password.</p>
+        
+        <form (ngSubmit)="onForgotPassword()" class="space-y-4">
+          <div>
+            <label for="reset-email" class="label">Email Address</label>
+            <input 
+              id="reset-email"
+              type="email" 
+              [(ngModel)]="resetEmail"
+              [ngModelOptions]="{standalone: true}"
+              class="input"
+              placeholder="you@company.com"
+              required
+            >
+          </div>
+          
+          @if (resetError()) {
+            <p class="text-sm text-red-600" role="alert">{{ resetError() }}</p>
+          }
+          
+          <button 
+            type="submit" 
+            class="btn-primary btn-md w-full"
+            [disabled]="isResetting()"
+          >
+            @if (isResetting()) {
+              <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+              </svg>
+              Sending...
+            } @else {
+              Send Reset Link
+            }
+          </button>
+        </form>
+      } @else {
+        <div class="text-center py-4">
+          <div class="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+          </div>
+          <h3 class="text-lg font-semibold text-gray-900 mb-2">Check your email</h3>
+          <p class="text-gray-600 mb-4">We've sent a password reset link to <strong>{{ resetEmail }}</strong></p>
+          <button 
+            type="button" 
+            (click)="showForgotPassword.set(false); resetEmailSent.set(false)"
+            class="btn-secondary btn-md"
+          >
+            Back to Login
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+  <!-- Backdrop click to close -->
+  <div class="fixed inset-0 z-40" (click)="showForgotPassword.set(false)"></div>
+}
+  
+  <!-- Right Side - Visual -->
+  <div class="hidden lg:flex flex-1 gradient-primary items-center justify-center p-12 relative overflow-hidden">
+    <!-- Background Pattern -->
+    <div class="absolute inset-0 opacity-10">
+      <div class="absolute top-20 right-20 w-64 h-64 rounded-full border-2 border-white"></div>
+      <div class="absolute bottom-20 left-20 w-96 h-96 rounded-full border-2 border-white"></div>
+      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full border-2 border-white"></div>
+    </div>
+    
+    <div class="relative z-10 text-center text-white max-w-lg">
+      <!-- Icon -->
+      <div class="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-xl flex items-center justify-center mx-auto mb-8 animate-float">
+        <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+      </div>
+      
+      <h2 class="text-3xl font-bold mb-4">Your AI Workspace Awaits</h2>
+      <p class="text-xl text-white/80 leading-relaxed">Access your documents, tools, and insights — all in one place.</p>
+      
+      <!-- Stats -->
+      <div class="grid grid-cols-3 gap-6 mt-12">
+        <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
+          <p class="text-3xl font-bold">⚡</p>
+          <p class="text-sm text-white/70 mt-1">Instant Search</p>
+        </div>
+        <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
+          <p class="text-3xl font-bold">🔒</p>
+          <p class="text-sm text-white/70 mt-1">Secure & Private</p>
+        </div>
+        <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
+          <p class="text-3xl font-bold">🛠️</p>
+          <p class="text-sm text-white/70 mt-1">AI Tools</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

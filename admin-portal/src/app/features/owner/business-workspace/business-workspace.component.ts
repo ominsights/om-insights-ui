@@ -1,0 +1,123 @@
+/**
+ * Business Workspace Component
+ * The operational command center layout with a left sidebar navigation
+ * and a router-outlet for child views.
+ */
+
+import { Component, inject, signal, computed } from '@angular/core';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { BusinessService } from '@core/services/business.service';
+import { getSubdomainName, BUSINESS_DOMAINS } from '@core/models/business.model';
+
+export interface WorkspaceSidebarItem {
+  id: string;
+  path: string;
+  label: string;
+  icon: string;
+  badge?: string;
+  exact: boolean;
+  section: 'main' | 'tools' | 'insights';
+}
+
+function getSidebarItems(domain?: string): WorkspaceSidebarItem[] {
+  const docLabel = domain === 'legal' ? 'Case Files' : domain === 'ca' ? 'Client Files' : 'Documents';
+  const kbLabel = domain === 'legal' ? 'Precedents & Templates' : domain === 'ca' ? 'Compliance Library' : 'Knowledge Base';
+
+  return [
+    { id: 'overview', path: '/my/business', label: 'Overview', icon: 'layout-grid', exact: true, section: 'main' },
+    { id: 'projects', path: '/my/business/projects', label: 'Projects', icon: 'folder-open', exact: false, section: 'main' },
+    { id: 'documents', path: '/my/business/documents', label: docLabel, icon: 'file-text', exact: false, section: 'main' },
+    { id: 'tools', path: '/my/business/tools', label: 'AI Tools', icon: 'zap', exact: false, section: 'tools' },
+    { id: 'workflows', path: '/my/business/workflows', label: 'Workflows', icon: 'git-branch', badge: 'Soon', exact: false, section: 'tools' },
+    { id: 'agents', path: '/my/business/agents', label: 'AI Agents', icon: 'bot', badge: 'Soon', exact: false, section: 'tools' },
+    { id: 'tool-requests', path: '/my/business/tool-requests', label: 'Tool Requests', icon: 'message-square-plus', exact: false, section: 'tools' },
+    { id: 'knowledge', path: '/my/business/knowledge', label: kbLabel, icon: 'book-open', exact: false, section: 'insights' },
+    { id: 'analytics', path: '/my/business/analytics', label: 'Analytics', icon: 'bar-chart-2', exact: false, section: 'insights' },
+  ];
+}
+
+// SVG icon paths — each icon needs the FULL set of path data
+// Using multi-path strings separated by 'M' (SVG standard)
+const ICON_PATHS: Record<string, string[]> = {
+  'layout-grid': [
+    'M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M14 14h7v7h-7z', 'M3 14h7v7H3z'
+  ],
+  'folder-open': [
+    'M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z'
+  ],
+  'file-text': [
+    'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z',
+    'M14 2v6h6',
+    'M16 13H8', 'M16 17H8', 'M10 9H8'
+  ],
+  'zap': [
+    'M13 2L3 14h9l-1 8 10-12h-9l1-8z'
+  ],
+  'git-branch': [
+    'M6 3v12', 'M18 9a3 3 0 100-6 3 3 0 000 6z',
+    'M6 21a3 3 0 100-6 3 3 0 000 6z', 'M18 9a9 9 0 01-9 9'
+  ],
+  'bot': [
+    'M12 8V4H8',
+    'M5 11h14a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4a1 1 0 011-1z',
+    'M8 14v.01', 'M16 14v.01',
+    'M9 18v2', 'M15 18v2'
+  ],
+  'message-square-plus': [
+    'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z',
+    'M12 7v6', 'M9 10h6'
+  ],
+  'book-open': [
+    'M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z',
+    'M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z'
+  ],
+  'bar-chart-2': [
+    'M18 20V10', 'M12 20V4', 'M6 20v-6'
+  ],
+  'settings': [
+    'M12 15a3 3 0 100-6 3 3 0 000 6z',
+    'M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z'
+  ],
+};
+
+@Component({
+  selector: 'app-business-workspace',
+  standalone: true,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  templateUrl: './business-workspace.component.html',
+  styleUrls: ['./business-workspace.component.scss']
+})
+export class BusinessWorkspaceComponent {
+  private readonly businessService = inject(BusinessService);
+
+  readonly sidebarCollapsed = signal(false);
+  readonly mobileSidebarOpen = signal(false);
+
+  readonly business = this.businessService.currentBusiness;
+
+  readonly businessName = computed(() => this.business()?.business_name || 'My Business');
+  readonly businessSubdomain = computed(() => {
+    const biz = this.business();
+    if (!biz) return '';
+    return getSubdomainName(biz.domain, biz.subdomain);
+  });
+  readonly domainIcon = computed(() => {
+    const biz = this.business();
+    if (!biz) return '🏢';
+    return BUSINESS_DOMAINS.find(d => d.id === biz.domain)?.icon || '🏢';
+  });
+
+  readonly sidebarItems = computed(() => getSidebarItems(this.business()?.domain));
+  readonly mainItems = computed(() => this.sidebarItems().filter(i => i.section === 'main'));
+  readonly toolItems = computed(() => this.sidebarItems().filter(i => i.section === 'tools'));
+  readonly insightItems = computed(() => this.sidebarItems().filter(i => i.section === 'insights'));
+
+  getIconPaths(icon: string): string[] {
+    return ICON_PATHS[icon] || [];
+  }
+
+  toggleSidebar(): void { this.sidebarCollapsed.update(v => !v); }
+  toggleMobileSidebar(): void { this.mobileSidebarOpen.update(v => !v); }
+  closeMobileSidebar(): void { this.mobileSidebarOpen.set(false); }
+  onNavClick(): void { this.mobileSidebarOpen.set(false); }
+}

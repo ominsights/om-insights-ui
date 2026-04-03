@@ -39,8 +39,3 @@ export interface AuthResponse {
   token: string;
   message?: string;
 }
-
-export interface OtpVerifyRequest {
-  phone: string;
-  otp: string;
-}

@@ -1,0 +1,559 @@
+/**
+ * Owner Chat Component
+ * AI chat interface with tool selection
+ * 
+ * Features:
+ * - Clean chat UI with session management
+ * - Tool picker panel
+ * - Selected tool chip in input
+ * - Pre-fill from dashboard "Try it" buttons
+ * - Session sync across devices via backend
+ */
+
+import { Component, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener } from '@angular/core';
+
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { QueryService } from '@core/services/query.service';
+import { BusinessService } from '@core/services/business.service';
+import { AuthService } from '@core/services/auth.service';
+import { ToolService } from '@core/services/tool.service';
+import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { Tool } from '@core/models/tool.model';
+import { getToolIcon } from '@core/utils/tool-icon.util';
+import { MarkdownPipe } from '@shared/pipes';
+import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
+
+interface SelectedTool {
+  tool_id: string;
+  name: string;
+  slug: string;
+}
+
+type SelectedTools = SelectedTool[];
+
+@Component({
+  selector: 'app-owner-chat',
+  standalone: true,
+  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent],
+  templateUrl: './owner-chat.component.html',
+  styleUrls: ['./owner-chat.component.scss']
+})
+export class OwnerChatComponent implements OnInit, AfterViewChecked {
+  private readonly messagesContainer = viewChild<ElementRef>('messagesContainer');
+  private readonly queryInput = viewChild<ElementRef>('queryInput');
+
+  private readonly queryService = inject(QueryService);
+  private readonly businessService = inject(BusinessService);
+  private readonly authService = inject(AuthService);
+  private readonly toolService = inject(ToolService);
+  private readonly sessionService = inject(SessionService);
+
+  // UI State
+  queryText = '';
+  showSidebar = signal(true);
+  showToolPicker = signal(false);
+  isLoadingSessions = this.sessionService.isLoading;
+  error = signal<string | null>(null);
+  private shouldScrollToBottom = false;
+
+  // Per-session query tracking — allows concurrent queries across sessions
+  private readonly queryingSessionIds = signal<Set<string>>(new Set());
+  readonly isActiveSessionQuerying = computed(() => {
+    const activeId = this.activeSessionId();
+    return activeId ? this.queryingSessionIds().has(activeId) : false;
+  });
+
+  // Tool State
+  tools = this.toolService.tools;
+  toolsLoading = this.toolService.isLoading;
+  selectedTools = signal<SelectedTools>([]);
+  readonly getToolIcon = getToolIcon;
+
+  // Document picker state
+  readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
+  readonly showDocumentPicker = signal(false);
+
+  // Cached document filenames for context-aware tool selection (loaded once on init)
+  private cachedDocFilenames = signal<string[]>([]);
+
+  // Onboarding tooltip — shows when analyzer tool selected, max 3 times
+  readonly showDocTip = signal(false);
+  private readonly DOC_TIP_KEY = 'om_doc_tip_count';
+  private readonly DOC_REQUIRING_SLUGS = ['document_analyzer', 'contract_analyzer', 'risk_analyzer', 'financial_analyzer'];
+  private docTipTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Session State - now from service
+  sessions = this.sessionService.sessions;
+  activeSessionId = signal<string | null>(null);
+  
+  // Edit Session State
+  editingSessionId = signal<string | null>(null);
+  editSessionTitleValue = '';
+  
+  // Business State
+  businessId = signal<string>('');
+
+  // Guardrail: block chat if no business registered
+  hasBusinessRegistered = computed(() => !!this.authService.currentUser()?.business_id);
+
+  // Computed
+  activeSession = computed(() => {
+    const id = this.activeSessionId();
+    return this.sessions().find(s => s.id === id) || null;
+  });
+
+  messages = computed(() => this.activeSession()?.messages || []);
+
+  availableTools = computed(() => this.tools().filter(t => t.available));
+
+  firstName = computed(() => {
+    const name = this.authService.currentUser()?.name || 'there';
+    return name.split(' ')[0];
+  });
+
+  // Suggested prompts
+  suggestedPrompts = [
+    { icon: '📊', text: 'What insights can you give me about my business?' },
+    { icon: '📈', text: 'How can I improve my operations?' },
+    { icon: '💡', text: 'What are the key trends I should know about?' },
+    { icon: '🔍', text: 'Help me analyze my recent performance' }
+  ];
+
+  ngOnInit(): void {
+    this.loadBusiness();
+    this.loadSessions();
+    this.loadTools();
+    this.checkForPreSelectedTool();
+  }
+
+  ngAfterViewChecked(): void {
+    if (this.shouldScrollToBottom) {
+      this.scrollToBottom();
+      this.shouldScrollToBottom = false;
+    }
+  }
+
+  private loadBusiness(): void {
+    const user = this.authService.currentUser();
+    if (!user?.business_id) return;
+
+    this.businessService.getMyBusiness().subscribe({
+      next: (business) => {
+        if (business?.business_id) {
+          this.businessId.set(business.business_id);
+          // Load document filenames for context-aware tool selection (fire-and-forget)
+          this.businessService.getDocuments(1, 20).subscribe({
+            next: (res) => this.cachedDocFilenames.set(
+              (res.documents || []).map((d: any) => d.filename).filter(Boolean)
+            ),
+            error: () => {} // Non-critical — tool selection works without it
+          });
+        }
+      }
+    });
+  }
+
+  private loadTools(): void {
+    const user = this.authService.currentUser();
+    if (!user?.business_id) return;
+
+    this.toolService.getToolCatalog().subscribe({
+      error: (err) => console.error('Failed to load tools:', err)
+    });
+  }
+
+  /**
+   * Check if user came from dashboard with a pre-selected tool
+   */
+  private checkForPreSelectedTool(): void {
+    const stored = sessionStorage.getItem('om_selected_tool');
+    if (stored) {
+      try {
+        const tool = JSON.parse(stored) as SelectedTool;
+        this.selectedTools.set([tool]);
+        sessionStorage.removeItem('om_selected_tool');
+        // Focus input after tool is selected
+        setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
+      } catch (e) {
+        sessionStorage.removeItem('om_selected_tool');
+      }
+    }
+  }
+
+  private loadSessions(): void {
+    // First sync any local sessions to backend
+    this.sessionService.syncLocalToBackend().subscribe({
+      next: () => {
+        // Then load sessions from backend
+        this.sessionService.loadSessions().subscribe({
+          next: (sessions) => {
+            if (sessions.length > 0) {
+              this.activeSessionId.set(sessions[0].id);
+            } else {
+              this.createNewSession();
+            }
+          },
+          error: () => this.createNewSession()
+        });
+      },
+      error: () => {
+        // If sync fails, still try to load
+        this.sessionService.loadSessions().subscribe({
+          next: (sessions) => {
+            if (sessions.length > 0) {
+              this.activeSessionId.set(sessions[0].id);
+            } else {
+              this.createNewSession();
+            }
+          },
+          error: () => this.createNewSession()
+        });
+      }
+    });
+  }
+
+  /** Save a specific session to backend by ID */
+  private saveSession(sessionId: string): void {
+    const session = this.sessions().find(s => s.id === sessionId);
+    if (session) {
+      this.sessionService.saveSession(session).subscribe();
+    }
+  }
+
+  createNewSession(): void {
+    this.sessionService.createSession('New Chat').subscribe({
+      next: (session) => {
+        this.activeSessionId.set(session.id);
+        this.queryService.newSession();
+        this.selectedTools.set([]);
+        setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
+      },
+      error: () => {
+        // Fallback - create locally
+        const newSession: ChatSession = {
+          id: `session_${Date.now()}`,
+          title: 'New Chat',
+          messages: [],
+          createdAt: new Date(),
+          updatedAt: new Date()
+        };
+        this.sessionService.updateLocalSession(newSession);
+        this.activeSessionId.set(newSession.id);
+        this.queryService.newSession();
+        this.selectedTools.set([]);
+        setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
+      }
+    });
+  }
+
+  selectSession(sessionId: string): void {
+    this.activeSessionId.set(sessionId);
+    this.error.set(null);
+    this.shouldScrollToBottom = true;
+  }
+
+  deleteSession(sessionId: string, event: Event): void {
+    event.stopPropagation();
+    this.sessionService.deleteSession(sessionId).subscribe({
+      next: () => {
+        if (this.activeSessionId() === sessionId) {
+          const remaining = this.sessions();
+          if (remaining.length > 0) {
+            this.activeSessionId.set(remaining[0].id);
+          } else {
+            this.createNewSession();
+          }
+        }
+      }
+    });
+  }
+
+  startEditSession(session: ChatSession, event: Event): void {
+    event.stopPropagation();
+    this.editingSessionId.set(session.id);
+    this.editSessionTitleValue = session.title;
+  }
+
+  saveEditSession(session: ChatSession, event?: Event): void {
+    if (event) event.stopPropagation();
+    const newTitle = this.editSessionTitleValue.trim();
+    if (newTitle && newTitle !== session.title) {
+      const updatedSession = { ...session, title: newTitle };
+      this.sessionService.saveSession(updatedSession).subscribe();
+    }
+    this.editingSessionId.set(null);
+  }
+
+  cancelEditSession(event: Event): void {
+    event.stopPropagation();
+    this.editingSessionId.set(null);
+  }
+
+  // Tool Selection - Toggle (add/remove)
+  toggleToolPicker(): void {
+    const newState = !this.showToolPicker();
+    this.showToolPicker.set(newState);
+    if (newState) this.showDocumentPicker.set(false);
+  }
+
+  toggleDocumentPicker(): void {
+    const newState = !this.showDocumentPicker();
+    this.showDocumentPicker.set(newState);
+    if (newState) this.showToolPicker.set(false);
+  }
+
+  closeAllPopovers(): void {
+    this.showToolPicker.set(false);
+    this.showDocumentPicker.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.closeAllPopovers();
+  }
+
+  onMainAreaClick(): void {
+    this.closeAllPopovers();
+  }
+
+  selectTool(tool: Tool): void {
+    const current = this.selectedTools();
+    const exists = current.find(t => t.tool_id === tool.tool_id);
+    
+    if (exists) {
+      this.selectedTools.set(current.filter(t => t.tool_id !== tool.tool_id));
+    } else {
+      this.selectedTools.set([...current, {
+        tool_id: tool.tool_id,
+        name: tool.name,
+        slug: tool.slug
+      }]);
+      // Show doc tip when an analyzer tool is selected (if no doc already picked)
+      const isAnalyzer = this.DOC_REQUIRING_SLUGS.includes(tool.slug) ||
+        tool.name.toLowerCase().includes('analyzer');
+      if (isAnalyzer && !this.selectedDocument()) {
+        this.maybeShowDocTip();
+      }
+    }
+    this.queryInput()?.nativeElement?.focus();
+  }
+
+  isToolSelected(tool: Tool): boolean {
+    return this.selectedTools().some(t => t.tool_id === tool.tool_id);
+  }
+
+  clearSelectedTools(): void {
+    this.selectedTools.set([]);
+  }
+
+  removeSelectedTool(toolId: string): void {
+    this.selectedTools.update(tools => tools.filter(t => t.tool_id !== toolId));
+  }
+
+  onDocumentSelected(doc: { document_id: string; filename: string }): void {
+    this.selectedDocument.set(doc);
+    this.dismissDocTip();
+  }
+
+  onDocumentRemoved(): void {
+    this.selectedDocument.set(null);
+  }
+
+  /** Show onboarding tooltip for document picker — max 3 times */
+  private maybeShowDocTip(): void {
+    try {
+      const count = parseInt(localStorage.getItem(this.DOC_TIP_KEY) || '0', 10);
+      if (count >= 3) return;
+      // Show quickly after tool selection
+      setTimeout(() => {
+        this.showDocTip.set(true);
+        localStorage.setItem(this.DOC_TIP_KEY, String(count + 1));
+        // Auto-dismiss after 5 seconds
+        this.docTipTimer = setTimeout(() => this.showDocTip.set(false), 5000);
+      }, 300);
+    } catch { /* localStorage unavailable */ }
+  }
+
+  dismissDocTip(): void {
+    this.showDocTip.set(false);
+    if (this.docTipTimer) { clearTimeout(this.docTipTimer); this.docTipTimer = null; }
+    // Mark as fully dismissed — won't show again
+    try { localStorage.setItem(this.DOC_TIP_KEY, '3'); } catch {}
+  }
+
+  onSubmit(): void {
+    if (!this.queryText.trim() || this.isActiveSessionQuerying() || !this.hasBusinessRegistered()) return;
+
+    const userMessage = this.queryText.trim();
+    const toolsUsed = this.selectedTools().map(t => t.name).join(', ') || undefined;
+    this.queryText = '';
+    this.error.set(null);
+
+    if (!this.activeSessionId()) {
+      this.createNewSession();
+    }
+
+    // Track this session as querying
+    const querySessionId = this.activeSessionId()!;
+    this.queryingSessionIds.update(ids => { const next = new Set(ids); next.add(querySessionId); return next; });
+
+    const userMsg: ChatMessage = {
+      id: `msg_${Date.now()}`,
+      role: 'user',
+      content: userMessage,
+      timestamp: new Date(),
+      toolUsed: toolsUsed
+    };
+
+    const loadingMsg: ChatMessage = {
+      id: `msg_${Date.now()}_loading`,
+      role: 'assistant',
+      content: '',
+      timestamp: new Date(),
+      isLoading: true
+    };
+
+    this.updateActiveSession(session => ({
+      ...session,
+      messages: [...session.messages, userMsg, loadingMsg],
+      title: session.messages.length === 0 ? this.generateTitle(userMessage) : session.title,
+      updatedAt: new Date()
+    }));
+
+    this.shouldScrollToBottom = true;
+
+    // Build options with active_tools if tools are selected
+    const selectedSlugs = this.selectedTools().map(t => t.slug);
+    const options: any = {};
+    if (selectedSlugs.length > 0) options.tools = selectedSlugs;
+    if (this.selectedDocument()) options.document_id = this.selectedDocument()!.document_id;
+    if (this.cachedDocFilenames().length > 0) options.document_filenames = this.cachedDocFilenames();
+
+    this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
+      next: (response) => {
+        // Update the specific session that initiated this query (not necessarily the active one)
+        this.updateSession(querySessionId, session => ({
+          ...session,
+          messages: session.messages.map(m => 
+            m.isLoading ? {
+              id: `msg_${Date.now()}_response`,
+              role: 'assistant' as const,
+              content: response.data?.response || 'I apologize, but I couldn\'t process that request.',
+              timestamp: new Date(),
+              toolUsed: response.data?.tools_used?.[0]
+            } : m
+          ),
+          updatedAt: new Date()
+        }));
+        // Save the session that received the response (not the active one)
+        this.saveSession(querySessionId);
+        if (this.activeSessionId() === querySessionId) {
+          this.shouldScrollToBottom = true;
+        }
+        // Only clear tools/document if user is still on the same session
+        if (this.activeSessionId() === querySessionId) {
+          this.selectedTools.set([]);
+          this.selectedDocument.set(null);
+        }
+        // Clear querying state for this session
+        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
+      },
+      error: (err) => {
+        this.updateSession(querySessionId, session => ({
+          ...session,
+          messages: session.messages.filter(m => !m.isLoading)
+        }));
+        // Only show error if user is still on the session that errored
+        if (this.activeSessionId() === querySessionId) {
+          this.error.set(err.error?.message || 'Something went wrong. Please try again.');
+        }
+        // Clear querying state for this session
+        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
+      }
+    });
+  }
+
+  onKeydown(event: Event): void {
+    const keyEvent = event as KeyboardEvent;
+    if (keyEvent.key === 'Enter' && !keyEvent.shiftKey) {
+      event.preventDefault();
+      this.onSubmit();
+    }
+  }
+
+  useSuggestedPrompt(prompt: string): void {
+    this.queryText = prompt;
+    this.onSubmit();
+  }
+
+  private updateActiveSession(updater: (session: ChatSession) => ChatSession): void {
+    const activeId = this.activeSessionId();
+    if (!activeId) return;
+    this.updateSession(activeId, updater);
+  }
+
+  /** Update a specific session by ID — works even if it's not the active session */
+  private updateSession(sessionId: string, updater: (session: ChatSession) => ChatSession): void {
+    const session = this.sessions().find(s => s.id === sessionId);
+    if (session) {
+      const updated = updater(session);
+      this.sessionService.updateLocalSession(updated);
+    }
+  }
+
+  private generateTitle(message: string): string {
+    const words = message.split(' ').slice(0, 5).join(' ');
+    return words.length > 30 ? words.substring(0, 30) + '...' : words;
+  }
+
+  private scrollToBottom(): void {
+    try {
+      const container = this.messagesContainer()?.nativeElement;
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+    } catch (err) {}
+  }
+
+  toggleSidebar(): void {
+    this.showSidebar.update(v => !v);
+  }
+
+  formatTime(date: Date): string {
+    return new Date(date).toLocaleTimeString('en-US', { 
+      hour: 'numeric', minute: '2-digit', hour12: true 
+    });
+  }
+
+  /**
+   * Get the most accurate "last activity" date for a session.
+   * Uses the last message timestamp (most reliable), falls back to updatedAt.
+   */
+  getSessionDate(session: ChatSession): Date {
+    if (session.messages.length > 0) {
+      return session.messages[session.messages.length - 1].timestamp;
+    }
+    return session.updatedAt;
+  }
+
+  formatDate(date: Date): string {
+    const d = new Date(date);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return 'Today';
+    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  trackByMessageId(index: number, message: ChatMessage): string {
+    return message.id;
+  }
+
+  trackBySessionId(index: number, session: ChatSession): string {
+    return session.id;
+  }
+
+
+}

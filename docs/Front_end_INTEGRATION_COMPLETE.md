@@ -41,8 +41,6 @@ The OmInsights Admin Portal frontend has been fully integrated with the `busines
 - `registerBusiness()` - Calls `POST /v1/businesses/register`
 - `getMyBusiness()` - Calls `GET /v1/businesses/me`
 - `updateMyBusiness()` - Calls `PUT /v1/businesses/me`
-- `verifyWhatsApp()` - Calls `POST /v1/businesses/me/verify-whatsapp`
-- `verifyWhatsAppOtp()` - Calls `POST /v1/businesses/me/verify-whatsapp-otp`
 - `getAnalytics()` - Calls `GET /v1/businesses/me/analytics`
 - `getToolConfig()` - Calls `GET /v1/businesses/me/tools`
 - `updateToolConfig()` - Calls `POST /v1/businesses/me/tools`
@@ -81,8 +79,6 @@ The OmInsights Admin Portal frontend has been fully integrated with the `busines
 | Register Business | `POST /v1/businesses/register` |
 | Get My Business | `GET /v1/businesses/me` |
 | Update My Business | `PUT /v1/businesses/me` |
-| Verify WhatsApp | `POST /v1/businesses/me/verify-whatsapp` |
-| Verify WhatsApp OTP | `POST /v1/businesses/me/verify-whatsapp-otp` |
 | Get Analytics | `GET /v1/businesses/me/analytics` |
 | Get Tools | `GET /v1/businesses/me/tools` |
 | Update Tools | `POST /v1/businesses/me/tools` |

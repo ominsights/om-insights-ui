@@ -73,16 +73,10 @@ export interface RegisterBusinessRequest {
   area: string;
   address?: string;
   pincode?: string;
-  whatsapp_number: string;
   phone?: string;
   email?: string;
   website?: string;
   owner_name: string;
-}
-
-export interface VerifyOtpRequest {
-  business_id: string;
-  otp: string;
 }
 
 export interface UpdateBusinessRequest {
@@ -96,7 +90,6 @@ export interface UpdateBusinessRequest {
   };
   contact?: {
     phone?: string;
-    whatsapp?: string;
     email?: string;
     website?: string;
   };
@@ -128,8 +121,6 @@ export type ErrorCode =
   | 'INVALID_TOKEN'
   | 'INVALID_REFRESH_TOKEN'
   | 'MISSING_TOKEN'
-  | 'INVALID_OTP'
-  | 'OTP_EXPIRED'
   | 'EMAIL_EXISTS'
   | 'PHONE_EXISTS'
   | 'BUSINESS_EXISTS'

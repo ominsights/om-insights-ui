@@ -1,0 +1,100 @@
+<div class="workspace-shell">
+  <!-- Mobile Header Bar -->
+  <div class="workspace-mobile-header">
+    <button (click)="toggleMobileSidebar()" class="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors" aria-label="Toggle workspace menu">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="flex items-center gap-2">
+      <span class="text-lg">{{ domainIcon() }}</span>
+      <span class="font-semibold text-gray-900 text-sm truncate">{{ businessName() }}</span>
+    </div>
+    <div class="w-9"></div>
+  </div>
+
+  <!-- Sidebar -->
+  <aside class="workspace-sidebar" [class.collapsed]="sidebarCollapsed()" [class.mobile-open]="mobileSidebarOpen()" role="navigation" aria-label="Workspace navigation">
+    <!-- Business Identity -->
+    <div class="sidebar-header">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="sidebar-avatar">{{ domainIcon() }}</div>
+        @if (!sidebarCollapsed()) {
+          <div class="min-w-0 flex-1">
+            <h2 class="text-[13px] font-bold text-gray-900 truncate">{{ businessName() }}</h2>
+            <p class="text-[11px] text-gray-500 truncate">{{ businessSubdomain() }}</p>
+          </div>
+        }
+      </div>
+      <button (click)="toggleSidebar()" class="sidebar-collapse-btn hidden lg:flex" [attr.aria-label]="sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'">
+        <svg class="w-4 h-4 text-gray-400 transition-transform" [class.rotate-180]="sidebarCollapsed()" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        @if (!sidebarCollapsed()) { <span class="nav-section-label">Workspace</span> }
+        @for (item of mainItems(); track item.id) {
+          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
+            <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+              @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
+            </svg>
+            @if (!sidebarCollapsed()) {
+              <span class="nav-label">{{ item.label }}</span>
+              @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
+            }
+          </a>
+        }
+      </div>
+
+      <div class="nav-section">
+        @if (!sidebarCollapsed()) { <span class="nav-section-label">AI &amp; Tools</span> }
+        @for (item of toolItems(); track item.id) {
+          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
+            <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+              @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
+            </svg>
+            @if (!sidebarCollapsed()) {
+              <span class="nav-label">{{ item.label }}</span>
+              @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
+            }
+          </a>
+        }
+      </div>
+
+      <div class="nav-section">
+        @if (!sidebarCollapsed()) { <span class="nav-section-label">Insights</span> }
+        @for (item of insightItems(); track item.id) {
+          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
+            <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+              @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
+            </svg>
+            @if (!sidebarCollapsed()) {
+              <span class="nav-label">{{ item.label }}</span>
+              @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
+            }
+          </a>
+        }
+      </div>
+    </nav>
+
+    <!-- Footer -->
+    <div class="sidebar-footer">
+      <a routerLink="/my/settings" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? 'Settings' : null" (click)="onNavClick()">
+        <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+          @for (d of getIconPaths('settings'); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
+        </svg>
+        @if (!sidebarCollapsed()) { <span class="nav-label">Settings</span> }
+      </a>
+    </div>
+  </aside>
+
+  <!-- Mobile Overlay -->
+  @if (mobileSidebarOpen()) {
+    <div class="workspace-overlay" (click)="closeMobileSidebar()" aria-hidden="true"></div>
+  }
+
+  <!-- Main Content -->
+  <main class="workspace-content">
+    <router-outlet></router-outlet>
+  </main>
+</div>

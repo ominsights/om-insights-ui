@@ -16,7 +16,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, tap, catchError } from 'rxjs/operators';
-import { environment } from '../../../environments/environment';
+import { environment } from '@env';
 import {
   Tool,
   ToolDetails,
@@ -27,8 +27,10 @@ import {
   ToolRequestListResponse,
   ToolRequestResponse,
   UpvoteResponse,
-  ToolCategory
-} from '../models/tool.model';
+  ToolCategory,
+  CreateCustomToolInput,
+  UpdateCustomToolInput
+} from '@core/models/tool.model';
 
 @Injectable({
   providedIn: 'root'
@@ -40,10 +42,12 @@ export class ToolService {
   // Cached data
   private readonly _tools = signal<Tool[]>([]);
   private readonly _myRequests = signal<ToolRequest[]>([]);
+  private readonly _customTools = signal<Tool[]>([]);
   private readonly _isLoading = signal(false);
 
   readonly tools = this._tools.asReadonly();
   readonly myRequests = this._myRequests.asReadonly();
+  readonly customTools = this._customTools.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
 
   // ============================================================================
@@ -88,6 +92,113 @@ export class ToolService {
       `${this.apiUrl}/businesses/me/tool-catalog/${toolSlug}`
     ).pipe(
       map(response => response.tool)
+    );
+  }
+
+  // ============================================================================
+  // Custom Tools
+  // ============================================================================
+
+  /**
+   * Get custom tools for the business (includes disabled tools)
+   */
+  getCustomTools(): Observable<Tool[]> {
+    this._isLoading.set(true);
+    return this.http.get<{ success: boolean; data: Tool[]; total: number }>(
+      `${this.apiUrl}/businesses/me/custom-tools`
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          this._customTools.set(response.data);
+        }
+        this._isLoading.set(false);
+      }),
+      catchError(error => {
+        console.error('Failed to load custom tools:', error);
+        this._isLoading.set(false);
+        throw error;
+      }),
+      map(response => response.data)
+    );
+  }
+
+  /**
+   * Get a specific custom tool
+   */
+  getCustomTool(toolId: string): Observable<ToolDetails> {
+    return this.http.get<{ success: boolean; data: ToolDetails }>(
+      `${this.apiUrl}/businesses/me/custom-tools/${toolId}`
+    ).pipe(
+      map(response => response.data)
+    );
+  }
+
+  /**
+   * Create a new custom tool
+   */
+  createCustomTool(input: CreateCustomToolInput): Observable<Tool> {
+    return this.http.post<{ success: boolean; message: string; data: Tool }>(
+      `${this.apiUrl}/businesses/me/custom-tools`,
+      input
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          this._customTools.update(tools => [response.data, ...tools]);
+        }
+      }),
+      map(response => response.data)
+    );
+  }
+
+  /**
+   * Update an existing custom tool
+   */
+  updateCustomTool(toolId: string, input: UpdateCustomToolInput): Observable<Tool> {
+    return this.http.put<{ success: boolean; message: string; data: Tool }>(
+      `${this.apiUrl}/businesses/me/custom-tools/${toolId}`,
+      input
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          this._customTools.update(tools => 
+            tools.map(t => (t.tool_id === toolId ? response.data : t))
+          );
+        }
+      }),
+      map(response => response.data)
+    );
+  }
+
+  /**
+   * Delete a custom tool
+   */
+  deleteCustomTool(toolId: string): Observable<void> {
+    return this.http.delete<{ success: boolean; message: string }>(
+      `${this.apiUrl}/businesses/me/custom-tools/${toolId}`
+    ).pipe(
+      tap(() => {
+        this._customTools.update(tools => tools.filter(t => t.tool_id !== toolId));
+      }),
+      map(() => void 0)
+    );
+  }
+
+  /**
+   * Toggle custom tool enable state
+   */
+  toggleCustomTool(toolId: string): Observable<Tool> {
+    return this.http.post<{ success: boolean; message: string; data: Tool }>(
+      `${this.apiUrl}/businesses/me/custom-tools/${toolId}/toggle`,
+      {}
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          this._customTools.update(tools => 
+            tools.map(t => (t.tool_id === toolId ? response.data : t))
+          );
+        }
+      }),
+      map(response => response.data)
     );
   }
 
@@ -219,6 +330,7 @@ export class ToolService {
    */
   clearCache(): void {
     this._tools.set([]);
+    this._customTools.set([]);
     this._myRequests.set([]);
   }
 

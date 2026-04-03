@@ -1,3 +1,8 @@
+> ⚠️ **PARTIALLY OUTDATED DOCUMENT** — This design doc was written for the original enrichment flow which included WhatsApp verification and a multi-step status lifecycle.
+> The platform has since simplified to: Register → ACTIVE immediately. WhatsApp/Gupshup integration has been removed.
+> References to `whatsapp_number`, WhatsApp OTP, and the old status flow (Draft → Enriching → Pending Review → Verified → Live) are historical.
+> For current architecture, see: `BUSINESS_SERVICE_ARCHITECTURE.md`
+
 # Business Enrichment System - Design Document
 
 ## Overview
