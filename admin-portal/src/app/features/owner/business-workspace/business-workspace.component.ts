@@ -21,7 +21,7 @@ export interface WorkspaceSidebarItem {
 
 function getSidebarItems(domain?: string): WorkspaceSidebarItem[] {
   const docLabel = domain === 'legal' ? 'Case Files' : domain === 'ca' ? 'Client Files' : 'Documents';
-  const kbLabel = domain === 'legal' ? 'Precedents & Templates' : domain === 'ca' ? 'Compliance Library' : 'Knowledge Base';
+  const kbLabel = 'Knowledge Base';
 
   return [
     { id: 'overview', path: '/my/business', label: 'Overview', icon: 'layout-grid', exact: true, section: 'main' },

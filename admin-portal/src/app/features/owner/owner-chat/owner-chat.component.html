@@ -167,7 +167,7 @@
     <!-- Composer Area (the hero) -->
     <div class="border-t border-gray-100 bg-white relative">
       <!-- Popover Backdrop (click to close) -->
-      @if (showToolPicker() || showDocumentPicker()) {
+      @if (showToolPicker() || showDocumentPicker() || showKBPicker()) {
         <div class="fixed inset-0 z-10" (click)="closeAllPopovers()"></div>
       }
 
@@ -220,10 +220,48 @@
         </div>
       }
 
+      <!-- Knowledge Base Picker Popover -->
+      @if (showKBPicker()) {
+        <div class="absolute bottom-full left-0 right-0 z-20 px-4 pb-2" (click)="$event.stopPropagation()">
+          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl shadow-emerald-900/5 ring-1 ring-gray-900/5 p-4 animate-slide-up mb-2">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-sm font-medium text-gray-700">Knowledge Base</span>
+              <div class="flex items-center gap-2">
+                @if (selectedKBEntries().length > 0) {
+                  <button (click)="selectedKBEntries.set([])" class="text-xs text-gray-400 hover:text-gray-600">Clear</button>
+                }
+                <button (click)="showKBPicker.set(false)" class="p-1 hover:bg-gray-100 rounded-lg">
+                  <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+            @if (kbEntries().length === 0 && kbLoaded) {
+              <p class="text-sm text-gray-400 py-2">No knowledge base entries yet. Create them in My Business → Knowledge Base.</p>
+            } @else if (!kbLoaded) {
+              <p class="text-sm text-gray-400">Loading...</p>
+            } @else {
+              <div class="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
+                @for (entry of kbEntries(); track entry.entry_id) {
+                  <button (click)="toggleKBEntry(entry)"
+                          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-all"
+                          [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
+                    <span class="text-xs opacity-60">📚</span>
+                    <span class="truncate max-w-[200px]">{{ entry.title }}</span>
+                    @if (isKBEntrySelected(entry)) {
+                      <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+
       <!-- Composer -->
       <div class="max-w-4xl mx-auto px-4 sm:px-6 py-4">
-        <!-- Context Chips (selected tools + document) -->
-        @if (selectedTools().length > 0 || selectedDocument()) {
+        <!-- Context Chips (selected tools + document + KB entries) -->
+        @if (selectedTools().length > 0 || selectedDocument() || selectedKBEntries().length > 0) {
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             @for (tool of selectedTools(); track tool.tool_id) {
               <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs text-emerald-700">
@@ -237,6 +275,14 @@
               <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
                 📄 {{ selectedDocument()!.filename.length > 25 ? selectedDocument()!.filename.substring(0, 25) + '…' : selectedDocument()!.filename }}
                 <button (click)="onDocumentRemoved()" class="hover:text-blue-900">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </span>
+            }
+            @for (kb of selectedKBEntries(); track kb.entry_id) {
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 border border-purple-200 rounded-full text-xs text-purple-700">
+                📚 {{ kb.title.length > 25 ? kb.title.substring(0, 25) + '…' : kb.title }}
+                <button (click)="removeKBEntry(kb)" class="hover:text-purple-900">
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </span>
@@ -275,6 +321,14 @@
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
             </button>
           </div>
+
+          <!-- KB button -->
+          <button (click)="toggleKBPicker(); $event.stopPropagation()"
+                  class="p-2 rounded-lg transition-colors flex-shrink-0 mb-0.5"
+                  [class]="showKBPicker() || selectedKBEntries().length > 0 ? 'bg-purple-100 text-purple-600' : 'hover:bg-gray-100 text-gray-400'"
+                  title="Knowledge Base (optional)">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          </button>
 
           <!-- Textarea -->
           <div class="flex-1">

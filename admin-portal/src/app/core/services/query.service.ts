@@ -30,6 +30,7 @@ export interface QueryOptions {
   document_id?: string;    // Scope retrieval to a single document's chunks
   session_id?: string;     // Override session ID for backend persistence
   document_filenames?: string[];  // User's uploaded doc filenames for context-aware tool selection
+  kb_entry_ids?: string[]; // Knowledge Base entries to inject into this query
 }
 
 @Injectable({
@@ -79,6 +80,7 @@ export class QueryService {
       response_mode: options?.responseMode || 'auto',
       data_type: options?.dataType,
       filters: options?.document_id ? { document_id: options.document_id } : undefined,
+      metadata: options?.kb_entry_ids?.length ? { kb_entry_ids: options.kb_entry_ids } : undefined,
       debug: options?.debug || false
     };
 
