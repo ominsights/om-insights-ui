@@ -100,6 +100,15 @@ export class ToolService {
   // ============================================================================
 
   /**
+   * Get valid tool categories from the backend
+   */
+  getToolCategories(): Observable<string[]> {
+    return this.http.get<{ success: boolean; data: string[] }>(
+      `${this.apiUrl}/businesses/tool-categories`
+    ).pipe(map(r => r.data));
+  }
+
+  /**
    * Get custom tools for the business (includes disabled tools)
    */
   getCustomTools(): Observable<Tool[]> {

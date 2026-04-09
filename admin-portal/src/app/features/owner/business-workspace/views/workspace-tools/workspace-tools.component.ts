@@ -9,12 +9,12 @@ import { FormsModule } from '@angular/forms';
 import { ToolService } from '@core/services/tool.service';
 import { Tool, getTierBadgeClass } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
-import { CreateToolDialogComponent } from './create-tool-dialog/create-tool-dialog.component';
+import { ToolWizardComponent } from './tool-wizard/tool-wizard.component';
 
 @Component({
   selector: 'app-workspace-tools',
   standalone: true,
-  imports: [FormsModule, CreateToolDialogComponent],
+  imports: [FormsModule, ToolWizardComponent],
   templateUrl: './workspace-tools.component.html',
   styleUrls: ['./workspace-tools.component.scss']
 })
