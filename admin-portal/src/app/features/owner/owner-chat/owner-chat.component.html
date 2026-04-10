@@ -235,22 +235,72 @@
                 </button>
               </div>
             </div>
+
+            <!-- Token Budget Progress Bar -->
+            @if (selectedKBEntries().length > 0) {
+              <div class="mb-3">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-medium"
+                        [class]="budgetStatus() === 'exceeded' ? 'text-red-600' : budgetStatus() === 'warning' ? 'text-amber-600' : 'text-indigo-600'">
+                    {{ selectedTokenTotal().toLocaleString() }} / 2,000 tokens
+                  </span>
+                  <span class="text-gray-400">{{ budgetPercent() }}%</span>
+                </div>
+                <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300"
+                       [style.width.%]="Math.min(budgetPercent(), 100)"
+                       [class]="budgetStatus() === 'exceeded' ? 'bg-red-500' : budgetStatus() === 'warning' ? 'bg-amber-500' : 'bg-indigo-500'">
+                  </div>
+                </div>
+                @if (budgetStatus() === 'exceeded') {
+                  <p class="text-xs text-red-500 mt-1">Token budget exceeded — some entries may be truncated</p>
+                }
+              </div>
+            }
+
             @if (kbEntries().length === 0 && kbLoaded) {
               <p class="text-sm text-gray-400 py-2">No knowledge base entries yet. Create them in My Business → Knowledge Base.</p>
             } @else if (!kbLoaded) {
               <p class="text-sm text-gray-400">Loading...</p>
             } @else {
-              <div class="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-                @for (entry of kbEntries(); track entry.entry_id) {
-                  <button (click)="toggleKBEntry(entry)"
-                          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-all"
-                          [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
-                    <span class="text-xs opacity-60">📚</span>
-                    <span class="truncate max-w-[200px]">{{ entry.title }}</span>
-                    @if (isKBEntrySelected(entry)) {
-                      <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+              <div class="max-h-48 overflow-y-auto">
+                @if (groupedEntries().length > 1) {
+                  <!-- Grouped by scope -->
+                  @for (group of groupedEntries(); track group.scope) {
+                    <div class="mb-2">
+                      <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider px-1 mb-1.5">{{ group.label }}</p>
+                      <div class="flex flex-wrap gap-2">
+                        @for (entry of group.entries; track entry.entry_id) {
+                          <button (click)="toggleKBEntry(entry)"
+                                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-all"
+                                  [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
+                            <span class="text-xs opacity-60">📚</span>
+                            <span class="truncate max-w-[180px]">{{ entry.title }}</span>
+                            <span class="text-[10px] opacity-50 flex-shrink-0">{{ entry.token_count }} tks</span>
+                            @if (isKBEntrySelected(entry)) {
+                              <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                            }
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+                } @else {
+                  <!-- Flat list (single group or no groups) -->
+                  <div class="flex flex-wrap gap-2">
+                    @for (entry of kbEntries(); track entry.entry_id) {
+                      <button (click)="toggleKBEntry(entry)"
+                              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-all"
+                              [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
+                        <span class="text-xs opacity-60">📚</span>
+                        <span class="truncate max-w-[180px]">{{ entry.title }}</span>
+                        <span class="text-[10px] opacity-50 flex-shrink-0">{{ entry.token_count }} tks</span>
+                        @if (isKBEntrySelected(entry)) {
+                          <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                        }
+                      </button>
                     }
-                  </button>
+                  </div>
                 }
               </div>
             }

@@ -5,16 +5,91 @@
 import { Component, inject, computed, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { NgIf, NgFor, NgClass, DatePipe } from '@angular/common';
+import { NgIf, NgFor, NgClass, DatePipe, TitleCasePipe } from '@angular/common';
 import { BusinessService } from '@core/services/business.service';
 import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { ToastService } from '@core/services/toast.service';
-import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest } from '@core/models';
+import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest, StyleExtractionEntry } from '@core/models';
+
+// --- Type Guidance Map ---
+interface TypeGuidance {
+  placeholder: string;
+  helperText: string;
+}
+
+const TYPE_GUIDANCE: Record<string, TypeGuidance> = {
+  policy: {
+    placeholder: 'Write rules starting with action verbs:\n\nAlways use formal tone in client communications.\nNever include internal pricing in external documents.\nUse ISO date format (YYYY-MM-DD) in all reports.',
+    helperText: 'Policies are hard rules the AI must follow. Start each rule with an action verb (Always, Never, Use, Avoid).'
+  },
+  style_guide: {
+    placeholder: 'Describe your preferred tone, voice, and formatting:\n\nTone: Professional but approachable\nVoice: Active voice, second person\nFormatting: Use bullet points for lists, bold for key terms',
+    helperText: 'Style guides shape how the AI writes. Describe tone, voice, and formatting preferences.'
+  },
+  terminology: {
+    placeholder: 'List preferred terms with definitions:\n\nClient (not Customer) \u2014 The party receiving services\nEngagement Letter (not Contract) \u2014 The formal agreement document',
+    helperText: 'Terminology entries teach the AI your preferred vocabulary. List each term with its definition.'
+  },
+  template_schema: {
+    placeholder: 'Paste your document structure with [placeholder] fields:\n\n# [Document Title]\n\nDate: [Date]\nPrepared for: [Client Name]\n\n## Executive Summary\n[Summary of key findings]',
+    helperText: 'Templates define document structure. Use [bracket] placeholders for variable fields.'
+  },
+  checklist: {
+    placeholder: 'List verification items, one per line:\n\n- [ ] All parties correctly identified\n- [ ] Dates and deadlines verified\n- [ ] Financial figures cross-referenced',
+    helperText: 'Checklists are criteria the AI uses for review tasks. List each item on its own line.'
+  },
+  exemplar: {
+    placeholder: 'Paste a real example of excellent work that the AI should match in quality and style.',
+    helperText: 'Exemplars are gold-standard examples. Paste a real document the AI should emulate.'
+  },
+  boilerplate: {
+    placeholder: 'Paste standard clauses or text blocks for verbatim insertion:\n\nConfidentiality Notice:\nThis document contains confidential information...',
+    helperText: 'Boilerplate is standard text the AI inserts verbatim. Paste exact clauses or disclaimers.'
+  }
+};
+
+// --- Content Quality Computation ---
+export type QualityLevel = 'low' | 'medium' | 'high';
+
+export function computeContentQuality(content: string, title: string, entryType: string): { level: QualityLevel; color: string; suggestion?: string } {
+  const contentLen = (content || '').trim().length;
+  const hasTitle = (title || '').trim().length > 0;
+
+  if (!hasTitle || contentLen < 50) {
+    return { level: 'low', color: 'red', suggestion: contentLen < 50 ? 'Add more detail to improve AI effectiveness' : 'Add a title for your entry' };
+  }
+
+  // Type-aware thresholds
+  const highThreshold = ['template_schema', 'exemplar'].includes(entryType) ? 200 : 50;
+
+  if (contentLen >= highThreshold) {
+    const hasTypePattern = checkTypePattern(content, entryType);
+    if (hasTypePattern || contentLen >= 200) {
+      return { level: 'high', color: 'green' };
+    }
+  }
+
+  if (contentLen >= 50) {
+    return { level: 'medium', color: 'amber' };
+  }
+
+  return { level: 'low', color: 'red', suggestion: 'Add more detail to improve AI effectiveness' };
+}
+
+export function checkTypePattern(content: string, entryType: string): boolean {
+  switch (entryType) {
+    case 'template_schema': return /\[.+?\]/.test(content);
+    case 'checklist': return /^[\s]*[-*\[]/m.test(content);
+    case 'terminology': return /[\u2014:\-\u2192]/.test(content);
+    default: return false;
+  }
+}
+
 
 @Component({
   selector: 'app-workspace-knowledge',
   standalone: true,
-  imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe],
+  imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe],
   template: `
     <div class="p-6 lg:p-8 max-w-[1400px] mx-auto">
       <!-- Header -->
@@ -23,11 +98,84 @@ import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest } from '@core/model
           <h1 class="text-3xl font-bold text-gray-900 tracking-tight">{{ title() }}</h1>
           <p class="text-sm text-gray-500 mt-1.5">{{ subtitle() }}</p>
         </div>
-        <button *ngIf="!showEditor()" (click)="openCreator()" 
-                class="inline-flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-          Add New Entry
-        </button>
+        <div *ngIf="!showEditor()" class="flex flex-col sm:flex-row w-full sm:w-auto shrink-0 gap-3 mt-2 sm:mt-0">
+          <button (click)="toggleExtractStyle()"
+                  class="inline-flex justify-center items-center gap-2 bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-all hover:-translate-y-0.5 w-full sm:w-auto">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            Extract from Document
+          </button>
+          <button (click)="openCreator()"
+                  class="inline-flex justify-center items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 w-full sm:w-auto">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Add New Entry
+          </button>
+        </div>
+      </div>
+
+      <!-- Style Extraction Panel -->
+      <div *ngIf="showExtractStyle()" class="bg-white rounded-2xl border border-indigo-200 shadow-sm overflow-hidden mb-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <div class="border-b border-indigo-100 bg-indigo-50/50 px-6 py-4 flex justify-between items-center">
+          <div>
+            <h2 class="text-lg font-semibold text-gray-800">Extract Style from Document</h2>
+            <p class="text-sm text-gray-500 mt-0.5">Paste a document and we'll extract style rules, terminology, and patterns as KB entries.</p>
+          </div>
+          <button (click)="toggleExtractStyle()" class="text-gray-400 hover:text-gray-600 transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Extraction Input -->
+        <div *ngIf="!extractionResults().length" class="p-6 space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1.5">Document Text</label>
+            <textarea [(ngModel)]="extractText" rows="10"
+                      placeholder="Paste the full text of a document you're proud of. We'll analyze it and suggest KB entries for style, terminology, and patterns..."
+                      class="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors font-mono text-sm resize-y"></textarea>
+            <p class="text-xs text-gray-400 mt-1">Minimum 100 characters required for analysis.</p>
+          </div>
+          <div class="flex justify-end">
+            <button (click)="runExtraction()" [disabled]="isExtracting() || (extractText || '').trim().length < 100"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm shadow-indigo-500/20">
+              <div *ngIf="isExtracting()" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              {{ isExtracting() ? 'Extracting...' : 'Extract Style Rules' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Extraction Results -->
+        <div *ngIf="extractionResults().length" class="p-6 space-y-4">
+          <div class="flex justify-between items-center mb-2">
+            <p class="text-sm font-medium text-gray-700">{{ extractionResults().length }} suggested entries found. Edit and save the ones you want.</p>
+            <button (click)="clearExtraction()" class="text-sm text-gray-500 hover:text-gray-700 transition-colors">Clear All</button>
+          </div>
+          <div *ngFor="let result of extractionResults(); let i = index" class="bg-gray-50 rounded-xl border border-gray-200 p-5 space-y-3">
+            <div class="flex justify-between items-start">
+              <span [ngClass]="getBadgeColor(result.entry_type)" class="px-2.5 py-1 text-xs font-semibold rounded-md border">
+                {{ formatType(result.entry_type) }}
+              </span>
+              <button (click)="discardExtractionResult(i)" class="text-gray-400 hover:text-red-500 transition-colors" title="Discard">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Title</label>
+              <input type="text" [(ngModel)]="result.title"
+                     class="w-full bg-white border border-gray-200 text-gray-900 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500 mb-1">Content</label>
+              <textarea [(ngModel)]="result.content" rows="4"
+                        class="w-full bg-white border border-gray-200 text-gray-900 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors font-mono resize-y"></textarea>
+            </div>
+            <div class="flex justify-end">
+              <button (click)="saveExtractionResult(result, i)"
+                      class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                Save as KB Entry
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Loading State -->
@@ -54,12 +202,31 @@ import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest } from '@core/model
             </div>
             
             <div>
-              <div class="flex justify-between items-baseline mb-1.5">
-                <label class="block text-sm font-medium text-gray-700">Content / Instructions (Markdown supported)</label>
+              <div class="flex justify-between items-center mb-1.5">
+                <div class="flex items-center gap-2">
+                  <label class="block text-sm font-medium text-gray-700">Content / Instructions (Markdown supported)</label>
+                  <!-- Content Quality Indicator -->
+                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                        [ngClass]="{
+                          'bg-red-50 text-red-700': contentQuality.color === 'red',
+                          'bg-amber-50 text-amber-700': contentQuality.color === 'amber',
+                          'bg-green-50 text-green-700': contentQuality.color === 'green'
+                        }">
+                    <span class="w-2 h-2 rounded-full"
+                          [ngClass]="{
+                            'bg-red-500': contentQuality.color === 'red',
+                            'bg-amber-500': contentQuality.color === 'amber',
+                            'bg-green-500': contentQuality.color === 'green'
+                          }"></span>
+                    {{ contentQuality.level | titlecase }}
+                  </span>
+                </div>
                 <span class="text-xs text-gray-400">Aim for under 2000 chars</span>
               </div>
-              <textarea [(ngModel)]="formContent" rows="12" placeholder="Paste your template, writing style guide, or instructions here..."
+              <textarea [(ngModel)]="formContent" rows="12" [placeholder]="currentGuidance.placeholder"
                         class="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors font-mono text-sm resize-y"></textarea>
+              <!-- Quality suggestion -->
+              <p *ngIf="contentQuality.suggestion" class="text-xs text-red-500 mt-1">{{ contentQuality.suggestion }}</p>
             </div>
             
             <div>
@@ -86,6 +253,8 @@ import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest } from '@core/model
                     <option value="terminology">Terminology / Glossary</option>
                     <option value="boilerplate">Boilerplate / Standard Clause</option>
                   </select>
+                  <!-- Type-specific helper text -->
+                  <p class="text-xs text-indigo-600 mt-1.5">{{ currentGuidance.helperText }}</p>
                 </div>
                 
                 <div class="flex items-center justify-between pt-2 border-t border-gray-200">
@@ -111,6 +280,7 @@ import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest } from '@core/model
         </div>
       </div>
 
+
       <!-- List View -->
       <div *ngIf="!showEditor() && !isLoading()">
         
@@ -133,10 +303,14 @@ import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest } from '@core/model
                 <h3 class="font-bold text-gray-900 line-clamp-1 group-hover:text-indigo-700 transition-colors">{{ entry.title }}</h3>
               </div>
               <button (click)="toggleActive(entry)" 
-                      [ngClass]="entry.is_active ? 'text-indigo-600 bg-indigo-50' : 'text-gray-400 bg-gray-50'"
-                      class="p-1.5 rounded-lg hover:bg-indigo-100 transition-colors" title="Toggle Active">
-                <svg *ngIf="entry.is_active" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <svg *ngIf="!entry.is_active" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                      [ngClass]="entry.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'"
+                      class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all shrink-0" 
+                      title="Click to toggle status">
+                <span class="relative flex h-2 w-2">
+                  <span *ngIf="entry.is_active" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2 w-2" [ngClass]="entry.is_active ? 'bg-emerald-500' : 'bg-gray-400'"></span>
+                </span>
+                {{ entry.is_active ? 'Active' : 'Inactive' }}
               </button>
             </div>
             
@@ -182,6 +356,7 @@ import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest } from '@core/model
     </div>
   `
 })
+
 export class WorkspaceKnowledgeComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly kbService = inject(KnowledgeBaseService);
@@ -210,6 +385,22 @@ export class WorkspaceKnowledgeComponent implements OnInit {
   formDescription = '';
   formType = 'template_schema';
   formAutoApply = true;
+
+  // Style Extraction State (Task 5)
+  showExtractStyle = signal(false);
+  extractText = '';
+  isExtracting = signal(false);
+  extractionResults = signal<StyleExtractionEntry[]>([]);
+
+  // Computed: Type-specific guidance (Task 4.1)
+  get currentGuidance(): TypeGuidance {
+    return TYPE_GUIDANCE[this.formType] || TYPE_GUIDANCE['template_schema'];
+  }
+
+  // Computed: Content quality indicator (Task 4.1)
+  get contentQuality(): { level: QualityLevel; color: string; suggestion?: string } {
+    return computeContentQuality(this.formContent, this.formTitle, this.formType);
+  }
 
   ngOnInit() {
     this.loadEntries();
@@ -340,6 +531,71 @@ export class WorkspaceKnowledgeComponent implements OnInit {
       },
       error: () => this.toast.error('Failed to toggle entry')
     });
+  }
+
+  // --- Style Extraction Methods (Task 5) ---
+
+  toggleExtractStyle() {
+    this.showExtractStyle.update(v => !v);
+    if (!this.showExtractStyle()) {
+      this.clearExtraction();
+    }
+  }
+
+  runExtraction() {
+    const text = (this.extractText || '').trim();
+    if (text.length < 100) return;
+
+    this.isExtracting.set(true);
+    this.kbService.extractStyle({ document_text: text }).subscribe({
+      next: (result) => {
+        this.extractionResults.set(result.entries.map(e => ({ ...e })));
+        this.isExtracting.set(false);
+        if (!result.entries.length) {
+          this.toast.info('No style rules could be extracted from this document. Try a longer or more structured document.');
+        }
+      },
+      error: (err) => {
+        this.isExtracting.set(false);
+        const status = err.status;
+        if (status === 400) {
+          this.toast.error(err.error?.detail || 'Document text is too short for extraction.');
+        } else if (status === 502) {
+          this.toast.error('Style extraction failed. Try again or write the entry manually.');
+        } else {
+          this.toast.error('Could not reach the server. Check your connection.');
+        }
+      }
+    });
+  }
+
+  discardExtractionResult(index: number) {
+    this.extractionResults.update(results => results.filter((_, i) => i !== index));
+  }
+
+  saveExtractionResult(result: StyleExtractionEntry, index: number) {
+    const req: CreateKBEntryRequest = {
+      entry_type: result.entry_type,
+      title: result.title,
+      content: result.content,
+    };
+
+    this.kbService.createEntry(req).subscribe({
+      next: () => {
+        this.toast.success(`"${result.title}" saved as KB entry!`);
+        this.discardExtractionResult(index);
+        this.loadEntries();
+      },
+      error: (err) => {
+        this.toast.error(err.error?.detail || 'Failed to save extracted entry');
+      }
+    });
+  }
+
+  clearExtraction() {
+    this.extractText = '';
+    this.extractionResults.set([]);
+    this.isExtracting.set(false);
   }
 
   formatType(type: string): string {

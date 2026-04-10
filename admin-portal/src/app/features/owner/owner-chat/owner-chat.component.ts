@@ -72,6 +72,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   toolsLoading = this.toolService.isLoading;
   selectedTools = signal<SelectedTools>([]);
   readonly getToolIcon = getToolIcon;
+  readonly Math = Math;
 
   // Document picker state
   readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
@@ -82,6 +83,52 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   readonly selectedKBEntries = signal<KBEntry[]>([]);
   readonly showKBPicker = signal(false);
   kbLoaded = false;
+
+  // Token budget constants and computed signals
+  readonly TOKEN_BUDGET = 2000;
+
+  readonly selectedTokenTotal = computed(() =>
+    this.selectedKBEntries().reduce((sum, e) => sum + (e.token_count || 0), 0)
+  );
+
+  readonly budgetPercent = computed(() =>
+    Math.min(100, Math.round((this.selectedTokenTotal() / this.TOKEN_BUDGET) * 100))
+  );
+
+  readonly budgetStatus = computed(() => {
+    const pct = this.budgetPercent();
+    if (pct > 100) return 'exceeded';
+    if (pct > 80) return 'warning';
+    return 'normal';
+  });
+
+  // Scope-aware grouping
+  readonly groupedEntries = computed(() => {
+    const entries = this.kbEntries();
+
+    const scopeOrder = ['document_context', 'project', 'domain', 'subdomain', 'business'];
+    const scopeLabels: Record<string, string> = {
+      document_context: 'This Document',
+      project: 'This Project',
+      domain: 'This Domain',
+      subdomain: 'This Domain',
+      business: 'All Queries',
+    };
+
+    const groups: { label: string; scope: string; entries: KBEntry[] }[] = [];
+    for (const scope of scopeOrder) {
+      const scopeEntries = entries.filter(e => e.scope === scope);
+      if (scopeEntries.length > 0) {
+        groups.push({
+          label: scopeLabels[scope] || scope,
+          scope,
+          entries: scopeEntries,
+        });
+      }
+    }
+
+    return groups;
+  });
 
   // Cached document filenames for context-aware tool selection (loaded once on init)
   private cachedDocFilenames = signal<string[]>([]);

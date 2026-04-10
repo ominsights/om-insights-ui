@@ -18,6 +18,8 @@ import {
   UpdateKBEntryRequest,
   KBStats,
   PaginatedResponse,
+  StyleExtractionRequest,
+  StyleExtractionResult,
 } from '../models';
 
 interface ApiResponse<T> {
@@ -125,6 +127,18 @@ export class KnowledgeBaseService {
   getStats(): Observable<KBStats> {
     return this.http.get<ApiResponse<KBStats>>(
       `${this.apiUrl}/businesses/me/knowledge-base/stats`
+    ).pipe(
+      map(res => res.data)
+    );
+  }
+
+  /**
+   * Extract style rules from a document via the StyleExtractor.
+   */
+  extractStyle(request: StyleExtractionRequest): Observable<StyleExtractionResult> {
+    return this.http.post<ApiResponse<StyleExtractionResult>>(
+      `${this.apiUrl}/businesses/me/knowledge-base/extract-style`,
+      request
     ).pipe(
       map(res => res.data)
     );

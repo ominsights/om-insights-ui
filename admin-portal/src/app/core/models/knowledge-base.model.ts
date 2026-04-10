@@ -73,3 +73,18 @@ export interface KBStats {
   by_type: Record<string, number>;
   by_scope: Record<string, number>;
 }
+
+export interface StyleExtractionRequest {
+  document_text: string;
+  document_title?: string;
+}
+
+export interface StyleExtractionEntry {
+  entry_type: string;
+  title: string;
+  content: string;
+}
+
+export interface StyleExtractionResult {
+  entries: StyleExtractionEntry[];
+}
