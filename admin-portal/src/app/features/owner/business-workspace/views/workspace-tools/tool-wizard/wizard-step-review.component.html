@@ -1,0 +1,141 @@
+<div class="space-y-5">
+  <!-- Basics Section -->
+  <div class="bg-gray-50 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h4 class="text-sm font-semibold text-gray-900">Basics</h4>
+      <button type="button" (click)="goToStep.emit(0)" class="text-xs text-emerald-600 hover:text-emerald-700 font-medium">Edit</button>
+    </div>
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+      <div>
+        <dt class="text-gray-500">Name</dt>
+        <dd class="text-gray-900 font-medium">{{ formData?.basics?.name }}</dd>
+      </div>
+      <div>
+        <dt class="text-gray-500">Category</dt>
+        <dd class="text-gray-900 font-medium capitalize">{{ formData?.basics?.category }}</dd>
+      </div>
+      <div class="col-span-2">
+        <dt class="text-gray-500">Short Description</dt>
+        <dd class="text-gray-900">{{ formData?.basics?.short_description }}</dd>
+      </div>
+      <div class="col-span-2">
+        <dt class="text-gray-500">Description</dt>
+        <dd class="text-gray-900">{{ formData?.basics?.description }}</dd>
+      </div>
+      @if (formData?.basics?.tags) {
+        <div class="col-span-2">
+          <dt class="text-gray-500">Tags</dt>
+          <dd class="text-gray-900">{{ formData?.basics?.tags }}</dd>
+        </div>
+      }
+      @if (formData?.basics?.icon) {
+        <div>
+          <dt class="text-gray-500">Icon</dt>
+          <dd class="text-gray-900">{{ formData?.basics?.icon }}</dd>
+        </div>
+      }
+    </dl>
+  </div>
+
+  <!-- Behavior Section -->
+  <div class="bg-gray-50 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h4 class="text-sm font-semibold text-gray-900">Behavior</h4>
+      <button type="button" (click)="goToStep.emit(1)" class="text-xs text-emerald-600 hover:text-emerald-700 font-medium">Edit</button>
+    </div>
+    <dl class="space-y-2 text-sm">
+      <div>
+        <dt class="text-gray-500">Instructions</dt>
+        <dd class="text-gray-900 whitespace-pre-line">{{ formData?.behavior?.user_instruction }}</dd>
+      </div>
+      @if (formData?.behavior?.system_prompt) {
+        <div>
+          <dt class="text-gray-500">AI Persona</dt>
+          <dd class="text-gray-900">{{ formData?.behavior?.system_prompt }}</dd>
+        </div>
+      }
+      <div>
+        <dt class="text-gray-500">Output Format</dt>
+        <dd class="text-gray-900">{{ getFormatLabel(formData?.behavior?.output_format_hint || 'auto') }}</dd>
+      </div>
+      @if (formData?.behavior?.success_criteria) {
+        <div>
+          <dt class="text-gray-500">Success Looks Like</dt>
+          <dd class="text-gray-900">{{ formData?.behavior?.success_criteria }}</dd>
+        </div>
+      }
+    </dl>
+  </div>
+
+  <!-- Selection Guidance Section -->
+  <div class="bg-gray-50 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h4 class="text-sm font-semibold text-gray-900">Selection Guidance</h4>
+      <button type="button" (click)="goToStep.emit(2)" class="text-xs text-emerald-600 hover:text-emerald-700 font-medium">Edit</button>
+    </div>
+
+    <div class="flex items-center gap-2 mb-3">
+      <span class="text-xs text-gray-500">Selection Quality:</span>
+      <span class="text-xs font-bold px-2 py-0.5 rounded-full"
+        [class.bg-emerald-100]="selectionQuality === 'High'"
+        [class.text-emerald-800]="selectionQuality === 'High'"
+        [class.bg-yellow-100]="selectionQuality === 'Medium'"
+        [class.text-yellow-800]="selectionQuality === 'Medium'"
+        [class.bg-gray-100]="selectionQuality === 'Low'"
+        [class.text-gray-600]="selectionQuality === 'Low'"
+      >{{ selectionQuality }}</span>
+    </div>
+
+    <dl class="space-y-2 text-sm">
+      @if (formData?.selection?.selection_hint) {
+        <div>
+          <dt class="text-gray-500">When to use</dt>
+          <dd class="text-gray-900">{{ formData?.selection?.selection_hint }}</dd>
+        </div>
+      }
+      @if (filledExamples.length > 0) {
+        <div>
+          <dt class="text-gray-500">Example queries</dt>
+          <dd>
+            <ul class="list-disc list-inside text-gray-900">
+              @for (ex of filledExamples; track $index) {
+                <li>{{ ex }}</li>
+              }
+            </ul>
+          </dd>
+        </div>
+      }
+      @if (formData?.selection?.similar_tools_note) {
+        <div>
+          <dt class="text-gray-500">Differs from similar tools</dt>
+          <dd class="text-gray-900">{{ formData?.selection?.similar_tools_note }}</dd>
+        </div>
+      }
+      @if (!formData?.selection?.selection_hint && filledExamples.length === 0 && !formData?.selection?.similar_tools_note) {
+        <p class="text-xs text-gray-400 italic">No selection guidance provided. The AI will rely on the tool name and description to decide when to use this tool.</p>
+      }
+    </dl>
+  </div>
+
+  <!-- Error Message -->
+  @if (errorMessage) {
+    <div class="p-3 bg-red-50 text-red-700 text-sm rounded-lg">
+      {{ errorMessage }}
+    </div>
+  }
+
+  <!-- Submit Button -->
+  <div class="pt-2">
+    <button
+      type="button"
+      (click)="submit.emit()"
+      [disabled]="isSaving"
+      class="w-full px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+    >
+      @if (isSaving) {
+        <div class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+      }
+      {{ isEditMode ? 'Save Changes' : 'Create Tool' }}
+    </button>
+  </div>
+</div>

@@ -137,10 +137,10 @@
   }
 </div>
 
-<!-- Create/Edit Tool Dialog -->
-<app-create-tool-dialog 
-  [isOpen]="isDialogOpen()" 
+<!-- Create/Edit Tool Wizard -->
+<app-tool-wizard
+  [isOpen]="isDialogOpen()"
   [toolToEdit]="editingTool()"
   (closed)="isDialogOpen.set(false)"
   (saved)="refreshCustomTools()"
-></app-create-tool-dialog>
+></app-tool-wizard>

@@ -1,0 +1,133 @@
+@if (isOpen) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <!-- Backdrop -->
+    <div
+      class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity"
+      (click)="onClose()">
+    </div>
+
+    <!-- Panel -->
+    <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <!-- Header -->
+      <div class="px-6 py-4 border-b border-gray-100">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl font-bold text-gray-900">
+            {{ isEditMode() ? 'Edit Tool' : 'Create Custom Tool' }}
+          </h2>
+          <button
+            (click)="onClose()"
+            class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Step Indicator -->
+        <div class="flex items-center justify-between">
+          @for (step of steps; track $index; let i = $index) {
+            <div class="flex items-center" [class.flex-1]="i < steps.length - 1">
+              <!-- Step circle -->
+              <button
+                type="button"
+                (click)="goToStep(i)"
+                class="flex items-center gap-2 group"
+                [disabled]="i > currentStep() && !canAdvance()"
+              >
+                <div
+                  class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors"
+                  [class.bg-emerald-600]="i === currentStep()"
+                  [class.text-white]="i === currentStep()"
+                  [class.bg-emerald-100]="i < currentStep()"
+                  [class.text-emerald-700]="i < currentStep()"
+                  [class.bg-gray-100]="i > currentStep()"
+                  [class.text-gray-400]="i > currentStep()"
+                >
+                  @if (i < currentStep()) {
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                  } @else {
+                    {{ i + 1 }}
+                  }
+                </div>
+                <span
+                  class="text-xs font-medium hidden sm:inline transition-colors"
+                  [class.text-emerald-700]="i <= currentStep()"
+                  [class.text-gray-400]="i > currentStep()"
+                >{{ step.label }}</span>
+              </button>
+
+              <!-- Connector line -->
+              @if (i < steps.length - 1) {
+                <div
+                  class="flex-1 h-0.5 mx-2 transition-colors"
+                  [class.bg-emerald-300]="i < currentStep()"
+                  [class.bg-gray-200]="i >= currentStep()"
+                ></div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Content -->
+      <div class="p-6 overflow-y-auto flex-1 wizard-step-content">
+        @switch (currentStep()) {
+          @case (0) {
+            <app-wizard-step-basics
+              [formGroup]="basicsGroup"
+              [categories]="categories()"
+            />
+          }
+          @case (1) {
+            <app-wizard-step-behavior
+              [formGroup]="behaviorGroup"
+            />
+          }
+          @case (2) {
+            <app-wizard-step-selection
+              [formGroup]="selectionGroup"
+              [selectionQuality]="selectionQuality()"
+            />
+          }
+          @case (3) {
+            <app-wizard-step-review
+              [formData]="toolForm.value"
+              [selectionQuality]="selectionQuality()"
+              [isEditMode]="isEditMode()"
+              [isSaving]="isSaving()"
+              [errorMessage]="errorMessage()"
+              (submit)="onSubmit()"
+              (goToStep)="goToStep($event)"
+            />
+          }
+        }
+      </div>
+
+      <!-- Footer Navigation -->
+      @if (currentStep() < 3) {
+        <div class="border-t border-gray-100 px-6 py-4 flex justify-between bg-gray-50/50">
+          @if (currentStep() > 0) {
+            <button
+              type="button"
+              (click)="prevStep()"
+              class="px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100 rounded-xl transition-colors text-sm"
+            >
+              Back
+            </button>
+          } @else {
+            <div></div>
+          }
+          <button
+            type="button"
+            (click)="nextStep()"
+            [disabled]="!canAdvance()"
+            class="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}

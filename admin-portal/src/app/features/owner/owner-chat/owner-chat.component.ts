@@ -19,7 +19,9 @@ import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
 import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { Tool } from '@core/models/tool.model';
+import { KBEntry } from '@core/models/knowledge-base.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
@@ -48,6 +50,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly authService = inject(AuthService);
   private readonly toolService = inject(ToolService);
   private readonly sessionService = inject(SessionService);
+  private readonly kbService = inject(KnowledgeBaseService);
 
   // UI State
   queryText = '';
@@ -69,10 +72,63 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   toolsLoading = this.toolService.isLoading;
   selectedTools = signal<SelectedTools>([]);
   readonly getToolIcon = getToolIcon;
+  readonly Math = Math;
 
   // Document picker state
   readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
   readonly showDocumentPicker = signal(false);
+
+  // Knowledge Base picker state
+  readonly kbEntries = signal<KBEntry[]>([]);
+  readonly selectedKBEntries = signal<KBEntry[]>([]);
+  readonly showKBPicker = signal(false);
+  kbLoaded = false;
+
+  // Token budget constants and computed signals
+  readonly TOKEN_BUDGET = 2000;
+
+  readonly selectedTokenTotal = computed(() =>
+    this.selectedKBEntries().reduce((sum, e) => sum + (e.token_count || 0), 0)
+  );
+
+  readonly budgetPercent = computed(() =>
+    Math.min(100, Math.round((this.selectedTokenTotal() / this.TOKEN_BUDGET) * 100))
+  );
+
+  readonly budgetStatus = computed(() => {
+    const pct = this.budgetPercent();
+    if (pct > 100) return 'exceeded';
+    if (pct > 80) return 'warning';
+    return 'normal';
+  });
+
+  // Scope-aware grouping
+  readonly groupedEntries = computed(() => {
+    const entries = this.kbEntries();
+
+    const scopeOrder = ['document_context', 'project', 'domain', 'subdomain', 'business'];
+    const scopeLabels: Record<string, string> = {
+      document_context: 'This Document',
+      project: 'This Project',
+      domain: 'This Domain',
+      subdomain: 'This Domain',
+      business: 'All Queries',
+    };
+
+    const groups: { label: string; scope: string; entries: KBEntry[] }[] = [];
+    for (const scope of scopeOrder) {
+      const scopeEntries = entries.filter(e => e.scope === scope);
+      if (scopeEntries.length > 0) {
+        groups.push({
+          label: scopeLabels[scope] || scope,
+          scope,
+          entries: scopeEntries,
+        });
+      }
+    }
+
+    return groups;
+  });
 
   // Cached document filenames for context-aware tool selection (loaded once on init)
   private cachedDocFilenames = signal<string[]>([]);
@@ -301,11 +357,56 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const newState = !this.showDocumentPicker();
     this.showDocumentPicker.set(newState);
     if (newState) this.showToolPicker.set(false);
+    if (newState) this.showKBPicker.set(false);
   }
 
   closeAllPopovers(): void {
     this.showToolPicker.set(false);
     this.showDocumentPicker.set(false);
+    this.showKBPicker.set(false);
+  }
+
+  // ── Knowledge Base Picker ──────────────────────────────────
+
+  toggleKBPicker(): void {
+    const newState = !this.showKBPicker();
+    this.showKBPicker.set(newState);
+    if (newState) {
+      this.showToolPicker.set(false);
+      this.showDocumentPicker.set(false);
+      if (!this.kbLoaded) this.loadKBEntries();
+    }
+  }
+
+  private loadKBEntries(): void {
+    this.kbService.listEntries({ page_size: 50, is_active: true }).subscribe({
+      next: (res) => {
+        this.kbEntries.set(res.items || []);
+        this.kbLoaded = true;
+      },
+      error: () => {
+        this.kbEntries.set([]);
+        this.kbLoaded = true;
+      }
+    });
+  }
+
+  toggleKBEntry(entry: KBEntry): void {
+    const current = this.selectedKBEntries();
+    const exists = current.some(e => e.entry_id === entry.entry_id);
+    if (exists) {
+      this.selectedKBEntries.set(current.filter(e => e.entry_id !== entry.entry_id));
+    } else {
+      this.selectedKBEntries.set([...current, entry]);
+    }
+  }
+
+  isKBEntrySelected(entry: KBEntry): boolean {
+    return this.selectedKBEntries().some(e => e.entry_id === entry.entry_id);
+  }
+
+  removeKBEntry(entry: KBEntry): void {
+    this.selectedKBEntries.set(this.selectedKBEntries().filter(e => e.entry_id !== entry.entry_id));
   }
 
   @HostListener('document:keydown.escape')
@@ -429,6 +530,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (selectedSlugs.length > 0) options.tools = selectedSlugs;
     if (this.selectedDocument()) options.document_id = this.selectedDocument()!.document_id;
     if (this.cachedDocFilenames().length > 0) options.document_filenames = this.cachedDocFilenames();
+    if (this.selectedKBEntries().length > 0) options.kb_entry_ids = this.selectedKBEntries().map(e => e.entry_id);
 
     this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
       next: (response) => {
@@ -451,10 +553,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         if (this.activeSessionId() === querySessionId) {
           this.shouldScrollToBottom = true;
         }
-        // Only clear tools/document if user is still on the same session
+        // Only clear tools/document/KB if user is still on the same session
         if (this.activeSessionId() === querySessionId) {
           this.selectedTools.set([]);
           this.selectedDocument.set(null);
+          this.selectedKBEntries.set([]);
         }
         // Clear querying state for this session
         this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });

@@ -11,6 +11,7 @@
 
 export type ToolTier = 'free' | 'pro' | 'enterprise';
 export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation' | 'lookup';
+export type OutputFormatHint = 'auto' | 'structured_report' | 'bullet_points' | 'table' | 'narrative';
 
 export interface Tool {
   tool_id: string;
@@ -37,7 +38,10 @@ export interface CreateCustomToolInput {
   icon?: string;
   usage_examples?: string[];
   selection_hint?: string;
-  prompt_template: string;
+  user_instruction: string;
+  similar_tools_note?: string;
+  output_format_hint?: OutputFormatHint;
+  success_criteria?: string;
   system_prompt?: string;
   model?: string;
   temperature?: number;
@@ -51,6 +55,10 @@ export interface ToolDetails extends Tool {
   output_schema?: Record<string, unknown>;
   implementation?: Record<string, unknown>;
   selection_hint?: string;
+  user_instruction?: string;
+  output_format_hint?: OutputFormatHint;
+  success_criteria?: string;
+  similar_tools_note?: string;
   analytics: {
     total_executions: number;
     success_rate: number;

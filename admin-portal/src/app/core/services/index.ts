@@ -11,3 +11,4 @@ export * from './tool.service';
 export * from './query.service';
 export * from './loading.service';
 export * from './session.service';
+export * from './knowledge-base.service';

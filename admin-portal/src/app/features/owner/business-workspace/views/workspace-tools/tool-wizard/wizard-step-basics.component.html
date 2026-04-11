@@ -1,0 +1,113 @@
+<div [formGroup]="formGroup" class="space-y-5">
+  <!-- Tool Name -->
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Tool Name *</label>
+    <input
+      type="text"
+      formControlName="name"
+      placeholder="e.g. Document Analyzer"
+      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+      [class.border-red-300]="formGroup.get('name')?.invalid && formGroup.get('name')?.touched"
+    >
+    <div class="flex justify-between mt-1">
+      <div>
+        @if (formGroup.get('name')?.touched && formGroup.get('name')?.hasError('required')) {
+          <p class="text-xs text-red-500">This field is required</p>
+        }
+        @if (formGroup.get('name')?.touched && formGroup.get('name')?.hasError('minlength')) {
+          <p class="text-xs text-red-500">Name must be at least 3 characters</p>
+        }
+      </div>
+      <span class="text-xs" [class.text-red-500]="nameLength > 72" [class.text-gray-400]="nameLength <= 72">{{ nameLength }}/80</span>
+    </div>
+  </div>
+
+  <!-- Short Description -->
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Short Description *</label>
+    <input
+      type="text"
+      formControlName="short_description"
+      placeholder="e.g. Analyze documents for key insights"
+      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+      [class.border-red-300]="formGroup.get('short_description')?.invalid && formGroup.get('short_description')?.touched"
+    >
+    <div class="flex justify-between mt-1">
+      <div>
+        @if (formGroup.get('short_description')?.touched && formGroup.get('short_description')?.hasError('required')) {
+          <p class="text-xs text-red-500">This field is required</p>
+        }
+        @if (formGroup.get('short_description')?.touched && formGroup.get('short_description')?.hasError('minlength')) {
+          <p class="text-xs text-red-500">Must be at least 10 characters</p>
+        }
+      </div>
+      <span class="text-xs" [class.text-red-500]="shortDescLength > 54" [class.text-gray-400]="shortDescLength <= 54">{{ 60 - shortDescLength }} remaining</span>
+    </div>
+  </div>
+
+  <!-- Full Description -->
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Full Description *</label>
+    <textarea
+      formControlName="description"
+      rows="3"
+      placeholder="e.g. Analyzes uploaded documents to extract key information, identify patterns, and provide actionable insights."
+      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors resize-none"
+      [class.border-red-300]="formGroup.get('description')?.invalid && formGroup.get('description')?.touched"
+    ></textarea>
+    <div class="flex justify-between mt-1">
+      <div>
+        @if (formGroup.get('description')?.touched && formGroup.get('description')?.hasError('required')) {
+          <p class="text-xs text-red-500">This field is required</p>
+        }
+        @if (formGroup.get('description')?.touched && formGroup.get('description')?.hasError('minlength')) {
+          <p class="text-xs text-red-500">Must be at least 20 characters</p>
+        }
+      </div>
+      <span class="text-xs" [class.text-red-500]="descLength > 450" [class.text-gray-400]="descLength <= 450">{{ descLength }}/500</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 gap-4">
+    <!-- Category -->
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+      <select
+        formControlName="category"
+        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-white transition-colors"
+      >
+        <option value="" disabled>Select a category</option>
+        @for (cat of categories; track cat) {
+          <option [value]="cat">{{ cat | titlecase }}</option>
+        }
+      </select>
+      @if (formGroup.get('category')?.touched && formGroup.get('category')?.hasError('required')) {
+        <p class="text-xs text-red-500 mt-1">Please select a category</p>
+      }
+    </div>
+
+    <!-- Tags -->
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Tags</label>
+      <input
+        type="text"
+        formControlName="tags"
+        placeholder="e.g. analysis, documents, insights"
+        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+      >
+      <p class="text-xs text-gray-400 mt-1">Comma-separated, max 10</p>
+    </div>
+  </div>
+
+  <!-- Icon -->
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Icon</label>
+    <input
+      type="text"
+      formControlName="icon"
+      placeholder="e.g. bar-chart (optional)"
+      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+    >
+    <p class="text-xs text-gray-400 mt-1">Icon name for the tool card. Defaults by category if left empty.</p>
+  </div>
+</div>
