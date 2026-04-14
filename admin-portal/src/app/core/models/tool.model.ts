@@ -137,7 +137,7 @@ export interface UpvoteResponse {
 // Query Types (for Context Engine)
 // ============================================================================
 
-export type ResponseMode = 'auto' | 'summary' | 'tabular' | 'chart' | 'raw_json';
+export type ResponseMode = 'auto' | 'summary' | 'tabular' | 'detailed' | 'raw_json';
 export type DataType = 'general' | 'sales' | 'inventory' | 'marketing' | 'customer' | 'finance';
 
 export interface QueryRequest {
