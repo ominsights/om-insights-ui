@@ -28,14 +28,18 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
                          req.url.includes('/auth/register') ||
                          req.url.includes('/auth/refresh');
 
+  // CE is a separate service — don't handle its 401s as BS token expiry.
+  // CORS must be fixed at API Gateway / CE, not by depending on this header.
+  const isContextEngineRequest = req.url.includes('/v1/context-engine');
+
   if (token && !isAuthEndpoint) {
     req = addToken(req, token);
   }
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      // Only handle 401s for non-auth endpoints
-      if (error.status === 401 && !isAuthEndpoint && !req.url.includes('/auth/refresh')) {
+      // Only handle 401s for BS endpoints — never for CE or auth endpoints
+      if (error.status === 401 && !isAuthEndpoint && !isContextEngineRequest && !req.url.includes('/auth/refresh')) {
         return handle401Error(req, next, authService);
       }
       return throwError(() => error);

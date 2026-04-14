@@ -9,7 +9,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { tap, catchError } from 'rxjs/operators';
+import { tap, catchError, retry } from 'rxjs/operators';
+import { timer } from 'rxjs';
 import { environment } from '@env';
 import { QueryRequest, QueryResponse, ResponseMode, DataType } from '@core/models/tool.model';
 import { AuthService } from './auth.service';
@@ -69,6 +70,8 @@ export class QueryService {
     // Get user_id from auth service for per-user session isolation
     const userId = this.authService.currentUser()?.id;
 
+    const responseMode = this.normalizeResponseMode(options?.responseMode);
+
     const request: QueryRequest = {
       request_id: this.generateRequestId(),
       business_id: businessId,
@@ -77,7 +80,7 @@ export class QueryService {
       query,
       active_tools: options?.tools,
       document_filenames: options?.document_filenames,
-      response_mode: options?.responseMode || 'auto',
+      response_mode: responseMode,
       data_type: options?.dataType,
       filters: options?.document_id ? { document_id: options.document_id } : undefined,
       metadata: options?.kb_entry_ids?.length ? { kb_entry_ids: options.kb_entry_ids } : undefined,
@@ -86,8 +89,24 @@ export class QueryService {
 
     return this.http.post<QueryResponse>(
       `${this.contextEngineUrl}/v1/context-engine`,
-      request
+      request,
+      {
+        headers: environment.ceApiKey
+          ? { 'X-API-Key': environment.ceApiKey }
+          : {}
+      }
     ).pipe(
+      // Retry once on 503 (API Gateway timeout) — the CE may still be processing
+      // and a retry often hits the cache or gets a faster response
+      retry({
+        count: 1,
+        delay: (error, retryCount) => {
+          if (error?.status === 503) {
+            return timer(2000); // Wait 2s before retry
+          }
+          throw error; // Don't retry other errors
+        }
+      }),
       tap(response => {
         if (response.success && response.data) {
           // Add to history
@@ -153,5 +172,14 @@ export class QueryService {
 
   private generateId(): string {
     return `qry_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  }
+
+  private normalizeResponseMode(mode?: ResponseMode): ResponseMode {
+    if (!mode) {
+      return 'auto';
+    }
+
+    // CE does not accept "chart"; degrade it to the closest supported mode.
+    return (mode as string) === 'chart' ? 'tabular' : mode;
   }
 }

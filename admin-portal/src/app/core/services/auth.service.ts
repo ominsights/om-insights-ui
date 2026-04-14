@@ -52,7 +52,7 @@ export class AuthService {
     return this.http.post<ApiResponse<AuthData>>(`${this.apiUrl}/auth/login`, credentials).pipe(
       tap(response => {
         if (response.success && response.data) {
-          this._currentUser.set(response.data.user);
+          this._currentUser.set(this.normalizeUser(response.data.user as User & { user_id?: string }));
           this._token.set(response.data.access_token);
           this._refreshToken.set(response.data.refresh_token);
           this.saveToStorage(response.data);
@@ -61,7 +61,7 @@ export class AuthService {
       }),
       map(response => ({
         success: response.success,
-        user: response.data?.user as User,
+        user: this.normalizeUser(response.data?.user as User & { user_id?: string }) as User,
         token: response.data?.access_token || '',
         message: response.message
       })),
@@ -87,7 +87,7 @@ export class AuthService {
     return this.http.post<ApiResponse<AuthData>>(`${this.apiUrl}/auth/register`, payload).pipe(
       tap(response => {
         if (response.success && response.data) {
-          this._currentUser.set(response.data.user);
+          this._currentUser.set(this.normalizeUser(response.data.user as User & { user_id?: string }));
           this._token.set(response.data.access_token);
           this._refreshToken.set(response.data.refresh_token);
           this.saveToStorage(response.data);
@@ -96,7 +96,7 @@ export class AuthService {
       }),
       map(response => ({
         success: response.success,
-        user: response.data?.user as User,
+        user: this.normalizeUser(response.data?.user as User & { user_id?: string }) as User,
         token: response.data?.access_token || '',
         message: response.message
       })),
@@ -108,12 +108,11 @@ export class AuthService {
   }
   
   /**
-   * Verify phone OTP
+   * Verify email OTP
    */
-  verifyOtp(phone: string, otp: string): Observable<ApiResponse<{ user: User }>> {
-    const formattedPhone = phone.startsWith('+') ? phone : `+91${phone}`;
+  verifyOtp(email: string, otp: string): Observable<ApiResponse<{ user: User }>> {
     return this.http.post<ApiResponse<{ user: User }>>(`${this.apiUrl}/auth/verify-otp`, {
-      phone: formattedPhone,
+      email,
       otp
     }).pipe(
       tap(response => {
@@ -130,12 +129,11 @@ export class AuthService {
   }
   
   /**
-   * Resend OTP
+   * Resend email OTP
    */
-  resendOtp(phone: string, purpose: string = 'phone_verification'): Observable<ApiResponse<OtpData>> {
-    const formattedPhone = phone.startsWith('+') ? phone : `+91${phone}`;
+  resendOtp(email: string, purpose: string = 'email_verification'): Observable<ApiResponse<OtpData>> {
     return this.http.post<ApiResponse<OtpData>>(`${this.apiUrl}/auth/resend-otp`, {
-      phone: formattedPhone,
+      email,
       purpose
     });
   }
@@ -195,11 +193,14 @@ export class AuthService {
     return this.http.get<ApiResponse<{ user: User; business?: any }>>(`${this.apiUrl}/auth/me`).pipe(
       tap(response => {
         if (response.success && response.data?.user) {
-          this._currentUser.set(response.data.user);
-          this.updateStorageUser(response.data.user);
+          const user = this.normalizeUser(response.data.user as User & { user_id?: string });
+          if (user) {
+            this._currentUser.set(user);
+            this.updateStorageUser(user);
+          }
         }
       }),
-      map(response => response.data.user)
+      map(response => this.normalizeUser(response.data.user as User & { user_id?: string }) as User)
     );
   }
   
@@ -210,11 +211,14 @@ export class AuthService {
     return this.http.put<ApiResponse<{ user: User }>>(`${this.apiUrl}/auth/profile`, data).pipe(
       tap(response => {
         if (response.success && response.data?.user) {
-          this._currentUser.set(response.data.user);
-          this.updateStorageUser(response.data.user);
+          const user = this.normalizeUser(response.data.user as User & { user_id?: string });
+          if (user) {
+            this._currentUser.set(user);
+            this.updateStorageUser(user);
+          }
         }
       }),
-      map(response => response.data.user)
+      map(response => this.normalizeUser(response.data.user as User & { user_id?: string }) as User)
     );
   }
   
@@ -297,7 +301,7 @@ export class AuthService {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const data = JSON.parse(stored);
-        this._currentUser.set(data.user);
+        this._currentUser.set(this.normalizeUser(data.user));
         this._token.set(data.access_token);
         this._refreshToken.set(data.refresh_token);
       }
@@ -311,7 +315,7 @@ export class AuthService {
    */
   private saveToStorage(data: AuthData): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      user: data.user,
+      user: this.normalizeUser(data.user as User & { user_id?: string }),
       access_token: data.access_token,
       refresh_token: data.refresh_token
     }));
@@ -325,7 +329,7 @@ export class AuthService {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const data = JSON.parse(stored);
-        data.user = user;
+        data.user = this.normalizeUser(user);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       }
     } catch {
@@ -347,6 +351,17 @@ export class AuthService {
     } catch {
       // Ignore errors
     }
+  }
+
+  private normalizeUser(user: (User & { user_id?: string }) | null | undefined): User | null {
+    if (!user) {
+      return null;
+    }
+
+    return {
+      ...user,
+      id: user.id || user.user_id || ''
+    };
   }
   
   /**
