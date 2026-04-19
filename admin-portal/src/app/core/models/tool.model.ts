@@ -139,6 +139,8 @@ export interface UpvoteResponse {
 
 export type ResponseMode = 'auto' | 'summary' | 'tabular' | 'detailed' | 'raw_json';
 export type DataType = 'general' | 'sales' | 'inventory' | 'marketing' | 'customer' | 'finance';
+export type ContextQueryType = 'factual' | 'analytical' | 'comparative' | 'generative' | 'follow_up' | 'unknown';
+export type ContextLayoutHint = 'standard' | 'evidence_first' | 'brief_plus_evidence' | 'minimal';
 
 export interface QueryRequest {
   request_id: string;
@@ -160,12 +162,49 @@ export interface QueryRequest {
   debug?: boolean;
 }
 
+export interface ContextStrategyActual {
+  cross_session_loaded?: boolean;
+  kb_entries_loaded?: number;
+  evidence_tokens_used?: number;
+  history_tokens_used?: number;
+  kb_tokens_used?: number;
+  summary_tokens_used?: number;
+  resource_tokens_used?: number;
+  total_context_tokens_used?: number;
+  tool_results_truncated?: boolean;
+  history_truncated?: boolean;
+  summary_truncated?: boolean;
+  cache_hit?: boolean;
+  cache_tier?: string | null;
+  tools_skipped?: boolean;
+  tool_calls_count?: number;
+  tool_result_count?: number;
+}
+
+export interface ContextStrategy {
+  schema_version: 'context_strategy.v1' | string;
+  query_type: ContextQueryType;
+  layout_hint: ContextLayoutHint;
+  needs_cross_session: boolean;
+  is_document_scoped: boolean;
+  candidate_kb_needed: boolean;
+  planned: {
+    evidence_budget_pct?: number;
+    history_budget_pct?: number;
+    kb_budget_pct?: number;
+    [key: string]: unknown;
+  };
+  actual: ContextStrategyActual;
+  reasons?: string[];
+}
+
 export interface QueryResponseData {
   response: string;
   response_mode?: string;
   tools_used?: string[];
   debug_logs?: unknown[];
   trace_id?: string;
+  context_strategy?: ContextStrategy;
 }
 
 export interface QueryResponse {
