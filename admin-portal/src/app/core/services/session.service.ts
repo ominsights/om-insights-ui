@@ -29,6 +29,14 @@ export interface ChatSession {
   updatedAt: Date;
 }
 
+export interface SessionSummary {
+  session_id: string;
+  summary: string | null;
+  turn_count: number;
+  last_updated?: string;
+  has_summary: boolean;
+}
+
 const STORAGE_KEY = 'om_chat_sessions';
 
 @Injectable({
@@ -245,6 +253,31 @@ export class SessionService {
         this._isSyncing.set(false);
         return of(0);
       })
+    );
+  }
+
+  /**
+   * Get the AI-generated session summary from Context Engine.
+   * Used by the eye icon in the session sidebar for quick preview.
+   * Calls CE directly (not Business Service) since summaries live in CE's MongoDB.
+   */
+  getSessionSummary(sessionId: string, businessId: string): Observable<SessionSummary> {
+    const ceUrl = environment.contextEngineUrl || 'http://localhost:8000';
+    const headers: Record<string, string> = environment.ceApiKey
+      ? { 'X-API-Key': environment.ceApiKey }
+      : {};
+
+    return this.http.get<{ success: boolean; data: SessionSummary }>(
+      `${ceUrl}/v1/context-engine/session/${sessionId}/summary`,
+      { params: { business_id: businessId }, headers }
+    ).pipe(
+      map(res => res.data),
+      catchError(() => of({
+        session_id: sessionId,
+        summary: null,
+        turn_count: 0,
+        has_summary: false,
+      }))
     );
   }
 

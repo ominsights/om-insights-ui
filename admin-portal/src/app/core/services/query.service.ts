@@ -14,6 +14,8 @@ import { timer } from 'rxjs';
 import { environment } from '@env';
 import { QueryRequest, QueryResponse, ResponseMode, DataType } from '@core/models/tool.model';
 import { AuthService } from './auth.service';
+import { BusinessService } from './business.service';
+import { BusinessPlan } from '@core/models/business.model';
 
 export interface QueryHistoryItem {
   id: string;
@@ -40,6 +42,7 @@ export interface QueryOptions {
 export class QueryService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly businessService = inject(BusinessService);
   
   // Context Engine URL (separate from Business Service)
   private readonly contextEngineUrl = environment.contextEngineUrl || 'http://localhost:8000';
@@ -47,11 +50,18 @@ export class QueryService {
   // State
   private readonly _isQuerying = signal(false);
   private readonly _queryHistory = signal<QueryHistoryItem[]>([]);
-  private readonly _currentSessionId = signal<string>(this.generateSessionId());
+  private readonly _currentSessionId = signal<string>('');
 
   readonly isQuerying = this._isQuerying.asReadonly();
   readonly queryHistory = this._queryHistory.asReadonly();
   readonly currentSessionId = this._currentSessionId.asReadonly();
+
+  /**
+   * Set the current session ID explicitly (e.g., when resuming a session).
+   */
+  setSessionId(sessionId: string): void {
+    this._currentSessionId.set(sessionId);
+  }
 
   /**
    * Execute a query against Context Engine
@@ -76,8 +86,10 @@ export class QueryService {
       request_id: this.generateRequestId(),
       business_id: businessId,
       user_id: userId,
-      session_id: options?.session_id || this._currentSessionId(),
+      session_id: options?.session_id || this._currentSessionId() || this.generateSessionId(),
       query,
+      domain: this.getBusinessDomain(),
+      tier: this.mapPlanToTier(this.businessService.currentBusiness()?.plan),
       active_tools: options?.tools,
       document_filenames: options?.document_filenames,
       response_mode: responseMode,
@@ -144,7 +156,7 @@ export class QueryService {
   }
 
   /**
-   * Start a new session
+   * Start a new session with a debuggable, context-rich session ID.
    */
   newSession(): void {
     this._currentSessionId.set(this.generateSessionId());
@@ -162,8 +174,19 @@ export class QueryService {
   // Private Helpers
   // ============================================================================
 
+  /**
+   * Generate a debuggable session ID that encodes business and user context.
+   * Format: sess_{bizShort}_{userShort}_{timestamp}_{random}
+   * Example: sess_kumar_usr42_1713400000_a3f8k2m
+   */
   private generateSessionId(): string {
-    return `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const biz = this.businessService.currentBusiness()?.business_id;
+    const user = this.authService.currentUser()?.id;
+    const bizShort = biz ? biz.substring(0, 8) : 'nobiz';
+    const userShort = user ? user.substring(0, 6) : 'anon';
+    const ts = Math.floor(Date.now() / 1000); // Unix seconds (shorter than millis)
+    const rand = Math.random().toString(36).substring(2, 7);
+    return `sess_${bizShort}_${userShort}_${ts}_${rand}`;
   }
 
   private generateRequestId(): string {
@@ -172,6 +195,34 @@ export class QueryService {
 
   private generateId(): string {
     return `qry_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  }
+
+  /**
+   * Get the business domain from the cached business object.
+   * Falls back to 'all' if business not loaded yet.
+   */
+  private getBusinessDomain(): string {
+    return this.businessService.currentBusiness()?.domain || 'all';
+  }
+
+  /**
+   * Map BusinessPlan enum to CE tier values.
+   * CE accepts: 'free' | 'pro' | 'enterprise'
+   * Business model has: 'free' | 'starter' | 'growth' | 'pro'
+   *
+   * Mapping: free -> free, starter/growth -> free, pro -> pro
+   * Enterprise is not in BusinessPlan yet — reserved for future.
+   */
+  private mapPlanToTier(plan?: string): 'free' | 'pro' | 'enterprise' {
+    switch (plan) {
+      case BusinessPlan.PRO:
+        return 'pro';
+      case BusinessPlan.FREE:
+      case BusinessPlan.STARTER:
+      case BusinessPlan.GROWTH:
+      default:
+        return 'free';
+    }
   }
 
   private normalizeResponseMode(mode?: ResponseMode): ResponseMode {

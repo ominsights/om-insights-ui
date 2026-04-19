@@ -146,6 +146,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Edit Session State
   editingSessionId = signal<string | null>(null);
   editSessionTitleValue = '';
+
+  // Session summary preview (eye icon)
+  summarySessionId = signal<string | null>(null);
+  summaryText = signal<string | null>(null);
+  summaryLoading = signal(false);
   
   // Business State
   businessId = signal<string>('');
@@ -246,6 +251,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           next: (sessions) => {
             if (sessions.length > 0) {
               this.activeSessionId.set(sessions[0].id);
+              this.queryService.setSessionId(sessions[0].id);
             } else {
               this.createNewSession();
             }
@@ -259,6 +265,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           next: (sessions) => {
             if (sessions.length > 0) {
               this.activeSessionId.set(sessions[0].id);
+              this.queryService.setSessionId(sessions[0].id);
             } else {
               this.createNewSession();
             }
@@ -281,7 +288,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.sessionService.createSession('New Chat').subscribe({
       next: (session) => {
         this.activeSessionId.set(session.id);
-        this.queryService.newSession();
+        // Sync session ID to QueryService so CE uses the same ID for memory persistence.
+        // This ensures the UI session ID and CE session ID are always aligned.
+        this.queryService.setSessionId(session.id);
         this.selectedTools.set([]);
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       },
@@ -296,7 +305,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         };
         this.sessionService.updateLocalSession(newSession);
         this.activeSessionId.set(newSession.id);
-        this.queryService.newSession();
+        this.queryService.setSessionId(newSession.id);
         this.selectedTools.set([]);
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       }
@@ -305,6 +314,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   selectSession(sessionId: string): void {
     this.activeSessionId.set(sessionId);
+    // Sync session ID to QueryService so CE resumes the correct session memory.
+    this.queryService.setSessionId(sessionId);
     this.error.set(null);
     this.shouldScrollToBottom = true;
   }
@@ -317,6 +328,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           const remaining = this.sessions();
           if (remaining.length > 0) {
             this.activeSessionId.set(remaining[0].id);
+            this.queryService.setSessionId(remaining[0].id);
           } else {
             this.createNewSession();
           }
@@ -344,6 +356,40 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   cancelEditSession(event: Event): void {
     event.stopPropagation();
     this.editingSessionId.set(null);
+  }
+
+  /**
+   * Toggle the AI-generated session summary preview (eye icon).
+   * Lazy-loads from CE on first click, toggles off on second click.
+   */
+  toggleSessionSummary(sessionId: string, event: Event): void {
+    event.stopPropagation();
+
+    // Toggle off if already showing this session's summary
+    if (this.summarySessionId() === sessionId) {
+      this.summarySessionId.set(null);
+      this.summaryText.set(null);
+      return;
+    }
+
+    this.summarySessionId.set(sessionId);
+    this.summaryText.set(null);
+    this.summaryLoading.set(true);
+
+    this.sessionService.getSessionSummary(sessionId, this.businessId()).subscribe({
+      next: (result) => {
+        this.summaryLoading.set(false);
+        if (result.has_summary && result.summary) {
+          this.summaryText.set(result.summary);
+        } else {
+          this.summaryText.set('No summary available yet. Summaries are generated after 3+ turns.');
+        }
+      },
+      error: () => {
+        this.summaryLoading.set(false);
+        this.summaryText.set('Could not load summary.');
+      }
+    });
   }
 
   // Tool Selection - Toggle (add/remove)
@@ -491,8 +537,23 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.queryText = '';
     this.error.set(null);
 
+    // Ensure we have an active session before proceeding.
+    // If none exists, create one synchronously (local-first) so the query
+    // can fire immediately. The backend save happens in the background.
     if (!this.activeSessionId()) {
-      this.createNewSession();
+      const now = new Date();
+      const fallbackSession: ChatSession = {
+        id: `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        title: 'New Chat',
+        messages: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.sessionService.updateLocalSession(fallbackSession);
+      this.activeSessionId.set(fallbackSession.id);
+      this.queryService.setSessionId(fallbackSession.id);
+      // Fire-and-forget: persist to backend
+      this.sessionService.saveSession(fallbackSession).subscribe();
     }
 
     // Track this session as querying
