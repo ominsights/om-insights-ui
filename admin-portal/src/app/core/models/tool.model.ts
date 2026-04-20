@@ -188,6 +188,7 @@ export interface ContextStrategy {
   needs_cross_session: boolean;
   is_document_scoped: boolean;
   candidate_kb_needed: boolean;
+  should_refine_with_llm?: boolean;
   planned: {
     evidence_budget_pct?: number;
     history_budget_pct?: number;
@@ -196,6 +197,16 @@ export interface ContextStrategy {
   };
   actual: ContextStrategyActual;
   reasons?: string[];
+  refinement?: {
+    original_query?: string | null;
+    effective_query?: string | null;
+    applied?: boolean;
+    confidence?: number | null;
+    intent?: string | null;
+    reason?: string | null;
+    rejected_reason?: string | null;
+    [key: string]: unknown;
+  };
 }
 
 export interface QueryResponseData {
