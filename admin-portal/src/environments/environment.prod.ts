@@ -17,6 +17,7 @@ export interface Environment {
     darkMode: boolean;
     multiLanguage: boolean;
     queryInterface: boolean;
+    customToolAuthoring: boolean;
     toolRequests: boolean;
   };
   timeouts: {
@@ -50,6 +51,7 @@ export const environment: Environment = {
     darkMode: false,
     multiLanguage: false,
     queryInterface: true,
+    customToolAuthoring: false,
     toolRequests: true,
   },
   timeouts: {

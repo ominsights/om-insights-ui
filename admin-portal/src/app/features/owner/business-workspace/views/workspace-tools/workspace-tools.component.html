@@ -5,12 +5,18 @@
       <p class="text-sm text-gray-500 mt-1">{{ availableCount() }} tools available for your practice</p>
     </div>
     <div>
-      <button 
-        (click)="openCreateDialog()"
-        class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm"
-      >
-        + Create Custom Tool
-      </button>
+      @if (customToolAuthoringEnabled) {
+        <button
+          (click)="openCreateDialog()"
+          class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm"
+        >
+          + Create Custom Tool
+        </button>
+      } @else {
+        <div class="max-w-xs rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
+          Custom tool authoring is paused for beta while we harden the tool boundary.
+        </div>
+      }
     </div>
   </div>
 
@@ -44,14 +50,20 @@
             <div class="bg-white rounded-xl border p-5 transition-all group relative" [class.border-emerald-200]="tool.enabled" [class.border-gray-100]="!tool.enabled" [class.opacity-75]="!tool.enabled">
               
               <!-- Card actions -->
-              <div class="absolute top-3 right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button (click)="openEditDialog(tool)" class="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded bg-white border border-gray-100 shadow-sm transition-colors" title="Edit Tool">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                </button>
-                <button (click)="deleteTool(tool)" class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded bg-white border border-gray-100 shadow-sm transition-colors" title="Delete Tool">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                </button>
-              </div>
+              @if (customToolAuthoringEnabled) {
+                <div class="absolute top-3 right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button (click)="openEditDialog(tool)" class="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded bg-white border border-gray-100 shadow-sm transition-colors" title="Edit Tool">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                  </button>
+                  <button (click)="deleteTool(tool)" class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded bg-white border border-gray-100 shadow-sm transition-colors" title="Delete Tool">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  </button>
+                </div>
+              } @else {
+                <div class="absolute top-3 right-3 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold uppercase text-amber-700">
+                  Beta read-only
+                </div>
+              }
 
               <div class="flex items-start gap-3 mb-3">
                 <span class="text-2xl">{{ getToolIcon(tool) }}</span>
@@ -65,16 +77,22 @@
               </div>
 
               <div class="flex items-center justify-between mt-4 pt-3 border-t border-gray-50">
-                <label class="flex items-center cursor-pointer">
-                  <div class="relative">
-                    <input type="checkbox" class="sr-only" [checked]="tool.enabled" (change)="toggleTool(tool)">
-                    <div class="block w-10 h-6 rounded-full transition-colors" [class.bg-emerald-500]="tool.enabled" [class.bg-gray-300]="!tool.enabled"></div>
-                    <div class="dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform" [class.translate-x-4]="tool.enabled"></div>
-                  </div>
-                  <span class="ml-3 text-xs font-medium" [class.text-emerald-700]="tool.enabled" [class.text-gray-500]="!tool.enabled">
-                    {{ tool.enabled ? 'Enabled' : 'Disabled' }}
+                @if (customToolAuthoringEnabled) {
+                  <label class="flex items-center cursor-pointer">
+                    <div class="relative">
+                      <input type="checkbox" class="sr-only" [checked]="tool.enabled" (change)="toggleTool(tool)">
+                      <div class="block w-10 h-6 rounded-full transition-colors" [class.bg-emerald-500]="tool.enabled" [class.bg-gray-300]="!tool.enabled"></div>
+                      <div class="dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform" [class.translate-x-4]="tool.enabled"></div>
+                    </div>
+                    <span class="ml-3 text-xs font-medium" [class.text-emerald-700]="tool.enabled" [class.text-gray-500]="!tool.enabled">
+                      {{ tool.enabled ? 'Enabled' : 'Disabled' }}
+                    </span>
+                  </label>
+                } @else {
+                  <span class="text-xs font-medium" [class.text-emerald-700]="tool.enabled" [class.text-gray-500]="!tool.enabled">
+                    {{ tool.enabled ? 'Enabled' : 'Disabled' }} - read-only during beta
                   </span>
-                </label>
+                }
 
                 @if (tool.enabled) {
                   <button (click)="useTool(tool)" class="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2 py-1 rounded transition-colors -mr-2">
@@ -138,9 +156,11 @@
 </div>
 
 <!-- Create/Edit Tool Wizard -->
-<app-tool-wizard
-  [isOpen]="isDialogOpen()"
-  [toolToEdit]="editingTool()"
-  (closed)="isDialogOpen.set(false)"
-  (saved)="refreshCustomTools()"
-></app-tool-wizard>
+@if (customToolAuthoringEnabled) {
+  <app-tool-wizard
+    [isOpen]="isDialogOpen()"
+    [toolToEdit]="editingTool()"
+    (closed)="isDialogOpen.set(false)"
+    (saved)="refreshCustomTools()"
+  ></app-tool-wizard>
+}

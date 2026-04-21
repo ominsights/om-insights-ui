@@ -10,6 +10,7 @@ import { ToolService } from '@core/services/tool.service';
 import { Tool, getTierBadgeClass } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { ToolWizardComponent } from './tool-wizard/tool-wizard.component';
+import { environment } from '@env';
 
 @Component({
   selector: 'app-workspace-tools',
@@ -55,6 +56,7 @@ export class WorkspaceToolsComponent implements OnInit {
   // Custom tool state
   isDialogOpen = signal(false);
   editingTool = signal<Tool | null>(null);
+  readonly customToolAuthoringEnabled = environment.features.customToolAuthoring;
 
   readonly getTierBadgeClass = getTierBadgeClass;
   readonly getToolIcon = getToolIcon;
@@ -76,20 +78,32 @@ export class WorkspaceToolsComponent implements OnInit {
   // --- Custom Tool Actions ---
 
   openCreateDialog(): void {
+    if (!this.customToolAuthoringEnabled) {
+      return;
+    }
     this.editingTool.set(null);
     this.isDialogOpen.set(true);
   }
 
   openEditDialog(tool: Tool): void {
+    if (!this.customToolAuthoringEnabled) {
+      return;
+    }
     this.editingTool.set(tool);
     this.isDialogOpen.set(true);
   }
 
   toggleTool(tool: Tool): void {
+    if (!this.customToolAuthoringEnabled) {
+      return;
+    }
     this.toolService.toggleCustomTool(tool.tool_id).subscribe();
   }
 
   deleteTool(tool: Tool): void {
+    if (!this.customToolAuthoringEnabled) {
+      return;
+    }
     if (confirm(`Are you sure you want to delete "${tool.name}"? This action cannot be undone.`)) {
       this.toolService.deleteCustomTool(tool.tool_id).subscribe();
     }
