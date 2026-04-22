@@ -8,8 +8,6 @@ export interface Environment {
   production: boolean;
   apiUrl: string;           // Used by AuthService
   apiBaseUrl: string;       // Alias for apiUrl — used by ApiService
-  contextEngineUrl: string;
-  ceApiKey: string;
   appName: string;
   version: string;
   features: {
@@ -35,8 +33,6 @@ export const environment: Environment = {
   production: false,
   apiUrl: 'http://localhost:8005/v1',
   apiBaseUrl: 'http://localhost:8005/v1',  // Same as apiUrl — for ApiService compatibility
-  contextEngineUrl: 'http://localhost:8000',
-  ceApiKey: '',  // Empty in dev — CE skips auth when CE_API_KEY is unset
   appName: 'OmInsights Admin',
   version: '1.0.0',
   features: {

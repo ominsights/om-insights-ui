@@ -1,9 +1,9 @@
 /**
  * Query Service
- * Handles queries to Context Engine
- * 
- * IMPORTANT: This service calls Context Engine DIRECTLY, not through Business Service.
- * Business Service handles business data, Context Engine handles AI queries.
+ * Handles AI queries through the authenticated Business Service proxy.
+ *
+ * Browser code must never carry Context Engine service credentials. Business
+ * Service injects trusted business/user context and signs the CE request server-side.
  */
 
 import { Injectable, inject, signal } from '@angular/core';
@@ -44,8 +44,7 @@ export class QueryService {
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
   
-  // Context Engine URL (separate from Business Service)
-  private readonly contextEngineUrl = environment.contextEngineUrl || 'http://localhost:8000';
+  private readonly apiUrl = environment.apiUrl;
 
   // State
   private readonly _isQuerying = signal(false);
@@ -100,13 +99,8 @@ export class QueryService {
     };
 
     return this.http.post<QueryResponse>(
-      `${this.contextEngineUrl}/v1/context-engine`,
-      request,
-      {
-        headers: environment.ceApiKey
-          ? { 'X-API-Key': environment.ceApiKey }
-          : {}
-      }
+      `${this.apiUrl}/query`,
+      request
     ).pipe(
       // Retry once on 503 (API Gateway timeout) — the CE may still be processing
       // and a retry often hits the cache or gets a faster response

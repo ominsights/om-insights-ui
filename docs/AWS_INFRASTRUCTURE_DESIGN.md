@@ -106,7 +106,7 @@ This document defines the AWS infrastructure architecture for OmInsights platfor
 | API Gateway | API Gateway (REST) | Pay-per-request, built-in throttling |
 | Business Service | Lambda | Bursty traffic, scales to zero |
 | Context Engine | ECS Fargate | Persistent connections, memory-intensive |
-| MCP Server | ECS Fargate (sidecar) | SSE transport, co-located with Context Engine |
+| MCP Server | ECS Fargate (sidecar) | Streamable HTTP MCP transport, co-located with Context Engine |
 | Session Memory | ElastiCache Serverless | Pay-per-use Redis, no idle costs |
 | Business Data | MongoDB Atlas | Free tier available, managed service |
 | Assets | S3 | Cheap storage, CDN-ready |
@@ -153,13 +153,13 @@ This is EXTREMELY bursty and low-volume.
 ```
 Workload Characteristics:
 - LLM calls: 3-15 seconds each
-- MCP Server: Needs persistent SSE connections
+- MCP Server: Needs a long-lived MCP runtime with persistent client sessions
 - Memory: Conversation context can be large
 - Connection pooling: Redis, MongoDB connections
 
 Lambda Limitations:
 - 15 minute max timeout (LLM can be slow)
-- No persistent connections (MCP SSE breaks)
+- No persistent service runtime for MCP session reuse
 - Cold starts hurt user experience
 - Connection pooling inefficient
 ```
@@ -430,7 +430,7 @@ REST API: Full features, slightly more expensive
 │                                                                              │
 │  Environment Variables (context-engine):                                     │
 │  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │  MCP_SERVER_URL: http://localhost:8001                               │    │
+│  │  MCP_SERVER_URL: http://localhost:8001/mcp                           │    │
 │  │  REDIS_URL: (ElastiCache endpoint)                                   │    │
 │  │  MONGODB_URI: (from Secrets Manager)                                 │    │
 │  │  OPENAI_API_KEY: (from Secrets Manager)                              │    │
@@ -442,7 +442,7 @@ REST API: Full features, slightly more expensive
 │  ┌─────────────────────────────────────────────────────────────────────┐    │
 │  │  MONGODB_URI: (from Secrets Manager)                                 │    │
 │  │  MONGODB_DATABASE: summarization                                     │    │
-│  │  MCP_TRANSPORT: sse                                                  │    │
+│  │  MCP_TRANSPORT: streamable-http                                      │    │
 │  │  MCP_PORT: 8001                                                      │    │
 │  │  ENVIRONMENT: prod                                                   │    │
 │  └─────────────────────────────────────────────────────────────────────┘    │

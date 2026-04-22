@@ -259,17 +259,11 @@ export class SessionService {
   /**
    * Get the AI-generated session summary from Context Engine.
    * Used by the eye icon in the session sidebar for quick preview.
-   * Calls CE directly (not Business Service) since summaries live in CE's MongoDB.
+   * Calls through Business Service so CE credentials never ship to the browser.
    */
-  getSessionSummary(sessionId: string, businessId: string): Observable<SessionSummary> {
-    const ceUrl = environment.contextEngineUrl || 'http://localhost:8000';
-    const headers: Record<string, string> = environment.ceApiKey
-      ? { 'X-API-Key': environment.ceApiKey }
-      : {};
-
+  getSessionSummary(sessionId: string, _businessId: string): Observable<SessionSummary> {
     return this.http.get<{ success: boolean; data: SessionSummary }>(
-      `${ceUrl}/v1/context-engine/session/${sessionId}/summary`,
-      { params: { business_id: businessId }, headers }
+      `${this.apiUrl}/query/session/${sessionId}/summary`
     ).pipe(
       map(res => res.data),
       catchError(() => of({
