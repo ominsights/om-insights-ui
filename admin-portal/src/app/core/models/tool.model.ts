@@ -42,6 +42,7 @@ export interface CreateCustomToolInput {
   similar_tools_note?: string;
   output_format_hint?: OutputFormatHint;
   success_criteria?: string;
+  use_document_context?: boolean;
   system_prompt?: string;
   model?: string;
   temperature?: number;
@@ -56,6 +57,7 @@ export interface ToolDetails extends Tool {
   implementation?: Record<string, unknown>;
   selection_hint?: string;
   user_instruction?: string;
+  use_document_context?: boolean;
   output_format_hint?: OutputFormatHint;
   success_criteria?: string;
   similar_tools_note?: string;

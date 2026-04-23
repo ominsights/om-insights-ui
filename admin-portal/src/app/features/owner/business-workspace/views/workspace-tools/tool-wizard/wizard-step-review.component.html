@@ -58,6 +58,10 @@
         <dt class="text-gray-500">Output Format</dt>
         <dd class="text-gray-900">{{ getFormatLabel(formData?.behavior?.output_format_hint || 'auto') }}</dd>
       </div>
+      <div>
+        <dt class="text-gray-500">Document Context</dt>
+        <dd class="text-gray-900">{{ formData?.behavior?.use_document_context === false ? 'Off' : 'On' }}</dd>
+      </div>
       @if (formData?.behavior?.success_criteria) {
         <div>
           <dt class="text-gray-500">Success Looks Like</dt>

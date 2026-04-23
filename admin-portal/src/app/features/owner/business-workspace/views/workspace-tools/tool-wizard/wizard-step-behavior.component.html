@@ -25,6 +25,19 @@
     </div>
   </div>
 
+  <!-- Document Context -->
+  <label class="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-3">
+    <input
+      type="checkbox"
+      formControlName="use_document_context"
+      class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+    >
+    <span>
+      <span class="block text-sm font-medium text-gray-700">Use uploaded document context</span>
+      <span class="block text-xs text-gray-400 mt-1">When this tool runs, include the most relevant excerpts from the business workspace.</span>
+    </span>
+  </label>
+
   <!-- System Prompt / AI Persona -->
   <div>
     <label class="block text-sm font-medium text-gray-700 mb-1">AI Persona</label>
