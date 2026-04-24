@@ -9,8 +9,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { tap, catchError, retry } from 'rxjs/operators';
-import { timer } from 'rxjs';
+import { tap, catchError } from 'rxjs/operators';
 import { environment } from '@env';
 import { QueryRequest, QueryResponse, ResponseMode, DataType } from '@core/models/tool.model';
 import { AuthService } from './auth.service';
@@ -102,17 +101,10 @@ export class QueryService {
       `${this.apiUrl}/query`,
       request
     ).pipe(
-      // Retry once on 503 (API Gateway timeout) — the CE may still be processing
-      // and a retry often hits the cache or gets a faster response
-      retry({
-        count: 1,
-        delay: (error, retryCount) => {
-          if (error?.status === 503) {
-            return timer(2000); // Wait 2s before retry
-          }
-          throw error; // Don't retry other errors
-        }
-      }),
+      // Do not auto-retry POST /query.
+      // The current tool surface is read-heavy, but future tools may trigger
+      // external side effects. Retrying without request-level idempotency would
+      // create duplicate-execution risk at the browser boundary.
       tap(response => {
         if (response.success && response.data) {
           // Add to history
