@@ -533,7 +533,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (!this.queryText.trim() || this.isActiveSessionQuerying() || !this.hasBusinessRegistered()) return;
 
     const userMessage = this.queryText.trim();
-    const toolsUsed = this.selectedTools().map(t => t.name).join(', ') || undefined;
+    const selectedToolNames = this.selectedTools().map(t => t.name);
     this.queryText = '';
     this.error.set(null);
 
@@ -565,7 +565,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       role: 'user',
       content: userMessage,
       timestamp: new Date(),
-      toolUsed: toolsUsed
+      toolUsed: selectedToolNames[0],
+      toolsUsed: selectedToolNames,
+      selectedTools: this.selectedTools().map(t => t.slug)
     };
 
     const loadingMsg: ChatMessage = {
@@ -595,6 +597,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
       next: (response) => {
+        const normalized = this.queryService.normalizeResponse(response, {
+          query: userMessage,
+          selectedTools: selectedSlugs
+        });
         // Update the specific session that initiated this query (not necessarily the active one)
         this.updateSession(querySessionId, session => ({
           ...session,
@@ -602,9 +608,19 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             m.isLoading ? {
               id: `msg_${Date.now()}_response`,
               role: 'assistant' as const,
-              content: response.data?.response || 'I apologize, but I couldn\'t process that request.',
+              content: normalized?.response || response.data?.response || 'I apologize, but I couldn\'t process that request.',
               timestamp: new Date(),
-              toolUsed: response.data?.tools_used?.[0]
+              toolUsed: normalized?.toolsUsed?.[0],
+              toolsUsed: normalized?.toolsUsed,
+              sources: normalized?.sources,
+              tokenUsage: normalized?.tokenUsage,
+              responseMode: normalized?.responseMode,
+              structuredData: normalized?.structuredData,
+              contextStrategy: normalized?.contextStrategy,
+              cache: normalized?.cache,
+              executionWarnings: normalized?.executionWarnings,
+              requestId: normalized?.requestId,
+              traceId: normalized?.traceId
             } : m
           ),
           updatedAt: new Date()
@@ -630,7 +646,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         }));
         // Only show error if user is still on the session that errored
         if (this.activeSessionId() === querySessionId) {
-          this.error.set(err.error?.message || 'Something went wrong. Please try again.');
+          this.error.set(this.queryService.normalizeError(err).message);
         }
         // Clear querying state for this session
         this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
@@ -688,6 +704,22 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return new Date(date).toLocaleTimeString('en-US', { 
       hour: 'numeric', minute: '2-digit', hour12: true 
     });
+  }
+
+  getMessageTools(message: ChatMessage): string[] {
+    if (message.toolsUsed?.length) {
+      return message.toolsUsed;
+    }
+    return message.toolUsed ? [message.toolUsed] : [];
+  }
+
+  getMessageSources(message: ChatMessage) {
+    return message.sources || [];
+  }
+
+  formatSourceLabel(source: { label?: string; locator?: string | null }): string {
+    const label = source.label || 'Source';
+    return source.locator ? `${label} • ${source.locator}` : label;
   }
 
   /**

@@ -1,9 +1,9 @@
 /**
  * Session Service
- * Manages chat sessions using localStorage.
- * 
- * TODO: Add backend session endpoints for cross-device sync.
- * For now, sessions are stored locally only.
+ * Manages Ask AI chat sessions across browser state and Business Service.
+ *
+ * The backend is the source of truth when available; localStorage is kept as a
+ * resilience/cache layer and as a fallback when the backend is unavailable.
  */
 
 import { Injectable, inject, signal } from '@angular/core';
@@ -11,6 +11,12 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of, forkJoin } from 'rxjs';
 import { map, switchMap, catchError } from 'rxjs/operators';
 import { environment } from '@env';
+import {
+  SourceRef,
+  TokenUsageSummary,
+  CacheMetadata,
+  ContextStrategy
+} from '@core/models/tool.model';
 
 export interface ChatMessage {
   id: string;
@@ -18,6 +24,17 @@ export interface ChatMessage {
   content: string;
   timestamp: Date;
   toolUsed?: string;
+  toolsUsed?: string[];
+  selectedTools?: string[];
+  sources?: SourceRef[];
+  tokenUsage?: TokenUsageSummary;
+  responseMode?: string;
+  structuredData?: Record<string, unknown> | null;
+  contextStrategy?: ContextStrategy;
+  cache?: CacheMetadata;
+  executionWarnings?: Record<string, unknown>[];
+  requestId?: string;
+  traceId?: string;
   isLoading?: boolean;
 }
 
@@ -140,7 +157,18 @@ export class SessionService {
         role: m.role,
         content: m.content,
         timestamp: m.timestamp,
-        tool_used: m.toolUsed
+        tool_used: m.toolUsed,
+        tools_used: m.toolsUsed,
+        selected_tools: m.selectedTools,
+        sources: m.sources,
+        token_usage: m.tokenUsage,
+        response_mode: m.responseMode,
+        structured_data: m.structuredData,
+        context_strategy: m.contextStrategy,
+        cache: m.cache,
+        execution_warnings: m.executionWarnings,
+        request_id: m.requestId,
+        trace_id: m.traceId
       })),
       created_at: session.createdAt,
       updated_at: session.updatedAt
@@ -235,7 +263,18 @@ export class SessionService {
             role: m.role,
             content: m.content,
             timestamp: m.timestamp,
-            tool_used: m.toolUsed
+            tool_used: m.toolUsed,
+            tools_used: m.toolsUsed,
+            selected_tools: m.selectedTools,
+            sources: m.sources,
+            token_usage: m.tokenUsage,
+            response_mode: m.responseMode,
+            structured_data: m.structuredData,
+            context_strategy: m.contextStrategy,
+            cache: m.cache,
+            execution_warnings: m.executionWarnings,
+            request_id: m.requestId,
+            trace_id: m.traceId
           })),
           created_at: s.createdAt,
           updated_at: s.updatedAt
@@ -320,7 +359,18 @@ export class SessionService {
         role: m.role || 'user',
         content: m.content || '',
         timestamp: this.parseUtcTimestamp(m.timestamp),
-        toolUsed: m.tool_used || m.toolUsed
+        toolUsed: m.tool_used || m.toolUsed,
+        toolsUsed: m.tools_used || m.toolsUsed,
+        selectedTools: m.selected_tools || m.selectedTools,
+        sources: m.sources || [],
+        tokenUsage: m.token_usage || m.tokenUsage,
+        responseMode: m.response_mode || m.responseMode,
+        structuredData: m.structured_data ?? m.structuredData ?? null,
+        contextStrategy: m.context_strategy || m.contextStrategy,
+        cache: m.cache,
+        executionWarnings: m.execution_warnings || m.executionWarnings || [],
+        requestId: m.request_id || m.requestId,
+        traceId: m.trace_id || m.traceId
       }))
     };
   }

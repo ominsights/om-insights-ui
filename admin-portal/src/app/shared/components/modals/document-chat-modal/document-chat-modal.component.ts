@@ -223,12 +223,16 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       tools: ['document_search'] // Force tool selection to save 1.5s latency
     }).subscribe({
       next: (response) => {
+        const normalized = this.queryService.normalizeResponse(response, {
+          query: userMessage,
+          selectedTools: ['document_search']
+        });
         this.messages.update(msgs =>
           msgs.map(m =>
             m.isLoading ? {
               id: `msg_${Date.now()}_response`,
               role: 'assistant' as const,
-              content: response.data?.response || 'I couldn\'t process that request. Please try again.',
+              content: normalized?.response || response.data?.response || 'I couldn\'t process that request. Please try again.',
               timestamp: new Date()
             } : m
           )
@@ -241,7 +245,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       },
       error: (err) => {
         this.messages.update(msgs => msgs.filter(m => !m.isLoading));
-        this.error.set(err.error?.message || 'Something went wrong. Please try again.');
+        this.error.set(this.queryService.normalizeError(err).message);
         this.isQuerying.set(false);
       }
     });

@@ -211,19 +211,64 @@ export interface ContextStrategy {
   };
 }
 
+export interface SourceRef {
+  kind: 'document' | 'url' | 'record' | 'tool_result';
+  source_id?: string | null;
+  label: string;
+  tool: string;
+  locator?: string | null;
+  relevance?: number | null;
+}
+
+export interface TokenUsageSummary {
+  pass1_input: number;
+  pass1_output: number;
+  pass2_input: number;
+  pass2_output: number;
+  total: number;
+}
+
+export interface CacheMetadata {
+  hit: boolean;
+  tier?: string | null;
+  check_time_ms?: number | null;
+  service_time_ms?: number | null;
+}
+
 export interface QueryResponseData {
+  schema_version?: string;
+  request_id?: string;
+  trace_id?: string;
   response: string;
   response_mode?: string;
+  structured_data?: Record<string, unknown> | null;
+  result_kind?: 'single_turn' | string;
   tools_used?: string[];
+  sources?: SourceRef[];
+  token_usage?: TokenUsageSummary;
+  execution_warnings?: Record<string, unknown>[];
+  cache?: CacheMetadata;
   debug_logs?: unknown[];
-  trace_id?: string;
   context_strategy?: ContextStrategy;
+  // Legacy compatibility while older backend responses are still in flight.
+  cache_hit?: boolean;
+  cache_tier?: string | null;
+}
+
+export interface QueryErrorContext {
+  stage?: string;
+  component?: string;
+  location?: string;
+  details?: string;
+  [key: string]: unknown;
 }
 
 export interface QueryResponse {
   success: boolean;
   data: QueryResponseData;
   error?: string;
+  trace_id?: string;
+  error_context?: QueryErrorContext;
 }
 
 // ============================================================================

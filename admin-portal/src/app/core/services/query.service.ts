@@ -11,7 +11,17 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
 import { environment } from '@env';
-import { QueryRequest, QueryResponse, ResponseMode, DataType } from '@core/models/tool.model';
+import {
+  QueryRequest,
+  QueryResponse,
+  ResponseMode,
+  DataType,
+  SourceRef,
+  TokenUsageSummary,
+  CacheMetadata,
+  ContextStrategy,
+  QueryErrorContext
+} from '@core/models/tool.model';
 import { AuthService } from './auth.service';
 import { BusinessService } from './business.service';
 import { BusinessPlan } from '@core/models/business.model';
@@ -21,7 +31,30 @@ export interface QueryHistoryItem {
   query: string;
   response: string;
   tools_used: string[];
+  selected_tools?: string[];
   timestamp: Date;
+}
+
+export interface NormalizedQueryResult {
+  query: string;
+  response: string;
+  responseMode: string;
+  toolsUsed: string[];
+  selectedTools: string[];
+  sources: SourceRef[];
+  tokenUsage?: TokenUsageSummary;
+  cache?: CacheMetadata;
+  contextStrategy?: ContextStrategy;
+  executionWarnings: Record<string, unknown>[];
+  structuredData?: Record<string, unknown> | null;
+  requestId?: string;
+  traceId?: string;
+}
+
+export interface NormalizedQueryError {
+  message: string;
+  traceId?: string;
+  errorContext?: QueryErrorContext;
 }
 
 export interface QueryOptions {
@@ -106,13 +139,18 @@ export class QueryService {
       // external side effects. Retrying without request-level idempotency would
       // create duplicate-execution risk at the browser boundary.
       tap(response => {
-        if (response.success && response.data) {
+        const normalized = this.normalizeResponse(response, {
+          query,
+          selectedTools: options?.tools
+        });
+        if (normalized) {
           // Add to history
           const historyItem: QueryHistoryItem = {
             id: this.generateId(),
-            query,
-            response: response.data.response,
-            tools_used: response.data.tools_used || [],
+            query: normalized.query,
+            response: normalized.response,
+            tools_used: normalized.toolsUsed,
+            selected_tools: normalized.selectedTools,
             timestamp: new Date()
           };
           
@@ -153,7 +191,71 @@ export class QueryService {
    * Re-run a previous query
    */
   rerunQuery(historyItem: QueryHistoryItem, businessId: string): Observable<QueryResponse> {
-    return this.executeQuery(businessId, historyItem.query, { tools: historyItem.tools_used });
+    return this.executeQuery(
+      businessId,
+      historyItem.query,
+      historyItem.selected_tools?.length ? { tools: historyItem.selected_tools } : undefined
+    );
+  }
+
+  normalizeResponse(
+    response: QueryResponse | null | undefined,
+    options?: { query?: string; selectedTools?: string[] }
+  ): NormalizedQueryResult | null {
+    if (!response?.success || !response.data) {
+      return null;
+    }
+
+    const data = response.data;
+    const selectedTools = [...(options?.selectedTools || [])];
+    const cache = data.cache ?? (
+      data.cache_hit !== undefined || data.cache_tier !== undefined
+        ? {
+            hit: !!data.cache_hit,
+            tier: data.cache_tier ?? null
+          }
+        : undefined
+    );
+
+    return {
+      query: options?.query || '',
+      response: data.response,
+      responseMode: data.response_mode || 'auto',
+      toolsUsed: [...(data.tools_used || [])],
+      selectedTools,
+      sources: [...(data.sources || [])],
+      tokenUsage: data.token_usage,
+      cache,
+      contextStrategy: data.context_strategy,
+      executionWarnings: [...(data.execution_warnings || [])],
+      structuredData: data.structured_data ?? null,
+      requestId: data.request_id,
+      traceId: data.trace_id
+    };
+  }
+
+  normalizeError(error: any): NormalizedQueryError {
+    const payload = error?.error;
+    const detail = payload?.detail;
+    const traceId = payload?.trace_id || detail?.trace_id;
+    const errorContext = payload?.error_context || detail?.error_context;
+    const nestedError = payload?.error && typeof payload.error === 'object' ? payload.error : null;
+
+    const rawMessage =
+      (typeof payload?.error === 'string' ? payload.error : null) ||
+      (typeof nestedError?.message === 'string' ? nestedError.message : null) ||
+      (typeof payload?.message === 'string' ? payload.message : null) ||
+      (typeof detail?.message === 'string' ? detail.message : null) ||
+      (typeof error?.message === 'string' ? error.message : null) ||
+      null;
+
+    const message = rawMessage || 'Something went wrong. Please try again.';
+
+    return {
+      message,
+      traceId,
+      errorContext
+    };
   }
 
   // ============================================================================
