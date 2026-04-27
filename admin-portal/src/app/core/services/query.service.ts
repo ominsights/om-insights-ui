@@ -6,7 +6,7 @@
  * Service injects trusted business/user context and signs the CE request server-side.
  */
 
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
@@ -86,6 +86,24 @@ export class QueryService {
   readonly isQuerying = this._isQuerying.asReadonly();
   readonly queryHistory = this._queryHistory.asReadonly();
   readonly currentSessionId = this._currentSessionId.asReadonly();
+
+  private _activeScopeKey = '';
+
+  constructor() {
+    this._activeScopeKey = this.getScopeKey();
+
+    effect(() => {
+      const scopeKey = this.getScopeKey();
+      if (scopeKey === this._activeScopeKey) {
+        return;
+      }
+
+      this._activeScopeKey = scopeKey;
+      this._queryHistory.set([]);
+      this._currentSessionId.set('');
+      this._isQuerying.set(false);
+    }, { allowSignalWrites: true });
+  }
 
   /**
    * Set the current session ID explicitly (e.g., when resuming a session).
@@ -320,5 +338,12 @@ export class QueryService {
 
     // CE does not accept "chart"; degrade it to the closest supported mode.
     return (mode as string) === 'chart' ? 'tabular' : mode;
+  }
+
+  private getScopeKey(): string {
+    const user = this.authService.currentUser();
+    const userId = String(user?.id || user?.email || 'anonymous').trim().toLowerCase();
+    const businessId = String(user?.business_id || 'no_business').trim().toLowerCase();
+    return `${userId}::${businessId}`;
   }
 }

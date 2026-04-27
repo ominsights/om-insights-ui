@@ -183,6 +183,7 @@ export class AuthService {
     this._token.set(null);
     this._refreshToken.set(null);
     localStorage.removeItem(STORAGE_KEY);
+    this.clearUiSessionArtifacts();
     this.router.navigate(['/login']);
   }
   
@@ -350,6 +351,27 @@ export class AuthService {
       }
     } catch {
       // Ignore errors
+    }
+  }
+
+  private clearUiSessionArtifacts(): void {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key && (key === 'om_chat_sessions' || key.startsWith('om_chat_sessions:'))) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach(key => localStorage.removeItem(key));
+    } catch {
+      // Ignore storage access issues during logout cleanup
+    }
+
+    try {
+      sessionStorage.removeItem('om_selected_tool');
+    } catch {
+      // Ignore storage access issues during logout cleanup
     }
   }
 

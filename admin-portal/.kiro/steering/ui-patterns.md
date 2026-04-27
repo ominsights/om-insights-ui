@@ -111,6 +111,7 @@ private readonly container = viewChild<ElementRef>('container');
 - Use `output()` instead of `@Output() + EventEmitter`
 - Use `viewChild()` / `viewChildren()` instead of `@ViewChild` / `@ViewChildren`
 - Exception: properties bound with `[(ngModel)]` stay as plain properties (signals don't work with two-way binding)
+- When a backend response or session model already carries structured metadata (`toolsUsed`, `sources`, `tokenUsage`, `cache`, `requestId`, `traceId`, etc.), do not flatten it back to plain text in a local component model unless the product intentionally discards that data.
 
 
 ### State Management (Stores)

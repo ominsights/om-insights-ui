@@ -12,16 +12,18 @@
  * - DELETE /v1/businesses/tool-requests/:id/upvote - Remove upvote
  */
 
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, tap, catchError } from 'rxjs/operators';
 import { environment } from '@env';
+import { AuthService } from './auth.service';
 import {
   Tool,
   ToolDetails,
   ToolCatalogResponse,
   ToolDetailsResponse,
+  CustomToolsResponse,
   ToolRequest,
   CreateToolRequestInput,
   ToolRequestListResponse,
@@ -38,17 +40,48 @@ import {
 export class ToolService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
+  private readonly authService = inject(AuthService);
 
   // Cached data
   private readonly _tools = signal<Tool[]>([]);
   private readonly _myRequests = signal<ToolRequest[]>([]);
   private readonly _customTools = signal<Tool[]>([]);
   private readonly _isLoading = signal(false);
+  private readonly _customToolLimit = signal<number | null>(null);
+  private readonly _customToolRemaining = signal<number | null>(null);
+  private readonly _customToolAuthoringEnabled = signal(environment.features.customToolAuthoring);
+  private readonly _customToolBusinessTier = signal<string | null>(null);
+  private _activeScopeKey = '';
 
   readonly tools = this._tools.asReadonly();
   readonly myRequests = this._myRequests.asReadonly();
   readonly customTools = this._customTools.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
+  readonly customToolLimit = this._customToolLimit.asReadonly();
+  readonly customToolRemaining = this._customToolRemaining.asReadonly();
+  readonly customToolAuthoringEnabled = this._customToolAuthoringEnabled.asReadonly();
+  readonly customToolBusinessTier = this._customToolBusinessTier.asReadonly();
+
+  constructor() {
+    this._activeScopeKey = this.getScopeKey();
+
+    effect(() => {
+      const scopeKey = this.getScopeKey();
+      if (scopeKey === this._activeScopeKey) {
+        return;
+      }
+
+      this._activeScopeKey = scopeKey;
+      this._tools.set([]);
+      this._myRequests.set([]);
+      this._customTools.set([]);
+      this._isLoading.set(false);
+      this._customToolLimit.set(null);
+      this._customToolRemaining.set(null);
+      this._customToolBusinessTier.set(null);
+      this._customToolAuthoringEnabled.set(environment.features.customToolAuthoring);
+    }, { allowSignalWrites: true });
+  }
 
   // ============================================================================
   // Tool Catalog
@@ -113,12 +146,18 @@ export class ToolService {
    */
   getCustomTools(): Observable<Tool[]> {
     this._isLoading.set(true);
-    return this.http.get<{ success: boolean; data: Tool[]; total: number }>(
+    return this.http.get<CustomToolsResponse>(
       `${this.apiUrl}/businesses/me/custom-tools`
     ).pipe(
       tap(response => {
         if (response.success) {
           this._customTools.set(response.data);
+          this._customToolLimit.set(response.limit ?? null);
+          this._customToolRemaining.set(response.remaining ?? null);
+          this._customToolAuthoringEnabled.set(
+            environment.features.customToolAuthoring && (response.authoring_enabled ?? true)
+          );
+          this._customToolBusinessTier.set(response.business_tier ?? null);
         }
         this._isLoading.set(false);
       }),
@@ -153,6 +192,9 @@ export class ToolService {
       tap(response => {
         if (response.success) {
           this._customTools.update(tools => [response.data, ...tools]);
+          this._customToolRemaining.update(remaining =>
+            remaining === null ? null : Math.max(remaining - 1, 0)
+          );
         }
       }),
       map(response => response.data)
@@ -187,6 +229,9 @@ export class ToolService {
     ).pipe(
       tap(() => {
         this._customTools.update(tools => tools.filter(t => t.tool_id !== toolId));
+        this._customToolRemaining.update(remaining =>
+          remaining === null ? null : remaining + 1
+        );
       }),
       map(() => void 0)
     );
@@ -259,6 +304,13 @@ export class ToolService {
         }
       })
     );
+  }
+
+  private getScopeKey(): string {
+    const user = this.authService.currentUser();
+    const userId = String(user?.id || user?.email || 'anonymous').trim().toLowerCase();
+    const businessId = String(user?.business_id || 'no_business').trim().toLowerCase();
+    return `${userId}::${businessId}`;
   }
 
   /**

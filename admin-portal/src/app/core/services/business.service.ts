@@ -4,7 +4,7 @@
  * Connected to business-service API
  */
 
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { map, tap, catchError } from 'rxjs/operators';
@@ -20,6 +20,7 @@ import {
 } from '@core/models/api.model';
 import { DocumentSearchResponse } from '@core/models/document.model';
 import { environment } from '@env';
+import { AuthService } from './auth.service';
 
 export interface BusinessRegisterRequest {
   business_name: string;
@@ -71,13 +72,30 @@ export interface BusinessAnalytics {
 export class BusinessService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
+  private readonly authService = inject(AuthService);
 
   // Cached business data
   private readonly _currentBusiness = signal<Business | null>(null);
   private readonly _isLoading = signal(false);
+  private _activeScopeKey = '';
 
   readonly currentBusiness = this._currentBusiness.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
+
+  constructor() {
+    this._activeScopeKey = this.getScopeKey();
+
+    effect(() => {
+      const scopeKey = this.getScopeKey();
+      if (scopeKey === this._activeScopeKey) {
+        return;
+      }
+
+      this._activeScopeKey = scopeKey;
+      this._currentBusiness.set(null);
+      this._isLoading.set(false);
+    }, { allowSignalWrites: true });
+  }
 
   // ============================================================================
   // User Business Methods (for owner portal)
@@ -191,6 +209,13 @@ export class BusinessService {
     } catch (e) {
       console.error('Failed to update tokens:', e);
     }
+  }
+
+  private getScopeKey(): string {
+    const user = this.authService.currentUser();
+    const userId = String(user?.id || user?.email || 'anonymous').trim().toLowerCase();
+    const businessId = String(user?.business_id || 'no_business').trim().toLowerCase();
+    return `${userId}::${businessId}`;
   }
 
   /**

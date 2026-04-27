@@ -6,11 +6,12 @@
  * resilience/cache layer and as a fallback when the backend is unavailable.
  */
 
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, forkJoin } from 'rxjs';
 import { map, switchMap, catchError } from 'rxjs/operators';
 import { environment } from '@env';
+import { AuthService } from './auth.service';
 import {
   SourceRef,
   TokenUsageSummary,
@@ -54,7 +55,8 @@ export interface SessionSummary {
   has_summary: boolean;
 }
 
-const STORAGE_KEY = 'om_chat_sessions';
+const STORAGE_KEY_PREFIX = 'om_chat_sessions';
+const LEGACY_STORAGE_KEY = 'om_chat_sessions';
 
 @Injectable({
   providedIn: 'root'
@@ -62,14 +64,33 @@ const STORAGE_KEY = 'om_chat_sessions';
 export class SessionService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
+  private readonly authService = inject(AuthService);
 
   private readonly _sessions = signal<ChatSession[]>([]);
   private readonly _isLoading = signal(false);
   private readonly _isSyncing = signal(false);
+  private _activeStorageKey = '';
 
   readonly sessions = this._sessions.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
   readonly isSyncing = this._isSyncing.asReadonly();
+
+  constructor() {
+    this._activeStorageKey = this.getStorageKey();
+    this.purgeLegacyStorage();
+
+    effect(() => {
+      const scopeKey = this.getStorageKey();
+      if (scopeKey === this._activeStorageKey) {
+        return;
+      }
+
+      this._activeStorageKey = scopeKey;
+      this._sessions.set([]);
+      this._isLoading.set(false);
+      this._isSyncing.set(false);
+    }, { allowSignalWrites: true });
+  }
 
   /**
    * Load sessions from Backend, with local storage fallback.
@@ -377,7 +398,7 @@ export class SessionService {
 
   private loadFromLocalStorage(): ChatSession[] {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = localStorage.getItem(this.getStorageKey());
       if (stored) {
         const parsed = JSON.parse(stored);
         return parsed.map((s: any) => ({
@@ -400,17 +421,36 @@ export class SessionService {
     try {
       // Cap local storage to most recent 20 sessions to prevent quota overflow
       const trimmed = sessions.slice(0, 20);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      localStorage.setItem(this.getStorageKey(), JSON.stringify(trimmed));
     } catch (e) {
       // QuotaExceededError — aggressively trim and retry once
       console.warn('localStorage quota exceeded, trimming sessions:', e);
       try {
         const minimal = sessions.slice(0, 5);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(minimal));
+        localStorage.setItem(this.getStorageKey(), JSON.stringify(minimal));
       } catch {
         // Last resort: clear session cache entirely
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(this.getStorageKey());
       }
+    }
+  }
+
+  private getStorageKey(): string {
+    const user = this.authService.currentUser();
+    const userId = this.toSafeStoragePart(user?.id || user?.email || 'anonymous');
+    const businessId = this.toSafeStoragePart(user?.business_id || 'no_business');
+    return `${STORAGE_KEY_PREFIX}:${userId}:${businessId}`;
+  }
+
+  private toSafeStoragePart(value: string): string {
+    return String(value).trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+  }
+
+  private purgeLegacyStorage(): void {
+    try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // Ignore localStorage access issues
     }
   }
 }

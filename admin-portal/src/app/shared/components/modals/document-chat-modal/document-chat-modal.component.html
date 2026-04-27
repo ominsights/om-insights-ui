@@ -113,6 +113,29 @@
                     }
                   }
                 </div>
+                @if (message.role === 'assistant' && getMessageTools(message).length > 0) {
+                  <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                    <span class="font-medium">Used:</span>
+                    @for (tool of getMessageTools(message); track tool) {
+                      <span class="px-2 py-0.5 bg-gray-100 rounded border border-gray-200 text-gray-600">
+                        {{ tool }}
+                      </span>
+                    }
+                  </div>
+                }
+                @if (message.role === 'assistant' && getMessageSources(message).length > 0) {
+                  <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                    <span class="font-medium">Sources:</span>
+                    @for (source of getMessageSources(message).slice(0, 4); track (source.tool + source.label + (source.locator || ''))) {
+                      <span class="px-2 py-0.5 bg-white rounded border border-gray-200 text-gray-600">
+                        {{ formatSourceLabel(source) }}
+                      </span>
+                    }
+                    @if (getMessageSources(message).length > 4) {
+                      <span class="text-gray-400">+{{ getMessageSources(message).length - 4 }} more</span>
+                    }
+                  </div>
+                }
                 <p class="text-xs mt-1" [class]="message.role === 'user' ? 'text-right text-gray-400' : 'text-gray-400'">{{ formatTime(message.timestamp) }}</p>
               </div>
               @if (message.role === 'user') {

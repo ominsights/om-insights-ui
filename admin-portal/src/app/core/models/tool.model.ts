@@ -82,6 +82,16 @@ export interface ToolDetailsResponse {
   tool: ToolDetails;
 }
 
+export interface CustomToolsResponse {
+  success: boolean;
+  data: Tool[];
+  total: number;
+  limit?: number | null;
+  remaining?: number | null;
+  authoring_enabled?: boolean;
+  business_tier?: ToolTier | string;
+}
+
 // ============================================================================
 // Tool Request Types
 // ============================================================================

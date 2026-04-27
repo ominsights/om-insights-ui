@@ -1,12 +1,14 @@
 import {
   Component, Input, Output, EventEmitter,
-  signal, computed, inject, OnChanges, SimpleChanges
+  signal, computed, inject, OnChanges, SimpleChanges, DestroyRef
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import {
   ReactiveFormsModule, FormBuilder, FormGroup,
   FormArray, FormControl, Validators
 } from '@angular/forms';
+import { merge } from 'rxjs';
 import { ToolService } from '@core/services/tool.service';
 import { Tool, CreateCustomToolInput, UpdateCustomToolInput } from '@core/models/tool.model';
 import { WizardStepBasicsComponent } from './wizard-step-basics.component';
@@ -31,6 +33,7 @@ import { WizardStepReviewComponent } from './wizard-step-review.component';
 export class ToolWizardComponent implements OnChanges {
   private readonly fb = inject(FormBuilder);
   private readonly toolService = inject(ToolService);
+  private readonly destroyRef = inject(DestroyRef);
 
   @Input() isOpen = false;
   @Input() toolToEdit: Tool | null = null;
@@ -43,6 +46,7 @@ export class ToolWizardComponent implements OnChanges {
   isSaving = signal(false);
   errorMessage = signal('');
   categories = signal<string[]>([]);
+  private readonly formStateVersion = signal(0);
 
   readonly steps = [
     { label: 'Basics', formGroupName: 'basics' },
@@ -91,6 +95,7 @@ export class ToolWizardComponent implements OnChanges {
   }
 
   selectionQuality = computed(() => {
+    this.formStateVersion();
     const s = this.selectionGroup;
     const filled = [
       !!s?.get('selection_hint')?.value?.trim(),
@@ -101,12 +106,21 @@ export class ToolWizardComponent implements OnChanges {
   });
 
   canAdvance = computed(() => {
+    this.formStateVersion();
     const step = this.currentStep();
     const groupName = this.steps[step]?.formGroupName;
     if (!groupName) return true; // Review step
     const group = this.toolForm.get(groupName);
     return group ? group.valid : true;
   });
+
+  constructor() {
+    merge(this.toolForm.statusChanges, this.toolForm.valueChanges)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.formStateVersion.update(v => v + 1);
+      });
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['isOpen'] && this.isOpen) {
