@@ -444,7 +444,13 @@ export class SessionService {
   /**
    * Update local session (for real-time updates before backend sync)
    */
-  updateLocalSession(session: ChatSession): void {
+  /**
+   * Update local session (for real-time updates before backend sync).
+   * moveToTop: only true when the user actively interacts (sends a message,
+   * edits title). Hydration and background syncs pass false to keep the
+   * sidebar order stable.
+   */
+  updateLocalSession(session: ChatSession, moveToTop: boolean = false): void {
     const persistedMessages = (session.messages || []).filter(m => !m.isLoading);
     const uiSession: ChatSession = {
       ...session,
@@ -452,12 +458,18 @@ export class SessionService {
       lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(persistedMessages),
     };
     this._sessions.update(sessions => {
-      const existing = sessions.find(s => s.id === uiSession.id);
-      if (existing) {
-        // Move updated session to top (most recently active first)
-        const others = sessions.filter(s => s.id !== uiSession.id);
-        return [uiSession, ...others];
+      const idx = sessions.findIndex(s => s.id === uiSession.id);
+      if (idx >= 0) {
+        if (moveToTop) {
+          const others = sessions.filter(s => s.id !== uiSession.id);
+          return [uiSession, ...others];
+        }
+        // In-place update — preserve sidebar order
+        const copy = [...sessions];
+        copy[idx] = uiSession;
+        return copy;
       }
+      // New session — always goes to top
       return [uiSession, ...sessions];
     });
     this._sessionsFetchedAt = Date.now();

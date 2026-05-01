@@ -39,7 +39,24 @@
     border-radius: 8px;
     overflow-x: auto;
     margin: 0.75em 0;
+    position: relative;
     code { background: transparent; padding: 0; color: inherit; }
+    cursor: pointer;
+
+    &:hover::after {
+      content: 'Click to copy';
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: rgba(255, 255, 255, 0.15);
+      color: #9ca3af;
+      font-size: 0.6875rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: system-ui, sans-serif;
+      pointer-events: none;
+    }
   }
 
   table {

@@ -10,7 +10,7 @@
  * - Session sync across devices via backend
  */
 
-import { Component, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -42,7 +42,8 @@ type SelectedTools = SelectedTool[];
   standalone: true,
   imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent],
   templateUrl: './owner-chat.component.html',
-  styleUrls: ['./owner-chat.component.scss']
+  styleUrls: ['./owner-chat.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly messagesContainer = viewChild<ElementRef>('messagesContainer');
@@ -156,6 +157,21 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   summarySessionId = signal<string | null>(null);
   summaryText = signal<string | null>(null);
   summaryLoading = signal(false);
+
+  // Copy message state
+  copiedMessageId = signal<string | null>(null);
+  private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Summary markdown detection
+  readonly isSummaryMarkdown = computed(() => {
+    const text = this.summaryText();
+    if (!text) return false;
+    return text.includes('##') || text.includes('**') || text.includes('- ');
+  });
+
+  // Summary copy state
+  summaryCopied = signal(false);
+  private summaryCopyTimer: ReturnType<typeof setTimeout> | null = null;
   
   // Business State
   businessId = signal<string>('');
@@ -178,15 +194,35 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return name.split(' ')[0];
   });
 
-  // Suggested prompts
-  suggestedPrompts = [
-    { icon: '📊', text: 'What insights can you give me about my business?' },
-    { icon: '📈', text: 'How can I improve my operations?' },
-    { icon: '💡', text: 'What are the key trends I should know about?' },
-    { icon: '🔍', text: 'Help me analyze my recent performance' }
-  ];
+  // Suggested prompts: context-aware based on uploaded documents.
+  readonly suggestedPrompts = computed(() => {
+    const docs = this.cachedDocFilenames();
+    if (docs.length > 0) {
+      const firstDoc = docs[0].length > 30 ? docs[0].substring(0, 30) + '...' : docs[0];
+      return [
+        { icon: '🔍', text: `Review and summarize ${firstDoc}` },
+        { icon: '📊', text: 'What are the key findings across my documents?' },
+        { icon: '!', text: 'Identify risks or issues in my uploaded files' },
+        { icon: '📝', text: 'Draft a summary based on my documents' },
+      ];
+    }
+    return [
+      { icon: '📊', text: 'What insights can you give me about my business?' },
+      { icon: '📈', text: 'How can I improve my operations?' },
+      { icon: '💡', text: 'What are the key trends I should know about?' },
+      { icon: '🔍', text: 'Help me analyze my recent performance' },
+    ];
+  });
 
   ngOnInit(): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+      this.showSidebar.set(false);
+    }
+    this.destroyRef.onDestroy(() => {
+      if (this.copyResetTimer) clearTimeout(this.copyResetTimer);
+      if (this.summaryCopyTimer) clearTimeout(this.summaryCopyTimer);
+      if (this.docTipTimer) clearTimeout(this.docTipTimer);
+    });
     this.loadBusiness();
     this.loadSessions();
     this.loadTools();
@@ -275,7 +311,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         if (sessions.length > 0) {
           this.activeSessionId.set(sessions[0].id);
           this.queryService.setSessionId(sessions[0].id);
-          this.hydrateSession(sessions[0].id);
+          // Hydrate first session and scroll to latest messages
+          this.sessionService.ensureSessionHydrated(sessions[0].id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              next: () => setTimeout(() => this.scrollToBottom(), 50)
+            });
         } else {
           this.activeSessionId.set(null);
           this.queryService.newSession();
@@ -310,6 +351,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         // This ensures the UI session ID and CE session ID are always aligned.
         this.queryService.setSessionId(session.id);
         this.selectedTools.set([]);
+        this.closeSidebarOnSmallScreen();
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       },
       error: () => {
@@ -326,6 +368,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.activeSessionId.set(newSession.id);
         this.queryService.setSessionId(newSession.id);
         this.selectedTools.set([]);
+        this.closeSidebarOnSmallScreen();
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       }
     });
@@ -333,11 +376,19 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   selectSession(sessionId: string): void {
     this.activeSessionId.set(sessionId);
-    // Sync session ID to QueryService so CE resumes the correct session memory.
     this.queryService.setSessionId(sessionId);
-    this.hydrateSession(sessionId);
     this.error.set(null);
-    this.shouldScrollToBottom = true;
+    this.closeSidebarOnSmallScreen();
+
+    // Hydrate and scroll to bottom AFTER messages load
+    this.sessionService.ensureSessionHydrated(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          // Schedule scroll after Angular renders the new messages
+          setTimeout(() => this.scrollToBottom(), 50);
+        }
+      });
   }
 
   deleteSession(sessionId: string, event: Event): void {
@@ -388,8 +439,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     // Toggle off if already showing this session's summary
     if (this.summarySessionId() === sessionId) {
-      this.summarySessionId.set(null);
-      this.summaryText.set(null);
+      this.closeSummary();
       return;
     }
 
@@ -402,8 +452,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.summaryLoading.set(false);
         if (result.has_summary && result.summary) {
           this.summaryText.set(result.summary);
+        } else if (result.turn_count && result.turn_count >= 3) {
+          this.summaryText.set('Summary is being generated. Try again in a moment.');
         } else {
-          this.summaryText.set('No summary available yet. Summaries are generated after 3+ turns.');
+          const turns = result.turn_count || 0;
+          this.summaryText.set(`Summary builds after a few exchanges (${turns}/3 turns so far).`);
         }
       },
       error: () => {
@@ -411,6 +464,29 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.summaryText.set('Could not load summary.');
       }
     });
+  }
+
+  closeSummary(): void {
+    this.summarySessionId.set(null);
+    this.summaryText.set(null);
+    this.summaryCopied.set(false);
+  }
+
+  copySummary(): void {
+    const text = this.summaryText();
+    if (!text) return;
+    this.writeToClipboard(text).then(() => {
+      if (this.summaryCopyTimer) clearTimeout(this.summaryCopyTimer);
+      this.summaryCopied.set(true);
+      this.summaryCopyTimer = setTimeout(() => this.summaryCopied.set(false), 2000);
+    });
+  }
+
+  getSummarySessionTitle(): string {
+    const sid = this.summarySessionId();
+    if (!sid) return '';
+    const session = this.sessions().find(s => s.id === sid);
+    return session?.title || 'Chat session';
   }
 
   // Tool Selection - Toggle (add/remove)
@@ -478,7 +554,19 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
+    if (this.summarySessionId()) {
+      this.closeSummary();
+      return;
+    }
     this.closeAllPopovers();
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onGlobalKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
+      event.preventDefault();
+      this.toggleSidebar();
+    }
   }
 
   onMainAreaClick(): void {
@@ -561,6 +649,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const userMessage = this.queryText.trim();
     const selectedToolNames = this.selectedTools().map(t => t.name);
     this.queryText = '';
+    this.resetTextareaHeight();
     this.error.set(null);
 
     // Ensure we have an active session before proceeding.
@@ -610,7 +699,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       messages: [...session.messages, userMsg, loadingMsg],
       title: session.messages.length === 0 ? this.generateTitle(userMessage) : session.title,
       updatedAt: new Date()
-    }));
+    }), true); // moveToTop: user sent a message
 
     this.shouldScrollToBottom = true;
 
@@ -692,23 +781,37 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     }
   }
 
+  autoGrowTextarea(event: Event): void {
+    const textarea = event.target as HTMLTextAreaElement;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = textarea.scrollHeight + 'px';
+  }
+
+  private resetTextareaHeight(): void {
+    const el = this.queryInput()?.nativeElement;
+    if (el) {
+      el.style.height = 'auto';
+    }
+  }
+
   useSuggestedPrompt(prompt: string): void {
     this.queryText = prompt;
     this.onSubmit();
   }
 
-  private updateActiveSession(updater: (session: ChatSession) => ChatSession): void {
+  private updateActiveSession(updater: (session: ChatSession) => ChatSession, moveToTop: boolean = false): void {
     const activeId = this.activeSessionId();
     if (!activeId) return;
-    this.updateSession(activeId, updater);
+    this.updateSession(activeId, updater, moveToTop);
   }
 
   /** Update a specific session by ID — works even if it's not the active session */
-  private updateSession(sessionId: string, updater: (session: ChatSession) => ChatSession): void {
+  private updateSession(sessionId: string, updater: (session: ChatSession) => ChatSession, moveToTop: boolean = false): void {
     const session = this.sessions().find(s => s.id === sessionId);
     if (session) {
       const updated = updater(session);
-      this.sessionService.updateLocalSession(updated);
+      this.sessionService.updateLocalSession(updated, moveToTop);
     }
   }
 
@@ -734,6 +837,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.showSidebar.update(v => !v);
   }
 
+  private closeSidebarOnSmallScreen(): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+      this.showSidebar.set(false);
+    }
+  }
+
   formatTime(date: Date): string {
     return new Date(date).toLocaleTimeString('en-US', { 
       hour: 'numeric', minute: '2-digit', hour12: true 
@@ -747,13 +856,76 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return message.toolUsed ? [message.toolUsed] : [];
   }
 
+  copyMessage(message: ChatMessage): void {
+    if (!message.content) return;
+    this.writeToClipboard(message.content).then(() => {
+      if (this.copyResetTimer) clearTimeout(this.copyResetTimer);
+      this.copiedMessageId.set(message.id);
+      this.copyResetTimer = setTimeout(() => this.copiedMessageId.set(null), 2000);
+    });
+  }
+
+  copyCodeBlockFromMessage(event: MouseEvent, messageId: string): void {
+    const target = event.target as HTMLElement | null;
+    const pre = target?.closest('pre');
+    if (!pre) return;
+
+    const codeText = pre.textContent?.trim();
+    if (!codeText) return;
+
+    event.stopPropagation();
+    this.writeToClipboard(codeText).then(() => {
+      if (this.copyResetTimer) clearTimeout(this.copyResetTimer);
+      this.copiedMessageId.set(messageId);
+      this.copyResetTimer = setTimeout(() => this.copiedMessageId.set(null), 2000);
+    });
+  }
+
+  private writeToClipboard(value: string): Promise<void> {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(value).catch(() => this.copyWithTextarea(value));
+    }
+    return this.copyWithTextarea(value);
+  }
+
+  private copyWithTextarea(value: string): Promise<void> {
+    return new Promise((resolve) => {
+      const textarea = document.createElement('textarea');
+      textarea.value = value;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      resolve();
+    });
+  }
+
   getMessageSources(message: ChatMessage) {
     return message.sources || [];
   }
 
+  getTokenTotal(message: ChatMessage): number {
+    const usage = message.tokenUsage as any;
+    if (!usage) return 0;
+    // CE returns {pass1: {total}, pass2: {total}, combined: {total}}
+    if (usage.combined?.total) return usage.combined.total;
+    // Flat format: {total}
+    if (typeof usage.total === 'number') return usage.total;
+    // Flat format: {pass1_input, pass1_output, pass2_input, pass2_output}
+    const p1 = (usage.pass1_input || 0) + (usage.pass1_output || 0);
+    const p2 = (usage.pass2_input || 0) + (usage.pass2_output || 0);
+    if (p1 + p2 > 0) return p1 + p2;
+    // Nested pass1/pass2 without combined
+    const p1t = usage.pass1?.total || 0;
+    const p2t = usage.pass2?.total || 0;
+    return p1t + p2t;
+  }
+
   formatSourceLabel(source: { label?: string; locator?: string | null }): string {
     const label = source.label || 'Source';
-    return source.locator ? `${label} • ${source.locator}` : label;
+    return source.locator ? `${label} - ${source.locator}` : label;
   }
 
   /**
