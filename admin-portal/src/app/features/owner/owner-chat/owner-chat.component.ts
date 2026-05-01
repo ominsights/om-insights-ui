@@ -298,11 +298,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadSessions(): void {
-    // First sync any local sessions to backend
-    this.sessionService.syncLocalToBackend().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.loadSessionList(),
-      error: () => this.loadSessionList()
-    });
+    // Load session list immediately — don't wait for sync
+    this.loadSessionList();
+    // Sync local sessions to backend in the background (non-blocking)
+    this.sessionService.syncLocalToBackend().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   private loadSessionList(): void {
