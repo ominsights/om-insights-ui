@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, FormArray, FormControl } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup, FormArray, FormControl, Validators } from '@angular/forms';
 
 @Component({
   selector: 'app-wizard-step-selection',
@@ -18,12 +18,14 @@ export class WizardStepSelectionComponent {
 
   addExample(): void {
     if (this.usageExamples.length < 5) {
-      this.usageExamples.push(new FormControl(''));
+      this.usageExamples.push(new FormControl('', Validators.required));
     }
   }
 
   removeExample(index: number): void {
-    this.usageExamples.removeAt(index);
+    if (this.usageExamples.length > 2) {
+      this.usageExamples.removeAt(index);
+    }
   }
 
   get qualityBadgeClass(): string {

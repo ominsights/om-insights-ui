@@ -15,7 +15,7 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { map, tap, catchError } from 'rxjs/operators';
+import { map, switchMap, tap, catchError } from 'rxjs/operators';
 import { environment } from '@env';
 import { AuthService } from './auth.service';
 import {
@@ -24,6 +24,11 @@ import {
   ToolCatalogResponse,
   ToolDetailsResponse,
   CustomToolsResponse,
+  CustomToolDraft,
+  CustomToolDraftResponse,
+  CustomToolDraftsResponse,
+  CustomToolDraftValidationResponse,
+  PublishCustomToolDraftResponse,
   ToolRequest,
   CreateToolRequestInput,
   ToolRequestListResponse,
@@ -33,6 +38,19 @@ import {
   CreateCustomToolInput,
   UpdateCustomToolInput
 } from '@core/models/tool.model';
+
+interface CacheOptions {
+  forceRefresh?: boolean;
+}
+
+interface CacheEntry<T> {
+  value: T;
+  fetchedAt: number;
+}
+
+const TOOL_CATALOG_CACHE_TTL_MS = 5 * 60_000;
+const CUSTOM_TOOL_CACHE_TTL_MS = 60_000;
+const CUSTOM_TOOL_DRAFT_CACHE_TTL_MS = 60_000;
 
 @Injectable({
   providedIn: 'root'
@@ -46,16 +64,21 @@ export class ToolService {
   private readonly _tools = signal<Tool[]>([]);
   private readonly _myRequests = signal<ToolRequest[]>([]);
   private readonly _customTools = signal<Tool[]>([]);
+  private readonly _customToolDrafts = signal<CustomToolDraft[]>([]);
   private readonly _isLoading = signal(false);
   private readonly _customToolLimit = signal<number | null>(null);
   private readonly _customToolRemaining = signal<number | null>(null);
   private readonly _customToolAuthoringEnabled = signal(environment.features.customToolAuthoring);
   private readonly _customToolBusinessTier = signal<string | null>(null);
   private _activeScopeKey = '';
+  private readonly _toolCatalogCache = new Map<string, CacheEntry<ToolCatalogResponse>>();
+  private _customToolsFetchedAt = 0;
+  private _customToolDraftsFetchedAt = 0;
 
   readonly tools = this._tools.asReadonly();
   readonly myRequests = this._myRequests.asReadonly();
   readonly customTools = this._customTools.asReadonly();
+  readonly customToolDrafts = this._customToolDrafts.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
   readonly customToolLimit = this._customToolLimit.asReadonly();
   readonly customToolRemaining = this._customToolRemaining.asReadonly();
@@ -75,11 +98,13 @@ export class ToolService {
       this._tools.set([]);
       this._myRequests.set([]);
       this._customTools.set([]);
+      this._customToolDrafts.set([]);
       this._isLoading.set(false);
       this._customToolLimit.set(null);
       this._customToolRemaining.set(null);
       this._customToolBusinessTier.set(null);
       this._customToolAuthoringEnabled.set(environment.features.customToolAuthoring);
+      this.clearResponseCaches();
     }, { allowSignalWrites: true });
   }
 
@@ -91,7 +116,14 @@ export class ToolService {
    * Get tool catalog for current business
    * Returns tools based on business domain and subscription tier
    */
-  getToolCatalog(category?: ToolCategory): Observable<ToolCatalogResponse> {
+  getToolCatalog(category?: ToolCategory, options: CacheOptions = {}): Observable<ToolCatalogResponse> {
+    const cacheKey = category || '__all__';
+    const cached = this._toolCatalogCache.get(cacheKey);
+    if (!options.forceRefresh && this.isFresh(cached, TOOL_CATALOG_CACHE_TTL_MS)) {
+      this._tools.set(cached.value.tools || []);
+      return of(cached.value);
+    }
+
     this._isLoading.set(true);
 
     let params = new HttpParams();
@@ -105,7 +137,8 @@ export class ToolService {
     ).pipe(
       tap(response => {
         if (response.success) {
-          this._tools.set(response.tools);
+          this._tools.set(response.tools || []);
+          this._toolCatalogCache.set(cacheKey, this.cacheEntry(response));
         }
         this._isLoading.set(false);
       }),
@@ -144,7 +177,11 @@ export class ToolService {
   /**
    * Get custom tools for the business (includes disabled tools)
    */
-  getCustomTools(): Observable<Tool[]> {
+  getCustomTools(options: CacheOptions = {}): Observable<Tool[]> {
+    if (!options.forceRefresh && this.hasFreshCustomToolsCache()) {
+      return of(this._customTools());
+    }
+
     this._isLoading.set(true);
     return this.http.get<CustomToolsResponse>(
       `${this.apiUrl}/businesses/me/custom-tools`
@@ -158,6 +195,7 @@ export class ToolService {
             environment.features.customToolAuthoring && (response.authoring_enabled ?? true)
           );
           this._customToolBusinessTier.set(response.business_tier ?? null);
+          this._customToolsFetchedAt = Date.now();
         }
         this._isLoading.set(false);
       }),
@@ -167,6 +205,113 @@ export class ToolService {
         throw error;
       }),
       map(response => response.data)
+    );
+  }
+
+  /**
+   * Get editable custom tool drafts. Drafts are Business Service control-plane
+   * records and do not appear in Ask AI until published.
+   */
+  getCustomToolDrafts(options: CacheOptions = {}): Observable<CustomToolDraft[]> {
+    if (!options.forceRefresh && this.hasFreshDraftsCache()) {
+      return of(this._customToolDrafts());
+    }
+
+    return this.http.get<CustomToolDraftsResponse>(
+      `${this.apiUrl}/businesses/me/custom-tool-drafts`
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          this._customToolDrafts.set(response.data || []);
+          this._customToolDraftsFetchedAt = Date.now();
+        }
+      }),
+      map(response => response.data || [])
+    );
+  }
+
+  createCustomToolDraft(input: Partial<CreateCustomToolInput>, sourceToolId?: string): Observable<CustomToolDraft> {
+    return this.http.post<CustomToolDraftResponse>(
+      `${this.apiUrl}/businesses/me/custom-tool-drafts`,
+      { payload: input, source_tool_id: sourceToolId || null }
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          this._customToolDrafts.update(drafts => [response.data, ...drafts]);
+          this._customToolDraftsFetchedAt = Date.now();
+        }
+      }),
+      map(response => response.data)
+    );
+  }
+
+  updateCustomToolDraft(draftId: string, input: Partial<CreateCustomToolInput>): Observable<CustomToolDraft> {
+    return this.http.put<CustomToolDraftResponse>(
+      `${this.apiUrl}/businesses/me/custom-tool-drafts/${draftId}`,
+      { payload: input }
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          this._customToolDrafts.update(drafts =>
+            drafts.map(draft => draft.draft_id === draftId ? response.data : draft)
+          );
+          this._customToolDraftsFetchedAt = Date.now();
+        }
+      }),
+      map(response => response.data)
+    );
+  }
+
+  validateCustomToolDraft(draftId: string): Observable<CustomToolDraftValidationResponse['data']> {
+    return this.http.post<CustomToolDraftValidationResponse>(
+      `${this.apiUrl}/businesses/me/custom-tool-drafts/${draftId}/validate`,
+      {}
+    ).pipe(map(response => response.data));
+  }
+
+  publishCustomToolDraft(draftId: string): Observable<Tool> {
+    return this.http.post<PublishCustomToolDraftResponse>(
+      `${this.apiUrl}/businesses/me/custom-tool-drafts/${draftId}/publish`,
+      {}
+    ).pipe(
+      tap(response => {
+        if (response.success) {
+          const draftBeforePublish = this._customToolDrafts().find(draft => draft.draft_id === draftId);
+          const isNewToolPublish = !draftBeforePublish?.source_tool_id && !draftBeforePublish?.published_tool_id;
+          this._toolCatalogCache.clear();
+          this._customTools.update(tools => {
+            const withoutExisting = tools.filter(t => t.tool_id !== response.data.tool_id);
+            return [response.data, ...withoutExisting];
+          });
+          this._customToolsFetchedAt = Date.now();
+          this._customToolDrafts.update(drafts =>
+            drafts.map(draft =>
+              draft.draft_id === draftId
+                ? { ...draft, status: 'published', published_tool_id: response.data.tool_id }
+                : draft
+            )
+          );
+          this._customToolDraftsFetchedAt = Date.now();
+          if (isNewToolPublish) {
+            this._customToolRemaining.update(remaining =>
+              remaining === null ? null : Math.max(remaining - 1, 0)
+            );
+          }
+        }
+      }),
+      map(response => response.data)
+    );
+  }
+
+  deleteCustomToolDraft(draftId: string): Observable<void> {
+    return this.http.delete<{ success: boolean; message: string }>(
+      `${this.apiUrl}/businesses/me/custom-tool-drafts/${draftId}`
+    ).pipe(
+      tap(() => {
+        this._customToolDrafts.update(drafts => drafts.filter(draft => draft.draft_id !== draftId));
+        this._customToolDraftsFetchedAt = Date.now();
+      }),
+      map(() => void 0)
     );
   }
 
@@ -182,41 +327,25 @@ export class ToolService {
   }
 
   /**
-   * Create a new custom tool
+   * Create a new custom tool through the draft quality gate, then publish it.
    */
   createCustomTool(input: CreateCustomToolInput): Observable<Tool> {
-    return this.http.post<{ success: boolean; message: string; data: Tool }>(
-      `${this.apiUrl}/businesses/me/custom-tools`,
-      input
-    ).pipe(
-      tap(response => {
-        if (response.success) {
-          this._customTools.update(tools => [response.data, ...tools]);
-          this._customToolRemaining.update(remaining =>
-            remaining === null ? null : Math.max(remaining - 1, 0)
-          );
-        }
-      }),
-      map(response => response.data)
+    return this.createCustomToolDraft(input).pipe(
+      switchMap(draft => this.publishCustomToolDraft(draft.draft_id))
     );
   }
 
   /**
-   * Update an existing custom tool
+   * Update an existing custom tool through an edit draft, then publish it.
    */
   updateCustomTool(toolId: string, input: UpdateCustomToolInput): Observable<Tool> {
-    return this.http.put<{ success: boolean; message: string; data: Tool }>(
-      `${this.apiUrl}/businesses/me/custom-tools/${toolId}`,
-      input
-    ).pipe(
-      tap(response => {
-        if (response.success) {
-          this._customTools.update(tools => 
-            tools.map(t => (t.tool_id === toolId ? response.data : t))
-          );
-        }
-      }),
-      map(response => response.data)
+    return this.createCustomToolDraft(input, toolId).pipe(
+      switchMap(draft => this.publishCustomToolDraft(draft.draft_id)),
+      tap(tool => {
+        this._customTools.update(tools =>
+          tools.map(t => (t.tool_id === toolId ? tool : t))
+        );
+      })
     );
   }
 
@@ -228,7 +357,9 @@ export class ToolService {
       `${this.apiUrl}/businesses/me/custom-tools/${toolId}`
     ).pipe(
       tap(() => {
+        this._toolCatalogCache.clear();
         this._customTools.update(tools => tools.filter(t => t.tool_id !== toolId));
+        this._customToolsFetchedAt = Date.now();
         this._customToolRemaining.update(remaining =>
           remaining === null ? null : remaining + 1
         );
@@ -247,9 +378,11 @@ export class ToolService {
     ).pipe(
       tap(response => {
         if (response.success) {
+          this._toolCatalogCache.clear();
           this._customTools.update(tools => 
             tools.map(t => (t.tool_id === toolId ? response.data : t))
           );
+          this._customToolsFetchedAt = Date.now();
         }
       }),
       map(response => response.data)
@@ -393,6 +526,30 @@ export class ToolService {
     this._tools.set([]);
     this._customTools.set([]);
     this._myRequests.set([]);
+    this._customToolDrafts.set([]);
+    this.clearResponseCaches();
+  }
+
+  private cacheEntry<T>(value: T): CacheEntry<T> {
+    return { value, fetchedAt: Date.now() };
+  }
+
+  private isFresh<T>(entry: CacheEntry<T> | undefined, ttlMs: number): entry is CacheEntry<T> {
+    return !!entry && Date.now() - entry.fetchedAt < ttlMs;
+  }
+
+  private hasFreshCustomToolsCache(): boolean {
+    return this._customToolsFetchedAt > 0 && Date.now() - this._customToolsFetchedAt < CUSTOM_TOOL_CACHE_TTL_MS;
+  }
+
+  private hasFreshDraftsCache(): boolean {
+    return this._customToolDraftsFetchedAt > 0 && Date.now() - this._customToolDraftsFetchedAt < CUSTOM_TOOL_DRAFT_CACHE_TTL_MS;
+  }
+
+  private clearResponseCaches(): void {
+    this._toolCatalogCache.clear();
+    this._customToolsFetchedAt = 0;
+    this._customToolDraftsFetchedAt = 0;
   }
 
   /**

@@ -22,6 +22,37 @@ import { DocumentSearchResponse } from '@core/models/document.model';
 import { environment } from '@env';
 import { AuthService } from './auth.service';
 
+interface CacheOptions {
+  forceRefresh?: boolean;
+}
+
+interface CacheEntry<T> {
+  value: T;
+  fetchedAt: number;
+}
+
+type DocumentsPage = {
+  documents: Array<{
+    document_id: string;
+    filename: string;
+    mime_type: string;
+    size_bytes: number;
+    url: string;
+    status: string;
+    created_at: string;
+  }>;
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+type StorageUsage = {
+  storage_used_bytes: number;
+  documents_count: number;
+};
+
+const WORKSPACE_CACHE_TTL_MS = 30_000;
+
 export interface BusinessRegisterRequest {
   business_name: string;
   domain?: string;      // e.g., 'food_beverage'
@@ -78,6 +109,9 @@ export class BusinessService {
   private readonly _currentBusiness = signal<Business | null>(null);
   private readonly _isLoading = signal(false);
   private _activeScopeKey = '';
+  private readonly _documentsCache = new Map<string, CacheEntry<DocumentsPage>>();
+  private _storageUsageCache: CacheEntry<StorageUsage> | null = null;
+  private _projectsWithDocumentsCache: CacheEntry<Project[]> | null = null;
 
   readonly currentBusiness = this._currentBusiness.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
@@ -93,6 +127,7 @@ export class BusinessService {
 
       this._activeScopeKey = scopeKey;
       this._currentBusiness.set(null);
+      this.clearWorkspaceCaches();
       this._isLoading.set(false);
     }, { allowSignalWrites: true });
   }
@@ -144,6 +179,7 @@ export class BusinessService {
         }
 
         this._currentBusiness.set(business);
+        this.clearWorkspaceCaches();
         this._isLoading.set(false);
 
         // Return both business and new tokens so caller can update AuthService
@@ -222,7 +258,12 @@ export class BusinessService {
    * Get current user's business
    * Handles multiple response formats from backend for robustness
    */
-  getMyBusiness(): Observable<Business | null> {
+  getMyBusiness(options: CacheOptions = {}): Observable<Business | null> {
+    const cachedBusiness = this._currentBusiness();
+    if (!options.forceRefresh && cachedBusiness) {
+      return of(cachedBusiness);
+    }
+
     this._isLoading.set(true);
 
     return this.http.get<any>(`${this.apiUrl}/businesses/me`).pipe(
@@ -294,6 +335,7 @@ export class BusinessService {
           business = response;
         }
         this._currentBusiness.set(business);
+        this.clearWorkspaceCaches();
         this._isLoading.set(false);
         return business;
       }),
@@ -338,26 +380,20 @@ export class BusinessService {
   /**
    * Get documents for current business
    */
-  getDocuments(page: number = 1, pageSize: number = 20): Observable<{
-    documents: Array<{
-      document_id: string;
-      filename: string;
-      mime_type: string;
-      size_bytes: number;
-      url: string;
-      status: string;
-      created_at: string;
-    }>;
-    total: number;
-    page: number;
-    page_size: number;
-  }> {
+  getDocuments(page: number = 1, pageSize: number = 20, options: CacheOptions = {}): Observable<DocumentsPage> {
+    const cacheKey = `${page}:${pageSize}`;
+    const cached = this._documentsCache.get(cacheKey);
+    if (!options.forceRefresh && this.isFresh(cached)) {
+      return of(cached.value);
+    }
+
     let params = new HttpParams()
       .set('page', page.toString())
       .set('page_size', pageSize.toString());
 
     return this.http.get<ApiResponse<any>>(`${this.apiUrl}/businesses/me/documents`, { params }).pipe(
-      map(response => response.data)
+      map(response => response.data as DocumentsPage),
+      tap(data => this._documentsCache.set(cacheKey, this.cacheEntry(data)))
     );
   }
 
@@ -378,6 +414,7 @@ export class BusinessService {
    */
   deleteDocument(documentId: string): Observable<void> {
     return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/businesses/me/documents/${documentId}`).pipe(
+      tap(() => this.clearWorkspaceCaches()),
       map(() => void 0)
     );
   }
@@ -405,6 +442,7 @@ export class BusinessService {
       `${this.apiUrl}/businesses/me/documents`,
       formData
     ).pipe(
+      tap(() => this.clearWorkspaceCaches()),
       map(response => response.data)
     );
   }
@@ -412,9 +450,14 @@ export class BusinessService {
   /**
    * Get storage usage
    */
-  getStorageUsage(): Observable<{ storage_used_bytes: number; documents_count: number }> {
+  getStorageUsage(options: CacheOptions = {}): Observable<StorageUsage> {
+    if (!options.forceRefresh && this.isFresh(this._storageUsageCache)) {
+      return of(this._storageUsageCache.value);
+    }
+
     return this.http.get<ApiResponse<{ storage_used_bytes: number; documents_count: number }>>(`${this.apiUrl}/businesses/me/storage`).pipe(
-      map(response => response.data)
+      map(response => response.data),
+      tap(data => this._storageUsageCache = this.cacheEntry(data))
     );
   }
 
@@ -425,9 +468,14 @@ export class BusinessService {
   /**
    * Get projects with associated documents
    */
-  getProjectsWithDocuments(): Observable<Project[]> {
+  getProjectsWithDocuments(options: CacheOptions = {}): Observable<Project[]> {
+    if (!options.forceRefresh && this.isFresh(this._projectsWithDocumentsCache)) {
+      return of(this._projectsWithDocumentsCache.value);
+    }
+
     return this.http.get<ApiResponse<Project[]>>(`${this.apiUrl}/businesses/me/projects/with-documents`).pipe(
-      map(response => response.data)
+      map(response => response.data),
+      tap(projects => this._projectsWithDocumentsCache = this.cacheEntry(projects))
     );
   }
 
@@ -438,6 +486,7 @@ export class BusinessService {
     return this.http.post<ApiResponse<Project>>(`${this.apiUrl}/businesses/me/projects`, {
       name, description, tags
     }).pipe(
+      tap(() => this.clearWorkspaceCaches()),
       map(response => response.data)
     );
   }
@@ -447,6 +496,7 @@ export class BusinessService {
    */
   deleteProject(projectId: string): Observable<void> {
     return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/businesses/me/projects/${projectId}`).pipe(
+      tap(() => this.clearWorkspaceCaches()),
       map(() => void 0)
     );
   }
@@ -456,6 +506,21 @@ export class BusinessService {
    */
   clearCache(): void {
     this._currentBusiness.set(null);
+    this.clearWorkspaceCaches();
+  }
+
+  private cacheEntry<T>(value: T): CacheEntry<T> {
+    return { value, fetchedAt: Date.now() };
+  }
+
+  private isFresh<T>(entry: CacheEntry<T> | null | undefined): entry is CacheEntry<T> {
+    return !!entry && Date.now() - entry.fetchedAt < WORKSPACE_CACHE_TTL_MS;
+  }
+
+  private clearWorkspaceCaches(): void {
+    this._documentsCache.clear();
+    this._storageUsageCache = null;
+    this._projectsWithDocumentsCache = null;
   }
 
 

@@ -20,6 +20,7 @@ const SILENT_URL_PATTERNS = [
   '/auth/refresh',    // Token refresh (silent)
   '/me/storage',      // Storage usage (stat card, non-blocking)
   '/context-engine',  // AI queries (chat has its own "Thinking..." indicator)
+  '/query',           // Business service proxy for AI queries
   '/documents/search', // Document picker search (inline spinner)
 ];
 

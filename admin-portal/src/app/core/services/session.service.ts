@@ -55,8 +55,14 @@ export interface SessionSummary {
   has_summary: boolean;
 }
 
+interface SessionLoadOptions {
+  forceRefresh?: boolean;
+}
+
 const STORAGE_KEY_PREFIX = 'om_chat_sessions';
 const LEGACY_STORAGE_KEY = 'om_chat_sessions';
+const SESSION_CACHE_TTL_MS = 60_000;
+const SESSION_SYNC_THROTTLE_MS = 60_000;
 
 @Injectable({
   providedIn: 'root'
@@ -70,6 +76,8 @@ export class SessionService {
   private readonly _isLoading = signal(false);
   private readonly _isSyncing = signal(false);
   private _activeStorageKey = '';
+  private _sessionsFetchedAt = 0;
+  private _lastSyncAttemptAt = 0;
 
   readonly sessions = this._sessions.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
@@ -89,6 +97,8 @@ export class SessionService {
       this._sessions.set([]);
       this._isLoading.set(false);
       this._isSyncing.set(false);
+      this._sessionsFetchedAt = 0;
+      this._lastSyncAttemptAt = 0;
     }, { allowSignalWrites: true });
   }
 
@@ -96,13 +106,20 @@ export class SessionService {
    * Load sessions from Backend, with local storage fallback.
    * Excludes document-specific chat sessions (doc_chat_*) from the Ask AI sidebar.
    */
-  loadSessions(): Observable<ChatSession[]> {
+  loadSessions(options: SessionLoadOptions = {}): Observable<ChatSession[]> {
+    const cachedSessions = this._sessions();
+    if (!options.forceRefresh && cachedSessions.length > 0 && this.hasFreshSessionCache()) {
+      this._isLoading.set(false);
+      return of(cachedSessions);
+    }
+
     this._isLoading.set(true);
     return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`).pipe(
       switchMap(res => {
         if (!res.sessions || res.sessions.length === 0) {
           const localSessions = this.loadFromLocalStorage();
           this._sessions.set(localSessions);
+          this._sessionsFetchedAt = Date.now();
           this._isLoading.set(false);
           return of(localSessions);
         }
@@ -115,6 +132,7 @@ export class SessionService {
 
         if (topSessions.length === 0) {
           this._sessions.set([]);
+          this._sessionsFetchedAt = Date.now();
           this._isLoading.set(false);
           return of([]);
         }
@@ -129,6 +147,7 @@ export class SessionService {
             valid.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
             this._sessions.set(valid);
             this.saveToLocalStorage(valid);
+            this._sessionsFetchedAt = Date.now();
             this._isLoading.set(false);
             return valid;
           })
@@ -138,6 +157,7 @@ export class SessionService {
         console.error('SessionService: Failed to load sessions from backend, falling back to localStorage', err?.status, err?.message);
         const local = this.loadFromLocalStorage();
         this._sessions.set(local);
+        this._sessionsFetchedAt = Date.now();
         this._isLoading.set(false);
         return of(local);
       })
@@ -216,6 +236,7 @@ export class SessionService {
       map(res => {
         const newSession = this.mapBackendSession(res.session);
         this._sessions.update(sessions => [newSession, ...sessions]);
+        this._sessionsFetchedAt = Date.now();
         this.saveToLocalStorage(this._sessions());
         return newSession;
       }),
@@ -231,6 +252,7 @@ export class SessionService {
           updatedAt: now
         };
         this._sessions.update(sessions => [session, ...sessions]);
+        this._sessionsFetchedAt = Date.now();
         this.saveToLocalStorage(this._sessions());
         return of(session);
       })
@@ -242,6 +264,7 @@ export class SessionService {
    */
   deleteSession(sessionId: string): Observable<boolean> {
     this._sessions.update(sessions => sessions.filter(s => s.id !== sessionId));
+    this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
 
     return this.http.delete(`${this.apiUrl}/sessions/${sessionId}`).pipe(
@@ -258,6 +281,12 @@ export class SessionService {
    * stale localStorage data (e.g. 2 messages from an earlier snapshot).
    */
   syncLocalToBackend(): Observable<number> {
+    const now = Date.now();
+    if (now - this._lastSyncAttemptAt < SESSION_SYNC_THROTTLE_MS) {
+      return of(0);
+    }
+    this._lastSyncAttemptAt = now;
+
     const localSessions = this.loadFromLocalStorage();
     if (localSessions.length === 0) return of(0);
 
@@ -348,6 +377,7 @@ export class SessionService {
       }
       return [session, ...sessions];
     });
+    this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
   }
 
@@ -433,6 +463,10 @@ export class SessionService {
         localStorage.removeItem(this.getStorageKey());
       }
     }
+  }
+
+  private hasFreshSessionCache(): boolean {
+    return this._sessionsFetchedAt > 0 && Date.now() - this._sessionsFetchedAt < SESSION_CACHE_TTL_MS;
   }
 
   private getStorageKey(): string {

@@ -12,6 +12,8 @@
 export type ToolTier = 'free' | 'pro' | 'enterprise';
 export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation' | 'lookup';
 export type OutputFormatHint = 'auto' | 'structured_report' | 'bullet_points' | 'table' | 'narrative';
+export type ToolContractRole = 'consumer' | 'producer';
+export type ToolSelectionVisibility = 'auto_selectable' | 'query_scoped' | 'explicit_only' | 'hidden';
 
 export interface Tool {
   tool_id: string;
@@ -27,6 +29,8 @@ export interface Tool {
   enabled?: boolean;
   tags: string[];
   source?: 'system' | 'custom';
+  contract_role?: ToolContractRole;
+  selection_visibility?: ToolSelectionVisibility;
 }
 
 export interface CreateCustomToolInput {
@@ -36,12 +40,12 @@ export interface CreateCustomToolInput {
   category: ToolCategory;
   tags?: string[];
   icon?: string;
-  usage_examples?: string[];
-  selection_hint?: string;
+  usage_examples: string[];
+  selection_hint: string;
   user_instruction: string;
   similar_tools_note?: string;
   output_format_hint?: OutputFormatHint;
-  success_criteria?: string;
+  success_criteria: string;
   use_document_context?: boolean;
   system_prompt?: string;
   model?: string;
@@ -54,6 +58,13 @@ export interface UpdateCustomToolInput extends Partial<CreateCustomToolInput> {}
 export interface ToolDetails extends Tool {
   input_schema: Record<string, unknown>;
   output_schema?: Record<string, unknown>;
+  input_contract?: Record<string, unknown>;
+  requires?: string[];
+  provides?: string[];
+  output_artifacts?: Record<string, unknown>;
+  timeout_class?: string;
+  side_effect?: 'none' | 'read' | 'write' | 'external_read' | 'external_write';
+  implementation_type?: 'native' | 'template' | 'composite' | 'external';
   implementation?: Record<string, unknown>;
   selection_hint?: string;
   user_instruction?: string;
@@ -90,6 +101,56 @@ export interface CustomToolsResponse {
   remaining?: number | null;
   authoring_enabled?: boolean;
   business_tier?: ToolTier | string;
+}
+
+export interface ValidationIssue {
+  field: string;
+  code: string;
+  message: string;
+}
+
+export interface CustomToolValidationResult {
+  ready_to_publish: boolean;
+  score: number;
+  blocking_issues: ValidationIssue[];
+  warnings: ValidationIssue[];
+}
+
+export interface CustomToolDraft {
+  draft_id: string;
+  business_id: string;
+  user_id: string;
+  payload: Partial<CreateCustomToolInput>;
+  validation: CustomToolValidationResult;
+  status: 'draft' | 'published';
+  source_tool_id?: string | null;
+  published_tool_id?: string | null;
+  created_at: string;
+  updated_at: string;
+  published_at?: string | null;
+}
+
+export interface CustomToolDraftsResponse {
+  success: boolean;
+  data: CustomToolDraft[];
+  total: number;
+}
+
+export interface CustomToolDraftResponse {
+  success: boolean;
+  message?: string;
+  data: CustomToolDraft;
+}
+
+export interface CustomToolDraftValidationResponse {
+  success: boolean;
+  data: CustomToolValidationResult;
+}
+
+export interface PublishCustomToolDraftResponse {
+  success: boolean;
+  message: string;
+  data: Tool;
 }
 
 // ============================================================================

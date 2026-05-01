@@ -18,7 +18,7 @@
           <p class="text-xs text-red-500">This field is required</p>
         }
         @if (formGroup.get('user_instruction')?.touched && formGroup.get('user_instruction')?.hasError('minlength')) {
-          <p class="text-xs text-red-500">Instructions need at least 20 characters to give the AI enough guidance</p>
+          <p class="text-xs text-red-500">Instructions need at least 30 characters to give the AI enough guidance</p>
         }
       </div>
       <span class="text-xs text-gray-400">{{ instructionLength }} chars</span>
@@ -66,16 +66,25 @@
 
   <!-- Success Criteria -->
   <div>
-    <label class="block text-sm font-medium text-gray-700 mb-1">Success Looks Like</label>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Success Looks Like *</label>
     <p class="text-xs text-gray-400 mb-2">Describe what a good result looks like, e.g. "A structured risk matrix with severity ratings"</p>
     <input
       type="text"
       formControlName="success_criteria"
       placeholder="e.g. A clear summary with actionable recommendations"
       class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+      [class.border-red-300]="formGroup.get('success_criteria')?.invalid && formGroup.get('success_criteria')?.touched"
     >
-    <div class="flex justify-end mt-1">
-      <span class="text-xs" [class.text-red-500]="successCriteriaLength > 180" [class.text-gray-400]="successCriteriaLength <= 180">{{ successCriteriaLength }}/200</span>
+    <div class="flex justify-between mt-1">
+      <div>
+        @if (formGroup.get('success_criteria')?.touched && formGroup.get('success_criteria')?.hasError('required')) {
+          <p class="text-xs text-red-500">This field is required</p>
+        }
+        @if (formGroup.get('success_criteria')?.touched && formGroup.get('success_criteria')?.hasError('minlength')) {
+          <p class="text-xs text-red-500">Add at least 20 characters so the quality gate can verify the tool.</p>
+        }
+      </div>
+      <span class="text-xs" [class.text-red-500]="successCriteriaLength > 260" [class.text-gray-400]="successCriteriaLength <= 260">{{ successCriteriaLength }}/300</span>
     </div>
   </div>
 </div>
