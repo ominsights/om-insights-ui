@@ -7,7 +7,7 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
-import { map, tap, catchError } from 'rxjs/operators';
+import { catchError, finalize, map, shareReplay, takeUntil, tap } from 'rxjs/operators';
 import { Business, BusinessToolConfig, Project } from '@core/models/business.model';
 import {
   ApiResponse,
@@ -20,10 +20,14 @@ import {
 } from '@core/models/api.model';
 import { DocumentSearchResponse } from '@core/models/document.model';
 import { environment } from '@env';
-import { AuthService } from './auth.service';
+import { IdentityScopeService, IdentityScopeSnapshot } from './identity-scope.service';
 
 interface CacheOptions {
   forceRefresh?: boolean;
+}
+
+interface ProjectsWithDocumentsOptions extends CacheOptions {
+  documentsLimit?: number;
 }
 
 interface CacheEntry<T> {
@@ -103,7 +107,7 @@ export interface BusinessAnalytics {
 export class BusinessService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
-  private readonly authService = inject(AuthService);
+  private readonly identityScope = inject(IdentityScopeService);
 
   // Cached business data
   private readonly _currentBusiness = signal<Business | null>(null);
@@ -111,16 +115,21 @@ export class BusinessService {
   private _activeScopeKey = '';
   private readonly _documentsCache = new Map<string, CacheEntry<DocumentsPage>>();
   private _storageUsageCache: CacheEntry<StorageUsage> | null = null;
-  private _projectsWithDocumentsCache: CacheEntry<Project[]> | null = null;
+  private readonly _projectsWithDocumentsCache = new Map<string, CacheEntry<Project[]>>();
+  private _businessRequest$: Observable<Business | null> | null = null;
+  private readonly _documentsRequests = new Map<string, Observable<DocumentsPage>>();
+  private _storageUsageRequest$: Observable<StorageUsage> | null = null;
+  private readonly _projectsWithDocumentsRequests = new Map<string, Observable<Project[]>>();
+  private _workspaceCacheGeneration = 0;
 
   readonly currentBusiness = this._currentBusiness.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
 
   constructor() {
-    this._activeScopeKey = this.getScopeKey();
+    this._activeScopeKey = this.identityScope.scopeKey();
 
     effect(() => {
-      const scopeKey = this.getScopeKey();
+      const scopeKey = this.identityScope.scopeKey();
       if (scopeKey === this._activeScopeKey) {
         return;
       }
@@ -144,6 +153,7 @@ export class BusinessService {
    * so the caller can update the AuthService's internal state.
    */
   registerBusiness(data: BusinessRegisterRequest): Observable<{ business: Business; newTokens?: { access_token: string; refresh_token: string } }> {
+    const scope = this.identityScope.capture();
     this._isLoading.set(true);
 
     const payload = { ...data };
@@ -178,9 +188,11 @@ export class BusinessService {
           business = response.business;
         }
 
-        this._currentBusiness.set(business);
-        this.clearWorkspaceCaches();
-        this._isLoading.set(false);
+        if (this.identityScope.isCurrent(scope)) {
+          this._currentBusiness.set(business);
+          this.clearWorkspaceCaches();
+          this._isLoading.set(false);
+        }
 
         // Return both business and new tokens so caller can update AuthService
         return {
@@ -190,7 +202,9 @@ export class BusinessService {
       }),
       catchError(error => {
         console.error('Registration API error:', error);
-        this._isLoading.set(false);
+        if (this.identityScope.isCurrent(scope)) {
+          this._isLoading.set(false);
+        }
 
         // Extract meaningful error message from various FastAPI error formats
         let errorMessage = 'Registration failed';
@@ -247,13 +261,6 @@ export class BusinessService {
     }
   }
 
-  private getScopeKey(): string {
-    const user = this.authService.currentUser();
-    const userId = String(user?.id || user?.email || 'anonymous').trim().toLowerCase();
-    const businessId = String(user?.business_id || 'no_business').trim().toLowerCase();
-    return `${userId}::${businessId}`;
-  }
-
   /**
    * Get current user's business
    * Handles multiple response formats from backend for robustness
@@ -263,10 +270,15 @@ export class BusinessService {
     if (!options.forceRefresh && cachedBusiness) {
       return of(cachedBusiness);
     }
+    if (!options.forceRefresh && this._businessRequest$) {
+      return this._businessRequest$;
+    }
 
+    const scope = this.identityScope.capture();
     this._isLoading.set(true);
 
-    return this.http.get<any>(`${this.apiUrl}/businesses/me`).pipe(
+    const request$ = this.http.get<any>(`${this.apiUrl}/businesses/me`).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(response => {
         // Handle multiple response formats:
         // Format 1: { success: true, data: { business: {...} } }
@@ -284,22 +296,31 @@ export class BusinessService {
         } else if (response?.business_id) {
           business = response;
         }
-
-        if (business) {
+        if (business && this.identityScope.isCurrent(scope)) {
           this._currentBusiness.set(business);
         }
-        this._isLoading.set(false);
         return business;
       }),
       catchError(error => {
-        this._isLoading.set(false);
-        if (error.status === 404) {
+        if (error.status === 404 && this.identityScope.isCurrent(scope)) {
           this._currentBusiness.set(null);
           return of(null);
         }
-        throw error;
-      })
+        return throwError(() => error);
+      }),
+      finalize(() => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._isLoading.set(false);
+        }
+        if (this._businessRequest$ === request$) {
+          this._businessRequest$ = null;
+        }
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._businessRequest$ = request$;
+    return request$;
   }
 
   /**
@@ -319,6 +340,7 @@ export class BusinessService {
    * Update current user's business
    */
   updateMyBusiness(data: Partial<Business>): Observable<Business> {
+    const scope = this.identityScope.capture();
     this._isLoading.set(true);
 
     return this.http.put<any>(`${this.apiUrl}/businesses/me`, data).pipe(
@@ -334,13 +356,17 @@ export class BusinessService {
         } else {
           business = response;
         }
-        this._currentBusiness.set(business);
-        this.clearWorkspaceCaches();
-        this._isLoading.set(false);
+        if (this.identityScope.isCurrent(scope)) {
+          this._currentBusiness.set(business);
+          this.clearWorkspaceCaches();
+          this._isLoading.set(false);
+        }
         return business;
       }),
       catchError(error => {
-        this._isLoading.set(false);
+        if (this.identityScope.isCurrent(scope)) {
+          this._isLoading.set(false);
+        }
         throw error;
       })
     );
@@ -386,15 +412,31 @@ export class BusinessService {
     if (!options.forceRefresh && this.isFresh(cached)) {
       return of(cached.value);
     }
+    const inFlight = this._documentsRequests.get(cacheKey);
+    if (!options.forceRefresh && inFlight) {
+      return inFlight;
+    }
 
+    const scope = this.identityScope.capture();
+    const cacheGeneration = this._workspaceCacheGeneration;
     let params = new HttpParams()
       .set('page', page.toString())
       .set('page_size', pageSize.toString());
 
-    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/businesses/me/documents`, { params }).pipe(
+    const request$ = this.http.get<ApiResponse<any>>(`${this.apiUrl}/businesses/me/documents`, { params }).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(response => response.data as DocumentsPage),
-      tap(data => this._documentsCache.set(cacheKey, this.cacheEntry(data)))
+      tap(data => {
+        if (this.canWriteWorkspace(scope, cacheGeneration)) {
+          this._documentsCache.set(cacheKey, this.cacheEntry(data));
+        }
+      }),
+      finalize(() => this._documentsRequests.delete(cacheKey)),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._documentsRequests.set(cacheKey, request$);
+    return request$;
   }
 
   /**
@@ -454,11 +496,30 @@ export class BusinessService {
     if (!options.forceRefresh && this.isFresh(this._storageUsageCache)) {
       return of(this._storageUsageCache.value);
     }
+    if (!options.forceRefresh && this._storageUsageRequest$) {
+      return this._storageUsageRequest$;
+    }
 
-    return this.http.get<ApiResponse<{ storage_used_bytes: number; documents_count: number }>>(`${this.apiUrl}/businesses/me/storage`).pipe(
+    const scope = this.identityScope.capture();
+    const cacheGeneration = this._workspaceCacheGeneration;
+    const request$ = this.http.get<ApiResponse<{ storage_used_bytes: number; documents_count: number }>>(`${this.apiUrl}/businesses/me/storage`).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(response => response.data),
-      tap(data => this._storageUsageCache = this.cacheEntry(data))
+      tap(data => {
+        if (this.canWriteWorkspace(scope, cacheGeneration)) {
+          this._storageUsageCache = this.cacheEntry(data);
+        }
+      }),
+      finalize(() => {
+        if (this._storageUsageRequest$ === request$) {
+          this._storageUsageRequest$ = null;
+        }
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._storageUsageRequest$ = request$;
+    return request$;
   }
 
   // ============================================================================
@@ -468,15 +529,39 @@ export class BusinessService {
   /**
    * Get projects with associated documents
    */
-  getProjectsWithDocuments(options: CacheOptions = {}): Observable<Project[]> {
-    if (!options.forceRefresh && this.isFresh(this._projectsWithDocumentsCache)) {
-      return of(this._projectsWithDocumentsCache.value);
+  getProjectsWithDocuments(options: ProjectsWithDocumentsOptions = {}): Observable<Project[]> {
+    const cacheKey = options.documentsLimit === undefined ? '__all__' : `limit:${options.documentsLimit}`;
+    const cached = this._projectsWithDocumentsCache.get(cacheKey);
+    if (!options.forceRefresh && this.isFresh(cached)) {
+      return of(cached.value);
+    }
+    const inFlight = this._projectsWithDocumentsRequests.get(cacheKey);
+    if (!options.forceRefresh && inFlight) {
+      return inFlight;
     }
 
-    return this.http.get<ApiResponse<Project[]>>(`${this.apiUrl}/businesses/me/projects/with-documents`).pipe(
+    const scope = this.identityScope.capture();
+    const cacheGeneration = this._workspaceCacheGeneration;
+    let params = new HttpParams();
+    if (options.documentsLimit !== undefined) {
+      params = params.set('documents_limit', String(options.documentsLimit));
+    }
+    const request$ = this.http.get<ApiResponse<Project[]>>(`${this.apiUrl}/businesses/me/projects/with-documents`, { params }).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(response => response.data),
-      tap(projects => this._projectsWithDocumentsCache = this.cacheEntry(projects))
+      tap(projects => {
+        if (this.canWriteWorkspace(scope, cacheGeneration)) {
+          this._projectsWithDocumentsCache.set(cacheKey, this.cacheEntry(projects));
+        }
+      }),
+      finalize(() => {
+        this._projectsWithDocumentsRequests.delete(cacheKey);
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._projectsWithDocumentsRequests.set(cacheKey, request$);
+    return request$;
   }
 
   /**
@@ -518,9 +603,17 @@ export class BusinessService {
   }
 
   private clearWorkspaceCaches(): void {
+    this._workspaceCacheGeneration += 1;
     this._documentsCache.clear();
+    this._documentsRequests.clear();
     this._storageUsageCache = null;
-    this._projectsWithDocumentsCache = null;
+    this._storageUsageRequest$ = null;
+    this._projectsWithDocumentsCache.clear();
+    this._projectsWithDocumentsRequests.clear();
+  }
+
+  private canWriteWorkspace(scope: IdentityScopeSnapshot, cacheGeneration: number): boolean {
+    return this.identityScope.isCurrent(scope) && this._workspaceCacheGeneration === cacheGeneration;
   }
 
 

@@ -15,9 +15,9 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { map, switchMap, tap, catchError } from 'rxjs/operators';
+import { catchError, finalize, map, shareReplay, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { environment } from '@env';
-import { AuthService } from './auth.service';
+import { IdentityScopeService, IdentityScopeSnapshot } from './identity-scope.service';
 import {
   Tool,
   ToolDetails,
@@ -58,7 +58,7 @@ const CUSTOM_TOOL_DRAFT_CACHE_TTL_MS = 60_000;
 export class ToolService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
-  private readonly authService = inject(AuthService);
+  private readonly identityScope = inject(IdentityScopeService);
 
   // Cached data
   private readonly _tools = signal<Tool[]>([]);
@@ -72,6 +72,10 @@ export class ToolService {
   private readonly _customToolBusinessTier = signal<string | null>(null);
   private _activeScopeKey = '';
   private readonly _toolCatalogCache = new Map<string, CacheEntry<ToolCatalogResponse>>();
+  private readonly _toolCatalogRequests = new Map<string, Observable<ToolCatalogResponse>>();
+  private _customToolsRequest$: Observable<Tool[]> | null = null;
+  private _customToolDraftsRequest$: Observable<CustomToolDraft[]> | null = null;
+  private _cacheGeneration = 0;
   private _customToolsFetchedAt = 0;
   private _customToolDraftsFetchedAt = 0;
 
@@ -86,10 +90,10 @@ export class ToolService {
   readonly customToolBusinessTier = this._customToolBusinessTier.asReadonly();
 
   constructor() {
-    this._activeScopeKey = this.getScopeKey();
+    this._activeScopeKey = this.identityScope.scopeKey();
 
     effect(() => {
-      const scopeKey = this.getScopeKey();
+      const scopeKey = this.identityScope.scopeKey();
       if (scopeKey === this._activeScopeKey) {
         return;
       }
@@ -123,7 +127,13 @@ export class ToolService {
       this._tools.set(cached.value.tools || []);
       return of(cached.value);
     }
+    const inFlight = this._toolCatalogRequests.get(cacheKey);
+    if (!options.forceRefresh && inFlight) {
+      return inFlight;
+    }
 
+    const scope = this.identityScope.capture();
+    const cacheGeneration = this._cacheGeneration;
     this._isLoading.set(true);
 
     let params = new HttpParams();
@@ -131,23 +141,32 @@ export class ToolService {
       params = params.set('category', category);
     }
 
-    return this.http.get<ToolCatalogResponse>(
+    const request$ = this.http.get<ToolCatalogResponse>(
       `${this.apiUrl}/businesses/me/tool-catalog`,
       { params }
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.canWrite(scope, cacheGeneration)) {
           this._tools.set(response.tools || []);
           this._toolCatalogCache.set(cacheKey, this.cacheEntry(response));
         }
-        this._isLoading.set(false);
       }),
       catchError(error => {
         console.error('Failed to load tool catalog:', error);
-        this._isLoading.set(false);
         throw error;
-      })
+      }),
+      finalize(() => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._isLoading.set(false);
+        }
+        this._toolCatalogRequests.delete(cacheKey);
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._toolCatalogRequests.set(cacheKey, request$);
+    return request$;
   }
 
   /**
@@ -181,13 +200,19 @@ export class ToolService {
     if (!options.forceRefresh && this.hasFreshCustomToolsCache()) {
       return of(this._customTools());
     }
+    if (!options.forceRefresh && this._customToolsRequest$) {
+      return this._customToolsRequest$;
+    }
 
+    const scope = this.identityScope.capture();
+    const cacheGeneration = this._cacheGeneration;
     this._isLoading.set(true);
-    return this.http.get<CustomToolsResponse>(
+    const request$ = this.http.get<CustomToolsResponse>(
       `${this.apiUrl}/businesses/me/custom-tools`
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.canWrite(scope, cacheGeneration)) {
           this._customTools.set(response.data);
           this._customToolLimit.set(response.limit ?? null);
           this._customToolRemaining.set(response.remaining ?? null);
@@ -197,15 +222,25 @@ export class ToolService {
           this._customToolBusinessTier.set(response.business_tier ?? null);
           this._customToolsFetchedAt = Date.now();
         }
-        this._isLoading.set(false);
       }),
       catchError(error => {
         console.error('Failed to load custom tools:', error);
-        this._isLoading.set(false);
         throw error;
       }),
-      map(response => response.data)
+      map(response => response.data),
+      finalize(() => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._isLoading.set(false);
+        }
+        if (this._customToolsRequest$ === request$) {
+          this._customToolsRequest$ = null;
+        }
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._customToolsRequest$ = request$;
+    return request$;
   }
 
   /**
@@ -216,27 +251,44 @@ export class ToolService {
     if (!options.forceRefresh && this.hasFreshDraftsCache()) {
       return of(this._customToolDrafts());
     }
+    if (!options.forceRefresh && this._customToolDraftsRequest$) {
+      return this._customToolDraftsRequest$;
+    }
 
-    return this.http.get<CustomToolDraftsResponse>(
+    const scope = this.identityScope.capture();
+    const cacheGeneration = this._cacheGeneration;
+    const request$ = this.http.get<CustomToolDraftsResponse>(
       `${this.apiUrl}/businesses/me/custom-tool-drafts`
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.canWrite(scope, cacheGeneration)) {
           this._customToolDrafts.set(response.data || []);
           this._customToolDraftsFetchedAt = Date.now();
         }
       }),
-      map(response => response.data || [])
+      map(response => response.data || []),
+      finalize(() => {
+        if (this._customToolDraftsRequest$ === request$) {
+          this._customToolDraftsRequest$ = null;
+        }
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._customToolDraftsRequest$ = request$;
+    return request$;
   }
 
   createCustomToolDraft(input: Partial<CreateCustomToolInput>, sourceToolId?: string): Observable<CustomToolDraft> {
+    const scope = this.identityScope.capture();
     return this.http.post<CustomToolDraftResponse>(
       `${this.apiUrl}/businesses/me/custom-tool-drafts`,
       { payload: input, source_tool_id: sourceToolId || null }
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.identityScope.isCurrent(scope)) {
           this._customToolDrafts.update(drafts => [response.data, ...drafts]);
           this._customToolDraftsFetchedAt = Date.now();
         }
@@ -246,12 +298,14 @@ export class ToolService {
   }
 
   updateCustomToolDraft(draftId: string, input: Partial<CreateCustomToolInput>): Observable<CustomToolDraft> {
+    const scope = this.identityScope.capture();
     return this.http.put<CustomToolDraftResponse>(
       `${this.apiUrl}/businesses/me/custom-tool-drafts/${draftId}`,
       { payload: input }
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.identityScope.isCurrent(scope)) {
           this._customToolDrafts.update(drafts =>
             drafts.map(draft => draft.draft_id === draftId ? response.data : draft)
           );
@@ -270,12 +324,14 @@ export class ToolService {
   }
 
   publishCustomToolDraft(draftId: string): Observable<Tool> {
+    const scope = this.identityScope.capture();
     return this.http.post<PublishCustomToolDraftResponse>(
       `${this.apiUrl}/businesses/me/custom-tool-drafts/${draftId}/publish`,
       {}
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.identityScope.isCurrent(scope)) {
           const draftBeforePublish = this._customToolDrafts().find(draft => draft.draft_id === draftId);
           const isNewToolPublish = !draftBeforePublish?.source_tool_id && !draftBeforePublish?.published_tool_id;
           this._toolCatalogCache.clear();
@@ -304,12 +360,16 @@ export class ToolService {
   }
 
   deleteCustomToolDraft(draftId: string): Observable<void> {
+    const scope = this.identityScope.capture();
     return this.http.delete<{ success: boolean; message: string }>(
       `${this.apiUrl}/businesses/me/custom-tool-drafts/${draftId}`
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(() => {
-        this._customToolDrafts.update(drafts => drafts.filter(draft => draft.draft_id !== draftId));
-        this._customToolDraftsFetchedAt = Date.now();
+        if (this.identityScope.isCurrent(scope)) {
+          this._customToolDrafts.update(drafts => drafts.filter(draft => draft.draft_id !== draftId));
+          this._customToolDraftsFetchedAt = Date.now();
+        }
       }),
       map(() => void 0)
     );
@@ -353,16 +413,20 @@ export class ToolService {
    * Delete a custom tool
    */
   deleteCustomTool(toolId: string): Observable<void> {
+    const scope = this.identityScope.capture();
     return this.http.delete<{ success: boolean; message: string }>(
       `${this.apiUrl}/businesses/me/custom-tools/${toolId}`
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(() => {
-        this._toolCatalogCache.clear();
-        this._customTools.update(tools => tools.filter(t => t.tool_id !== toolId));
-        this._customToolsFetchedAt = Date.now();
-        this._customToolRemaining.update(remaining =>
-          remaining === null ? null : remaining + 1
-        );
+        if (this.identityScope.isCurrent(scope)) {
+          this._toolCatalogCache.clear();
+          this._customTools.update(tools => tools.filter(t => t.tool_id !== toolId));
+          this._customToolsFetchedAt = Date.now();
+          this._customToolRemaining.update(remaining =>
+            remaining === null ? null : remaining + 1
+          );
+        }
       }),
       map(() => void 0)
     );
@@ -372,12 +436,14 @@ export class ToolService {
    * Toggle custom tool enable state
    */
   toggleCustomTool(toolId: string): Observable<Tool> {
+    const scope = this.identityScope.capture();
     return this.http.post<{ success: boolean; message: string; data: Tool }>(
       `${this.apiUrl}/businesses/me/custom-tools/${toolId}/toggle`,
       {}
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.identityScope.isCurrent(scope)) {
           this._toolCatalogCache.clear();
           this._customTools.update(tools => 
             tools.map(t => (t.tool_id === toolId ? response.data : t))
@@ -397,12 +463,14 @@ export class ToolService {
    * Submit a new tool request
    */
   createToolRequest(input: CreateToolRequestInput): Observable<ToolRequest> {
+    const scope = this.identityScope.capture();
     return this.http.post<ToolRequestResponse>(
       `${this.apiUrl}/businesses/me/tool-requests`,
       input
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.identityScope.isCurrent(scope)) {
           // Add to local cache
           this._myRequests.update(requests => [response.data, ...requests]);
         }
@@ -427,23 +495,18 @@ export class ToolService {
       params = params.set('status', status);
     }
 
+    const scope = this.identityScope.capture();
     return this.http.get<ToolRequestListResponse>(
       `${this.apiUrl}/businesses/me/tool-requests`,
       { params }
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
-        if (response.success) {
+        if (response.success && this.identityScope.isCurrent(scope)) {
           this._myRequests.set(response.requests);
         }
       })
     );
-  }
-
-  private getScopeKey(): string {
-    const user = this.authService.currentUser();
-    const userId = String(user?.id || user?.email || 'anonymous').trim().toLowerCase();
-    const businessId = String(user?.business_id || 'no_business').trim().toLowerCase();
-    return `${userId}::${businessId}`;
   }
 
   /**
@@ -461,14 +524,18 @@ export class ToolService {
    * Delete a pending tool request
    */
   deleteToolRequest(requestId: string): Observable<void> {
+    const scope = this.identityScope.capture();
     return this.http.delete<{ success: boolean }>(
       `${this.apiUrl}/businesses/me/tool-requests/${requestId}`
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(() => {
-        // Remove from local cache
-        this._myRequests.update(requests =>
-          requests.filter(r => r.request_id !== requestId)
-        );
+        if (this.identityScope.isCurrent(scope)) {
+          // Remove from local cache
+          this._myRequests.update(requests =>
+            requests.filter(r => r.request_id !== requestId)
+          );
+        }
       }),
       map(() => void 0)
     );
@@ -547,9 +614,17 @@ export class ToolService {
   }
 
   private clearResponseCaches(): void {
+    this._cacheGeneration += 1;
     this._toolCatalogCache.clear();
+    this._toolCatalogRequests.clear();
+    this._customToolsRequest$ = null;
+    this._customToolDraftsRequest$ = null;
     this._customToolsFetchedAt = 0;
     this._customToolDraftsFetchedAt = 0;
+  }
+
+  private canWrite(scope: IdentityScopeSnapshot, cacheGeneration: number): boolean {
+    return this.identityScope.isCurrent(scope) && this._cacheGeneration === cacheGeneration;
   }
 
   /**

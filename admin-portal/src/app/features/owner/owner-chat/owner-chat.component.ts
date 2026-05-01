@@ -10,16 +10,19 @@
  * - Session sync across devices via backend
  */
 
-import { Component, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs/operators';
 import { QueryService } from '@core/services/query.service';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
 import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
 import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
+import { IdentityScopeService } from '@core/services/identity-scope.service';
 import { Tool } from '@core/models/tool.model';
 import { KBEntry } from '@core/models/knowledge-base.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
@@ -51,6 +54,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly toolService = inject(ToolService);
   private readonly sessionService = inject(SessionService);
   private readonly kbService = inject(KnowledgeBaseService);
+  private readonly identityScope = inject(IdentityScopeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // UI State
   queryText = '';
@@ -185,7 +190,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.loadBusiness();
     this.loadSessions();
     this.loadTools();
-    this.checkForPreSelectedTool();
   }
 
   ngAfterViewChecked(): void {
@@ -199,12 +203,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const user = this.authService.currentUser();
     if (!user?.business_id) return;
 
-    this.businessService.getMyBusiness().subscribe({
+    this.businessService.getMyBusiness().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (business) => {
         if (business?.business_id) {
           this.businessId.set(business.business_id);
           // Load document filenames for context-aware tool selection (fire-and-forget)
-          this.businessService.getDocuments(1, 20).subscribe({
+          this.businessService.getDocuments(1, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: (res) => this.cachedDocFilenames.set(
               (res.documents || []).map((d: any) => d.filename).filter(Boolean)
             ),
@@ -219,7 +223,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const user = this.authService.currentUser();
     if (!user?.business_id) return;
 
-    this.toolService.getToolCatalog().subscribe({
+    this.toolService.getToolCatalog().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.checkForPreSelectedTool(),
       error: (err) => console.error('Failed to load tools:', err)
     });
   }
@@ -231,8 +236,22 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const stored = sessionStorage.getItem('om_selected_tool');
     if (stored) {
       try {
-        const tool = JSON.parse(stored) as SelectedTool;
-        this.selectedTools.set([tool]);
+        const storedTool = JSON.parse(stored) as SelectedTool & { scope_key?: string };
+        const currentScopeKey = this.identityScope.capture().key;
+        const tool = this.availableTools().find(t =>
+          t.tool_id === storedTool.tool_id &&
+          t.slug === storedTool.slug &&
+          t.available
+        );
+        if (!tool || storedTool.scope_key !== currentScopeKey) {
+          sessionStorage.removeItem('om_selected_tool');
+          return;
+        }
+        this.selectedTools.set([{
+          tool_id: tool.tool_id,
+          name: tool.name,
+          slug: tool.slug
+        }]);
         sessionStorage.removeItem('om_selected_tool');
         // Focus input after tool is selected
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
@@ -244,48 +263,47 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   private loadSessions(): void {
     // First sync any local sessions to backend
-    this.sessionService.syncLocalToBackend().subscribe({
-      next: () => {
-        // Then load sessions from backend
-        this.sessionService.loadSessions().subscribe({
-          next: (sessions) => {
-            if (sessions.length > 0) {
-              this.activeSessionId.set(sessions[0].id);
-              this.queryService.setSessionId(sessions[0].id);
-            } else {
-              this.createNewSession();
-            }
-          },
-          error: () => this.createNewSession()
-        });
+    this.sessionService.syncLocalToBackend().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.loadSessionList(),
+      error: () => this.loadSessionList()
+    });
+  }
+
+  private loadSessionList(): void {
+    this.sessionService.loadSessions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (sessions) => {
+        if (sessions.length > 0) {
+          this.activeSessionId.set(sessions[0].id);
+          this.queryService.setSessionId(sessions[0].id);
+          this.hydrateSession(sessions[0].id);
+        } else {
+          this.activeSessionId.set(null);
+          this.queryService.newSession();
+        }
       },
       error: () => {
-        // If sync fails, still try to load
-        this.sessionService.loadSessions().subscribe({
-          next: (sessions) => {
-            if (sessions.length > 0) {
-              this.activeSessionId.set(sessions[0].id);
-              this.queryService.setSessionId(sessions[0].id);
-            } else {
-              this.createNewSession();
-            }
-          },
-          error: () => this.createNewSession()
-        });
+        this.activeSessionId.set(null);
+        this.queryService.newSession();
       }
     });
+  }
+
+  private hydrateSession(sessionId: string): void {
+    this.sessionService.ensureSessionHydrated(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
   }
 
   /** Save a specific session to backend by ID */
   private saveSession(sessionId: string): void {
     const session = this.sessions().find(s => s.id === sessionId);
     if (session) {
-      this.sessionService.saveSession(session).subscribe();
+      this.sessionService.saveSession(session).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
   }
 
   createNewSession(): void {
-    this.sessionService.createSession('New Chat').subscribe({
+    this.sessionService.createSession('New Chat').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (session) => {
         this.activeSessionId.set(session.id);
         // Sync session ID to QueryService so CE uses the same ID for memory persistence.
@@ -301,7 +319,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           title: 'New Chat',
           messages: [],
           createdAt: new Date(),
-          updatedAt: new Date()
+          updatedAt: new Date(),
+          isHydrated: true
         };
         this.sessionService.updateLocalSession(newSession);
         this.activeSessionId.set(newSession.id);
@@ -316,13 +335,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.activeSessionId.set(sessionId);
     // Sync session ID to QueryService so CE resumes the correct session memory.
     this.queryService.setSessionId(sessionId);
+    this.hydrateSession(sessionId);
     this.error.set(null);
     this.shouldScrollToBottom = true;
   }
 
   deleteSession(sessionId: string, event: Event): void {
     event.stopPropagation();
-    this.sessionService.deleteSession(sessionId).subscribe({
+    this.sessionService.deleteSession(sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (this.activeSessionId() === sessionId) {
           const remaining = this.sessions();
@@ -330,7 +350,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             this.activeSessionId.set(remaining[0].id);
             this.queryService.setSessionId(remaining[0].id);
           } else {
-            this.createNewSession();
+            this.activeSessionId.set(null);
+            this.queryService.newSession();
           }
         }
       }
@@ -348,7 +369,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const newTitle = this.editSessionTitleValue.trim();
     if (newTitle && newTitle !== session.title) {
       const updatedSession = { ...session, title: newTitle };
-      this.sessionService.saveSession(updatedSession).subscribe();
+      this.sessionService.saveSession(updatedSession).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
     this.editingSessionId.set(null);
   }
@@ -376,7 +397,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.summaryText.set(null);
     this.summaryLoading.set(true);
 
-    this.sessionService.getSessionSummary(sessionId, this.businessId()).subscribe({
+    this.sessionService.getSessionSummary(sessionId, this.businessId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         this.summaryLoading.set(false);
         if (result.has_summary && result.summary) {
@@ -425,7 +446,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadKBEntries(): void {
-    this.kbService.listEntries({ page_size: 50, is_active: true }).subscribe({
+    this.kbService.listEntries({ page_size: 50, is_active: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         this.kbEntries.set(res.items || []);
         this.kbLoaded = true;
@@ -510,12 +531,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   /** Show onboarding tooltip for document picker — max 3 times */
   private maybeShowDocTip(): void {
     try {
-      const count = parseInt(localStorage.getItem(this.DOC_TIP_KEY) || '0', 10);
+      const key = this.getDocTipKey();
+      const count = parseInt(localStorage.getItem(key) || '0', 10);
       if (count >= 3) return;
       // Show quickly after tool selection
       setTimeout(() => {
         this.showDocTip.set(true);
-        localStorage.setItem(this.DOC_TIP_KEY, String(count + 1));
+        localStorage.setItem(key, String(count + 1));
         // Auto-dismiss after 5 seconds
         this.docTipTimer = setTimeout(() => this.showDocTip.set(false), 5000);
       }, 300);
@@ -526,11 +548,15 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.showDocTip.set(false);
     if (this.docTipTimer) { clearTimeout(this.docTipTimer); this.docTipTimer = null; }
     // Mark as fully dismissed — won't show again
-    try { localStorage.setItem(this.DOC_TIP_KEY, '3'); } catch {}
+    try { localStorage.setItem(this.getDocTipKey(), '3'); } catch {}
   }
 
   onSubmit(): void {
     if (!this.queryText.trim() || this.isActiveSessionQuerying() || !this.hasBusinessRegistered()) return;
+    if (!this.businessId()) {
+      this.error.set('Your workspace is still loading. Please try again in a moment.');
+      return;
+    }
 
     const userMessage = this.queryText.trim();
     const selectedToolNames = this.selectedTools().map(t => t.name);
@@ -548,12 +574,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         messages: [],
         createdAt: now,
         updatedAt: now,
+        isHydrated: true,
       };
       this.sessionService.updateLocalSession(fallbackSession);
       this.activeSessionId.set(fallbackSession.id);
       this.queryService.setSessionId(fallbackSession.id);
       // Fire-and-forget: persist to backend
-      this.sessionService.saveSession(fallbackSession).subscribe();
+      this.sessionService.saveSession(fallbackSession).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
 
     // Track this session as querying
@@ -595,7 +622,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (this.cachedDocFilenames().length > 0) options.document_filenames = this.cachedDocFilenames();
     if (this.selectedKBEntries().length > 0) options.kb_entry_ids = this.selectedKBEntries().map(e => e.entry_id);
 
-    this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
+    this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
+        })
+      )
+      .subscribe({
       next: (response) => {
         const normalized = this.queryService.normalizeResponse(response, {
           query: userMessage,
@@ -636,8 +670,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           this.selectedDocument.set(null);
           this.selectedKBEntries.set([]);
         }
-        // Clear querying state for this session
-        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
       },
       error: (err) => {
         this.updateSession(querySessionId, session => ({
@@ -648,8 +680,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         if (this.activeSessionId() === querySessionId) {
           this.error.set(this.queryService.normalizeError(err).message);
         }
-        // Clear querying state for this session
-        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
       }
     });
   }
@@ -680,6 +710,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       const updated = updater(session);
       this.sessionService.updateLocalSession(updated);
     }
+  }
+
+  private getDocTipKey(): string {
+    return `${this.DOC_TIP_KEY}:${this.identityScope.storageSuffix()}`;
   }
 
   private generateTitle(message: string): string {

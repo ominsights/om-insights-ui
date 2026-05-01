@@ -3,8 +3,9 @@
  * Flat document browser across all projects with search, filter, upload.
  */
 
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
@@ -31,6 +32,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   documents = signal<FlatDocument[]>([]);
   searchQuery = signal('');
@@ -61,7 +63,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
     const user = this.authService.currentUser();
     if (!user?.business_id) { this.isLoading.set(false); return; }
 
-    this.businessService.getProjectsWithDocuments().subscribe({
+    this.businessService.getProjectsWithDocuments().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (projects: any[]) => {
         const flat: FlatDocument[] = [];
         for (const p of projects) {
@@ -111,7 +113,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
 
   deleteDocument(doc: FlatDocument): void {
     if (!window.confirm(`Delete "${doc.name}"?`)) return;
-    this.businessService.deleteDocument(doc.id).subscribe({
+    this.businessService.deleteDocument(doc.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.loadDocuments(); this.toast.success({ title: 'Deleted', message: 'Document removed' }); },
       error: () => this.toast.error({ title: 'Error', message: 'Failed to delete' })
     });

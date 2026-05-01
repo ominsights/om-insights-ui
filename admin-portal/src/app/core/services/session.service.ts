@@ -7,11 +7,12 @@
  */
 
 import { Injectable, inject, signal, effect } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, of, forkJoin } from 'rxjs';
-import { map, switchMap, catchError } from 'rxjs/operators';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, of } from 'rxjs';
+import { catchError, finalize, map, shareReplay, switchMap, takeUntil, timeout } from 'rxjs/operators';
 import { environment } from '@env';
 import { AuthService } from './auth.service';
+import { IdentityScopeService } from './identity-scope.service';
 import {
   SourceRef,
   TokenUsageSummary,
@@ -45,6 +46,12 @@ export interface ChatSession {
   messages: ChatMessage[];
   createdAt: Date;
   updatedAt: Date;
+  documentId?: string | null;
+  messageCount?: number;
+  lastMessagePreview?: string | null;
+  isHydrated?: boolean;
+  isHydrating?: boolean;
+  hydrateError?: boolean;
 }
 
 export interface SessionSummary {
@@ -63,6 +70,7 @@ const STORAGE_KEY_PREFIX = 'om_chat_sessions';
 const LEGACY_STORAGE_KEY = 'om_chat_sessions';
 const SESSION_CACHE_TTL_MS = 60_000;
 const SESSION_SYNC_THROTTLE_MS = 60_000;
+const SESSION_HYDRATE_TIMEOUT_MS = 5_000;
 
 @Injectable({
   providedIn: 'root'
@@ -71,6 +79,7 @@ export class SessionService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
   private readonly authService = inject(AuthService);
+  private readonly identityScope = inject(IdentityScopeService);
 
   private readonly _sessions = signal<ChatSession[]>([]);
   private readonly _isLoading = signal(false);
@@ -78,6 +87,8 @@ export class SessionService {
   private _activeStorageKey = '';
   private _sessionsFetchedAt = 0;
   private _lastSyncAttemptAt = 0;
+  private _sessionsRequest$: Observable<ChatSession[]> | null = null;
+  private readonly _sessionRequests = new Map<string, Observable<ChatSession | null>>();
 
   readonly sessions = this._sessions.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
@@ -99,6 +110,8 @@ export class SessionService {
       this._isSyncing.set(false);
       this._sessionsFetchedAt = 0;
       this._lastSyncAttemptAt = 0;
+      this._sessionsRequest$ = null;
+      this._sessionRequests.clear();
     }, { allowSignalWrites: true });
   }
 
@@ -112,88 +125,127 @@ export class SessionService {
       this._isLoading.set(false);
       return of(cachedSessions);
     }
+    if (!options.forceRefresh && this._sessionsRequest$) {
+      return this._sessionsRequest$;
+    }
 
+    const scope = this.identityScope.capture();
     this._isLoading.set(true);
-    return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`).pipe(
-      switchMap(res => {
-        if (!res.sessions || res.sessions.length === 0) {
-          const localSessions = this.loadFromLocalStorage();
-          this._sessions.set(localSessions);
-          this._sessionsFetchedAt = Date.now();
-          this._isLoading.set(false);
-          return of(localSessions);
+
+    const params = new HttpParams().set('limit', '20');
+    const request$ = this.http.get<{success: boolean, sessions: any[], total: number}>(`${this.apiUrl}/sessions`, { params }).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
+      map(res => {
+        const backendSessions = (res.sessions || [])
+          .filter(s => !s.id?.startsWith('doc_chat_') && !s.document_id)
+          .map(s => this.mapBackendListItem(s));
+        const merged = this.mergeSessionList(backendSessions);
+        if (merged.length === 0) {
+          return this.loadFromLocalStorage();
         }
-
-        // Filter out document chat sessions — they belong in the document chat modal, not Ask AI
-        const askAiSessions = res.sessions.filter(s => !s.id?.startsWith('doc_chat_') && !s.document_id);
-
-        // Backend returns sorted by updated_at desc — preserve this order
-        const topSessions = askAiSessions.slice(0, 10);
-
-        if (topSessions.length === 0) {
-          this._sessions.set([]);
+        return merged;
+      }),
+      map(sessions => sessions.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())),
+      map(sessions => sessions.slice(0, 20)),
+      map(sessions => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._sessions.set(sessions);
           this._sessionsFetchedAt = Date.now();
-          this._isLoading.set(false);
-          return of([]);
         }
-
-        const fetchObs = topSessions.map(s => this.getSession(s.id));
-        
-        return forkJoin(fetchObs).pipe(
-          map(fullSessions => {
-            const valid = fullSessions.filter((s): s is ChatSession => s !== null);
-            // Re-sort by updatedAt descending to preserve backend order
-            // (forkJoin returns in HTTP response order, not request order)
-            valid.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-            this._sessions.set(valid);
-            this.saveToLocalStorage(valid);
-            this._sessionsFetchedAt = Date.now();
-            this._isLoading.set(false);
-            return valid;
-          })
-        );
+        return sessions;
       }),
       catchError((err) => {
         console.error('SessionService: Failed to load sessions from backend, falling back to localStorage', err?.status, err?.message);
         const local = this.loadFromLocalStorage();
-        this._sessions.set(local);
-        this._sessionsFetchedAt = Date.now();
-        this._isLoading.set(false);
+        if (this.identityScope.isCurrent(scope)) {
+          this._sessions.set(local);
+          this._sessionsFetchedAt = Date.now();
+        }
         return of(local);
-      })
+      }),
+      finalize(() => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._isLoading.set(false);
+        }
+        if (this._sessionsRequest$ === request$) {
+          this._sessionsRequest$ = null;
+        }
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._sessionsRequest$ = request$;
+    return request$;
   }
 
   /**
    * Get a single session by ID
    */
   getSession(sessionId: string): Observable<ChatSession | null> {
-    return this.http.get<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sessionId}`).pipe(
+    const inFlight = this._sessionRequests.get(sessionId);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const scope = this.identityScope.capture();
+    this.markSessionHydrating(sessionId, true);
+
+    const request$ = this.http.get<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sessionId}`).pipe(
+      timeout(SESSION_HYDRATE_TIMEOUT_MS),
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => {
         if (res.session) {
-          return this.mapBackendSession(res.session);
+          const session = this.mapBackendSession(res.session);
+          if (this.identityScope.isCurrent(scope)) {
+            this.updateLocalSession(session);
+          }
+          return session;
         }
         return null;
       }),
       catchError((err) => {
         console.error(`SessionService: Failed to fetch session ${sessionId}, falling back to localStorage`, err?.status, err?.message);
         const sessions = this.loadFromLocalStorage();
-        return of(sessions.find(s => s.id === sessionId) || null);
-      })
+        const local = sessions.find(s => s.id === sessionId) || null;
+        if (this.identityScope.isCurrent(scope)) {
+          this.markSessionHydrateError(sessionId);
+        }
+        return of(local);
+      }),
+      finalize(() => {
+        this._sessionRequests.delete(sessionId);
+        if (this.identityScope.isCurrent(scope)) {
+          this.markSessionHydrating(sessionId, false);
+        }
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this._sessionRequests.set(sessionId, request$);
+    return request$;
+  }
+
+  ensureSessionHydrated(sessionId: string): Observable<ChatSession | null> {
+    const existing = this._sessions().find(s => s.id === sessionId);
+    if (existing?.isHydrated) {
+      return of(existing);
+    }
+    return this.getSession(sessionId);
   }
 
   /**
    * Save/sync session to backend
    */
   saveSession(session: ChatSession): Observable<ChatSession> {
-    this.updateLocalSession(session);
+    const scope = this.identityScope.capture();
+    const sanitizedSession = this.sanitizeSession(session);
+    this.updateLocalSession(sanitizedSession);
     
     // Convert to backend format
     const payload = {
-      id: session.id,
-      title: session.title,
-      messages: session.messages.filter(m => !m.isLoading).map(m => ({
+      id: sanitizedSession.id,
+      title: sanitizedSession.title,
+      messages: sanitizedSession.messages.map(m => ({
         id: m.id,
         role: m.role,
         content: m.content,
@@ -211,19 +263,23 @@ export class SessionService {
         request_id: m.requestId,
         trace_id: m.traceId
       })),
-      created_at: session.createdAt,
-      updated_at: session.updatedAt
+      created_at: sanitizedSession.createdAt,
+      updated_at: sanitizedSession.updatedAt,
+      document_id: sanitizedSession.documentId
     };
 
-    return this.http.put<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${session.id}`, payload).pipe(
+    return this.http.put<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sanitizedSession.id}`, payload).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => {
         const updated = this.mapBackendSession(res.session);
-        this.updateLocalSession(updated); // ensure UI reflects exactly
+        if (this.identityScope.isCurrent(scope)) {
+          this.updateLocalSession(updated); // ensure UI reflects exactly
+        }
         return updated;
       }),
       catchError((err) => {
-        console.error(`SessionService: Failed to save session ${session.id}`, err?.status, err?.message);
-        return of(session);
+        console.error(`SessionService: Failed to save session ${sanitizedSession.id}`, err?.status, err?.message);
+        return of(sanitizedSession);
       })
     );
   }
@@ -232,12 +288,16 @@ export class SessionService {
    * Create a new session in backend
    */
   createSession(title: string = 'New Chat'): Observable<ChatSession> {
+    const scope = this.identityScope.capture();
     return this.http.post<{success: boolean, session: any}>(`${this.apiUrl}/sessions`, { title }).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => {
         const newSession = this.mapBackendSession(res.session);
-        this._sessions.update(sessions => [newSession, ...sessions]);
-        this._sessionsFetchedAt = Date.now();
-        this.saveToLocalStorage(this._sessions());
+        if (this.identityScope.isCurrent(scope)) {
+          this._sessions.update(sessions => [newSession, ...sessions]);
+          this._sessionsFetchedAt = Date.now();
+          this.saveToLocalStorage(this._sessions());
+        }
         return newSession;
       }),
       catchError((err) => {
@@ -249,11 +309,14 @@ export class SessionService {
           title,
           messages: [],
           createdAt: now,
-          updatedAt: now
+          updatedAt: now,
+          isHydrated: true
         };
-        this._sessions.update(sessions => [session, ...sessions]);
-        this._sessionsFetchedAt = Date.now();
-        this.saveToLocalStorage(this._sessions());
+        if (this.identityScope.isCurrent(scope)) {
+          this._sessions.update(sessions => [session, ...sessions]);
+          this._sessionsFetchedAt = Date.now();
+          this.saveToLocalStorage(this._sessions());
+        }
         return of(session);
       })
     );
@@ -263,11 +326,13 @@ export class SessionService {
    * Delete a session
    */
   deleteSession(sessionId: string): Observable<boolean> {
+    const scope = this.identityScope.capture();
     this._sessions.update(sessions => sessions.filter(s => s.id !== sessionId));
     this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
 
     return this.http.delete(`${this.apiUrl}/sessions/${sessionId}`).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(() => true),
       catchError(() => of(true))
     );
@@ -293,7 +358,10 @@ export class SessionService {
     this._isSyncing.set(true);
 
     // First, fetch the session list from backend to know which already exist
-    return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`).pipe(
+    const scope = this.identityScope.capture();
+    const params = new HttpParams().set('limit', '50');
+    return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`, { params }).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       switchMap(res => {
         const backendIds = new Set((res.sessions || []).map((s: any) => s.id));
 
@@ -301,7 +369,9 @@ export class SessionService {
         const localOnly = localSessions.filter(s => !backendIds.has(s.id));
 
         if (localOnly.length === 0) {
-          this._isSyncing.set(false);
+          if (this.identityScope.isCurrent(scope)) {
+            this._isSyncing.set(false);
+          }
           return of(0);
         }
 
@@ -331,15 +401,20 @@ export class SessionService {
         }));
 
         return this.http.post<{success: boolean, synced_count: number}>(`${this.apiUrl}/sessions/sync`, payloads).pipe(
+          takeUntil(this.identityScope.cancelWhenChanged(scope)),
           map(res => {
-            this._isSyncing.set(false);
+            if (this.identityScope.isCurrent(scope)) {
+              this._isSyncing.set(false);
+            }
             return res.synced_count;
           })
         );
       }),
       catchError((err) => {
         console.error('SessionService: Sync failed', err?.status, err?.message);
-        this._isSyncing.set(false);
+        if (this.identityScope.isCurrent(scope)) {
+          this._isSyncing.set(false);
+        }
         return of(0);
       })
     );
@@ -351,9 +426,11 @@ export class SessionService {
    * Calls through Business Service so CE credentials never ship to the browser.
    */
   getSessionSummary(sessionId: string, _businessId: string): Observable<SessionSummary> {
+    const scope = this.identityScope.capture();
     return this.http.get<{ success: boolean; data: SessionSummary }>(
       `${this.apiUrl}/query/session/${sessionId}/summary`
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => res.data),
       catchError(() => of({
         session_id: sessionId,
@@ -368,14 +445,20 @@ export class SessionService {
    * Update local session (for real-time updates before backend sync)
    */
   updateLocalSession(session: ChatSession): void {
+    const persistedMessages = (session.messages || []).filter(m => !m.isLoading);
+    const uiSession: ChatSession = {
+      ...session,
+      messageCount: session.messageCount ?? persistedMessages.length,
+      lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(persistedMessages),
+    };
     this._sessions.update(sessions => {
-      const existing = sessions.find(s => s.id === session.id);
+      const existing = sessions.find(s => s.id === uiSession.id);
       if (existing) {
         // Move updated session to top (most recently active first)
-        const others = sessions.filter(s => s.id !== session.id);
-        return [session, ...others];
+        const others = sessions.filter(s => s.id !== uiSession.id);
+        return [uiSession, ...others];
       }
-      return [session, ...sessions];
+      return [uiSession, ...sessions];
     });
     this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
@@ -401,10 +484,16 @@ export class SessionService {
 
   private mapBackendSession(s: any): ChatSession {
     return {
-      id: s.id,
+      id: s.id || s.session_id,
       title: s.title || 'New Chat',
       createdAt: this.parseUtcTimestamp(s.created_at || s.createdAt),
       updatedAt: this.parseUtcTimestamp(s.updated_at || s.updatedAt),
+      documentId: s.document_id || s.documentId || null,
+      messageCount: (s.messages || []).length,
+      lastMessagePreview: this.previewFromMessages(s.messages || []),
+      isHydrated: true,
+      isHydrating: false,
+      hydrateError: false,
       messages: (s.messages || []).map((m: any) => ({
         id: m.id,
         role: m.role || 'user',
@@ -426,6 +515,78 @@ export class SessionService {
     };
   }
 
+  private mapBackendListItem(s: any): ChatSession {
+    return {
+      id: s.id || s.session_id,
+      title: s.title || 'New Chat',
+      messages: [],
+      createdAt: this.parseUtcTimestamp(s.created_at || s.createdAt),
+      updatedAt: this.parseUtcTimestamp(s.updated_at || s.updatedAt),
+      documentId: s.document_id || s.documentId || null,
+      messageCount: Number(s.message_count || s.messageCount || 0),
+      lastMessagePreview: s.last_message_preview || s.lastMessagePreview || null,
+      isHydrated: false,
+      isHydrating: false,
+      hydrateError: false,
+    };
+  }
+
+  private mergeSessionList(listItems: ChatSession[]): ChatSession[] {
+    const cached = new Map<string, ChatSession>();
+    for (const session of this._sessions()) {
+      cached.set(session.id, session);
+    }
+
+    return listItems.map(item => {
+      const existing = cached.get(item.id);
+      if (!existing) {
+        return item;
+      }
+
+      const existingHasMessages = existing.messages.length > 0;
+      return {
+        ...item,
+        messages: existingHasMessages ? existing.messages : [],
+        isHydrated: !!existing.isHydrated || existingHasMessages,
+        isHydrating: false,
+        hydrateError: false,
+        messageCount: item.messageCount ?? existing.messageCount ?? existing.messages.length,
+        lastMessagePreview: item.lastMessagePreview ?? existing.lastMessagePreview ?? this.previewFromMessages(existing.messages),
+      };
+    });
+  }
+
+  private markSessionHydrating(sessionId: string, isHydrating: boolean): void {
+    this._sessions.update(sessions => sessions.map(session =>
+      session.id === sessionId ? { ...session, isHydrating, hydrateError: false } : session
+    ));
+  }
+
+  private markSessionHydrateError(sessionId: string): void {
+    this._sessions.update(sessions => sessions.map(session =>
+      session.id === sessionId ? { ...session, isHydrating: false, hydrateError: true } : session
+    ));
+  }
+
+  private previewFromMessages(messages: any[]): string | null {
+    if (!messages?.length) {
+      return null;
+    }
+    const last = messages[messages.length - 1];
+    const content = String(last?.content || '');
+    return content.length > 100 ? `${content.slice(0, 100)}...` : content;
+  }
+
+  private sanitizeSession(session: ChatSession): ChatSession {
+    const messages = (session.messages || []).filter(m => !m.isLoading);
+    return {
+      ...session,
+      messages,
+      messageCount: session.messageCount ?? messages.length,
+      lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(messages),
+    };
+  }
+
   private loadFromLocalStorage(): ChatSession[] {
     try {
       const stored = localStorage.getItem(this.getStorageKey());
@@ -435,11 +596,14 @@ export class SessionService {
           ...s,
           createdAt: new Date(s.createdAt),
           updatedAt: new Date(s.updatedAt),
-          messages: s.messages.map((m: any) => ({
+          isHydrated: s.isHydrated ?? ((s.messages || []).length > 0),
+          isHydrating: false,
+          hydrateError: false,
+          messages: (s.messages || []).filter((m: any) => !m.isLoading).map((m: any) => ({
             ...m,
             timestamp: new Date(m.timestamp)
           }))
-        }));
+        })).filter((s: ChatSession) => !!s.id);
       }
     } catch (e) {
       console.error('Failed to load sessions from localStorage:', e);
@@ -450,13 +614,13 @@ export class SessionService {
   private saveToLocalStorage(sessions: ChatSession[]): void {
     try {
       // Cap local storage to most recent 20 sessions to prevent quota overflow
-      const trimmed = sessions.slice(0, 20);
+      const trimmed = sessions.slice(0, 20).map(s => this.sanitizeSession(s));
       localStorage.setItem(this.getStorageKey(), JSON.stringify(trimmed));
     } catch (e) {
       // QuotaExceededError — aggressively trim and retry once
       console.warn('localStorage quota exceeded, trimming sessions:', e);
       try {
-        const minimal = sessions.slice(0, 5);
+        const minimal = sessions.slice(0, 5).map(s => this.sanitizeSession(s));
         localStorage.setItem(this.getStorageKey(), JSON.stringify(minimal));
       } catch {
         // Last resort: clear session cache entirely

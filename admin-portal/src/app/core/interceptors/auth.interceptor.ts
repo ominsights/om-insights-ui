@@ -11,7 +11,7 @@
 
 import { HttpInterceptorFn, HttpRequest, HttpHandlerFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { BehaviorSubject, Observable, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, race, throwError } from 'rxjs';
 import { catchError, filter, switchMap, take } from 'rxjs/operators';
 import { AuthService } from '@core/services/auth.service';
 
@@ -53,6 +53,11 @@ function handle401Error(
   next: HttpHandlerFn,
   authService: AuthService
 ): Observable<any> {
+  const epochAt401 = authService.getAuthEpoch();
+  if (!authService.getToken()) {
+    return throwError(() => new Error('Auth scope unavailable during token refresh'));
+  }
+
   if (!isRefreshing) {
     // First 401 — initiate refresh
     isRefreshing = true;
@@ -60,6 +65,12 @@ function handle401Error(
 
     return authService.refreshToken().pipe(
       switchMap(() => {
+        if (authService.getAuthEpoch() !== epochAt401) {
+          isRefreshing = false;
+          refreshTokenSubject.next(null);
+          return throwError(() => new Error('Auth scope changed during token refresh'));
+        }
+
         const newToken = authService.getToken();
         isRefreshing = false;
         refreshTokenSubject.next(newToken); // Unblock queued requests
@@ -74,10 +85,22 @@ function handle401Error(
     );
   } else {
     // Refresh already in progress — wait for it to complete, then retry
-    return refreshTokenSubject.pipe(
-      filter(token => token !== null),
-      take(1),
-      switchMap(token => next(addToken(req, token!)))
+    return race(
+      refreshTokenSubject.pipe(
+        filter(token => token !== null),
+        take(1),
+        switchMap(token => {
+          if (authService.getAuthEpoch() !== epochAt401) {
+            return throwError(() => new Error('Auth scope changed while waiting for token refresh'));
+          }
+          return next(addToken(req, token!));
+        })
+      ),
+      authService.authEpoch$.pipe(
+        filter(epoch => epoch !== epochAt401),
+        take(1),
+        switchMap(() => throwError(() => new Error('Auth scope changed while waiting for token refresh')))
+      )
     );
   }
 }

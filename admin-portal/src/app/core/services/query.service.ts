@@ -9,7 +9,7 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { tap, catchError } from 'rxjs/operators';
+import { catchError, finalize, takeUntil, tap } from 'rxjs/operators';
 import { environment } from '@env';
 import {
   QueryRequest,
@@ -24,6 +24,7 @@ import {
 } from '@core/models/tool.model';
 import { AuthService } from './auth.service';
 import { BusinessService } from './business.service';
+import { IdentityScopeService } from './identity-scope.service';
 import { BusinessPlan } from '@core/models/business.model';
 
 export interface QueryHistoryItem {
@@ -75,6 +76,7 @@ export class QueryService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
+  private readonly identityScope = inject(IdentityScopeService);
   
   private readonly apiUrl = environment.apiUrl;
 
@@ -90,10 +92,10 @@ export class QueryService {
   private _activeScopeKey = '';
 
   constructor() {
-    this._activeScopeKey = this.getScopeKey();
+    this._activeScopeKey = this.identityScope.scopeKey();
 
     effect(() => {
-      const scopeKey = this.getScopeKey();
+      const scopeKey = this.identityScope.scopeKey();
       if (scopeKey === this._activeScopeKey) {
         return;
       }
@@ -124,6 +126,7 @@ export class QueryService {
     query: string,
     options?: QueryOptions
   ): Observable<QueryResponse> {
+    const scope = this.identityScope.capture();
     this._isQuerying.set(true);
 
     // Get user_id from auth service for per-user session isolation
@@ -152,11 +155,15 @@ export class QueryService {
       `${this.apiUrl}/query`,
       request
     ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       // Do not auto-retry POST /query.
       // The current tool surface is read-heavy, but future tools may trigger
       // external side effects. Retrying without request-level idempotency would
       // create duplicate-execution risk at the browser boundary.
       tap(response => {
+        if (!this.identityScope.isCurrent(scope)) {
+          return;
+        }
         const normalized = this.normalizeResponse(response, {
           query,
           selectedTools: options?.tools
@@ -174,11 +181,14 @@ export class QueryService {
           
           this._queryHistory.update(history => [historyItem, ...history].slice(0, 50));
         }
-        this._isQuerying.set(false);
       }),
       catchError(error => {
-        this._isQuerying.set(false);
         throw error;
+      }),
+      finalize(() => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._isQuerying.set(false);
+        }
       })
     );
   }
@@ -340,10 +350,4 @@ export class QueryService {
     return (mode as string) === 'chart' ? 'tabular' : mode;
   }
 
-  private getScopeKey(): string {
-    const user = this.authService.currentUser();
-    const userId = String(user?.id || user?.email || 'anonymous').trim().toLowerCase();
-    const businessId = String(user?.business_id || 'no_business').trim().toLowerCase();
-    return `${userId}::${businessId}`;
-  }
 }

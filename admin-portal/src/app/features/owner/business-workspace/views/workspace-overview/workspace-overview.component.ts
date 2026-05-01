@@ -7,8 +7,9 @@
  * This does NOT show account/usage vitals — that's the Dashboard's job.
  */
 
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
@@ -25,6 +26,7 @@ export class WorkspaceOverviewComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly authService = inject(AuthService);
   private readonly toolService = inject(ToolService);
+  private readonly destroyRef = inject(DestroyRef);
 
   business = signal<Business | null>(null);
   isLoading = signal(true);
@@ -81,7 +83,7 @@ export class WorkspaceOverviewComponent implements OnInit {
       return;
     }
 
-    this.businessService.getMyBusiness().subscribe({
+    this.businessService.getMyBusiness().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (biz) => {
         this.business.set(biz);
         this.isLoading.set(false);
@@ -89,7 +91,7 @@ export class WorkspaceOverviewComponent implements OnInit {
       error: () => this.isLoading.set(false)
     });
 
-    this.businessService.getProjectsWithDocuments().subscribe({
+    this.businessService.getProjectsWithDocuments({ documentsLimit: 3 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (projects: any[]) => {
         const mapped: Project[] = projects.map(p => ({
           id: p.id,
@@ -109,7 +111,7 @@ export class WorkspaceOverviewComponent implements OnInit {
       error: () => {}
     });
 
-    this.businessService.getStorageUsage().subscribe({
+    this.businessService.getStorageUsage().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (usage) => {
         this.documentCount.set(usage.documents_count);
       },
@@ -117,7 +119,7 @@ export class WorkspaceOverviewComponent implements OnInit {
     });
 
     // Load tool catalog for the "AI Tools Available" stat
-    this.toolService.getToolCatalog().subscribe({
+    this.toolService.getToolCatalog().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: () => {}
     });
   }

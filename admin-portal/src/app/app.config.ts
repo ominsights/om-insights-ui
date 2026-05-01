@@ -4,7 +4,7 @@
  */
 
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withViewTransitions, withPreloading, PreloadAllModules } from '@angular/router';
+import { NoPreloading, provideRouter, withComponentInputBinding, withViewTransitions, withPreloading } from '@angular/router';
 import { provideHttpClient, withInterceptors, withFetch } from '@angular/common/http';
 import { routes } from './app.routes';
 import { loadingInterceptor } from '@core/interceptors';
@@ -17,7 +17,7 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       withViewTransitions(),
-      withPreloading(PreloadAllModules) // Preload all lazy routes for faster navigation
+      withPreloading(NoPreloading)
     ),
     provideHttpClient(
       withFetch(),
