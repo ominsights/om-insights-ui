@@ -17,7 +17,7 @@ import { AuthService } from '@core/services/auth.service';
 
 /** Shared state across interceptor invocations (module-level singletons) */
 let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<string | null>(null);
+let refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
 export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, next: HttpHandlerFn) => {
   const authService = inject(AuthService);
@@ -78,7 +78,8 @@ function handle401Error(
       }),
       catchError((refreshError) => {
         isRefreshing = false;
-        refreshTokenSubject.next(null);
+        refreshTokenSubject.error(refreshError);
+        refreshTokenSubject = new BehaviorSubject<string | null>(null);
         authService.logout();
         return throwError(() => refreshError);
       })

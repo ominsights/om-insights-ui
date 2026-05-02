@@ -1,14 +1,23 @@
-<div class="relative flex h-[calc(100vh-4rem)] overflow-hidden bg-gray-50">
+<div class="owner-chat-shell relative flex overflow-hidden bg-gray-50">
   <!-- Sidebar -->
   @if (hasBusinessRegistered()) {
-  <aside class="fixed md:relative inset-y-0 left-0 z-30 md:z-auto h-[calc(100vh-4rem)] bg-white border-r border-gray-200 flex flex-col flex-shrink-0 transition-all duration-300 ease-in-out overflow-hidden shadow-xl md:shadow-none"
-         [style.width.px]="showSidebar() ? 288 : 0">
-    <div class="min-w-[288px] h-full flex flex-col">
+  <aside class="owner-chat-sidebar fixed lg:relative left-0 z-30 lg:z-auto bg-white border-r border-gray-200 flex flex-col flex-shrink-0 transition-all duration-300 ease-in-out overflow-hidden shadow-xl lg:shadow-none"
+         [style.width]="showSidebar() ? 'var(--workspace-sidebar-width)' : '0px'"
+         [class.invisible]="!showSidebar()"
+         [class.pointer-events-none]="!showSidebar()"
+         [attr.aria-hidden]="!showSidebar()">
+    <div class="min-w-[var(--workspace-sidebar-width)] h-full flex flex-col">
       <!-- New Chat Button -->
-      <div class="p-4 border-b border-gray-100">
-        <button (click)="createNewSession()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium transition-colors">
+      <div class="p-4 border-b border-gray-100 flex items-center gap-2">
+        <button (click)="createNewSession()" class="flex-1 min-h-11 flex items-center justify-center gap-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
           New Chat
+        </button>
+        <button type="button"
+                (click)="toggleSidebar()"
+                class="lg:hidden min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
+                aria-label="Close chats">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
       
@@ -48,7 +57,11 @@
                 } @else {
                   <div class="flex-1 min-w-0">
                     <p class="font-medium text-gray-900 truncate text-sm" [title]="session.title">{{ session.title }}</p>
-                    <p class="text-xs text-gray-500 mt-0.5">{{ formatDate(getSessionDate(session)) }}</p>
+                    <p class="text-xs text-gray-500 mt-0.5 flex items-center gap-1.5">
+                      <span>{{ formatDate(getSessionDate(session)) }}</span>
+                      <span class="text-gray-300">&middot;</span>
+                      <span>{{ session.messageCount || session.messages.length || 0 }} msgs</span>
+                    </p>
                   </div>
                   <div class="flex items-center opacity-0 group-hover:opacity-100 transition-all flex-shrink-0">
                     <button (click)="toggleSessionSummary(session.id, $event)" class="p-1.5 rounded-lg hover:bg-indigo-50 text-gray-500 hover:text-indigo-600 transition-all" title="View AI summary">
@@ -77,7 +90,7 @@
   </aside>
   @if (showSidebar()) {
     <button type="button"
-            class="fixed inset-0 z-20 bg-gray-900/20 md:hidden"
+            class="fixed inset-0 z-20 bg-gray-900/20 lg:hidden"
             aria-label="Close sidebar"
             (click)="toggleSidebar()"></button>
   }
@@ -85,25 +98,26 @@
 
   <!-- AI Summary Overlay Panel -->
   @if (summarySessionId()) {
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8" (click)="closeSummary()">
-      <!-- Backdrop -->
-      <div class="absolute inset-0 bg-black/30 backdrop-blur-sm"></div>
-      <!-- Panel -->
-      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden animate-slide-up" (click)="$event.stopPropagation()">
-        <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-indigo-50 via-purple-50 to-indigo-50 border-b border-indigo-100 flex-shrink-0">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center shadow-sm">
-              <svg class="w-4.5 h-4.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+    <app-responsive-overlay
+      [open]="true"
+      mode="auto"
+      labelledBy="chat-summary-title"
+      panelClass="md:max-w-2xl"
+      (closed)="closeSummary()"
+    >
+        <div overlayHeader class="w-full flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center flex-shrink-0">
+              <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
             </div>
-            <div>
-              <h3 class="text-sm font-semibold text-gray-900">AI Session Summary</h3>
-              <p class="text-xs text-gray-500">{{ getSummarySessionTitle() }}</p>
+            <div class="min-w-0">
+              <h3 id="chat-summary-title" class="text-sm font-semibold text-gray-900">AI Session Summary</h3>
+              <p class="text-xs text-gray-500 truncate" [title]="getSummarySessionTitle()">{{ getSummarySessionTitle() }}</p>
             </div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-shrink-0">
             @if (summaryText() && isSummaryMarkdown()) {
-              <button (click)="copySummary()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+              <button (click)="copySummary()" class="min-h-11 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
                 @if (summaryCopied()) {
                   <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                   <span class="text-emerald-600">Copied</span>
@@ -113,13 +127,10 @@
                 }
               </button>
             }
-            <button (click)="closeSummary()" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors" title="Close (Esc)">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
           </div>
         </div>
-        <!-- Body -->
-        <div class="flex-1 min-h-0 overflow-y-auto px-6 py-5">
+
+        <div overlayBody class="px-5 py-5 sm:px-6">
           @if (summaryLoading()) {
             <div class="flex flex-col items-center justify-center py-12 gap-3">
               <div class="flex gap-1.5">
@@ -151,8 +162,7 @@
             </div>
           }
         </div>
-      </div>
-    </div>
+    </app-responsive-overlay>
   }
 
   <!-- Main Chat Area -->
@@ -175,10 +185,38 @@
       </div>
     } @else {
 
-    <!-- Sidebar Toggle -->
+    <!-- Mobile/Tablet Chat Toolbar -->
+    <div class="lg:hidden grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 bg-white border-b border-gray-100 shadow-sm">
+      <button type="button"
+              (click)="toggleSidebar(); $event.stopPropagation()"
+              class="min-h-11 inline-flex items-center justify-center gap-2 px-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
+              [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
+        @if (showSidebar()) {
+          <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+          <span class="text-sm font-medium text-gray-600">Hide chats</span>
+        } @else {
+          <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+          <span class="text-sm font-medium text-gray-600">Chats</span>
+        }
+      </button>
+      <div class="min-w-0 text-center">
+        <p class="text-sm font-semibold text-gray-900 truncate">Ask AI</p>
+        <p class="text-[11px] text-gray-400 truncate">Documents and workspace</p>
+      </div>
+      <button type="button"
+              (click)="createNewSession(); $event.stopPropagation()"
+              class="min-w-11 min-h-11 inline-flex items-center justify-center gap-2 px-3 sm:px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors"
+              aria-label="New chat"
+              title="New chat">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <span class="hidden sm:inline">New Chat</span>
+      </button>
+    </div>
+
+    <!-- Desktop Sidebar Toggle -->
     <button type="button"
             (click)="toggleSidebar(); $event.stopPropagation()"
-            class="absolute top-3 left-4 z-40 p-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
+            class="hidden lg:inline-flex absolute top-3 left-4 z-40 min-w-11 min-h-11 items-center justify-center bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
             [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
       @if (showSidebar()) {
         <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
@@ -205,13 +243,13 @@
         </div>
       } @else if (messages().length === 0) {
         <!-- Compact Empty State positioned near bottom to draw eye to input -->
-        <div class="h-full flex flex-col justify-end pb-8 px-4">
+        <div class="h-full flex flex-col justify-center lg:justify-end px-4 py-6 lg:pb-8">
           <div class="max-w-5xl mx-auto w-full">
             <div class="text-center mb-6">
               <h2 class="text-xl font-semibold text-gray-800 mb-1">What can I help you with?</h2>
               <p class="text-sm text-gray-400">Ask about your documents, records, or workspace</p>
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               @for (prompt of suggestedPrompts(); track prompt.text) {
                 <button (click)="useSuggestedPrompt(prompt.text)"
                         class="flex items-center gap-2 px-3 py-2.5 bg-white rounded-lg border border-gray-150 hover:border-emerald-300 hover:bg-emerald-50/50 transition-all text-left text-sm text-gray-600 hover:text-gray-900">
@@ -232,7 +270,7 @@
                   <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
                 </div>
               }
-              <div [class]="message.role === 'user' ? 'max-w-[75%] order-first' : 'max-w-full flex-1'">
+              <div [class]="message.role === 'user' ? 'max-w-[85%] sm:max-w-[75%] order-first' : 'max-w-full flex-1 min-w-0'">
                 @if (getMessageTools(message).length > 0) {
                   <div class="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
                     <span class="font-semibold text-emerald-600/80">Used</span>
@@ -268,6 +306,16 @@
                 <!-- Assistant message action bar -->
                 @if (message.role === 'assistant' && !message.isLoading) {
                   <div class="flex items-center gap-1 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    @if (message.isError && message.retrySnapshot) {
+                      <button (click)="retryMessage(message)"
+                              class="inline-flex items-center gap-1 px-2 py-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                              [disabled]="isRetryingMessage(message)"
+                              aria-label="Try this query again"
+                              title="Try again">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v6h6M20 20v-6h-6M5.636 18.364A9 9 0 0118.364 5.636M18.364 5.636H14m4.364 0V10"/></svg>
+                        <span>Try again</span>
+                      </button>
+                    }
                     <button (click)="copyMessage(message)"
                             class="inline-flex items-center gap-1 px-2 py-1 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
                             [title]="copiedMessageId() === message.id ? 'Copied!' : 'Copy response'">
@@ -331,33 +379,31 @@
 
     <!-- Composer Area (the hero) -->
     <div class="border-t border-gray-100 bg-white relative">
-      <!-- Popover Backdrop (click to close) -->
-      @if (showToolPicker() || showDocumentPicker() || showKBPicker()) {
-        <div class="fixed inset-0 z-10" (click)="closeAllPopovers()"></div>
-      }
-
       <!-- Tool Picker Popover -->
       @if (showToolPicker()) {
-        <div class="absolute bottom-full left-0 right-0 z-20 px-4 pb-2" (click)="$event.stopPropagation()">
-          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl shadow-emerald-900/5 ring-1 ring-gray-900/5 p-4 animate-slide-up mb-2">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-sm font-medium text-gray-700">Select tools</span>
+        <app-responsive-overlay
+          [open]="true"
+          mode="auto"
+          labelledBy="chat-tool-picker-title"
+          panelClass="md:max-w-4xl"
+          (closed)="showToolPicker.set(false)"
+        >
+          <div overlayHeader class="w-full flex items-center justify-between gap-3">
+              <span id="chat-tool-picker-title" class="text-sm font-medium text-gray-700">Select tools</span>
               <div class="flex items-center gap-2">
                 @if (selectedTools().length > 0) {
-                  <button (click)="clearSelectedTools()" class="text-xs text-gray-400 hover:text-gray-600">Clear</button>
+                  <button (click)="clearSelectedTools()" class="min-h-11 px-3 text-xs text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50">Clear</button>
                 }
-                <button (click)="showToolPicker.set(false)" class="p-1 hover:bg-gray-100 rounded-lg">
-                  <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
               </div>
-            </div>
+          </div>
+          <div overlayBody class="p-4">
             @if (toolsLoading()) {
               <p class="text-sm text-gray-400">Loading...</p>
             } @else {
               <div class="flex flex-wrap gap-2">
                 @for (tool of availableTools(); track tool.tool_id) {
                   <button (click)="selectTool(tool)"
-                          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-all"
+                          class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
                           [class]="isToolSelected(tool) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'border-gray-200 text-gray-600 hover:border-emerald-200 hover:bg-emerald-50/50'">
                     <span>{{ getToolIcon(tool) }}</span>
                     <span>{{ tool.name }}</span>
@@ -369,37 +415,49 @@
               </div>
             }
           </div>
-        </div>
+        </app-responsive-overlay>
       }
 
       <!-- Document Picker Popover -->
       @if (showDocumentPicker()) {
-        <div class="absolute bottom-full left-0 right-0 z-20 px-4 pb-2" (click)="$event.stopPropagation()">
-          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl shadow-emerald-900/5 ring-1 ring-gray-900/5 overflow-hidden mb-2">
+        <app-responsive-overlay
+          [open]="true"
+          mode="auto"
+          labelledBy="chat-document-picker-title"
+          panelClass="md:max-w-4xl"
+          (closed)="showDocumentPicker.set(false)"
+        >
+          <div overlayHeader>
+            <span id="chat-document-picker-title" class="text-sm font-medium text-gray-700">Select document</span>
+          </div>
+          <div overlayBody class="overflow-hidden">
             <app-document-picker
               [visible]="true"
               (documentSelected)="onDocumentSelected($event); showDocumentPicker.set(false)"
               (documentRemoved)="onDocumentRemoved(); showDocumentPicker.set(false)"
             />
           </div>
-        </div>
+        </app-responsive-overlay>
       }
 
       <!-- Knowledge Base Picker Popover -->
       @if (showKBPicker()) {
-        <div class="absolute bottom-full left-0 right-0 z-20 px-4 pb-2" (click)="$event.stopPropagation()">
-          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl shadow-emerald-900/5 ring-1 ring-gray-900/5 p-4 animate-slide-up mb-2">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-sm font-medium text-gray-700">Knowledge Base</span>
+        <app-responsive-overlay
+          [open]="true"
+          mode="auto"
+          labelledBy="chat-kb-picker-title"
+          panelClass="md:max-w-4xl"
+          (closed)="showKBPicker.set(false)"
+        >
+          <div overlayHeader class="w-full flex items-center justify-between gap-3">
+              <span id="chat-kb-picker-title" class="text-sm font-medium text-gray-700">Knowledge Base</span>
               <div class="flex items-center gap-2">
                 @if (selectedKBEntries().length > 0) {
-                  <button (click)="selectedKBEntries.set([])" class="text-xs text-gray-400 hover:text-gray-600">Clear</button>
+                  <button (click)="selectedKBEntries.set([])" class="min-h-11 px-3 text-xs text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50">Clear</button>
                 }
-                <button (click)="showKBPicker.set(false)" class="p-1 hover:bg-gray-100 rounded-lg">
-                  <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
               </div>
-            </div>
+          </div>
+          <div overlayBody class="p-4">
 
             <!-- Token Budget Progress Bar -->
             @if (selectedKBEntries().length > 0) {
@@ -437,7 +495,7 @@
                       <div class="flex flex-wrap gap-2">
                         @for (entry of group.entries; track entry.entry_id) {
                           <button (click)="toggleKBEntry(entry)"
-                                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-all"
+                                  class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
                                   [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
                             <svg class="w-3.5 h-3.5 opacity-60 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                             <span class="truncate max-w-[180px]">{{ entry.title }}</span>
@@ -455,7 +513,7 @@
                   <div class="flex flex-wrap gap-2">
                     @for (entry of kbEntries(); track entry.entry_id) {
                       <button (click)="toggleKBEntry(entry)"
-                              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm transition-all"
+                              class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
                               [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
                         <svg class="w-3.5 h-3.5 opacity-60 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                         <span class="truncate max-w-[180px]">{{ entry.title }}</span>
@@ -470,7 +528,7 @@
               </div>
             }
           </div>
-        </div>
+        </app-responsive-overlay>
       }
 
       <!-- Composer -->
@@ -506,17 +564,17 @@
         }
 
         <!-- Input Row: [tools btn] [docs btn] [textarea] [send btn] -->
-        <div class="flex items-end gap-2">
+        <div class="flex flex-wrap sm:flex-nowrap items-end gap-2">
           <!-- Tool button -->
           <button (click)="toggleToolPicker(); $event.stopPropagation()"
-                  class="p-2 rounded-lg transition-colors flex-shrink-0 mb-0.5"
+                  class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
                   [class]="showToolPicker() || selectedTools().length > 0 ? 'bg-emerald-100 text-emerald-600' : 'hover:bg-gray-100 text-gray-400'"
                   title="Select tools (optional)">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
           </button>
 
           <!-- Document button with onboarding tooltip -->
-          <div class="relative flex-shrink-0">
+          <div class="relative order-1 sm:order-none flex-shrink-0">
             @if (showDocTip()) {
               <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 animate-fade-in">
                 <div class="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 whitespace-nowrap shadow-lg flex items-center gap-2">
@@ -530,7 +588,7 @@
               </div>
             }
             <button (click)="toggleDocumentPicker(); dismissDocTip(); $event.stopPropagation()"
-                    class="p-2 rounded-lg transition-colors mb-0.5"
+                    class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors mb-0.5"
                     [class]="showDocumentPicker() || selectedDocument() ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-400'"
                     title="Attach document (optional)">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
@@ -539,18 +597,19 @@
 
           <!-- KB button -->
           <button (click)="toggleKBPicker(); $event.stopPropagation()"
-                  class="p-2 rounded-lg transition-colors flex-shrink-0 mb-0.5"
+                  class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
                   [class]="showKBPicker() || selectedKBEntries().length > 0 ? 'bg-purple-100 text-purple-600' : 'hover:bg-gray-100 text-gray-400'"
                   title="Knowledge Base (optional)">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
           </button>
 
           <!-- Textarea -->
-          <div class="flex-1">
+          <div class="order-2 sm:order-none flex-1 basis-[calc(100%-3.25rem)] sm:basis-auto min-w-0">
             <textarea #queryInput [(ngModel)]="queryText" (keydown.enter)="onKeydown($event)"
                       (input)="autoGrowTextarea($event)"
                       (focus)="closeAllPopovers()"
-                      placeholder="Ask about your documents... (Shift+Enter for new line)"
+                      inputmode="text"
+                      placeholder="Ask about your documents..."
                       rows="1"
                       class="w-full px-3 py-2.5 border border-gray-200 rounded-xl resize-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm bg-gray-50 focus:bg-white transition-colors max-h-40 overflow-y-auto"
                       [disabled]="isActiveSessionQuerying()"></textarea>
@@ -558,7 +617,8 @@
 
           <!-- Send button -->
           <button (click)="onSubmit()" [disabled]="!queryText.trim() || isActiveSessionQuerying()"
-                  class="p-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:cursor-not-allowed text-white rounded-xl transition-colors flex-shrink-0 mb-0.5">
+                  class="order-3 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:cursor-not-allowed text-white rounded-xl transition-colors flex-shrink-0 mb-0.5"
+                  aria-label="Send message">
             @if (isActiveSessionQuerying()) {
               <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
             } @else {

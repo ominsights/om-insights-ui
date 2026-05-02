@@ -71,7 +71,7 @@ export class LandingComponent {
     {
       number: 2,
       title: 'Upload Your Documents',
-      description: 'Upload your files - contracts, cases, reports. We process and index them.',
+      description: 'Upload your files, reports, and reference materials. We process and index them.',
       icon: 'upload'
     },
     {

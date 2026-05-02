@@ -24,8 +24,7 @@ import {
   ElementRef,
   viewChild,
   AfterViewChecked,
-  OnInit,
-  HostListener
+  OnInit
 } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
@@ -35,13 +34,14 @@ import { QueryService } from '@core/services/query.service';
 import { SourceRef } from '@core/models/tool.model';
 import { AuthService } from '@core/services/auth.service';
 import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-overlay.component';
 
 interface DocChatMessage extends ChatMessage {}
 
 @Component({
   selector: 'app-document-chat-modal',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ResponsiveOverlayComponent],
   templateUrl: './document-chat-modal.component.html',
   styleUrls: ['./document-chat-modal.component.scss']
 })
@@ -119,11 +119,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       this.scrollToBottom();
       this.shouldScrollToBottom = false;
     }
-  }
-
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    this.close.emit();
   }
 
   /**
@@ -278,13 +273,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   useSuggestedPrompt(prompt: string): void {
     this.queryText = prompt;
     this.onSubmit();
-  }
-
-  onBackdropClick(event: MouseEvent): void {
-    // Close only if clicking the backdrop itself, not the modal content
-    if ((event.target as HTMLElement).classList.contains('modal-backdrop')) {
-      this.close.emit();
-    }
   }
 
   parseMarkdown(content: string): SafeHtml {

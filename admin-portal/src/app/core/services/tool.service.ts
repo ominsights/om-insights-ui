@@ -14,7 +14,7 @@
 
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { catchError, finalize, map, shareReplay, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { environment } from '@env';
 import { IdentityScopeService, IdentityScopeSnapshot } from './identity-scope.service';
@@ -78,6 +78,7 @@ export class ToolService {
   private _cacheGeneration = 0;
   private _customToolsFetchedAt = 0;
   private _customToolDraftsFetchedAt = 0;
+  private readonly toolCatalogInvalidatedSubject = new Subject<void>();
 
   readonly tools = this._tools.asReadonly();
   readonly myRequests = this._myRequests.asReadonly();
@@ -88,6 +89,7 @@ export class ToolService {
   readonly customToolRemaining = this._customToolRemaining.asReadonly();
   readonly customToolAuthoringEnabled = this._customToolAuthoringEnabled.asReadonly();
   readonly customToolBusinessTier = this._customToolBusinessTier.asReadonly();
+  readonly toolCatalogInvalidated$ = this.toolCatalogInvalidatedSubject.asObservable();
 
   constructor() {
     this._activeScopeKey = this.identityScope.scopeKey();
@@ -621,6 +623,7 @@ export class ToolService {
     this._customToolDraftsRequest$ = null;
     this._customToolsFetchedAt = 0;
     this._customToolDraftsFetchedAt = 0;
+    this.toolCatalogInvalidatedSubject.next();
   }
 
   private canWrite(scope: IdentityScopeSnapshot, cacheGeneration: number): boolean {

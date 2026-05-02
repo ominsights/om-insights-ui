@@ -65,6 +65,7 @@ export interface QueryOptions {
   debug?: boolean;
   document_id?: string;    // Scope retrieval to a single document's chunks
   session_id?: string;     // Override session ID for backend persistence
+  idempotency_key?: string; // Reused for explicit user retry of the same request
   document_filenames?: string[];  // User's uploaded doc filenames for context-aware tool selection
   kb_entry_ids?: string[]; // Knowledge Base entries to inject into this query
 }
@@ -139,6 +140,7 @@ export class QueryService {
       business_id: businessId,
       user_id: userId,
       session_id: options?.session_id || this._currentSessionId() || this.generateSessionId(),
+      idempotency_key: options?.idempotency_key || this.generateIdempotencyKey(),
       query,
       domain: this.getBusinessDomain(),
       tier: this.mapPlanToTier(this.businessService.currentBusiness()?.plan),
@@ -311,6 +313,13 @@ export class QueryService {
 
   private generateId(): string {
     return `qry_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  }
+
+  generateIdempotencyKey(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `idem_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
   }
 
   /**

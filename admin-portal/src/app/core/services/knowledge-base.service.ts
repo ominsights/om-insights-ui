@@ -9,7 +9,7 @@
  */
 import { Injectable, effect, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { finalize, map, shareReplay, takeUntil, tap } from 'rxjs/operators';
 import { environment } from '@env';
 import { IdentityScopeService } from './identity-scope.service';
@@ -42,7 +42,9 @@ export class KnowledgeBaseService {
   private readonly identityScope = inject(IdentityScopeService);
   private readonly listCache = new Map<string, CacheEntry<PaginatedResponse<KBEntry>>>();
   private readonly listRequests = new Map<string, Observable<PaginatedResponse<KBEntry>>>();
+  private readonly kbInvalidatedSubject = new Subject<void>();
   private activeScopeKey = '';
+  readonly kbInvalidated$ = this.kbInvalidatedSubject.asObservable();
 
   constructor() {
     this.activeScopeKey = this.identityScope.scopeKey();
@@ -201,5 +203,6 @@ export class KnowledgeBaseService {
   private clearListCache(): void {
     this.listCache.clear();
     this.listRequests.clear();
+    this.kbInvalidatedSubject.next();
   }
 }

@@ -1,0 +1,77 @@
+{
+  "business": {
+    "business_id": "biz_demo_001",
+    "business_name": "Responsive Experience Studio With Very Long Business Name",
+    "domain": "consulting",
+    "subdomain": "management",
+    "location": {
+      "city": "Bengaluru",
+      "area": "Central Business District",
+      "address": "Long synthetic address for viewport wrapping validation"
+    },
+    "contact": {
+      "phone": "+919876543210",
+      "email": "hello@example.test",
+      "website": "https://example.test"
+    },
+    "owner_name": "Responsive Owner With An Intentionally Long Display Name",
+    "owner_email": "owner.responsive@example.test",
+    "status": "active",
+    "tool_config": {
+      "custom_tools": [],
+      "disabled_tools": []
+    },
+    "plan": "pro",
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-05-01T00:00:00Z"
+  },
+  "documents": [
+    "Strategic Operating Agreement With Exceptionally Long Filename For Responsive Overflow Testing 01.pdf",
+    "Quarterly Performance Review And Multi Department Action Register 02.docx",
+    "Vendor Comparison Matrix With Multi Column Evidence Notes 03.xlsx",
+    "Customer Discovery Research Synthesis With Wrapped Title 04.pdf",
+    "Policy Change Memo With Long Appendix Name And Version Identifier 05.docx",
+    "Implementation Roadmap For Cross Functional Program 06.pdf",
+    "Risk Register And Mitigation Tracker For Dense Table Testing 07.xlsx",
+    "Executive Narrative Draft With Multiple Stakeholder Comments 08.docx",
+    "Knowledge Extraction Source Document With Long Name 09.pdf",
+    "Budget Scenario Analysis And Decision Support Model 10.xlsx",
+    "Operating Cadence Meeting Notes With Many Wrapped Chips 11.docx",
+    "Service Quality Audit Evidence Packet And Review Notes 12.pdf",
+    "Market Expansion Options Research Brief With Addendum 13.pdf",
+    "Incident Review Timeline With Corrective Actions 14.docx",
+    "Partnership Proposal Draft With Negotiation Comments 15.docx",
+    "Product Requirements And Acceptance Criteria Appendix 16.pdf",
+    "Board Update Working Draft With Supporting Evidence 17.docx",
+    "Long Running Transformation Program Status Export 18.xlsx",
+    "Standard Response Template With Controlled Language 19.docx",
+    "Archive Reference With Very Long Descriptive Suffix 20.pdf"
+  ],
+  "kbTitles": [
+    "Preferred Executive Summary Structure With Long Title",
+    "Decision Memo Tone And Formatting Guidance",
+    "Terminology Standards For Client Facing Communications",
+    "Checklist For Evidence Linked Recommendations",
+    "Reusable Risk Disclosure Language",
+    "Formatting Rules For Dense Analytical Tables",
+    "Escalation Criteria For Ambiguous Inputs",
+    "Quality Bar For Final Deliverables",
+    "Stakeholder Update Narrative Pattern",
+    "Long Title Used To Validate Wrapped Knowledge Base Cards"
+  ],
+  "toolNames": [
+    "Document Evidence Synthesizer With Long Name",
+    "Decision Memo Generator",
+    "Risk Review Assistant",
+    "Cross Document Comparison Tool",
+    "Client Update Drafting Assistant",
+    "Timeline Reconstruction Tool",
+    "Quality Checklist Reviewer",
+    "Insight Extraction Console",
+    "Action Item Normalizer",
+    "Structured Table Builder"
+  ],
+  "longAnswer": "This synthetic answer is intentionally long so the chat surface can be reviewed with realistic response density. It includes a summary, evidence-style bullets, and a compact table. The interface should wrap this content without horizontal scrolling, keep message actions reachable, and preserve readable line length on desktop. The response repeats enough content to exercise vertical scrolling, copy actions, source cards, token metadata, and long markdown paragraphs. Users paste large prompts and expect the application to remain stable while the AI produces dense output. A production chat surface must handle long words, wrapped source labels, code blocks, and tabular content without clipping the composer or pushing controls outside the viewport. The recommendation is to keep the content structured, progressive, and easy to scan. First, identify the decision. Second, separate evidence from interpretation. Third, call out risks and next actions. Fourth, keep traceability visible without overwhelming the main answer. The layout should remain domain agnostic and should not assume any single industry. This text is synthetic verification content, not product copy. The purpose is to expose UI issues early: overflow, poor spacing, missing min-width constraints, small touch targets, and clipped overlays. If a component fails with this response, it is not ready for real customer data. \n\n| Area | Expected behavior |\n| --- | --- |\n| Long text | Wraps without horizontal overflow |\n| Sources | Remain visible and readable |\n| Composer | Stays reachable on mobile |\n| Actions | Copy and metadata controls remain tappable |\n\n```ts\nconst responsiveCheck = 'long code blocks must scroll inside their own container';\n```"
+}
+

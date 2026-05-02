@@ -16,11 +16,12 @@ import { Project } from '@core/models/business.model';
 import { ProjectCardComponent } from '@shared/components/data-display/project-card/project-card.component';
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
+import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 
 @Component({
   selector: 'app-workspace-projects',
   standalone: true,
-  imports: [FormsModule, ProjectCardComponent, DocumentUploadModalComponent, DocumentChatModalComponent],
+  imports: [FormsModule, ProjectCardComponent, DocumentUploadModalComponent, DocumentChatModalComponent, ResponsiveOverlayComponent],
   templateUrl: './workspace-projects.component.html',
   styleUrls: ['./workspace-projects.component.scss']
 })

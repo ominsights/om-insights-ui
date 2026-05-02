@@ -6,7 +6,7 @@
 
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { catchError, finalize, map, shareReplay, takeUntil, tap } from 'rxjs/operators';
 import { Business, BusinessToolConfig, Project } from '@core/models/business.model';
 import {
@@ -121,9 +121,11 @@ export class BusinessService {
   private _storageUsageRequest$: Observable<StorageUsage> | null = null;
   private readonly _projectsWithDocumentsRequests = new Map<string, Observable<Project[]>>();
   private _workspaceCacheGeneration = 0;
+  private readonly workspaceInvalidatedSubject = new Subject<void>();
 
   readonly currentBusiness = this._currentBusiness.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
+  readonly workspaceInvalidated$ = this.workspaceInvalidatedSubject.asObservable();
 
   constructor() {
     this._activeScopeKey = this.identityScope.scopeKey();
@@ -610,6 +612,7 @@ export class BusinessService {
     this._storageUsageRequest$ = null;
     this._projectsWithDocumentsCache.clear();
     this._projectsWithDocumentsRequests.clear();
+    this.workspaceInvalidatedSubject.next();
   }
 
   private canWriteWorkspace(scope: IdentityScopeSnapshot, cacheGeneration: number): boolean {

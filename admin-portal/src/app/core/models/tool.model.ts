@@ -14,6 +14,7 @@ export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation' | 'look
 export type OutputFormatHint = 'auto' | 'structured_report' | 'bullet_points' | 'table' | 'narrative';
 export type ToolContractRole = 'consumer' | 'producer';
 export type ToolSelectionVisibility = 'auto_selectable' | 'query_scoped' | 'explicit_only' | 'hidden';
+export type ToolSideEffect = 'none' | 'read' | 'write' | 'external_read' | 'external_write';
 
 export interface Tool {
   tool_id: string;
@@ -31,6 +32,8 @@ export interface Tool {
   source?: 'system' | 'custom';
   contract_role?: ToolContractRole;
   selection_visibility?: ToolSelectionVisibility;
+  side_effect?: ToolSideEffect;
+  implementation_type?: 'native' | 'template' | 'composite' | 'external';
 }
 
 export interface CreateCustomToolInput {
@@ -225,6 +228,7 @@ export interface QueryRequest {
   session_id?: string;
   conversation_id?: string;
   active_tools?: string[];
+  idempotency_key?: string;
   document_filenames?: string[];
   region?: string;
   data_type?: DataType;

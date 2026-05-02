@@ -7,9 +7,9 @@ import { Component } from '@angular/core';
   selector: 'app-workspace-agents',
   standalone: true,
   template: `
-    <div class="p-6 lg:p-8 max-w-[1200px]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-900">AI Agents</h1>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">AI Agents</h1>
         <p class="text-sm text-gray-500 mt-1">Automated agents that proactively work on your behalf</p>
       </div>
 

@@ -16,23 +16,25 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs/operators';
-import { QueryService } from '@core/services/query.service';
+import { QueryOptions, QueryService } from '@core/services/query.service';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
-import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { SessionService, ChatSession, ChatMessage, QueryRetrySnapshot } from '@core/services/session.service';
 import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { IdentityScopeService } from '@core/services/identity-scope.service';
-import { Tool } from '@core/models/tool.model';
+import { Tool, ToolSideEffect } from '@core/models/tool.model';
 import { KBEntry } from '@core/models/knowledge-base.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
+import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 
 interface SelectedTool {
   tool_id: string;
   name: string;
   slug: string;
+  sideEffect?: ToolSideEffect;
 }
 
 type SelectedTools = SelectedTool[];
@@ -40,7 +42,7 @@ type SelectedTools = SelectedTool[];
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
-  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent],
+  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent, ResponsiveOverlayComponent],
   templateUrl: './owner-chat.component.html',
   styleUrls: ['./owner-chat.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -48,6 +50,7 @@ type SelectedTools = SelectedTool[];
 export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly messagesContainer = viewChild<ElementRef>('messagesContainer');
   private readonly queryInput = viewChild<ElementRef>('queryInput');
+  private askAiFmpMarked = false;
 
   private readonly queryService = inject(QueryService);
   private readonly businessService = inject(BusinessService);
@@ -215,7 +218,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   });
 
   ngOnInit(): void {
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+    this.markPerf('ask_ai.fmp.start');
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
       this.showSidebar.set(false);
     }
     this.destroyRef.onDestroy(() => {
@@ -286,7 +290,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         this.selectedTools.set([{
           tool_id: tool.tool_id,
           name: tool.name,
-          slug: tool.slug
+          slug: tool.slug,
+          sideEffect: tool.side_effect
         }]);
         sessionStorage.removeItem('om_selected_tool');
         // Focus input after tool is selected
@@ -314,16 +319,21 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           this.sessionService.ensureSessionHydrated(sessions[0].id)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-              next: () => setTimeout(() => this.scrollToBottom(), 50)
+              next: () => {
+                this.markAskAiFmp();
+                setTimeout(() => this.scrollToBottom(), 50);
+              }
             });
         } else {
           this.activeSessionId.set(null);
           this.queryService.newSession();
+          this.markAskAiFmp();
         }
       },
       error: () => {
         this.activeSessionId.set(null);
         this.queryService.newSession();
+        this.markAskAiFmp();
       }
     });
   }
@@ -582,7 +592,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       this.selectedTools.set([...current, {
         tool_id: tool.tool_id,
         name: tool.name,
-        slug: tool.slug
+        slug: tool.slug,
+        sideEffect: tool.side_effect
       }]);
       // Show doc tip when an analyzer tool is selected (if no doc already picked)
       const isAnalyzer = this.DOC_REQUIRING_SLUGS.includes(tool.slug) ||
@@ -647,6 +658,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     const userMessage = this.queryText.trim();
     const selectedToolNames = this.selectedTools().map(t => t.name);
+    const idempotencyKey = this.queryService.generateIdempotencyKey();
     this.queryText = '';
     this.resetTextareaHeight();
     this.error.set(null);
@@ -682,7 +694,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       timestamp: new Date(),
       toolUsed: selectedToolNames[0],
       toolsUsed: selectedToolNames,
-      selectedTools: this.selectedTools().map(t => t.slug)
+      selectedTools: this.selectedTools().map(t => t.slug),
+      idempotencyKey
     };
 
     const loadingMsg: ChatMessage = {
@@ -704,13 +717,15 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     // Build options with active_tools if tools are selected
     const selectedSlugs = this.selectedTools().map(t => t.slug);
-    const options: any = {};
+    const options: QueryOptions = { idempotency_key: idempotencyKey };
     if (selectedSlugs.length > 0) options.tools = selectedSlugs;
     if (this.selectedDocument()) options.document_id = this.selectedDocument()!.document_id;
     if (this.cachedDocFilenames().length > 0) options.document_filenames = this.cachedDocFilenames();
     if (this.selectedKBEntries().length > 0) options.kb_entry_ids = this.selectedKBEntries().map(e => e.entry_id);
 
-    this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined)
+    const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, options);
+
+    this.queryService.executeQuery(this.businessId(), userMessage, options)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -760,16 +775,141 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         }
       },
       error: (err) => {
+        const normalizedError = this.queryService.normalizeError(err);
         this.updateSession(querySessionId, session => ({
           ...session,
-          messages: session.messages.filter(m => !m.isLoading)
+          messages: session.messages.map(m => m.isLoading ? {
+            id: `msg_${Date.now()}_error`,
+            role: 'assistant' as const,
+            content: normalizedError.message,
+            timestamp: new Date(),
+            isError: true,
+            retrySnapshot,
+            idempotencyKey,
+            traceId: normalizedError.traceId,
+          } : m),
+          updatedAt: new Date()
         }));
+        this.saveSession(querySessionId);
         // Only show error if user is still on the session that errored
         if (this.activeSessionId() === querySessionId) {
-          this.error.set(this.queryService.normalizeError(err).message);
+          this.error.set(normalizedError.message);
         }
       }
     });
+  }
+
+  retryMessage(message: ChatMessage): void {
+    const snapshot = message.retrySnapshot;
+    if (!snapshot || this.queryingSessionIds().has(snapshot.sessionId)) {
+      return;
+    }
+    if (this.retryRequiresConfirmation(snapshot) && typeof window !== 'undefined') {
+      const confirmed = window.confirm('This retry may contact an external or write-capable tool. Continue?');
+      if (!confirmed) {
+        return;
+      }
+    }
+    this.error.set(null);
+    const sessionId = snapshot.sessionId;
+    this.queryingSessionIds.update(ids => { const next = new Set(ids); next.add(sessionId); return next; });
+    this.updateSession(sessionId, session => ({
+      ...session,
+      messages: session.messages.map(m =>
+        m.id === message.id
+          ? { ...m, content: '', isLoading: true, isError: false }
+          : m
+      ),
+      updatedAt: new Date()
+    }));
+
+    const options: QueryOptions = {
+      tools: snapshot.selectedTools,
+      document_id: snapshot.documentId || undefined,
+      document_filenames: snapshot.documentFilenames,
+      kb_entry_ids: snapshot.kbEntryIds,
+      session_id: snapshot.sessionId,
+      idempotency_key: snapshot.idempotencyKey,
+    };
+    const retryPerfSuffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const retryStartMark = `ask_ai.retry.start.${retryPerfSuffix}`;
+    const retryEndMark = `ask_ai.retry.end.${retryPerfSuffix}`;
+    this.markPerf(retryStartMark);
+
+    this.queryService.executeQuery(this.businessId(), snapshot.query, options)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(sessionId); return next; });
+        })
+      )
+      .subscribe({
+        next: (response) => {
+          this.markPerf(retryEndMark);
+          this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
+          const normalized = this.queryService.normalizeResponse(response, {
+            query: snapshot.query,
+            selectedTools: snapshot.selectedTools
+          });
+          this.updateSession(sessionId, session => ({
+            ...session,
+            messages: session.messages.map(m =>
+              m.id === message.id ? {
+                id: `msg_${Date.now()}_response`,
+                role: 'assistant' as const,
+                content: normalized?.response || response.data?.response || 'I apologize, but I couldn\'t process that request.',
+                timestamp: new Date(),
+                toolUsed: normalized?.toolsUsed?.[0],
+                toolsUsed: normalized?.toolsUsed,
+                sources: normalized?.sources,
+                tokenUsage: normalized?.tokenUsage,
+                responseMode: normalized?.responseMode,
+                structuredData: normalized?.structuredData,
+                contextStrategy: normalized?.contextStrategy,
+                cache: normalized?.cache,
+                executionWarnings: normalized?.executionWarnings,
+                requestId: normalized?.requestId,
+                traceId: normalized?.traceId,
+                idempotencyKey: snapshot.idempotencyKey,
+              } : m
+            ),
+            updatedAt: new Date()
+          }));
+          this.saveSession(sessionId);
+          if (this.activeSessionId() === sessionId) {
+            this.shouldScrollToBottom = true;
+          }
+        },
+        error: (err) => {
+          this.markPerf(retryEndMark);
+          this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
+          const normalizedError = this.queryService.normalizeError(err);
+          this.updateSession(sessionId, session => ({
+            ...session,
+            messages: session.messages.map(m =>
+              m.id === message.id ? {
+                ...m,
+                content: normalizedError.message,
+                timestamp: new Date(),
+                isLoading: false,
+                isError: true,
+                retrySnapshot: snapshot,
+                traceId: normalizedError.traceId,
+              } : m
+            ),
+            updatedAt: new Date()
+          }));
+          this.saveSession(sessionId);
+          if (this.activeSessionId() === sessionId) {
+            this.error.set(normalizedError.message);
+          }
+        }
+      });
+  }
+
+  isRetryingMessage(message: ChatMessage): boolean {
+    const sessionId = message.retrySnapshot?.sessionId;
+    return sessionId ? this.queryingSessionIds().has(sessionId) : false;
   }
 
   onKeydown(event: Event): void {
@@ -797,6 +937,58 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   useSuggestedPrompt(prompt: string): void {
     this.queryText = prompt;
     this.onSubmit();
+  }
+
+  private buildRetrySnapshot(
+    query: string,
+    sessionId: string,
+    idempotencyKey: string,
+    options: QueryOptions
+  ): QueryRetrySnapshot {
+    return {
+      query,
+      selectedTools: [...(options.tools || [])],
+      selectedToolSideEffects: this.selectedTools().map(tool => tool.sideEffect || 'external_write'),
+      documentId: options.document_id || null,
+      documentFilename: this.selectedDocument()?.filename || null,
+      documentFilenames: [...(options.document_filenames || [])],
+      kbEntryIds: [...(options.kb_entry_ids || [])],
+      sessionId,
+      idempotencyKey,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  private retryRequiresConfirmation(snapshot: QueryRetrySnapshot): boolean {
+    return (snapshot.selectedToolSideEffects || []).some(effect =>
+      effect !== 'none' && effect !== 'read'
+    );
+  }
+
+  private markAskAiFmp(): void {
+    if (this.askAiFmpMarked) {
+      return;
+    }
+    this.askAiFmpMarked = true;
+    this.markPerf('ask_ai.fmp.end');
+    this.measurePerf('ask_ai.fmp.duration', 'ask_ai.fmp.start', 'ask_ai.fmp.end');
+  }
+
+  private markPerf(name: string): void {
+    if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
+      performance.mark(name);
+    }
+  }
+
+  private measurePerf(name: string, start: string, end: string): void {
+    if (typeof performance === 'undefined' || typeof performance.measure !== 'function') {
+      return;
+    }
+    try {
+      performance.measure(name, start, end);
+    } catch {
+      // Missing marks are non-critical and should never affect user flow.
+    }
   }
 
   private updateActiveSession(updater: (session: ChatSession) => ChatSession, moveToTop: boolean = false): void {
@@ -837,7 +1029,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private closeSidebarOnSmallScreen(): void {
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
       this.showSidebar.set(false);
     }
   }

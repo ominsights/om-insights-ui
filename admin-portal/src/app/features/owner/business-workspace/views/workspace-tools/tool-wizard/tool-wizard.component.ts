@@ -15,6 +15,7 @@ import { WizardStepBasicsComponent } from './wizard-step-basics.component';
 import { WizardStepBehaviorComponent } from './wizard-step-behavior.component';
 import { WizardStepSelectionComponent } from './wizard-step-selection.component';
 import { WizardStepReviewComponent } from './wizard-step-review.component';
+import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 
 @Component({
   selector: 'app-tool-wizard',
@@ -26,6 +27,7 @@ import { WizardStepReviewComponent } from './wizard-step-review.component';
     WizardStepBehaviorComponent,
     WizardStepSelectionComponent,
     WizardStepReviewComponent,
+    ResponsiveOverlayComponent,
   ],
   templateUrl: './tool-wizard.component.html',
   styleUrls: ['./tool-wizard.component.scss'],

@@ -29,12 +29,13 @@ export class SidebarComponent {
   
   get sidebarClasses(): string {
     return `
-      fixed lg:static inset-y-0 left-0 z-40
-      w-[280px] bg-white border-r border-gray-200
+      fixed lg:static inset-y-0 left-0 z-50 lg:z-auto
+      w-[var(--admin-sidebar-width)] bg-white border-r border-gray-200
       flex flex-col
       transform transition-transform duration-300 ease-in-out
       lg:translate-x-0
       shadow-xl lg:shadow-none
+      pl-[env(safe-area-inset-left)]
     `;
   }
   

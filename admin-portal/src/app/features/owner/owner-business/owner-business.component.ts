@@ -18,6 +18,7 @@ import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
+import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 import { AuthService } from '@core/services/auth.service';
 import { 
   Business, 
@@ -32,7 +33,7 @@ import { ProjectCardComponent } from '@shared/components/data-display/project-ca
 @Component({
   selector: 'app-owner-business',
   standalone: true,
-  imports: [RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ProjectCardComponent],
+  imports: [RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ProjectCardComponent, ResponsiveOverlayComponent],
   templateUrl: './owner-business.component.html',
   styleUrls: ['./owner-business.component.scss']
 })
@@ -228,7 +229,7 @@ export class OwnerBusinessComponent implements OnInit {
   }
   
   deleteDocument(docId: string): void {
-    if (!window.confirm('Are you sure you want to delete this case file?')) {
+    if (!window.confirm('Are you sure you want to delete this document?')) {
       return;
     }
 

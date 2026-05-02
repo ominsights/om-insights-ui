@@ -17,8 +17,22 @@ import {
   SourceRef,
   TokenUsageSummary,
   CacheMetadata,
-  ContextStrategy
+  ContextStrategy,
+  ToolSideEffect
 } from '@core/models/tool.model';
+
+export interface QueryRetrySnapshot {
+  query: string;
+  selectedTools: string[];
+  selectedToolSideEffects: ToolSideEffect[];
+  documentId?: string | null;
+  documentFilename?: string | null;
+  documentFilenames?: string[];
+  kbEntryIds?: string[];
+  sessionId: string;
+  idempotencyKey: string;
+  createdAt: string;
+}
 
 export interface ChatMessage {
   id: string;
@@ -37,6 +51,9 @@ export interface ChatMessage {
   executionWarnings?: Record<string, unknown>[];
   requestId?: string;
   traceId?: string;
+  idempotencyKey?: string;
+  retrySnapshot?: QueryRetrySnapshot;
+  isError?: boolean;
   isLoading?: boolean;
 }
 
@@ -131,6 +148,7 @@ export class SessionService {
 
     const scope = this.identityScope.capture();
     this._isLoading.set(true);
+    this.markPerf('ask_ai.session_list.start');
 
     const params = new HttpParams().set('limit', '20');
     const request$ = this.http.get<{success: boolean, sessions: any[], total: number}>(`${this.apiUrl}/sessions`, { params }).pipe(
@@ -164,6 +182,8 @@ export class SessionService {
         return of(local);
       }),
       finalize(() => {
+        this.markPerf('ask_ai.session_list.end');
+        this.measurePerf('ask_ai.session_list.duration', 'ask_ai.session_list.start', 'ask_ai.session_list.end');
         if (this.identityScope.isCurrent(scope)) {
           this._isLoading.set(false);
         }
@@ -189,6 +209,7 @@ export class SessionService {
 
     const scope = this.identityScope.capture();
     this.markSessionHydrating(sessionId, true);
+    this.markPerf('ask_ai.session_hydration.start');
 
     const request$ = this.http.get<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sessionId}`).pipe(
       timeout(SESSION_HYDRATE_TIMEOUT_MS),
@@ -213,6 +234,8 @@ export class SessionService {
         return of(local);
       }),
       finalize(() => {
+        this.markPerf('ask_ai.session_hydration.end');
+        this.measurePerf('ask_ai.session_hydration.duration', 'ask_ai.session_hydration.start', 'ask_ai.session_hydration.end');
         this._sessionRequests.delete(sessionId);
         if (this.identityScope.isCurrent(scope)) {
           this.markSessionHydrating(sessionId, false);
@@ -261,7 +284,10 @@ export class SessionService {
         cache: m.cache,
         execution_warnings: m.executionWarnings,
         request_id: m.requestId,
-        trace_id: m.traceId
+        trace_id: m.traceId,
+        idempotency_key: m.idempotencyKey,
+        retry_snapshot: m.retrySnapshot,
+        is_error: m.isError
       })),
       created_at: sanitizedSession.createdAt,
       updated_at: sanitizedSession.updatedAt,
@@ -394,7 +420,10 @@ export class SessionService {
             cache: m.cache,
             execution_warnings: m.executionWarnings,
             request_id: m.requestId,
-            trace_id: m.traceId
+            trace_id: m.traceId,
+            idempotency_key: m.idempotencyKey,
+            retry_snapshot: m.retrySnapshot,
+            is_error: m.isError
           })),
           created_at: s.createdAt,
           updated_at: s.updatedAt
@@ -476,6 +505,20 @@ export class SessionService {
     this.saveToLocalStorage(this._sessions());
   }
 
+  incrementMessageCount(sessionId: string, delta: number = 1): void {
+    if (!sessionId || !Number.isFinite(delta) || delta === 0) {
+      return;
+    }
+    this._sessions.update(sessions => sessions.map(session => {
+      if (session.id !== sessionId) {
+        return session;
+      }
+      const current = session.messageCount ?? session.messages.filter(m => !m.isLoading).length;
+      return { ...session, messageCount: Math.max(0, current + delta) };
+    }));
+    this.saveToLocalStorage(this._sessions());
+  }
+
   // ============================================================================
   // Private Helpers
   // ============================================================================
@@ -522,7 +565,10 @@ export class SessionService {
         cache: m.cache,
         executionWarnings: m.execution_warnings || m.executionWarnings || [],
         requestId: m.request_id || m.requestId,
-        traceId: m.trace_id || m.traceId
+        traceId: m.trace_id || m.traceId,
+        idempotencyKey: m.idempotency_key || m.idempotencyKey,
+        retrySnapshot: m.retry_snapshot || m.retrySnapshot,
+        isError: m.is_error ?? m.isError
       }))
     };
   }
@@ -661,6 +707,23 @@ export class SessionService {
       localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
       // Ignore localStorage access issues
+    }
+  }
+
+  private markPerf(name: string): void {
+    if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
+      performance.mark(name);
+    }
+  }
+
+  private measurePerf(name: string, start: string, end: string): void {
+    if (typeof performance === 'undefined' || typeof performance.measure !== 'function') {
+      return;
+    }
+    try {
+      performance.measure(name, start, end);
+    } catch {
+      // Missing marks are non-critical and should never affect user flow.
     }
   }
 }

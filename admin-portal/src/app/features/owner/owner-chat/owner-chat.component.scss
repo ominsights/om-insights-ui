@@ -1,6 +1,26 @@
 // Owner Chat Component - Minimal Styles
 // Template uses Tailwind classes; only ::ng-deep prose overrides remain
 
+.owner-chat-shell {
+  height: calc(var(--app-viewport-height) - var(--owner-top-nav-height));
+
+  @media (max-width: 1023px) {
+    height: calc(var(--app-viewport-height) - var(--owner-top-nav-height) - var(--owner-bottom-nav-height));
+  }
+}
+
+.owner-chat-sidebar {
+  top: calc(var(--owner-top-nav-height) + env(safe-area-inset-top));
+  bottom: calc(var(--owner-bottom-nav-height) + env(safe-area-inset-bottom));
+  height: auto;
+
+  @media (min-width: 1024px) {
+    top: auto;
+    bottom: auto;
+    height: 100%;
+  }
+}
+
 :host ::ng-deep .prose {
   color: #1f2937;
   font-size: 0.875rem;
