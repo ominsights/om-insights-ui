@@ -11,13 +11,13 @@
 
 import { HttpInterceptorFn, HttpRequest, HttpHandlerFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { BehaviorSubject, Observable, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, race, throwError } from 'rxjs';
 import { catchError, filter, switchMap, take } from 'rxjs/operators';
 import { AuthService } from '@core/services/auth.service';
 
 /** Shared state across interceptor invocations (module-level singletons) */
 let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<string | null>(null);
+let refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
 export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, next: HttpHandlerFn) => {
   const authService = inject(AuthService);
@@ -28,18 +28,13 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
                          req.url.includes('/auth/register') ||
                          req.url.includes('/auth/refresh');
 
-  // CE is a separate service — don't handle its 401s as BS token expiry.
-  // CORS must be fixed at API Gateway / CE, not by depending on this header.
-  const isContextEngineRequest = req.url.includes('/v1/context-engine');
-
   if (token && !isAuthEndpoint) {
     req = addToken(req, token);
   }
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      // Only handle 401s for BS endpoints — never for CE or auth endpoints
-      if (error.status === 401 && !isAuthEndpoint && !isContextEngineRequest && !req.url.includes('/auth/refresh')) {
+      if (error.status === 401 && !isAuthEndpoint && !req.url.includes('/auth/refresh')) {
         return handle401Error(req, next, authService);
       }
       return throwError(() => error);
@@ -58,6 +53,11 @@ function handle401Error(
   next: HttpHandlerFn,
   authService: AuthService
 ): Observable<any> {
+  const epochAt401 = authService.getAuthEpoch();
+  if (!authService.getToken()) {
+    return throwError(() => new Error('Auth scope unavailable during token refresh'));
+  }
+
   if (!isRefreshing) {
     // First 401 — initiate refresh
     isRefreshing = true;
@@ -65,6 +65,12 @@ function handle401Error(
 
     return authService.refreshToken().pipe(
       switchMap(() => {
+        if (authService.getAuthEpoch() !== epochAt401) {
+          isRefreshing = false;
+          refreshTokenSubject.next(null);
+          return throwError(() => new Error('Auth scope changed during token refresh'));
+        }
+
         const newToken = authService.getToken();
         isRefreshing = false;
         refreshTokenSubject.next(newToken); // Unblock queued requests
@@ -72,17 +78,30 @@ function handle401Error(
       }),
       catchError((refreshError) => {
         isRefreshing = false;
-        refreshTokenSubject.next(null);
+        refreshTokenSubject.error(refreshError);
+        refreshTokenSubject = new BehaviorSubject<string | null>(null);
         authService.logout();
         return throwError(() => refreshError);
       })
     );
   } else {
     // Refresh already in progress — wait for it to complete, then retry
-    return refreshTokenSubject.pipe(
-      filter(token => token !== null),
-      take(1),
-      switchMap(token => next(addToken(req, token!)))
+    return race(
+      refreshTokenSubject.pipe(
+        filter(token => token !== null),
+        take(1),
+        switchMap(token => {
+          if (authService.getAuthEpoch() !== epochAt401) {
+            return throwError(() => new Error('Auth scope changed while waiting for token refresh'));
+          }
+          return next(addToken(req, token!));
+        })
+      ),
+      authService.authEpoch$.pipe(
+        filter(epoch => epoch !== epochAt401),
+        take(1),
+        switchMap(() => throwError(() => new Error('Auth scope changed while waiting for token refresh')))
+      )
     );
   }
 }

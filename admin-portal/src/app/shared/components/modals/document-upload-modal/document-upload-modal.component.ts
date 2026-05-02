@@ -14,6 +14,7 @@ import { HttpClient, HttpEventType } from '@angular/common/http';
 import { environment } from '@env';
 import { ToastService } from '@core/services/toast.service';
 import { AuthService } from '@core/services/auth.service';
+import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-overlay.component';
 
 interface UploadingFile {
   file: File;
@@ -26,15 +27,14 @@ interface UploadingFile {
 @Component({
   selector: 'app-document-upload-modal',
   standalone: true,
-  imports: [],
+  imports: [ResponsiveOverlayComponent],
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <!-- Backdrop -->
-      <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" (click)="onBackdropClick()"></div>
-      
-      <!-- Modal -->
-      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-slide-up">
-
+    <app-responsive-overlay
+      [open]="true"
+      mode="auto"
+      panelClass="md:max-w-lg"
+      labelledBy="document-upload-title"
+      (closed)="close.emit()">
         <!-- ═══ COMPLETION STATE ═══ -->
         @if (uploadComplete()) {
           <div class="p-8 text-center">
@@ -45,7 +45,7 @@ interface UploadingFile {
               </svg>
             </div>
             
-            <h2 class="text-2xl font-bold text-gray-900 mb-2">Upload Complete</h2>
+            <h2 id="document-upload-title" class="text-2xl font-bold text-gray-900 mb-2">Upload Complete</h2>
             <p class="text-gray-500 mb-1">
               {{ successCount() }} document{{ successCount() > 1 ? 's' : '' }} uploaded successfully.
             </p>
@@ -73,7 +73,7 @@ interface UploadingFile {
         <!-- Header -->
         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
-            <h2 class="text-xl font-bold text-gray-900">Upload Documents</h2>
+            <h2 id="document-upload-title" class="text-xl font-bold text-gray-900">Upload Documents</h2>
             <p class="text-sm text-gray-500">Add files to enhance AI responses</p>
           </div>
           <button (click)="close.emit()" class="p-2 hover:bg-gray-100 rounded-lg transition-colors">
@@ -212,8 +212,7 @@ interface UploadingFile {
           </div>
         </div>
         }
-      </div>
-    </div>
+    </app-responsive-overlay>
   `
 })
 export class DocumentUploadModalComponent {

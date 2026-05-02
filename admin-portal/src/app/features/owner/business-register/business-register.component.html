@@ -1,5 +1,5 @@
-<div class="min-h-screen bg-gray-50 py-8">
-  <div class="max-w-3xl mx-auto px-4">
+<div class="min-h-[var(--app-viewport-height)] bg-gray-50 py-6 sm:py-8">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
     <!-- Header -->
     <div class="text-center mb-8 animate-slide-up">
       <a routerLink="/my/dashboard" class="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6">
@@ -8,8 +8,8 @@
         </svg>
         Back to Dashboard
       </a>
-      <h1 class="text-3xl font-bold text-gray-900 mb-2">Register Your Business</h1>
-      <p class="text-gray-600">Get started with AI-powered tools in minutes</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight mb-2">Register Your Business</h1>
+      <p class="text-sm sm:text-base text-gray-500">Get started with AI-powered tools in minutes</p>
     </div>
     
     <!-- Progress Steps -->
@@ -50,13 +50,13 @@
             <div class="space-y-6">
               <!-- Business Name -->
               <div>
-                <label class="label">Business/Firm Name *</label>
+                <label class="label">Business Name *</label>
                 <input 
                   type="text" 
                   formControlName="business_name"
                   class="input"
                   [class.input-error]="isFieldInvalid('business_name')"
-                  placeholder="e.g., Kumar & Associates Law Firm"
+                  placeholder="e.g., Acme Consulting"
                 >
                 @if (isFieldInvalid('business_name')) {
                   <p class="error-text">Business name is required (min 2 characters)</p>
@@ -66,7 +66,7 @@
               <!-- Domain Selection -->
               <div>
                 <label class="label">Professional Domain *</label>
-                <p class="text-sm text-gray-500 mb-3">Select your area of practice</p>
+                <p class="text-sm text-gray-500 mb-3">Select your primary business area</p>
                 <div class="grid grid-cols-2 gap-3">
                   @for (domain of domains; track domain.id) {
                     <button
@@ -155,7 +155,7 @@
                   formControlName="email" 
                   class="input" 
                   [class.input-error]="isFieldInvalid('email')"
-                  placeholder="contact@yourfirm.com"
+                  placeholder="contact@example.com"
                 >
                 @if (isFieldInvalid('email')) {
                   <p class="error-text">Please enter a valid email address</p>
@@ -184,7 +184,7 @@
                   type="url" 
                   formControlName="website"
                   class="input"
-                  placeholder="https://yourfirm.com"
+                  placeholder="https://example.com"
                 >
                 <p class="text-xs text-gray-500 mt-1">We'll use this to help personalize your AI assistant</p>
               </div>
@@ -239,7 +239,7 @@
                   <li>• You'll get immediate access to AI Query Interface</li>
                   <li>• Browse and use tools tailored for {{ getDomainName(businessForm.get('domain')?.value) }}</li>
                   <li>• Upload documents to enhance AI responses (optional)</li>
-                  <li>• Request custom tools specific to your practice</li>
+                  <li>• Request custom tools specific to your workflows</li>
                 </ul>
               </div>
               

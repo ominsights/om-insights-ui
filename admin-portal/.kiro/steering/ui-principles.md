@@ -151,10 +151,11 @@ verticals = ['legal', 'ca', 'consulting'];
 
 ## State Management
 
-### Use NgRx Signals
-- Keep state in stores, not components
-- Components should be thin
-- Business logic in services
+### Use Manual Signal Stores
+- Keep state in stores or services, not bloated components
+- Components should stay thin and presentation-focused
+- Business logic belongs in services/store actions
+- Do not introduce `@ngrx/signals` patterns unless the repo explicitly migrates there; the current codebase uses manual Angular signals + computed state
 
 ### API Calls
 - All API calls through services

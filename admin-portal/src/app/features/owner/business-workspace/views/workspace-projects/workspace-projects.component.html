@@ -1,11 +1,11 @@
-<div class="p-6 lg:p-8 max-w-[1200px]">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
   <!-- Header -->
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-gray-900">Projects</h1>
-      <p class="text-sm text-gray-500 mt-1">Organize your cases, matters, and documents</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Projects</h1>
+      <p class="text-sm text-gray-500 mt-1">Organize your projects, workstreams, and documents</p>
     </div>
-    <button (click)="openCreateProjectModal()" class="btn-primary px-5 py-2.5 text-sm">
+    <button (click)="openCreateProjectModal()" class="btn-primary btn-md w-full sm:w-auto">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
       New Project
     </button>
@@ -67,21 +67,23 @@
 
 <!-- Preview Modal -->
 @if (showPreviewModal()) {
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-black/50 backdrop-blur-sm">
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-full h-[90vh] flex flex-col overflow-hidden animate-scale-in">
-      <div class="px-8 py-5 border-b border-gray-100 flex items-center justify-between">
-        <div class="pr-4 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">✨</div>
-          <div>
-            <h3 class="text-xl font-bold text-gray-900 line-clamp-1">{{ previewDocumentTitle() }}</h3>
-            <p class="text-xs text-purple-600 font-bold uppercase tracking-wide">AI Extracted Overview</p>
-          </div>
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="project-preview-title"
+    panelClass="md:max-w-4xl"
+    (closed)="showPreviewModal.set(false)"
+  >
+    <div overlayHeader>
+      <div class="pr-4 flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 flex-shrink-0">AI</div>
+        <div class="min-w-0">
+          <h3 id="project-preview-title" class="text-lg sm:text-xl font-bold text-gray-900 truncate" [title]="previewDocumentTitle()">{{ previewDocumentTitle() }}</h3>
+          <p class="text-xs text-purple-600 font-bold uppercase tracking-wide">AI Extracted Overview</p>
         </div>
-        <button (click)="showPreviewModal.set(false)" class="p-2 text-gray-400 hover:text-gray-900 bg-gray-50 rounded-full">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
       </div>
-      <div class="p-8 overflow-y-auto flex-1 bg-gray-50/50">
+    </div>
+    <div overlayBody class="p-5 sm:p-8 bg-gray-50/50 min-h-[320px]">
         @if (isPreviewLoading()) {
           <div class="flex flex-col items-center justify-center h-full">
             <div class="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -94,12 +96,11 @@
             <p class="text-gray-500">Document insights unavailable.</p>
           </div>
         }
-      </div>
-      <div class="px-8 py-5 border-t border-gray-100 flex justify-end">
-        <button (click)="showPreviewModal.set(false)" class="btn-secondary">Close</button>
-      </div>
     </div>
-  </div>
+    <div overlayFooter class="px-5 py-4 sm:px-8 sm:py-5 border-t border-gray-100 flex justify-end bg-white">
+      <button (click)="showPreviewModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Close</button>
+    </div>
+  </app-responsive-overlay>
 }
 
 <!-- Document Chat Modal -->
@@ -113,30 +114,31 @@
 
 <!-- Create Project Modal -->
 @if (showCreateProjectModal()) {
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-scale-in">
-      <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-        <h3 class="text-lg font-bold text-gray-900">Create New Project</h3>
-        <button (click)="showCreateProjectModal.set(false)" class="text-gray-400 hover:text-gray-900">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <div class="p-6">
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="create-project-title"
+    panelClass="md:max-w-md"
+    (closed)="showCreateProjectModal.set(false)"
+  >
+    <div overlayHeader>
+      <h3 id="create-project-title" class="text-lg font-bold text-gray-900">Create New Project</h3>
+    </div>
+    <div overlayBody class="p-5 sm:p-6">
         <div class="mb-4">
           <label class="block text-sm font-semibold text-gray-700 mb-1.5">Project Name <span class="text-red-500">*</span></label>
-          <input type="text" [(ngModel)]="newProjectName" class="input" placeholder="e.g. M&A Target Analysis">
+          <input type="text" [(ngModel)]="newProjectName" class="input" placeholder="e.g., Customer Onboarding Review">
         </div>
         <div class="mb-6">
           <label class="block text-sm font-semibold text-gray-700 mb-1.5">Description (Optional)</label>
           <textarea [(ngModel)]="newProjectDesc" rows="3" class="input resize-none" placeholder="Brief details about this project..."></textarea>
         </div>
-        <div class="flex justify-end gap-3">
-          <button (click)="showCreateProjectModal.set(false)" class="btn-secondary px-5 py-2.5 text-sm">Cancel</button>
-          <button (click)="createProject()" [disabled]="!newProjectName() || isCreatingProject()" class="btn-primary px-5 py-2.5 text-sm">
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+          <button (click)="showCreateProjectModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Cancel</button>
+          <button (click)="createProject()" [disabled]="!newProjectName() || isCreatingProject()" class="btn-primary btn-md w-full sm:w-auto">
             {{ isCreatingProject() ? 'Creating...' : 'Create Project' }}
           </button>
         </div>
-      </div>
     </div>
-  </div>
+  </app-responsive-overlay>
 }

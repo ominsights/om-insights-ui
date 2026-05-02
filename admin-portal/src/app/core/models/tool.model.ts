@@ -12,6 +12,9 @@
 export type ToolTier = 'free' | 'pro' | 'enterprise';
 export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation' | 'lookup';
 export type OutputFormatHint = 'auto' | 'structured_report' | 'bullet_points' | 'table' | 'narrative';
+export type ToolContractRole = 'consumer' | 'producer';
+export type ToolSelectionVisibility = 'auto_selectable' | 'query_scoped' | 'explicit_only' | 'hidden';
+export type ToolSideEffect = 'none' | 'read' | 'write' | 'external_read' | 'external_write';
 
 export interface Tool {
   tool_id: string;
@@ -27,6 +30,10 @@ export interface Tool {
   enabled?: boolean;
   tags: string[];
   source?: 'system' | 'custom';
+  contract_role?: ToolContractRole;
+  selection_visibility?: ToolSelectionVisibility;
+  side_effect?: ToolSideEffect;
+  implementation_type?: 'native' | 'template' | 'composite' | 'external';
 }
 
 export interface CreateCustomToolInput {
@@ -36,12 +43,13 @@ export interface CreateCustomToolInput {
   category: ToolCategory;
   tags?: string[];
   icon?: string;
-  usage_examples?: string[];
-  selection_hint?: string;
+  usage_examples: string[];
+  selection_hint: string;
   user_instruction: string;
   similar_tools_note?: string;
   output_format_hint?: OutputFormatHint;
-  success_criteria?: string;
+  success_criteria: string;
+  use_document_context?: boolean;
   system_prompt?: string;
   model?: string;
   temperature?: number;
@@ -53,9 +61,17 @@ export interface UpdateCustomToolInput extends Partial<CreateCustomToolInput> {}
 export interface ToolDetails extends Tool {
   input_schema: Record<string, unknown>;
   output_schema?: Record<string, unknown>;
+  input_contract?: Record<string, unknown>;
+  requires?: string[];
+  provides?: string[];
+  output_artifacts?: Record<string, unknown>;
+  timeout_class?: string;
+  side_effect?: 'none' | 'read' | 'write' | 'external_read' | 'external_write';
+  implementation_type?: 'native' | 'template' | 'composite' | 'external';
   implementation?: Record<string, unknown>;
   selection_hint?: string;
   user_instruction?: string;
+  use_document_context?: boolean;
   output_format_hint?: OutputFormatHint;
   success_criteria?: string;
   similar_tools_note?: string;
@@ -78,6 +94,66 @@ export interface ToolCatalogResponse {
 export interface ToolDetailsResponse {
   success: boolean;
   tool: ToolDetails;
+}
+
+export interface CustomToolsResponse {
+  success: boolean;
+  data: Tool[];
+  total: number;
+  limit?: number | null;
+  remaining?: number | null;
+  authoring_enabled?: boolean;
+  business_tier?: ToolTier | string;
+}
+
+export interface ValidationIssue {
+  field: string;
+  code: string;
+  message: string;
+}
+
+export interface CustomToolValidationResult {
+  ready_to_publish: boolean;
+  score: number;
+  blocking_issues: ValidationIssue[];
+  warnings: ValidationIssue[];
+}
+
+export interface CustomToolDraft {
+  draft_id: string;
+  business_id: string;
+  user_id: string;
+  payload: Partial<CreateCustomToolInput>;
+  validation: CustomToolValidationResult;
+  status: 'draft' | 'published';
+  source_tool_id?: string | null;
+  published_tool_id?: string | null;
+  created_at: string;
+  updated_at: string;
+  published_at?: string | null;
+}
+
+export interface CustomToolDraftsResponse {
+  success: boolean;
+  data: CustomToolDraft[];
+  total: number;
+}
+
+export interface CustomToolDraftResponse {
+  success: boolean;
+  message?: string;
+  data: CustomToolDraft;
+}
+
+export interface CustomToolDraftValidationResponse {
+  success: boolean;
+  data: CustomToolValidationResult;
+}
+
+export interface PublishCustomToolDraftResponse {
+  success: boolean;
+  message: string;
+  data: Tool;
 }
 
 // ============================================================================
@@ -139,6 +215,8 @@ export interface UpvoteResponse {
 
 export type ResponseMode = 'auto' | 'summary' | 'tabular' | 'detailed' | 'raw_json';
 export type DataType = 'general' | 'sales' | 'inventory' | 'marketing' | 'customer' | 'finance';
+export type ContextQueryType = 'factual' | 'analytical' | 'comparative' | 'generative' | 'follow_up' | 'unknown';
+export type ContextLayoutHint = 'standard' | 'evidence_first' | 'brief_plus_evidence' | 'minimal';
 
 export interface QueryRequest {
   request_id: string;
@@ -150,6 +228,7 @@ export interface QueryRequest {
   session_id?: string;
   conversation_id?: string;
   active_tools?: string[];
+  idempotency_key?: string;
   document_filenames?: string[];
   region?: string;
   data_type?: DataType;
@@ -160,18 +239,111 @@ export interface QueryRequest {
   debug?: boolean;
 }
 
+export interface ContextStrategyActual {
+  cross_session_loaded?: boolean;
+  kb_entries_loaded?: number;
+  evidence_tokens_used?: number;
+  history_tokens_used?: number;
+  kb_tokens_used?: number;
+  summary_tokens_used?: number;
+  resource_tokens_used?: number;
+  total_context_tokens_used?: number;
+  tool_results_truncated?: boolean;
+  history_truncated?: boolean;
+  summary_truncated?: boolean;
+  cache_hit?: boolean;
+  cache_tier?: string | null;
+  tools_skipped?: boolean;
+  tool_calls_count?: number;
+  tool_result_count?: number;
+}
+
+export interface ContextStrategy {
+  schema_version: 'context_strategy.v1' | string;
+  query_type: ContextQueryType;
+  layout_hint: ContextLayoutHint;
+  needs_cross_session: boolean;
+  is_document_scoped: boolean;
+  candidate_kb_needed: boolean;
+  should_refine_with_llm?: boolean;
+  planned: {
+    evidence_budget_pct?: number;
+    history_budget_pct?: number;
+    kb_budget_pct?: number;
+    [key: string]: unknown;
+  };
+  actual: ContextStrategyActual;
+  reasons?: string[];
+  refinement?: {
+    original_query?: string | null;
+    effective_query?: string | null;
+    applied?: boolean;
+    confidence?: number | null;
+    intent?: string | null;
+    reason?: string | null;
+    rejected_reason?: string | null;
+    [key: string]: unknown;
+  };
+}
+
+export interface SourceRef {
+  kind: 'document' | 'url' | 'record' | 'tool_result';
+  source_id?: string | null;
+  label: string;
+  tool: string;
+  locator?: string | null;
+  relevance?: number | null;
+}
+
+export interface TokenUsageSummary {
+  pass1_input: number;
+  pass1_output: number;
+  pass2_input: number;
+  pass2_output: number;
+  total: number;
+}
+
+export interface CacheMetadata {
+  hit: boolean;
+  tier?: string | null;
+  check_time_ms?: number | null;
+  service_time_ms?: number | null;
+}
+
 export interface QueryResponseData {
+  schema_version?: string;
+  request_id?: string;
+  trace_id?: string;
   response: string;
   response_mode?: string;
+  structured_data?: Record<string, unknown> | null;
+  result_kind?: 'single_turn' | string;
   tools_used?: string[];
+  sources?: SourceRef[];
+  token_usage?: TokenUsageSummary;
+  execution_warnings?: Record<string, unknown>[];
+  cache?: CacheMetadata;
   debug_logs?: unknown[];
-  trace_id?: string;
+  context_strategy?: ContextStrategy;
+  // Legacy compatibility while older backend responses are still in flight.
+  cache_hit?: boolean;
+  cache_tier?: string | null;
+}
+
+export interface QueryErrorContext {
+  stage?: string;
+  component?: string;
+  location?: string;
+  details?: string;
+  [key: string]: unknown;
 }
 
 export interface QueryResponse {
   success: boolean;
   data: QueryResponseData;
   error?: string;
+  trace_id?: string;
+  error_context?: QueryErrorContext;
 }
 
 // ============================================================================

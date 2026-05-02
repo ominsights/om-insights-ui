@@ -3,7 +3,7 @@
   Skip to registration form
 </a>
 
-<div class="min-h-screen flex">
+<div class="min-h-[var(--app-viewport-height)] flex">
   <!-- Left Side - Visual -->
   <div class="hidden lg:flex flex-1 bg-gradient-to-br from-purple-600 to-blue-600 items-center justify-center p-12 relative overflow-hidden">
     <!-- Background Elements -->
@@ -42,7 +42,7 @@
   </div>
   
   <!-- Right Side - Form -->
-  <div class="flex-1 flex items-center justify-center p-8 bg-white">
+  <div class="flex-1 flex items-center justify-center p-4 sm:p-8 bg-white">
     <div class="w-full max-w-md animate-slide-up">
       <!-- Logo -->
       <div class="flex items-center gap-3 mb-8">
@@ -300,32 +300,17 @@
 
 <!-- Terms of Service Modal -->
 @if (showTermsModal()) {
-  <div 
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="terms-modal-title"
-    (click)="showTermsModal.set(false)"
-    (keydown.escape)="showTermsModal.set(false)"
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="terms-modal-title"
+    panelClass="md:max-w-2xl"
+    (closed)="showTermsModal.set(false)"
   >
-    <div 
-      class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden animate-scale-in"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="flex items-center justify-between p-6 border-b border-gray-100">
-        <h2 id="terms-modal-title" class="text-xl font-bold text-gray-900">Terms of Service</h2>
-        <button 
-          type="button"
-          (click)="showTermsModal.set(false)"
-          class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-          aria-label="Close terms modal"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="p-6 overflow-y-auto max-h-[60vh]">
+    <div overlayHeader>
+      <h2 id="terms-modal-title" class="text-xl font-bold text-gray-900">Terms of Service</h2>
+    </div>
+    <div overlayBody class="p-5 sm:p-6">
         <div class="prose prose-sm max-w-none text-gray-600">
           <h3 class="text-lg font-semibold text-gray-900 mb-3">1. Acceptance of Terms</h3>
           <p class="mb-4">By accessing and using OmInsights, you accept and agree to be bound by the terms and provision of this agreement.</p>
@@ -342,48 +327,32 @@
           <h3 class="text-lg font-semibold text-gray-900 mb-3">5. Limitation of Liability</h3>
           <p>OmInsights shall not be liable for any indirect, incidental, special, consequential or punitive damages resulting from your use of the service.</p>
         </div>
-      </div>
-      <div class="p-6 border-t border-gray-100 bg-gray-50">
-        <button 
-          type="button"
-          (click)="showTermsModal.set(false)"
-          class="btn-primary btn-md w-full"
-        >
-          I Understand
-        </button>
-      </div>
     </div>
-  </div>
+    <div overlayFooter class="p-5 sm:p-6 border-t border-gray-100 bg-gray-50">
+      <button
+        type="button"
+        (click)="showTermsModal.set(false)"
+        class="btn-primary btn-md w-full"
+      >
+        I Understand
+      </button>
+    </div>
+  </app-responsive-overlay>
 }
 
 <!-- Privacy Policy Modal -->
 @if (showPrivacyModal()) {
-  <div 
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="privacy-modal-title"
-    (click)="showPrivacyModal.set(false)"
-    (keydown.escape)="showPrivacyModal.set(false)"
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="privacy-modal-title"
+    panelClass="md:max-w-2xl"
+    (closed)="showPrivacyModal.set(false)"
   >
-    <div 
-      class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden animate-scale-in"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="flex items-center justify-between p-6 border-b border-gray-100">
-        <h2 id="privacy-modal-title" class="text-xl font-bold text-gray-900">Privacy Policy</h2>
-        <button 
-          type="button"
-          (click)="showPrivacyModal.set(false)"
-          class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-          aria-label="Close privacy modal"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="p-6 overflow-y-auto max-h-[60vh]">
+    <div overlayHeader>
+      <h2 id="privacy-modal-title" class="text-xl font-bold text-gray-900">Privacy Policy</h2>
+    </div>
+    <div overlayBody class="p-5 sm:p-6">
         <div class="prose prose-sm max-w-none text-gray-600">
           <h3 class="text-lg font-semibold text-gray-900 mb-3">Information We Collect</h3>
           <p class="mb-4">We collect information you provide directly to us, such as when you create an account, upload documents, or contact us for support.</p>
@@ -400,16 +369,15 @@
           <h3 class="text-lg font-semibold text-gray-900 mb-3">Contact Us</h3>
           <p>If you have any questions about this Privacy Policy, please contact us at privacy&#64;ominsights.com.</p>
         </div>
-      </div>
-      <div class="p-6 border-t border-gray-100 bg-gray-50">
-        <button 
-          type="button"
-          (click)="showPrivacyModal.set(false)"
-          class="btn-primary btn-md w-full"
-        >
-          I Understand
-        </button>
-      </div>
     </div>
-  </div>
+    <div overlayFooter class="p-5 sm:p-6 border-t border-gray-100 bg-gray-50">
+      <button
+        type="button"
+        (click)="showPrivacyModal.set(false)"
+        class="btn-primary btn-md w-full"
+      >
+        I Understand
+      </button>
+    </div>
+  </app-responsive-overlay>
 }

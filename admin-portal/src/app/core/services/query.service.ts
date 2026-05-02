@@ -1,26 +1,61 @@
 /**
  * Query Service
- * Handles queries to Context Engine
- * 
- * IMPORTANT: This service calls Context Engine DIRECTLY, not through Business Service.
- * Business Service handles business data, Context Engine handles AI queries.
+ * Handles AI queries through the authenticated Business Service proxy.
+ *
+ * Browser code must never carry Context Engine service credentials. Business
+ * Service injects trusted business/user context and signs the CE request server-side.
  */
 
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { tap, catchError, retry } from 'rxjs/operators';
-import { timer } from 'rxjs';
+import { catchError, finalize, takeUntil, tap } from 'rxjs/operators';
 import { environment } from '@env';
-import { QueryRequest, QueryResponse, ResponseMode, DataType } from '@core/models/tool.model';
+import {
+  QueryRequest,
+  QueryResponse,
+  ResponseMode,
+  DataType,
+  SourceRef,
+  TokenUsageSummary,
+  CacheMetadata,
+  ContextStrategy,
+  QueryErrorContext
+} from '@core/models/tool.model';
 import { AuthService } from './auth.service';
+import { BusinessService } from './business.service';
+import { IdentityScopeService } from './identity-scope.service';
+import { BusinessPlan } from '@core/models/business.model';
 
 export interface QueryHistoryItem {
   id: string;
   query: string;
   response: string;
   tools_used: string[];
+  selected_tools?: string[];
   timestamp: Date;
+}
+
+export interface NormalizedQueryResult {
+  query: string;
+  response: string;
+  responseMode: string;
+  toolsUsed: string[];
+  selectedTools: string[];
+  sources: SourceRef[];
+  tokenUsage?: TokenUsageSummary;
+  cache?: CacheMetadata;
+  contextStrategy?: ContextStrategy;
+  executionWarnings: Record<string, unknown>[];
+  structuredData?: Record<string, unknown> | null;
+  requestId?: string;
+  traceId?: string;
+}
+
+export interface NormalizedQueryError {
+  message: string;
+  traceId?: string;
+  errorContext?: QueryErrorContext;
 }
 
 export interface QueryOptions {
@@ -30,6 +65,7 @@ export interface QueryOptions {
   debug?: boolean;
   document_id?: string;    // Scope retrieval to a single document's chunks
   session_id?: string;     // Override session ID for backend persistence
+  idempotency_key?: string; // Reused for explicit user retry of the same request
   document_filenames?: string[];  // User's uploaded doc filenames for context-aware tool selection
   kb_entry_ids?: string[]; // Knowledge Base entries to inject into this query
 }
@@ -40,18 +76,44 @@ export interface QueryOptions {
 export class QueryService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly businessService = inject(BusinessService);
+  private readonly identityScope = inject(IdentityScopeService);
   
-  // Context Engine URL (separate from Business Service)
-  private readonly contextEngineUrl = environment.contextEngineUrl || 'http://localhost:8000';
+  private readonly apiUrl = environment.apiUrl;
 
   // State
   private readonly _isQuerying = signal(false);
   private readonly _queryHistory = signal<QueryHistoryItem[]>([]);
-  private readonly _currentSessionId = signal<string>(this.generateSessionId());
+  private readonly _currentSessionId = signal<string>('');
 
   readonly isQuerying = this._isQuerying.asReadonly();
   readonly queryHistory = this._queryHistory.asReadonly();
   readonly currentSessionId = this._currentSessionId.asReadonly();
+
+  private _activeScopeKey = '';
+
+  constructor() {
+    this._activeScopeKey = this.identityScope.scopeKey();
+
+    effect(() => {
+      const scopeKey = this.identityScope.scopeKey();
+      if (scopeKey === this._activeScopeKey) {
+        return;
+      }
+
+      this._activeScopeKey = scopeKey;
+      this._queryHistory.set([]);
+      this._currentSessionId.set('');
+      this._isQuerying.set(false);
+    }, { allowSignalWrites: true });
+  }
+
+  /**
+   * Set the current session ID explicitly (e.g., when resuming a session).
+   */
+  setSessionId(sessionId: string): void {
+    this._currentSessionId.set(sessionId);
+  }
 
   /**
    * Execute a query against Context Engine
@@ -65,6 +127,7 @@ export class QueryService {
     query: string,
     options?: QueryOptions
   ): Observable<QueryResponse> {
+    const scope = this.identityScope.capture();
     this._isQuerying.set(true);
 
     // Get user_id from auth service for per-user session isolation
@@ -76,8 +139,11 @@ export class QueryService {
       request_id: this.generateRequestId(),
       business_id: businessId,
       user_id: userId,
-      session_id: options?.session_id || this._currentSessionId(),
+      session_id: options?.session_id || this._currentSessionId() || this.generateSessionId(),
+      idempotency_key: options?.idempotency_key || this.generateIdempotencyKey(),
       query,
+      domain: this.getBusinessDomain(),
+      tier: this.mapPlanToTier(this.businessService.currentBusiness()?.plan),
       active_tools: options?.tools,
       document_filenames: options?.document_filenames,
       response_mode: responseMode,
@@ -88,43 +154,43 @@ export class QueryService {
     };
 
     return this.http.post<QueryResponse>(
-      `${this.contextEngineUrl}/v1/context-engine`,
-      request,
-      {
-        headers: environment.ceApiKey
-          ? { 'X-API-Key': environment.ceApiKey }
-          : {}
-      }
+      `${this.apiUrl}/query`,
+      request
     ).pipe(
-      // Retry once on 503 (API Gateway timeout) — the CE may still be processing
-      // and a retry often hits the cache or gets a faster response
-      retry({
-        count: 1,
-        delay: (error, retryCount) => {
-          if (error?.status === 503) {
-            return timer(2000); // Wait 2s before retry
-          }
-          throw error; // Don't retry other errors
-        }
-      }),
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
+      // Do not auto-retry POST /query.
+      // The current tool surface is read-heavy, but future tools may trigger
+      // external side effects. Retrying without request-level idempotency would
+      // create duplicate-execution risk at the browser boundary.
       tap(response => {
-        if (response.success && response.data) {
+        if (!this.identityScope.isCurrent(scope)) {
+          return;
+        }
+        const normalized = this.normalizeResponse(response, {
+          query,
+          selectedTools: options?.tools
+        });
+        if (normalized) {
           // Add to history
           const historyItem: QueryHistoryItem = {
             id: this.generateId(),
-            query,
-            response: response.data.response,
-            tools_used: response.data.tools_used || [],
+            query: normalized.query,
+            response: normalized.response,
+            tools_used: normalized.toolsUsed,
+            selected_tools: normalized.selectedTools,
             timestamp: new Date()
           };
           
           this._queryHistory.update(history => [historyItem, ...history].slice(0, 50));
         }
-        this._isQuerying.set(false);
       }),
       catchError(error => {
-        this._isQuerying.set(false);
         throw error;
+      }),
+      finalize(() => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._isQuerying.set(false);
+        }
       })
     );
   }
@@ -144,7 +210,7 @@ export class QueryService {
   }
 
   /**
-   * Start a new session
+   * Start a new session with a debuggable, context-rich session ID.
    */
   newSession(): void {
     this._currentSessionId.set(this.generateSessionId());
@@ -155,15 +221,90 @@ export class QueryService {
    * Re-run a previous query
    */
   rerunQuery(historyItem: QueryHistoryItem, businessId: string): Observable<QueryResponse> {
-    return this.executeQuery(businessId, historyItem.query, { tools: historyItem.tools_used });
+    return this.executeQuery(
+      businessId,
+      historyItem.query,
+      historyItem.selected_tools?.length ? { tools: historyItem.selected_tools } : undefined
+    );
+  }
+
+  normalizeResponse(
+    response: QueryResponse | null | undefined,
+    options?: { query?: string; selectedTools?: string[] }
+  ): NormalizedQueryResult | null {
+    if (!response?.success || !response.data) {
+      return null;
+    }
+
+    const data = response.data;
+    const selectedTools = [...(options?.selectedTools || [])];
+    const cache = data.cache ?? (
+      data.cache_hit !== undefined || data.cache_tier !== undefined
+        ? {
+            hit: !!data.cache_hit,
+            tier: data.cache_tier ?? null
+          }
+        : undefined
+    );
+
+    return {
+      query: options?.query || '',
+      response: data.response,
+      responseMode: data.response_mode || 'auto',
+      toolsUsed: [...(data.tools_used || [])],
+      selectedTools,
+      sources: [...(data.sources || [])],
+      tokenUsage: data.token_usage,
+      cache,
+      contextStrategy: data.context_strategy,
+      executionWarnings: [...(data.execution_warnings || [])],
+      structuredData: data.structured_data ?? null,
+      requestId: data.request_id,
+      traceId: data.trace_id
+    };
+  }
+
+  normalizeError(error: any): NormalizedQueryError {
+    const payload = error?.error;
+    const detail = payload?.detail;
+    const traceId = payload?.trace_id || detail?.trace_id;
+    const errorContext = payload?.error_context || detail?.error_context;
+    const nestedError = payload?.error && typeof payload.error === 'object' ? payload.error : null;
+
+    const rawMessage =
+      (typeof payload?.error === 'string' ? payload.error : null) ||
+      (typeof nestedError?.message === 'string' ? nestedError.message : null) ||
+      (typeof payload?.message === 'string' ? payload.message : null) ||
+      (typeof detail?.message === 'string' ? detail.message : null) ||
+      (typeof error?.message === 'string' ? error.message : null) ||
+      null;
+
+    const message = rawMessage || 'Something went wrong. Please try again.';
+
+    return {
+      message,
+      traceId,
+      errorContext
+    };
   }
 
   // ============================================================================
   // Private Helpers
   // ============================================================================
 
+  /**
+   * Generate a debuggable session ID that encodes business and user context.
+   * Format: sess_{bizShort}_{userShort}_{timestamp}_{random}
+   * Example: sess_kumar_usr42_1713400000_a3f8k2m
+   */
   private generateSessionId(): string {
-    return `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const biz = this.businessService.currentBusiness()?.business_id;
+    const user = this.authService.currentUser()?.id;
+    const bizShort = biz ? biz.substring(0, 8) : 'nobiz';
+    const userShort = user ? user.substring(0, 6) : 'anon';
+    const ts = Math.floor(Date.now() / 1000); // Unix seconds (shorter than millis)
+    const rand = Math.random().toString(36).substring(2, 7);
+    return `sess_${bizShort}_${userShort}_${ts}_${rand}`;
   }
 
   private generateRequestId(): string {
@@ -174,6 +315,41 @@ export class QueryService {
     return `qry_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
   }
 
+  generateIdempotencyKey(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `idem_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
+  }
+
+  /**
+   * Get the business domain from the cached business object.
+   * Falls back to 'all' if business not loaded yet.
+   */
+  private getBusinessDomain(): string {
+    return this.businessService.currentBusiness()?.domain || 'all';
+  }
+
+  /**
+   * Map BusinessPlan enum to CE tier values.
+   * CE accepts: 'free' | 'pro' | 'enterprise'
+   * Business model has: 'free' | 'starter' | 'growth' | 'pro'
+   *
+   * Mapping: free -> free, starter/growth -> free, pro -> pro
+   * Enterprise is not in BusinessPlan yet — reserved for future.
+   */
+  private mapPlanToTier(plan?: string): 'free' | 'pro' | 'enterprise' {
+    switch (plan) {
+      case BusinessPlan.PRO:
+        return 'pro';
+      case BusinessPlan.FREE:
+      case BusinessPlan.STARTER:
+      case BusinessPlan.GROWTH:
+      default:
+        return 'free';
+    }
+  }
+
   private normalizeResponseMode(mode?: ResponseMode): ResponseMode {
     if (!mode) {
       return 'auto';
@@ -182,4 +358,5 @@ export class QueryService {
     // CE does not accept "chart"; degrade it to the closest supported mode.
     return (mode as string) === 'chart' ? 'tabular' : mode;
   }
+
 }

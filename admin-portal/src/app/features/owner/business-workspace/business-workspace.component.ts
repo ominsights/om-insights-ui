@@ -19,8 +19,8 @@ export interface WorkspaceSidebarItem {
   section: 'main' | 'tools' | 'insights';
 }
 
-function getSidebarItems(domain?: string): WorkspaceSidebarItem[] {
-  const docLabel = domain === 'legal' ? 'Case Files' : domain === 'ca' ? 'Client Files' : 'Documents';
+function getSidebarItems(): WorkspaceSidebarItem[] {
+  const docLabel = 'Documents';
   const kbLabel = 'Knowledge Base';
 
   return [
@@ -107,7 +107,7 @@ export class BusinessWorkspaceComponent {
     return BUSINESS_DOMAINS.find(d => d.id === biz.domain)?.icon || '🏢';
   });
 
-  readonly sidebarItems = computed(() => getSidebarItems(this.business()?.domain));
+  readonly sidebarItems = computed(() => getSidebarItems());
   readonly mainItems = computed(() => this.sidebarItems().filter(i => i.section === 'main'));
   readonly toolItems = computed(() => this.sidebarItems().filter(i => i.section === 'tools'));
   readonly insightItems = computed(() => this.sidebarItems().filter(i => i.section === 'insights'));

@@ -7,13 +7,15 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, throwError, of } from 'rxjs';
+import { Observable, Subject, throwError, of } from 'rxjs';
 import { tap, map, catchError } from 'rxjs/operators';
 import { User, UserRole, LoginRequest, RegisterRequest, AuthResponse } from '@core/models/user.model';
 import { ApiResponse, AuthData, RefreshData, OtpData } from '@core/models/api.model';
 import { environment } from '@env';
 
 const STORAGE_KEY = 'ominsights_auth';
+const AUTH_EVENT_KEY = 'ominsights_auth_event';
+const AUTH_CHANNEL = 'ominsights_auth_channel';
 
 @Injectable({
   providedIn: 'root'
@@ -28,6 +30,10 @@ export class AuthService {
   private readonly _isLoading = signal(false);
   private readonly _token = signal<string | null>(null);
   private readonly _refreshToken = signal<string | null>(null);
+  private readonly _authEpoch = signal(0);
+  private readonly authEpochSubject = new Subject<number>();
+  private readonly instanceId = Math.random().toString(36).slice(2);
+  private broadcastChannel?: BroadcastChannel;
   
   // Public computed signals
   readonly currentUser = this._currentUser.asReadonly();
@@ -38,9 +44,11 @@ export class AuthService {
     this._currentUser()?.role === UserRole.ADMIN || 
     this._currentUser()?.role === UserRole.SUPER_ADMIN
   );
+  readonly authEpoch$ = this.authEpochSubject.asObservable();
   
   constructor() {
     this.loadFromStorage();
+    this.setupCrossTabAuthSync();
   }
   
   /**
@@ -56,6 +64,7 @@ export class AuthService {
           this._token.set(response.data.access_token);
           this._refreshToken.set(response.data.refresh_token);
           this.saveToStorage(response.data);
+          this.bumpAuthEpoch('login', true);
         }
         this._isLoading.set(false);
       }),
@@ -91,6 +100,7 @@ export class AuthService {
           this._token.set(response.data.access_token);
           this._refreshToken.set(response.data.refresh_token);
           this.saveToStorage(response.data);
+          this.bumpAuthEpoch('register', true);
         }
         this._isLoading.set(false);
       }),
@@ -111,17 +121,19 @@ export class AuthService {
    * Verify email OTP
    */
   verifyOtp(email: string, otp: string): Observable<ApiResponse<{ user: User }>> {
+    const epochAtStart = this.getAuthEpoch();
     return this.http.post<ApiResponse<{ user: User }>>(`${this.apiUrl}/auth/verify-otp`, {
       email,
       otp
     }).pipe(
       tap(response => {
-        if (response.success && response.data?.user) {
+        if (response.success && response.data?.user && this.getAuthEpoch() === epochAtStart) {
           // Update user verification status
           const currentUser = this._currentUser();
           if (currentUser) {
             this._currentUser.set({ ...currentUser, is_verified: true });
             this.updateStorageUser({ ...currentUser, is_verified: true });
+            this.bumpAuthEpoch('user_updated', true);
           }
         }
       })
@@ -146,12 +158,13 @@ export class AuthService {
     if (!refreshToken) {
       return throwError(() => new Error('No refresh token'));
     }
+    const epochAtStart = this.getAuthEpoch();
     
     return this.http.post<ApiResponse<RefreshData>>(`${this.apiUrl}/auth/refresh`, {
       refresh_token: refreshToken
     }).pipe(
       tap(response => {
-        if (response.success && response.data) {
+        if (response.success && response.data && this.getAuthEpoch() === epochAtStart) {
           this._token.set(response.data.access_token);
           this.updateStorageToken(response.data.access_token);
         }
@@ -178,11 +191,8 @@ export class AuthService {
         });
     }
     
-    // Clear local state
-    this._currentUser.set(null);
-    this._token.set(null);
-    this._refreshToken.set(null);
-    localStorage.removeItem(STORAGE_KEY);
+    this.clearLocalAuthState();
+    this.bumpAuthEpoch('logout', true);
     this.router.navigate(['/login']);
   }
   
@@ -190,13 +200,15 @@ export class AuthService {
    * Get current user profile from API
    */
   getCurrentUser(): Observable<User> {
+    const epochAtStart = this.getAuthEpoch();
     return this.http.get<ApiResponse<{ user: User; business?: any }>>(`${this.apiUrl}/auth/me`).pipe(
       tap(response => {
-        if (response.success && response.data?.user) {
+        if (response.success && response.data?.user && this.getAuthEpoch() === epochAtStart) {
           const user = this.normalizeUser(response.data.user as User & { user_id?: string });
           if (user) {
             this._currentUser.set(user);
             this.updateStorageUser(user);
+            this.bumpAuthEpoch('user_loaded', true);
           }
         }
       }),
@@ -208,13 +220,15 @@ export class AuthService {
    * Update user profile
    */
   updateProfile(data: { name?: string; phone?: string }): Observable<User> {
+    const epochAtStart = this.getAuthEpoch();
     return this.http.put<ApiResponse<{ user: User }>>(`${this.apiUrl}/auth/profile`, data).pipe(
       tap(response => {
-        if (response.success && response.data?.user) {
+        if (response.success && response.data?.user && this.getAuthEpoch() === epochAtStart) {
           const user = this.normalizeUser(response.data.user as User & { user_id?: string });
           if (user) {
             this._currentUser.set(user);
             this.updateStorageUser(user);
+            this.bumpAuthEpoch('user_updated', true);
           }
         }
       }),
@@ -240,6 +254,10 @@ export class AuthService {
   getToken(): string | null {
     return this._token();
   }
+
+  getAuthEpoch(): number {
+    return this._authEpoch();
+  }
   
   /**
    * Update user's business ID after registration
@@ -250,6 +268,7 @@ export class AuthService {
       const updatedUser = { ...user, business_id: businessId };
       this._currentUser.set(updatedUser);
       this.updateStorageUser(updatedUser);
+      this.bumpAuthEpoch('business_scope_updated', true);
     }
   }
 
@@ -282,6 +301,7 @@ export class AuthService {
       // Ignore errors
     }
     
+    this.bumpAuthEpoch('tokens_updated', true);
     console.log('AuthService: Tokens updated, business_id:', businessId);
   }
 
@@ -291,6 +311,7 @@ export class AuthService {
    */
   reloadFromStorage(): void {
     this.loadFromStorage();
+    this.bumpAuthEpoch('storage_reloaded', false);
   }
   
   /**
@@ -304,9 +325,16 @@ export class AuthService {
         this._currentUser.set(this.normalizeUser(data.user));
         this._token.set(data.access_token);
         this._refreshToken.set(data.refresh_token);
+      } else {
+        this._currentUser.set(null);
+        this._token.set(null);
+        this._refreshToken.set(null);
       }
     } catch {
       localStorage.removeItem(STORAGE_KEY);
+      this._currentUser.set(null);
+      this._token.set(null);
+      this._refreshToken.set(null);
     }
   }
   
@@ -350,6 +378,107 @@ export class AuthService {
       }
     } catch {
       // Ignore errors
+    }
+  }
+
+  private clearLocalAuthState(): void {
+    this._currentUser.set(null);
+    this._token.set(null);
+    this._refreshToken.set(null);
+    localStorage.removeItem(STORAGE_KEY);
+    this.clearUiSessionArtifacts();
+  }
+
+  private setupCrossTabAuthSync(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    try {
+      this.broadcastChannel = new BroadcastChannel(AUTH_CHANNEL);
+      this.broadcastChannel.onmessage = (event) => this.handleExternalAuthEvent(event.data);
+    } catch {
+      this.broadcastChannel = undefined;
+    }
+
+    window.addEventListener('storage', (event) => {
+      if (event.key !== AUTH_EVENT_KEY || !event.newValue) {
+        return;
+      }
+      try {
+        this.handleExternalAuthEvent(JSON.parse(event.newValue));
+      } catch {
+        // Ignore malformed cross-tab payloads.
+      }
+    });
+  }
+
+  private handleExternalAuthEvent(event: any): void {
+    if (!event || event.source === this.instanceId) {
+      return;
+    }
+
+    if (event.type === 'logout') {
+      this.clearLocalAuthState();
+      this.bumpAuthEpoch('external_logout', false);
+      this.router.navigate(['/login']);
+      return;
+    }
+
+    if (event.type === 'login' || event.type === 'register' || event.type === 'business_scope_updated' ||
+        event.type === 'tokens_updated' || event.type === 'user_updated' || event.type === 'user_loaded') {
+      this.loadFromStorage();
+      this.bumpAuthEpoch('external_auth_updated', false);
+    }
+  }
+
+  private bumpAuthEpoch(reason: string, broadcast: boolean): void {
+    this._authEpoch.update(epoch => epoch + 1);
+    const epoch = this._authEpoch();
+    this.authEpochSubject.next(epoch);
+
+    if (!broadcast || typeof window === 'undefined') {
+      return;
+    }
+
+    const event = {
+      source: this.instanceId,
+      type: reason,
+      epoch,
+      timestamp: Date.now()
+    };
+
+    try {
+      this.broadcastChannel?.postMessage(event);
+    } catch {
+      // BroadcastChannel is best-effort only.
+    }
+
+    try {
+      localStorage.setItem(AUTH_EVENT_KEY, JSON.stringify(event));
+    } catch {
+      // Storage event fallback is best-effort only.
+    }
+  }
+
+  private clearUiSessionArtifacts(): void {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key && (key === 'om_chat_sessions' || key.startsWith('om_chat_sessions:'))) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach(key => localStorage.removeItem(key));
+    } catch {
+      // Ignore storage access issues during logout cleanup
+    }
+
+    try {
+      sessionStorage.removeItem('om_selected_tool');
+    } catch {
+      // Ignore storage access issues during logout cleanup
     }
   }
 

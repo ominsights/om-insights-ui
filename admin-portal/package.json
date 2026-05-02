@@ -6,7 +6,13 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "responsive:auth": "tsx tests/responsive/setup-auth-state.ts",
+    "screenshots": "tsx tests/responsive/scripts/run-responsive.ts screenshots",
+    "smoke:deployed": "node tests/responsive/scripts/run-deployed-smoke.mjs",
+    "perf:bundle": "node tests/responsive/scripts/check-bundle.mjs",
+    "perf:lighthouse": "node tests/responsive/scripts/run-lighthouse.mjs",
+    "validate:prod-build": "node tests/responsive/scripts/validate-prod-build.mjs"
   },
   "private": true,
   "dependencies": {
@@ -29,18 +35,22 @@
     "@angular-devkit/build-angular": "^18.2.21",
     "@angular/cli": "^18.2.21",
     "@angular/compiler-cli": "^18.2.0",
+    "@playwright/test": "^1.59.1",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/typography": "^0.5.19",
     "@types/jasmine": "~5.1.0",
     "autoprefixer": "^10.4.23",
+    "http-server": "^14.1.1",
     "jasmine-core": "~5.2.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "lighthouse": "^12.8.2",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
+    "tsx": "^4.21.0",
     "typescript": "~5.5.2"
   }
 }

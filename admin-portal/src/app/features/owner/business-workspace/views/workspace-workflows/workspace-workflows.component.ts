@@ -7,9 +7,9 @@ import { Component } from '@angular/core';
   selector: 'app-workspace-workflows',
   standalone: true,
   template: `
-    <div class="p-6 lg:p-8 max-w-[1200px]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-900">Workflows</h1>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Workflows</h1>
         <p class="text-sm text-gray-500 mt-1">Automate repetitive tasks with AI-powered workflows</p>
       </div>
 
@@ -22,7 +22,7 @@ import { Component } from '@angular/core';
             </svg>
           </div>
           <span class="inline-block px-3 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-bold uppercase tracking-wider mb-4">Coming Soon</span>
-          <h3 class="font-bold text-gray-900 text-xl mb-3">Automate Your Practice</h3>
+          <h3 class="font-bold text-gray-900 text-xl mb-3">Automate Your Workflows</h3>
           <p class="text-sm text-gray-600 max-w-md mx-auto mb-8 leading-relaxed">
             Build multi-step workflows that handle document intake, client onboarding, compliance checks, and reporting — all powered by AI.
           </p>

@@ -1,4 +1,4 @@
-<div class="p-6 lg:p-8 max-w-[1200px]">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
   @if (isLoading()) {
     <!-- Skeleton Loading -->
     <div class="animate-fade-in">
@@ -9,7 +9,7 @@
           <div class="h-4 w-32 bg-gray-100 rounded-lg mt-2 animate-shimmer"></div>
         </div>
       </div>
-      <div class="grid grid-cols-3 gap-4 mb-8">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <div class="h-24 bg-white rounded-xl border border-gray-100 animate-shimmer"></div>
         <div class="h-24 bg-white rounded-xl border border-gray-100 animate-shimmer" style="animation-delay:0.1s"></div>
         <div class="h-24 bg-white rounded-xl border border-gray-100 animate-shimmer" style="animation-delay:0.2s"></div>
@@ -21,43 +21,43 @@
     </div>
   } @else {
     <!-- Business Header -->
-    <div class="flex items-center gap-4 mb-8 animate-slide-up">
+    <div class="flex items-start sm:items-center gap-3 sm:gap-4 mb-6 sm:mb-8 animate-slide-up min-w-0">
       <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-navy-800 to-navy-900 flex items-center justify-center text-xl shadow-lg shadow-navy-900/20">
         {{ domainIcon() }}
       </div>
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">{{ businessName() }}</h1>
-        <p class="text-sm text-gray-500">{{ businessCategory() }} · Workspace Overview</p>
+      <div class="min-w-0 flex-1">
+        <h1 class="text-2xl font-bold text-gray-900 break-words">{{ businessName() }}</h1>
+        <p class="text-sm text-gray-500 break-words">{{ businessCategory() }} · Workspace Overview</p>
       </div>
     </div>
 
     <!-- Workspace Stats -->
-    <div class="grid grid-cols-3 gap-4 mb-8">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
       <a routerLink="/my/business/projects" class="stat-card group animate-slide-up stagger-1">
         <div class="stat-card-icon bg-blue-50">
           <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
         </div>
-        <div>
+        <div class="min-w-0">
           <p class="text-2xl font-bold text-gray-900 leading-none">{{ totalProjects() }}</p>
-          <p class="text-xs text-gray-500 mt-1.5 font-medium group-hover:text-blue-600 transition-colors">Projects →</p>
+          <p class="text-xs text-gray-500 mt-1.5 font-medium group-hover:text-blue-600 transition-colors break-words">Projects →</p>
         </div>
       </a>
       <a routerLink="/my/business/documents" class="stat-card group animate-slide-up stagger-2">
         <div class="stat-card-icon bg-purple-50">
           <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z M14 2v6h6"/></svg>
         </div>
-        <div>
+        <div class="min-w-0">
           <p class="text-2xl font-bold text-gray-900 leading-none">{{ totalDocuments() }}</p>
-          <p class="text-xs text-gray-500 mt-1.5 font-medium group-hover:text-purple-600 transition-colors">Documents →</p>
+          <p class="text-xs text-gray-500 mt-1.5 font-medium group-hover:text-purple-600 transition-colors break-words">Documents →</p>
         </div>
       </a>
       <a routerLink="/my/business/tools" class="stat-card group animate-slide-up stagger-3">
         <div class="stat-card-icon bg-amber-50">
           <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
         </div>
-        <div>
+        <div class="min-w-0">
           <p class="text-2xl font-bold text-gray-900 leading-none">{{ totalTools() }}</p>
-          <p class="text-xs text-gray-500 mt-1.5 font-medium group-hover:text-amber-600 transition-colors">AI Tools Available →</p>
+          <p class="text-xs text-gray-500 mt-1.5 font-medium group-hover:text-amber-600 transition-colors break-words">AI Tools Available →</p>
         </div>
       </a>
     </div>
@@ -73,12 +73,12 @@
         @if (recentProjects().length > 0) {
           <div class="divide-y divide-gray-50">
             @for (project of recentProjects(); track project.id) {
-              <a routerLink="/my/business/projects" class="flex items-center gap-3 px-5 py-3.5 hover:bg-gray-50/70 transition-colors group">
+              <a routerLink="/my/business/projects" class="flex items-center gap-3 px-4 sm:px-5 py-3.5 hover:bg-gray-50/70 transition-colors group min-w-0">
                 <div class="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 transition-colors">
                   <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-semibold text-gray-900 truncate group-hover:text-emerald-700 transition-colors">{{ project.name }}</p>
+                  <p class="text-sm font-semibold text-gray-900 break-words group-hover:text-emerald-700 transition-colors">{{ project.name }}</p>
                   <p class="text-xs text-gray-400">{{ project.documents.length }} doc{{ project.documents.length !== 1 ? 's' : '' }}</p>
                 </div>
                 <svg class="w-4 h-4 text-gray-300 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
@@ -105,11 +105,11 @@
         @if (recentDocuments().length > 0) {
           <div class="divide-y divide-gray-50">
             @for (doc of recentDocuments(); track doc.id) {
-              <div class="flex items-center gap-3 px-5 py-3.5 hover:bg-gray-50/70 transition-colors">
+              <div class="flex items-center gap-3 px-4 sm:px-5 py-3.5 hover:bg-gray-50/70 transition-colors min-w-0">
                 <span class="text-lg flex-shrink-0">{{ getFileIcon(doc.name) }}</span>
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-medium text-gray-900 truncate">{{ doc.name }}</p>
-                  <p class="text-xs text-gray-400">{{ doc.projectName }}</p>
+                  <p class="text-sm font-medium text-gray-900 break-words">{{ doc.name }}</p>
+                  <p class="text-xs text-gray-400 break-words">{{ doc.projectName }}</p>
                 </div>
               </div>
             }
@@ -131,11 +131,11 @@
       <a routerLink="/my/chat" class="block group">
         <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 p-6 shadow-lg shadow-emerald-500/15 hover:shadow-xl transition-all hover:scale-[1.005]">
           <div class="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,rgba(255,255,255,0.12),transparent_60%)]"></div>
-          <div class="relative z-10 flex items-center gap-5">
+          <div class="relative z-10 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             <div class="w-12 h-12 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
               <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
             </div>
-            <div class="flex-1">
+            <div class="min-w-0 flex-1">
               <h2 class="text-lg font-bold text-white">Ask AI about your documents</h2>
               <p class="text-emerald-100 text-sm">Search, analyze, and generate insights from your uploaded files.</p>
             </div>

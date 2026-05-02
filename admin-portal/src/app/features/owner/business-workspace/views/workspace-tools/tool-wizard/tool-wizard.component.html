@@ -1,27 +1,16 @@
 @if (isOpen) {
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <!-- Backdrop -->
-    <div
-      class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity"
-      (click)="onClose()">
-    </div>
-
-    <!-- Panel -->
-    <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-      <!-- Header -->
-      <div class="px-6 py-4 border-b border-gray-100">
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="tool-wizard-title"
+    panelClass="md:max-w-2xl"
+    (closed)="onClose()"
+  >
+      <div overlayHeader class="w-full">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-xl font-bold text-gray-900">
+          <h2 id="tool-wizard-title" class="text-xl font-bold text-gray-900">
             {{ isEditMode() ? 'Edit Tool' : 'Create Custom Tool' }}
           </h2>
-          <button
-            (click)="onClose()"
-            class="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
         </div>
 
         <!-- Step Indicator -->
@@ -71,7 +60,7 @@
       </div>
 
       <!-- Content -->
-      <div class="p-6 overflow-y-auto flex-1 wizard-step-content">
+      <div overlayBody class="p-5 sm:p-6 wizard-step-content">
         @switch (currentStep()) {
           @case (0) {
             <app-wizard-step-basics
@@ -96,6 +85,7 @@
               [selectionQuality]="selectionQuality()"
               [isEditMode]="isEditMode()"
               [isSaving]="isSaving()"
+              [isReadyToPublish]="isReadyToPublish()"
               [errorMessage]="errorMessage()"
               (submit)="onSubmit()"
               (goToStep)="goToStep($event)"
@@ -106,12 +96,12 @@
 
       <!-- Footer Navigation -->
       @if (currentStep() < 3) {
-        <div class="border-t border-gray-100 px-6 py-4 flex justify-between bg-gray-50/50">
+        <div overlayFooter class="border-t border-gray-100 px-5 py-4 sm:px-6 flex justify-between gap-3 bg-gray-50/50">
           @if (currentStep() > 0) {
             <button
               type="button"
               (click)="prevStep()"
-              class="px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100 rounded-xl transition-colors text-sm"
+              class="btn-secondary btn-md"
             >
               Back
             </button>
@@ -122,12 +112,11 @@
             type="button"
             (click)="nextStep()"
             [disabled]="!canAdvance()"
-            class="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            class="btn-primary btn-md"
           >
             Next
           </button>
         </div>
       }
-    </div>
-  </div>
+  </app-responsive-overlay>
 }

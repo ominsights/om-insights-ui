@@ -16,7 +16,7 @@ import { Component, input, inject, signal, computed, OnInit } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { QueryService, QueryHistoryItem } from '@core/services/query.service';
 import { ToolService } from '@core/services/tool.service';
-import { Tool, getToolCategoryIcon } from '@core/models/tool.model';
+import { SourceRef, Tool, getToolCategoryIcon } from '@core/models/tool.model';
 
 @Component({
   selector: 'app-query-interface',
@@ -113,6 +113,20 @@ import { Tool, getToolCategoryIcon } from '@core/models/tool.model';
                     }
                   </div>
                 }
+
+                @if (currentSources().length > 0) {
+                  <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                    <span>Sources:</span>
+                    @for (source of currentSources().slice(0, 4); track source.tool + source.label + (source.locator || '')) {
+                      <span class="px-2 py-0.5 bg-white rounded border border-gray-200 text-gray-600">
+                        {{ formatSourceLabel(source) }}
+                      </span>
+                    }
+                    @if (currentSources().length > 4) {
+                      <span class="text-gray-400">+{{ currentSources().length - 4 }} more</span>
+                    }
+                  </div>
+                }
               </div>
             </div>
           </div>
@@ -158,6 +172,7 @@ export class QueryInterfaceComponent implements OnInit {
   
   currentResponse = signal<string | null>(null);
   currentToolsUsed = signal<string[]>([]);
+  currentSources = signal<SourceRef[]>([]);
   error = signal<string | null>(null);
   selectedTools = signal<string[]>([]);
 
@@ -185,29 +200,41 @@ export class QueryInterfaceComponent implements OnInit {
   onSubmit(): void {
     if (!this.queryText.trim() || this.isQuerying()) return;
 
+    const submittedQuery = this.queryText.trim();
     this.error.set(null);
     this.currentResponse.set(null);
+    this.currentSources.set([]);
 
     const tools = this.selectedTools().length > 0 ? this.selectedTools() : undefined;
 
-    this.queryService.executeQuery(this.businessId(), this.queryText.trim(), { tools }).subscribe({
+    this.queryService.executeQuery(this.businessId(), submittedQuery, { tools }).subscribe({
       next: (response) => {
-        if (response.success && response.data) {
-          this.currentResponse.set(response.data.response);
-          this.currentToolsUsed.set(response.data.tools_used || []);
+        const normalized = this.queryService.normalizeResponse(response, {
+          query: submittedQuery,
+          selectedTools: tools
+        });
+        if (normalized) {
+          this.currentResponse.set(normalized.response);
+          this.currentToolsUsed.set(normalized.toolsUsed);
+          this.currentSources.set(normalized.sources);
           this.queryText = '';
         } else {
           this.error.set(response.error || 'Query failed. Please try again.');
         }
       },
       error: (err) => {
-        this.error.set(err.error?.error || err.error?.message || err.message || 'Query failed. Please try again.');
+        this.error.set(this.queryService.normalizeError(err).message);
       }
     });
   }
 
   rerunQuery(item: QueryHistoryItem): void {
+    this.selectedTools.set(item.selected_tools || []);
     this.queryText = item.query;
     this.onSubmit();
+  }
+
+  formatSourceLabel(source: SourceRef): string {
+    return source.locator ? `${source.label} • ${source.locator}` : source.label;
   }
 }

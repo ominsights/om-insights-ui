@@ -24,29 +24,24 @@ import {
   ElementRef,
   viewChild,
   AfterViewChecked,
-  OnInit,
-  HostListener
+  OnInit
 } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
 import { QueryService } from '@core/services/query.service';
+import { SourceRef } from '@core/models/tool.model';
 import { AuthService } from '@core/services/auth.service';
 import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-overlay.component';
 
-interface DocChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-  isLoading?: boolean;
-}
+interface DocChatMessage extends ChatMessage {}
 
 @Component({
   selector: 'app-document-chat-modal',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ResponsiveOverlayComponent],
   templateUrl: './document-chat-modal.component.html',
   styleUrls: ['./document-chat-modal.component.scss']
 })
@@ -126,11 +121,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     }
   }
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    this.close.emit();
-  }
-
   /**
    * Load existing chat history from MongoDB via SessionService.
    * Uses deterministic session ID: doc_chat_{documentId}
@@ -141,11 +131,8 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     this.sessionService.getSession(this.sessionId).subscribe({
       next: (session) => {
         if (session && session.messages.length > 0) {
-          // Convert SessionService messages to local format
           const restored: DocChatMessage[] = session.messages.map(m => ({
-            id: m.id,
-            role: m.role,
-            content: m.content,
+            ...m,
             timestamp: new Date(m.timestamp)
           }));
           this.messages.set(restored);
@@ -165,13 +152,10 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
    */
   private persistMessages(): void {
     const currentMessages = this.messages();
-    // Don't persist loading placeholders
     const cleanMessages: ChatMessage[] = currentMessages
       .filter(m => !m.isLoading)
       .map(m => ({
-        id: m.id,
-        role: m.role,
-        content: m.content,
+        ...m,
         timestamp: m.timestamp
       }));
 
@@ -223,13 +207,29 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       tools: ['document_search'] // Force tool selection to save 1.5s latency
     }).subscribe({
       next: (response) => {
+        const normalized = this.queryService.normalizeResponse(response, {
+          query: userMessage,
+          selectedTools: ['document_search']
+        });
         this.messages.update(msgs =>
           msgs.map(m =>
             m.isLoading ? {
               id: `msg_${Date.now()}_response`,
               role: 'assistant' as const,
-              content: response.data?.response || 'I couldn\'t process that request. Please try again.',
-              timestamp: new Date()
+              content: normalized?.response || response.data?.response || 'I couldn\'t process that request. Please try again.',
+              timestamp: new Date(),
+              toolUsed: normalized?.toolsUsed?.[0],
+              toolsUsed: normalized?.toolsUsed,
+              selectedTools: normalized?.selectedTools,
+              sources: normalized?.sources,
+              tokenUsage: normalized?.tokenUsage,
+              responseMode: normalized?.responseMode,
+              structuredData: normalized?.structuredData,
+              contextStrategy: normalized?.contextStrategy,
+              cache: normalized?.cache,
+              executionWarnings: normalized?.executionWarnings,
+              requestId: normalized?.requestId,
+              traceId: normalized?.traceId
             } : m
           )
         );
@@ -241,7 +241,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       },
       error: (err) => {
         this.messages.update(msgs => msgs.filter(m => !m.isLoading));
-        this.error.set(err.error?.message || 'Something went wrong. Please try again.');
+        this.error.set(this.queryService.normalizeError(err).message);
         this.isQuerying.set(false);
       }
     });
@@ -275,13 +275,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     this.onSubmit();
   }
 
-  onBackdropClick(event: MouseEvent): void {
-    // Close only if clicking the backdrop itself, not the modal content
-    if ((event.target as HTMLElement).classList.contains('modal-backdrop')) {
-      this.close.emit();
-    }
-  }
-
   parseMarkdown(content: string): SafeHtml {
     if (!content) return '';
     const cached = this.markdownCache.get(content);
@@ -303,6 +296,22 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     return new Date(date).toLocaleTimeString('en-US', {
       hour: 'numeric', minute: '2-digit', hour12: true
     });
+  }
+
+  getMessageTools(message: DocChatMessage): string[] {
+    if (message.toolsUsed?.length) {
+      return message.toolsUsed;
+    }
+    return message.toolUsed ? [message.toolUsed] : [];
+  }
+
+  getMessageSources(message: DocChatMessage): SourceRef[] {
+    return message.sources || [];
+  }
+
+  formatSourceLabel(source: { label?: string; locator?: string | null }): string {
+    const label = source.label || 'Source';
+    return source.locator ? `${label} • ${source.locator}` : label;
   }
 
   trackByMessageId(index: number, message: DocChatMessage): string {

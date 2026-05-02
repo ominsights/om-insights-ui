@@ -12,6 +12,7 @@ export class WizardStepReviewComponent {
   @Input() selectionQuality: string = 'Low';
   @Input() isEditMode: boolean = false;
   @Input() isSaving: boolean = false;
+  @Input() isReadyToPublish: boolean = false;
   @Input() errorMessage: string = '';
 
   @Output() submit = new EventEmitter<void>();

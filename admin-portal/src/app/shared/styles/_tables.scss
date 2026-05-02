@@ -35,4 +35,28 @@
       @apply bg-emerald-50/50;
     }
   }
+
+  .table-mobile-scroll {
+    @apply overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0;
+    background:
+      linear-gradient(to right, white 30%, rgba(255, 255, 255, 0)),
+      linear-gradient(to right, rgba(255, 255, 255, 0), white 70%) 100% 0,
+      linear-gradient(to right, rgba(15, 23, 42, 0.08), rgba(15, 23, 42, 0)),
+      linear-gradient(to left, rgba(15, 23, 42, 0.08), rgba(15, 23, 42, 0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 32px 100%, 32px 100%, 16px 100%, 16px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+
+  .table-mobile-card {
+    @apply md:hidden space-y-3;
+  }
+
+  .table-mobile-summary {
+    @apply md:hidden divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white;
+  }
+
+  .table-mobile-hidden {
+    @apply hidden md:table-cell;
+  }
 }

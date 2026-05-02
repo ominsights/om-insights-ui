@@ -11,10 +11,12 @@
  * That lives in My Business (/my/business).
  */
 
-import { Component, inject, computed, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, computed, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
+import { DashboardPrefetchService } from '@core/services/dashboard-prefetch.service';
 import { Business, getDomainName, getSubdomainName, BUSINESS_DOMAINS } from '@core/models/business.model';
 
 /** A notification/alert item surfaced on the dashboard */
@@ -49,6 +51,8 @@ export interface ActivityItem {
 export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
+  private readonly dashboardPrefetchService = inject(DashboardPrefetchService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // State
   business = signal<Business | null>(null);
@@ -114,11 +118,12 @@ export class OwnerDashboardComponent implements OnInit {
   // Benefits for no-business state
   benefits = [
     { icon: '⚡', title: 'Instant Access', description: 'Start using AI tools immediately after registration.', bgColor: 'bg-yellow-100' },
-    { icon: '🎯', title: 'Domain-Specific Tools', description: 'Tools tailored for your profession and practice area.', bgColor: 'bg-blue-100' },
-    { icon: '📈', title: 'Grow Your Practice', description: 'Save time on research and focus on what matters.', bgColor: 'bg-green-100' }
+    { icon: '🎯', title: 'Context-Aware Tools', description: 'Tools tailored to your business context and data.', bgColor: 'bg-blue-100' },
+    { icon: '📈', title: 'Scale Your Work', description: 'Save time on research and focus on what matters.', bgColor: 'bg-green-100' }
   ];
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.dashboardPrefetchService.cancelPrefetch());
     this.loadDashboardData();
   }
 
@@ -132,7 +137,7 @@ export class OwnerDashboardComponent implements OnInit {
       return;
     }
 
-    this.businessService.getMyBusiness().subscribe({
+    this.businessService.getMyBusiness().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (business) => {
         if (business) {
           this.business.set(business);
@@ -142,6 +147,7 @@ export class OwnerDashboardComponent implements OnInit {
           this.loadUsageStats();
           this.loadAlerts();
           this.loadActivities();
+          this.dashboardPrefetchService.schedulePrefetch();
         }
         this.isLoading.set(false);
       },
@@ -153,7 +159,7 @@ export class OwnerDashboardComponent implements OnInit {
   }
 
   private loadUsageStats(): void {
-    this.businessService.getStorageUsage().subscribe({
+    this.businessService.getStorageUsage().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (usage) => {
         const storageMB = usage.storage_used_bytes / (1024 * 1024);
         this.usageStats.set({

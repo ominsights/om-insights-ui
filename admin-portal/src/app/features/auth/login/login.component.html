@@ -1,11 +1,11 @@
-<div class="min-h-screen flex">
+<div class="min-h-[var(--app-viewport-height)] flex">
   <!-- Skip to main content link for accessibility -->
   <a href="#login-form" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 focus:text-white focus:rounded-lg">
     Skip to login form
   </a>
   
   <!-- Left Side - Form -->
-  <div class="flex-1 flex items-center justify-center p-8 bg-white">
+  <div class="flex-1 flex items-center justify-center p-4 sm:p-8 bg-white">
     <div class="w-full max-w-md animate-slide-up">
       <!-- Logo -->
       <div class="flex items-center gap-3 mb-8">
@@ -155,21 +155,18 @@
 
 <!-- Forgot Password Modal -->
 @if (showForgotPassword()) {
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-labelledby="forgot-password-title">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-scale-in" (click)="$event.stopPropagation()">
-      <div class="flex items-center justify-between mb-6">
-        <h2 id="forgot-password-title" class="text-xl font-bold text-gray-900">Reset Password</h2>
-        <button 
-          type="button" 
-          (click)="showForgotPassword.set(false)"
-          class="text-gray-400 hover:text-gray-600 p-1"
-          aria-label="Close dialog"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="forgot-password-title"
+    panelClass="md:max-w-md"
+    (closed)="showForgotPassword.set(false)"
+  >
+    <div overlayHeader>
+      <h2 id="forgot-password-title" class="text-xl font-bold text-gray-900">Reset Password</h2>
+    </div>
+
+    <div overlayBody class="px-5 py-5 sm:px-6 sm:py-6">
       
       @if (!resetEmailSent()) {
         <p class="text-gray-600 mb-6">Enter your email address and we'll send you a link to reset your password.</p>
@@ -227,9 +224,7 @@
         </div>
       }
     </div>
-  </div>
-  <!-- Backdrop click to close -->
-  <div class="fixed inset-0 z-40" (click)="showForgotPassword.set(false)"></div>
+  </app-responsive-overlay>
 }
   
   <!-- Right Side - Visual -->

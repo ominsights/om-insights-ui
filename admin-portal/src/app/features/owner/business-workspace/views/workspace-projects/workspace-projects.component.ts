@@ -4,9 +4,10 @@
  * Extracted from the original OwnerBusinessComponent.
  */
 
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { marked } from 'marked';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
@@ -15,11 +16,12 @@ import { Project } from '@core/models/business.model';
 import { ProjectCardComponent } from '@shared/components/data-display/project-card/project-card.component';
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
+import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 
 @Component({
   selector: 'app-workspace-projects',
   standalone: true,
-  imports: [FormsModule, ProjectCardComponent, DocumentUploadModalComponent, DocumentChatModalComponent],
+  imports: [FormsModule, ProjectCardComponent, DocumentUploadModalComponent, DocumentChatModalComponent, ResponsiveOverlayComponent],
   templateUrl: './workspace-projects.component.html',
   styleUrls: ['./workspace-projects.component.scss']
 })
@@ -28,6 +30,7 @@ export class WorkspaceProjectsComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly authService = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
 
   private markdownCache = new Map<string, SafeHtml>();
   private static readonly MAX_CACHE_SIZE = 100;
@@ -82,7 +85,7 @@ export class WorkspaceProjectsComponent implements OnInit {
       return;
     }
 
-    this.businessService.getProjectsWithDocuments().subscribe({
+    this.businessService.getProjectsWithDocuments().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (data: any[]) => {
         const mapped: Project[] = data.map(p => ({
           id: p.id,
@@ -144,7 +147,7 @@ export class WorkspaceProjectsComponent implements OnInit {
     const name = this.newProjectName().trim();
     if (!name) return;
     this.isCreatingProject.set(true);
-    this.businessService.createProject(name, this.newProjectDesc().trim()).subscribe({
+    this.businessService.createProject(name, this.newProjectDesc().trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.toast.success({ title: 'Success', message: 'Project created' });
         this.showCreateProjectModal.set(false);
@@ -160,7 +163,7 @@ export class WorkspaceProjectsComponent implements OnInit {
 
   deleteDocument(docId: string): void {
     if (!window.confirm('Are you sure you want to delete this document?')) return;
-    this.businessService.deleteDocument(docId).subscribe({
+    this.businessService.deleteDocument(docId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.loadProjects(); this.toast.success({ title: 'Deleted', message: 'Document deleted' }); },
       error: () => this.toast.error({ title: 'Error', message: 'Failed to delete document' })
     });
@@ -178,7 +181,7 @@ export class WorkspaceProjectsComponent implements OnInit {
     this.isPreviewLoading.set(true);
     this.showPreviewModal.set(true);
 
-    this.businessService.getDocumentParsedContent(evt.id).subscribe({
+    this.businessService.getDocumentParsedContent(evt.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => { this.previewContent.set(res.content); this.isPreviewLoading.set(false); },
       error: () => {
         this.isPreviewLoading.set(false);

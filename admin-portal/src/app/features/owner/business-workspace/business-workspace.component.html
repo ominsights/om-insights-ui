@@ -1,10 +1,10 @@
 <div class="workspace-shell">
   <!-- Mobile Header Bar -->
   <div class="workspace-mobile-header">
-    <button (click)="toggleMobileSidebar()" class="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors" aria-label="Toggle workspace menu">
+    <button (click)="toggleMobileSidebar()" class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors" aria-label="Toggle workspace menu">
       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
-    <div class="flex items-center gap-2">
+    <div class="flex min-w-0 flex-1 items-center justify-center gap-2 px-2">
       <span class="text-lg">{{ domainIcon() }}</span>
       <span class="font-semibold text-gray-900 text-sm truncate">{{ businessName() }}</span>
     </div>
@@ -26,6 +26,9 @@
       </div>
       <button (click)="toggleSidebar()" class="sidebar-collapse-btn hidden lg:flex" [attr.aria-label]="sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'">
         <svg class="w-4 h-4 text-gray-400 transition-transform" [class.rotate-180]="sidebarCollapsed()" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+      <button (click)="closeMobileSidebar()" class="sidebar-collapse-btn lg:hidden" aria-label="Close workspace menu">
+        <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
     </div>
 

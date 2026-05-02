@@ -7,11 +7,12 @@
  * Endpoints: /v1/businesses/me/knowledge-base/*
  * Pattern: Same as business.service.ts — HttpClient + environment.apiUrl
  */
-import { Injectable, inject } from '@angular/core';
+import { Injectable, effect, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, Subject } from 'rxjs';
+import { finalize, map, shareReplay, takeUntil, tap } from 'rxjs/operators';
 import { environment } from '@env';
+import { IdentityScopeService } from './identity-scope.service';
 import {
   KBEntry,
   CreateKBEntryRequest,
@@ -27,10 +28,35 @@ interface ApiResponse<T> {
   data: T;
 }
 
+interface CacheEntry<T> {
+  value: T;
+  fetchedAt: number;
+}
+
+const KB_LIST_CACHE_TTL_MS = 60_000;
+
 @Injectable({ providedIn: 'root' })
 export class KnowledgeBaseService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
+  private readonly identityScope = inject(IdentityScopeService);
+  private readonly listCache = new Map<string, CacheEntry<PaginatedResponse<KBEntry>>>();
+  private readonly listRequests = new Map<string, Observable<PaginatedResponse<KBEntry>>>();
+  private readonly kbInvalidatedSubject = new Subject<void>();
+  private activeScopeKey = '';
+  readonly kbInvalidated$ = this.kbInvalidatedSubject.asObservable();
+
+  constructor() {
+    this.activeScopeKey = this.identityScope.scopeKey();
+    effect(() => {
+      const nextScope = this.identityScope.scopeKey();
+      if (nextScope === this.activeScopeKey) {
+        return;
+      }
+      this.activeScopeKey = nextScope;
+      this.clearListCache();
+    });
+  }
 
   /**
    * List KB entries with filtering and pagination.
@@ -45,6 +71,20 @@ export class KnowledgeBaseService {
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
   } = {}): Observable<PaginatedResponse<KBEntry>> {
+    const cacheKey = JSON.stringify(params);
+    const cached = this.listCache.get(cacheKey);
+    if (cached && Date.now() - cached.fetchedAt < KB_LIST_CACHE_TTL_MS) {
+      return new Observable<PaginatedResponse<KBEntry>>(subscriber => {
+        subscriber.next(cached.value);
+        subscriber.complete();
+      });
+    }
+    const inFlight = this.listRequests.get(cacheKey);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const scope = this.identityScope.capture();
     let httpParams = new HttpParams();
     if (params.entry_type) httpParams = httpParams.set('entry_type', params.entry_type);
     if (params.scope) httpParams = httpParams.set('scope', params.scope);
@@ -55,12 +95,23 @@ export class KnowledgeBaseService {
     if (params.sort_by) httpParams = httpParams.set('sort_by', params.sort_by);
     if (params.sort_order) httpParams = httpParams.set('sort_order', params.sort_order);
 
-    return this.http.get<ApiResponse<PaginatedResponse<KBEntry>>>(
+    const request$ = this.http.get<ApiResponse<PaginatedResponse<KBEntry>>>(
       `${this.apiUrl}/businesses/me/knowledge-base`,
       { params: httpParams }
     ).pipe(
-      map(res => res.data)
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
+      map(res => res.data),
+      tap(data => {
+        if (this.identityScope.isCurrent(scope)) {
+          this.listCache.set(cacheKey, { value: data, fetchedAt: Date.now() });
+        }
+      }),
+      finalize(() => this.listRequests.delete(cacheKey)),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this.listRequests.set(cacheKey, request$);
+    return request$;
   }
 
   /**
@@ -78,6 +129,7 @@ export class KnowledgeBaseService {
    * Create a new KB entry.
    */
   createEntry(request: CreateKBEntryRequest): Observable<KBEntry> {
+    this.clearListCache();
     return this.http.post<ApiResponse<KBEntry>>(
       `${this.apiUrl}/businesses/me/knowledge-base`,
       request
@@ -90,6 +142,7 @@ export class KnowledgeBaseService {
    * Update an existing KB entry.
    */
   updateEntry(entryId: string, request: UpdateKBEntryRequest): Observable<KBEntry> {
+    this.clearListCache();
     return this.http.put<ApiResponse<KBEntry>>(
       `${this.apiUrl}/businesses/me/knowledge-base/${entryId}`,
       request
@@ -102,6 +155,7 @@ export class KnowledgeBaseService {
    * Toggle a KB entry's active state.
    */
   toggleEntry(entryId: string): Observable<KBEntry> {
+    this.clearListCache();
     return this.http.post<ApiResponse<KBEntry>>(
       `${this.apiUrl}/businesses/me/knowledge-base/${entryId}/toggle`,
       {}
@@ -114,6 +168,7 @@ export class KnowledgeBaseService {
    * Delete a KB entry.
    */
   deleteEntry(entryId: string): Observable<void> {
+    this.clearListCache();
     return this.http.delete<ApiResponse<void>>(
       `${this.apiUrl}/businesses/me/knowledge-base/${entryId}`
     ).pipe(
@@ -136,11 +191,18 @@ export class KnowledgeBaseService {
    * Extract style rules from a document via the StyleExtractor.
    */
   extractStyle(request: StyleExtractionRequest): Observable<StyleExtractionResult> {
+    this.clearListCache();
     return this.http.post<ApiResponse<StyleExtractionResult>>(
       `${this.apiUrl}/businesses/me/knowledge-base/extract-style`,
       request
     ).pipe(
       map(res => res.data)
     );
+  }
+
+  private clearListCache(): void {
+    this.listCache.clear();
+    this.listRequests.clear();
+    this.kbInvalidatedSubject.next();
   }
 }

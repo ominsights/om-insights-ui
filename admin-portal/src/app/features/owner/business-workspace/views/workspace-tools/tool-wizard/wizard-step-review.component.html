@@ -58,6 +58,10 @@
         <dt class="text-gray-500">Output Format</dt>
         <dd class="text-gray-900">{{ getFormatLabel(formData?.behavior?.output_format_hint || 'auto') }}</dd>
       </div>
+      <div>
+        <dt class="text-gray-500">Document Context</dt>
+        <dd class="text-gray-900">{{ formData?.behavior?.use_document_context === false ? 'Off' : 'On' }}</dd>
+      </div>
       @if (formData?.behavior?.success_criteria) {
         <div>
           <dt class="text-gray-500">Success Looks Like</dt>
@@ -129,7 +133,7 @@
     <button
       type="button"
       (click)="submit.emit()"
-      [disabled]="isSaving"
+      [disabled]="isSaving || !isReadyToPublish"
       class="w-full px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
     >
       @if (isSaving) {
@@ -137,5 +141,10 @@
       }
       {{ isEditMode ? 'Save Changes' : 'Create Tool' }}
     </button>
+    @if (!isReadyToPublish) {
+      <p class="mt-2 text-xs text-amber-700 text-center">
+        Complete all required quality fields before this tool can be published.
+      </p>
+    }
   </div>
 </div>

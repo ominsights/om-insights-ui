@@ -14,18 +14,23 @@ import { Component, output, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToolService } from '@core/services/tool.service';
 import { CreateToolRequestInput, ToolRequestFrequency } from '@core/models/tool.model';
+import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-overlay.component';
 
 @Component({
   selector: 'app-tool-request-form',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ResponsiveOverlayComponent],
   template: `
-    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" (click)="onBackdropClick($event)">
-      <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" (click)="$event.stopPropagation()">
+    <app-responsive-overlay
+      [open]="true"
+      mode="auto"
+      panelClass="md:max-w-lg"
+      labelledBy="tool-request-title"
+      (closed)="close.emit()">
         <!-- Header -->
         <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
-            <h2 class="text-xl font-bold text-gray-900">Request a Tool</h2>
+            <h2 id="tool-request-title" class="text-xl font-bold text-gray-900">Request a Tool</h2>
             <p class="text-sm text-gray-500 mt-1">Tell us what you need, we'll build it!</p>
           </div>
           <button 
@@ -154,8 +159,7 @@ import { CreateToolRequestInput, ToolRequestFrequency } from '@core/models/tool.
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </app-responsive-overlay>
   `
 })
 export class ToolRequestFormComponent {

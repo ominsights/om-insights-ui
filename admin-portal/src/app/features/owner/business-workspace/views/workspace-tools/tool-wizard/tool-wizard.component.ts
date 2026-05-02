@@ -1,18 +1,21 @@
 import {
   Component, Input, Output, EventEmitter,
-  signal, computed, inject, OnChanges, SimpleChanges
+  signal, computed, inject, OnChanges, SimpleChanges, DestroyRef
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import {
   ReactiveFormsModule, FormBuilder, FormGroup,
-  FormArray, FormControl, Validators
+  FormArray, FormControl, Validators, AbstractControl, ValidationErrors
 } from '@angular/forms';
+import { merge } from 'rxjs';
 import { ToolService } from '@core/services/tool.service';
 import { Tool, CreateCustomToolInput, UpdateCustomToolInput } from '@core/models/tool.model';
 import { WizardStepBasicsComponent } from './wizard-step-basics.component';
 import { WizardStepBehaviorComponent } from './wizard-step-behavior.component';
 import { WizardStepSelectionComponent } from './wizard-step-selection.component';
 import { WizardStepReviewComponent } from './wizard-step-review.component';
+import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 
 @Component({
   selector: 'app-tool-wizard',
@@ -24,6 +27,7 @@ import { WizardStepReviewComponent } from './wizard-step-review.component';
     WizardStepBehaviorComponent,
     WizardStepSelectionComponent,
     WizardStepReviewComponent,
+    ResponsiveOverlayComponent,
   ],
   templateUrl: './tool-wizard.component.html',
   styleUrls: ['./tool-wizard.component.scss'],
@@ -31,6 +35,7 @@ import { WizardStepReviewComponent } from './wizard-step-review.component';
 export class ToolWizardComponent implements OnChanges {
   private readonly fb = inject(FormBuilder);
   private readonly toolService = inject(ToolService);
+  private readonly destroyRef = inject(DestroyRef);
 
   @Input() isOpen = false;
   @Input() toolToEdit: Tool | null = null;
@@ -43,6 +48,7 @@ export class ToolWizardComponent implements OnChanges {
   isSaving = signal(false);
   errorMessage = signal('');
   categories = signal<string[]>([]);
+  private readonly formStateVersion = signal(0);
 
   readonly steps = [
     { label: 'Basics', formGroupName: 'basics' },
@@ -61,14 +67,18 @@ export class ToolWizardComponent implements OnChanges {
       icon: [''],
     }),
     behavior: this.fb.group({
-      user_instruction: ['', [Validators.required, Validators.minLength(20)]],
+      user_instruction: ['', [Validators.required, Validators.minLength(30)]],
+      use_document_context: [true],
       system_prompt: [''],
       output_format_hint: ['auto'],
-      success_criteria: [''],
+      success_criteria: ['', [Validators.required, Validators.minLength(20), Validators.maxLength(300)]],
     }),
     selection: this.fb.group({
-      selection_hint: [''],
-      usage_examples: this.fb.array([new FormControl('')]),
+      selection_hint: ['', [Validators.required, Validators.minLength(30), Validators.maxLength(500)]],
+      usage_examples: this.fb.array(
+        [new FormControl('', Validators.required), new FormControl('', Validators.required)],
+        [ToolWizardComponent.atLeastTwoFilledExamples]
+      ),
       similar_tools_note: [''],
     }),
   });
@@ -90,6 +100,7 @@ export class ToolWizardComponent implements OnChanges {
   }
 
   selectionQuality = computed(() => {
+    this.formStateVersion();
     const s = this.selectionGroup;
     const filled = [
       !!s?.get('selection_hint')?.value?.trim(),
@@ -100,12 +111,29 @@ export class ToolWizardComponent implements OnChanges {
   });
 
   canAdvance = computed(() => {
+    this.formStateVersion();
     const step = this.currentStep();
     const groupName = this.steps[step]?.formGroupName;
     if (!groupName) return true; // Review step
+    if (groupName === 'selection') {
+      return this.selectionGroup.valid && this.hasTwoUsageExamples();
+    }
     const group = this.toolForm.get(groupName);
     return group ? group.valid : true;
   });
+
+  isReadyToPublish = computed(() => {
+    this.formStateVersion();
+    return this.toolForm.valid && this.hasTwoUsageExamples();
+  });
+
+  constructor() {
+    merge(this.toolForm.statusChanges, this.toolForm.valueChanges)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.formStateVersion.update(v => v + 1);
+      });
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['isOpen'] && this.isOpen) {
@@ -148,6 +176,7 @@ export class ToolWizardComponent implements OnChanges {
 
         this.behaviorGroup.patchValue({
           user_instruction: userInstruction,
+          use_document_context: details.use_document_context ?? true,
           system_prompt: details.system_prompt || (details.implementation as any)?.system_prompt || '',
           output_format_hint: details.output_format_hint || 'auto',
           success_criteria: details.success_criteria || '',
@@ -157,10 +186,16 @@ export class ToolWizardComponent implements OnChanges {
         const examples: string[] = (details as any).usage_examples || [];
         this.usageExamplesArray.clear();
         if (examples.length > 0) {
-          examples.forEach(ex => this.usageExamplesArray.push(new FormControl(ex)));
+          examples.forEach(ex => this.usageExamplesArray.push(new FormControl(ex, Validators.required)));
         } else {
-          this.usageExamplesArray.push(new FormControl(''));
+          this.usageExamplesArray.push(new FormControl('', Validators.required));
+          this.usageExamplesArray.push(new FormControl('', Validators.required));
         }
+        if (this.usageExamplesArray.length === 1) {
+          this.usageExamplesArray.push(new FormControl('', Validators.required));
+        }
+        this.usageExamplesArray.setValidators([ToolWizardComponent.atLeastTwoFilledExamples]);
+        this.usageExamplesArray.updateValueAndValidity();
 
         this.selectionGroup.patchValue({
           selection_hint: details.selection_hint || '',
@@ -196,9 +231,14 @@ export class ToolWizardComponent implements OnChanges {
   }
 
   goToStep(index: number): void {
-    // Allow going back to any previous step, or forward only if current is valid
-    if (index < this.currentStep() || this.canAdvance()) {
+    if (index <= this.currentStep()) {
       this.currentStep.set(index);
+      return;
+    }
+    if (index === this.currentStep() + 1 && this.canAdvance()) {
+      this.currentStep.set(index);
+    } else {
+      this.markCurrentStepTouched();
     }
   }
 
@@ -207,12 +247,18 @@ export class ToolWizardComponent implements OnChanges {
     if (groupName) {
       const group = this.toolForm.get(groupName) as FormGroup;
       if (group) {
-        Object.values(group.controls).forEach(c => c.markAsTouched());
+        group.markAllAsTouched();
       }
     }
   }
 
   onSubmit(): void {
+    if (this.toolForm.invalid || !this.hasTwoUsageExamples()) {
+      this.toolForm.markAllAsTouched();
+      this.errorMessage.set('Please complete all required quality fields before publishing this tool.');
+      return;
+    }
+
     this.isSaving.set(true);
     this.errorMessage.set('');
 
@@ -224,7 +270,9 @@ export class ToolWizardComponent implements OnChanges {
       ? basics.tags.split(',').map((t: string) => t.trim()).filter(Boolean).slice(0, 10)
       : [];
 
-    const usageExamples = (selection.usage_examples || []).filter((e: string) => e?.trim());
+    const usageExamples = (selection.usage_examples || [])
+      .map((e: string) => e?.trim())
+      .filter(Boolean);
 
     const payload: CreateCustomToolInput = {
       name: basics.name,
@@ -234,13 +282,14 @@ export class ToolWizardComponent implements OnChanges {
       tags,
       icon: basics.icon || undefined,
       user_instruction: behavior.user_instruction,
+      use_document_context: behavior.use_document_context ?? true,
       system_prompt: behavior.system_prompt || undefined,
       output_format_hint: behavior.output_format_hint || 'auto',
-      success_criteria: behavior.success_criteria || undefined,
-      selection_hint: selection.selection_hint || undefined,
-      usage_examples: usageExamples.length > 0 ? usageExamples : undefined,
+      success_criteria: behavior.success_criteria,
+      selection_hint: selection.selection_hint,
+      usage_examples: usageExamples,
       similar_tools_note: selection.similar_tools_note || undefined,
-    } as any;
+    };
 
     const request$ = this.isEditMode() && this.toolToEdit
       ? this.toolService.updateCustomTool(this.toolToEdit.tool_id, payload as UpdateCustomToolInput)
@@ -254,15 +303,7 @@ export class ToolWizardComponent implements OnChanges {
       },
       error: (err: any) => {
         this.isSaving.set(false);
-        let msg = 'An error occurred while saving the tool.';
-        if (err.error?.detail) {
-          msg = typeof err.error.detail === 'string'
-            ? err.error.detail
-            : (err.error.detail.message || JSON.stringify(err.error.detail));
-        } else if (err.error?.message) {
-          msg = err.error.message;
-        }
-        this.errorMessage.set(msg);
+        this.errorMessage.set(this.extractSaveError(err));
       },
     });
   }
@@ -270,15 +311,50 @@ export class ToolWizardComponent implements OnChanges {
   onClose(): void {
     this.toolForm.reset({
       basics: { name: '', short_description: '', description: '', category: '', tags: '', icon: '' },
-      behavior: { user_instruction: '', system_prompt: '', output_format_hint: 'auto', success_criteria: '' },
+      behavior: { user_instruction: '', use_document_context: true, system_prompt: '', output_format_hint: 'auto', success_criteria: '' },
       selection: { selection_hint: '', similar_tools_note: '' },
     });
-    // Reset usage examples to a single empty control
     this.usageExamplesArray.clear();
-    this.usageExamplesArray.push(new FormControl(''));
+    this.usageExamplesArray.push(new FormControl('', Validators.required));
+    this.usageExamplesArray.push(new FormControl('', Validators.required));
+    this.usageExamplesArray.setValidators([ToolWizardComponent.atLeastTwoFilledExamples]);
+    this.usageExamplesArray.updateValueAndValidity();
     this.currentStep.set(0);
     this.errorMessage.set('');
     this.isEditMode.set(false);
     this.closed.emit();
+  }
+
+  private hasTwoUsageExamples(): boolean {
+    return this.usageExamplesArray.controls.filter(c => c.value?.trim()).length >= 2;
+  }
+
+  private extractSaveError(err: any): string {
+    const validation =
+      err.error?.detail?.validation ||
+      err.error?.error?.details?.validation ||
+      err.error?.validation;
+    const blockingIssues = validation?.blocking_issues || [];
+    if (blockingIssues.length > 0) {
+      return blockingIssues.map((issue: any) => issue.message).join(' ');
+    }
+
+    const detail = err.error?.detail;
+    if (detail) {
+      return typeof detail === 'string'
+        ? detail
+        : (detail.message || JSON.stringify(detail));
+    }
+
+    const apiError = err.error?.error;
+    if (apiError?.message) return apiError.message;
+    if (err.error?.message) return err.error.message;
+    return 'An error occurred while saving the tool.';
+  }
+
+  private static atLeastTwoFilledExamples(control: AbstractControl): ValidationErrors | null {
+    const values = Array.isArray(control.value) ? control.value : [];
+    const filled = values.filter((value: string) => String(value || '').trim()).length;
+    return filled >= 2 ? null : { minFilledExamples: true };
   }
 }

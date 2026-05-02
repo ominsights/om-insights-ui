@@ -8,8 +8,6 @@ export interface Environment {
   production: boolean;
   apiUrl: string;
   apiBaseUrl: string;
-  contextEngineUrl: string;
-  ceApiKey: string;
   appName: string;
   version: string;
   features: {
@@ -17,6 +15,7 @@ export interface Environment {
     darkMode: boolean;
     multiLanguage: boolean;
     queryInterface: boolean;
+    customToolAuthoring: boolean;
     toolRequests: boolean;
   };
   timeouts: {
@@ -38,11 +37,6 @@ export const environment: Environment = {
   // CI/CD replaces these placeholders, or update manually after first infra deploy.
   apiUrl: 'https://eb7o5qf02e.execute-api.ap-south-1.amazonaws.com/v1',
   apiBaseUrl: 'https://eb7o5qf02e.execute-api.ap-south-1.amazonaws.com/v1',
-  contextEngineUrl: 'https://eb7o5qf02e.execute-api.ap-south-1.amazonaws.com',
-  // CE API key for authenticating context-engine requests.
-  // Set this to the value stored in Secrets Manager: ominsights/prod/ce-api-key
-  // Must match the CE_API_KEY env var on the ECS task definition.
-  ceApiKey: 'R9MrMomROpH8lSBdjzdQF5XafDdzGOgiC2FvEIBbSHUo6qt673pgN7Yn3FG0piXe',
   appName: 'OmInsights Admin',
   version: '1.0.0',
   features: {
@@ -50,6 +44,7 @@ export const environment: Environment = {
     darkMode: false,
     multiLanguage: false,
     queryInterface: true,
+    customToolAuthoring: false,
     toolRequests: true,
   },
   timeouts: {

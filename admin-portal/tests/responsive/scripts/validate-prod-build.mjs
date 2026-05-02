@@ -1,0 +1,48 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const distCandidates = [
+  path.resolve(process.cwd(), 'dist/admin-portal/browser'),
+  path.resolve(process.cwd(), 'dist/admin-portal'),
+];
+const distDir = distCandidates.find((candidate) => fs.existsSync(candidate));
+
+if (!distDir) {
+  throw new Error('Production dist directory not found. Run ng build --configuration=production first.');
+}
+
+const forbidden = [
+  /http:\/\/localhost:\d+/i,
+  /http:\/\/127\.0\.0\.1:\d+/i,
+  /mongodb(\+srv)?:\/\//i,
+  /AKIA[0-9A-Z]{16}/,
+  /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/,
+  /sk-[A-Za-z0-9]{20,}/,
+];
+
+function walk(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) return walk(fullPath);
+    return fullPath;
+  });
+}
+
+const scanFiles = walk(distDir).filter((file) => /\.(js|html|css|json|map)$/.test(file));
+const violations = [];
+
+for (const file of scanFiles) {
+  const content = fs.readFileSync(file, 'utf8');
+  for (const pattern of forbidden) {
+    if (pattern.test(content)) {
+      violations.push({ file: path.relative(process.cwd(), file), pattern: String(pattern) });
+    }
+  }
+}
+
+if (violations.length > 0) {
+  console.table(violations);
+  throw new Error(`Production build validation failed with ${violations.length} violation(s).`);
+}
+
+console.log(`Production build validation passed for ${path.relative(process.cwd(), distDir)}.`);

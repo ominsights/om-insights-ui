@@ -10,26 +10,31 @@
  * - Session sync across devices via backend
  */
 
-import { Component, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { QueryService } from '@core/services/query.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs/operators';
+import { QueryOptions, QueryService } from '@core/services/query.service';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
-import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { SessionService, ChatSession, ChatMessage, QueryRetrySnapshot } from '@core/services/session.service';
 import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
-import { Tool } from '@core/models/tool.model';
+import { IdentityScopeService } from '@core/services/identity-scope.service';
+import { Tool, ToolSideEffect } from '@core/models/tool.model';
 import { KBEntry } from '@core/models/knowledge-base.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
+import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 
 interface SelectedTool {
   tool_id: string;
   name: string;
   slug: string;
+  sideEffect?: ToolSideEffect;
 }
 
 type SelectedTools = SelectedTool[];
@@ -37,13 +42,15 @@ type SelectedTools = SelectedTool[];
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
-  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent],
+  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent, ResponsiveOverlayComponent],
   templateUrl: './owner-chat.component.html',
-  styleUrls: ['./owner-chat.component.scss']
+  styleUrls: ['./owner-chat.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly messagesContainer = viewChild<ElementRef>('messagesContainer');
   private readonly queryInput = viewChild<ElementRef>('queryInput');
+  private askAiFmpMarked = false;
 
   private readonly queryService = inject(QueryService);
   private readonly businessService = inject(BusinessService);
@@ -51,6 +58,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly toolService = inject(ToolService);
   private readonly sessionService = inject(SessionService);
   private readonly kbService = inject(KnowledgeBaseService);
+  private readonly identityScope = inject(IdentityScopeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // UI State
   queryText = '';
@@ -146,6 +155,26 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Edit Session State
   editingSessionId = signal<string | null>(null);
   editSessionTitleValue = '';
+
+  // Session summary preview (eye icon)
+  summarySessionId = signal<string | null>(null);
+  summaryText = signal<string | null>(null);
+  summaryLoading = signal(false);
+
+  // Copy message state
+  copiedMessageId = signal<string | null>(null);
+  private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Summary markdown detection
+  readonly isSummaryMarkdown = computed(() => {
+    const text = this.summaryText();
+    if (!text) return false;
+    return text.includes('##') || text.includes('**') || text.includes('- ');
+  });
+
+  // Summary copy state
+  summaryCopied = signal(false);
+  private summaryCopyTimer: ReturnType<typeof setTimeout> | null = null;
   
   // Business State
   businessId = signal<string>('');
@@ -168,19 +197,39 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return name.split(' ')[0];
   });
 
-  // Suggested prompts
-  suggestedPrompts = [
-    { icon: '📊', text: 'What insights can you give me about my business?' },
-    { icon: '📈', text: 'How can I improve my operations?' },
-    { icon: '💡', text: 'What are the key trends I should know about?' },
-    { icon: '🔍', text: 'Help me analyze my recent performance' }
-  ];
+  // Suggested prompts: context-aware based on uploaded documents.
+  readonly suggestedPrompts = computed(() => {
+    const docs = this.cachedDocFilenames();
+    if (docs.length > 0) {
+      const firstDoc = docs[0].length > 30 ? docs[0].substring(0, 30) + '...' : docs[0];
+      return [
+        { icon: '🔍', text: `Review and summarize ${firstDoc}` },
+        { icon: '📊', text: 'What are the key findings across my documents?' },
+        { icon: '!', text: 'Identify risks or issues in my uploaded files' },
+        { icon: '📝', text: 'Draft a summary based on my documents' },
+      ];
+    }
+    return [
+      { icon: '📊', text: 'What insights can you give me about my business?' },
+      { icon: '📈', text: 'How can I improve my operations?' },
+      { icon: '💡', text: 'What are the key trends I should know about?' },
+      { icon: '🔍', text: 'Help me analyze my recent performance' },
+    ];
+  });
 
   ngOnInit(): void {
+    this.markPerf('ask_ai.fmp.start');
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+      this.showSidebar.set(false);
+    }
+    this.destroyRef.onDestroy(() => {
+      if (this.copyResetTimer) clearTimeout(this.copyResetTimer);
+      if (this.summaryCopyTimer) clearTimeout(this.summaryCopyTimer);
+      if (this.docTipTimer) clearTimeout(this.docTipTimer);
+    });
     this.loadBusiness();
     this.loadSessions();
     this.loadTools();
-    this.checkForPreSelectedTool();
   }
 
   ngAfterViewChecked(): void {
@@ -194,12 +243,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const user = this.authService.currentUser();
     if (!user?.business_id) return;
 
-    this.businessService.getMyBusiness().subscribe({
+    this.businessService.getMyBusiness().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (business) => {
         if (business?.business_id) {
           this.businessId.set(business.business_id);
           // Load document filenames for context-aware tool selection (fire-and-forget)
-          this.businessService.getDocuments(1, 20).subscribe({
+          this.businessService.getDocuments(1, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: (res) => this.cachedDocFilenames.set(
               (res.documents || []).map((d: any) => d.filename).filter(Boolean)
             ),
@@ -214,7 +263,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const user = this.authService.currentUser();
     if (!user?.business_id) return;
 
-    this.toolService.getToolCatalog().subscribe({
+    this.toolService.getToolCatalog().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.checkForPreSelectedTool(),
       error: (err) => console.error('Failed to load tools:', err)
     });
   }
@@ -226,8 +276,23 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const stored = sessionStorage.getItem('om_selected_tool');
     if (stored) {
       try {
-        const tool = JSON.parse(stored) as SelectedTool;
-        this.selectedTools.set([tool]);
+        const storedTool = JSON.parse(stored) as SelectedTool & { scope_key?: string };
+        const currentScopeKey = this.identityScope.capture().key;
+        const tool = this.availableTools().find(t =>
+          t.tool_id === storedTool.tool_id &&
+          t.slug === storedTool.slug &&
+          t.available
+        );
+        if (!tool || storedTool.scope_key !== currentScopeKey) {
+          sessionStorage.removeItem('om_selected_tool');
+          return;
+        }
+        this.selectedTools.set([{
+          tool_id: tool.tool_id,
+          name: tool.name,
+          slug: tool.slug,
+          sideEffect: tool.side_effect
+        }]);
         sessionStorage.removeItem('om_selected_tool');
         // Focus input after tool is selected
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
@@ -238,51 +303,64 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadSessions(): void {
-    // First sync any local sessions to backend
-    this.sessionService.syncLocalToBackend().subscribe({
-      next: () => {
-        // Then load sessions from backend
-        this.sessionService.loadSessions().subscribe({
-          next: (sessions) => {
-            if (sessions.length > 0) {
-              this.activeSessionId.set(sessions[0].id);
-            } else {
-              this.createNewSession();
-            }
-          },
-          error: () => this.createNewSession()
-        });
+    // Load session list immediately — don't wait for sync
+    this.loadSessionList();
+    // Sync local sessions to backend in the background (non-blocking)
+    this.sessionService.syncLocalToBackend().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  private loadSessionList(): void {
+    this.sessionService.loadSessions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (sessions) => {
+        if (sessions.length > 0) {
+          this.activeSessionId.set(sessions[0].id);
+          this.queryService.setSessionId(sessions[0].id);
+          // Hydrate first session and scroll to latest messages
+          this.sessionService.ensureSessionHydrated(sessions[0].id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              next: () => {
+                this.markAskAiFmp();
+                setTimeout(() => this.scrollToBottom(), 50);
+              }
+            });
+        } else {
+          this.activeSessionId.set(null);
+          this.queryService.newSession();
+          this.markAskAiFmp();
+        }
       },
       error: () => {
-        // If sync fails, still try to load
-        this.sessionService.loadSessions().subscribe({
-          next: (sessions) => {
-            if (sessions.length > 0) {
-              this.activeSessionId.set(sessions[0].id);
-            } else {
-              this.createNewSession();
-            }
-          },
-          error: () => this.createNewSession()
-        });
+        this.activeSessionId.set(null);
+        this.queryService.newSession();
+        this.markAskAiFmp();
       }
     });
+  }
+
+  private hydrateSession(sessionId: string): void {
+    this.sessionService.ensureSessionHydrated(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
   }
 
   /** Save a specific session to backend by ID */
   private saveSession(sessionId: string): void {
     const session = this.sessions().find(s => s.id === sessionId);
     if (session) {
-      this.sessionService.saveSession(session).subscribe();
+      this.sessionService.saveSession(session).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
   }
 
   createNewSession(): void {
-    this.sessionService.createSession('New Chat').subscribe({
+    this.sessionService.createSession('New Chat').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (session) => {
         this.activeSessionId.set(session.id);
-        this.queryService.newSession();
+        // Sync session ID to QueryService so CE uses the same ID for memory persistence.
+        // This ensures the UI session ID and CE session ID are always aligned.
+        this.queryService.setSessionId(session.id);
         this.selectedTools.set([]);
+        this.closeSidebarOnSmallScreen();
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       },
       error: () => {
@@ -292,12 +370,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           title: 'New Chat',
           messages: [],
           createdAt: new Date(),
-          updatedAt: new Date()
+          updatedAt: new Date(),
+          isHydrated: true
         };
         this.sessionService.updateLocalSession(newSession);
         this.activeSessionId.set(newSession.id);
-        this.queryService.newSession();
+        this.queryService.setSessionId(newSession.id);
         this.selectedTools.set([]);
+        this.closeSidebarOnSmallScreen();
         setTimeout(() => this.queryInput()?.nativeElement?.focus(), 100);
       }
     });
@@ -305,20 +385,33 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   selectSession(sessionId: string): void {
     this.activeSessionId.set(sessionId);
+    this.queryService.setSessionId(sessionId);
     this.error.set(null);
-    this.shouldScrollToBottom = true;
+    this.closeSidebarOnSmallScreen();
+
+    // Hydrate and scroll to bottom AFTER messages load
+    this.sessionService.ensureSessionHydrated(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          // Schedule scroll after Angular renders the new messages
+          setTimeout(() => this.scrollToBottom(), 50);
+        }
+      });
   }
 
   deleteSession(sessionId: string, event: Event): void {
     event.stopPropagation();
-    this.sessionService.deleteSession(sessionId).subscribe({
+    this.sessionService.deleteSession(sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (this.activeSessionId() === sessionId) {
           const remaining = this.sessions();
           if (remaining.length > 0) {
             this.activeSessionId.set(remaining[0].id);
+            this.queryService.setSessionId(remaining[0].id);
           } else {
-            this.createNewSession();
+            this.activeSessionId.set(null);
+            this.queryService.newSession();
           }
         }
       }
@@ -336,7 +429,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const newTitle = this.editSessionTitleValue.trim();
     if (newTitle && newTitle !== session.title) {
       const updatedSession = { ...session, title: newTitle };
-      this.sessionService.saveSession(updatedSession).subscribe();
+      this.sessionService.saveSession(updatedSession).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
     this.editingSessionId.set(null);
   }
@@ -344,6 +437,65 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   cancelEditSession(event: Event): void {
     event.stopPropagation();
     this.editingSessionId.set(null);
+  }
+
+  /**
+   * Toggle the AI-generated session summary preview (eye icon).
+   * Lazy-loads from CE on first click, toggles off on second click.
+   */
+  toggleSessionSummary(sessionId: string, event: Event): void {
+    event.stopPropagation();
+
+    // Toggle off if already showing this session's summary
+    if (this.summarySessionId() === sessionId) {
+      this.closeSummary();
+      return;
+    }
+
+    this.summarySessionId.set(sessionId);
+    this.summaryText.set(null);
+    this.summaryLoading.set(true);
+
+    this.sessionService.getSessionSummary(sessionId, this.businessId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (result) => {
+        this.summaryLoading.set(false);
+        if (result.has_summary && result.summary) {
+          this.summaryText.set(result.summary);
+        } else if (result.turn_count && result.turn_count >= 3) {
+          this.summaryText.set('Summary is being generated. Try again in a moment.');
+        } else {
+          const turns = result.turn_count || 0;
+          this.summaryText.set(`Summary builds after a few exchanges (${turns}/3 turns so far).`);
+        }
+      },
+      error: () => {
+        this.summaryLoading.set(false);
+        this.summaryText.set('Could not load summary.');
+      }
+    });
+  }
+
+  closeSummary(): void {
+    this.summarySessionId.set(null);
+    this.summaryText.set(null);
+    this.summaryCopied.set(false);
+  }
+
+  copySummary(): void {
+    const text = this.summaryText();
+    if (!text) return;
+    this.writeToClipboard(text).then(() => {
+      if (this.summaryCopyTimer) clearTimeout(this.summaryCopyTimer);
+      this.summaryCopied.set(true);
+      this.summaryCopyTimer = setTimeout(() => this.summaryCopied.set(false), 2000);
+    });
+  }
+
+  getSummarySessionTitle(): string {
+    const sid = this.summarySessionId();
+    if (!sid) return '';
+    const session = this.sessions().find(s => s.id === sid);
+    return session?.title || 'Chat session';
   }
 
   // Tool Selection - Toggle (add/remove)
@@ -379,7 +531,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadKBEntries(): void {
-    this.kbService.listEntries({ page_size: 50, is_active: true }).subscribe({
+    this.kbService.listEntries({ page_size: 50, is_active: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         this.kbEntries.set(res.items || []);
         this.kbLoaded = true;
@@ -411,7 +563,19 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
+    if (this.summarySessionId()) {
+      this.closeSummary();
+      return;
+    }
     this.closeAllPopovers();
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onGlobalKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
+      event.preventDefault();
+      this.toggleSidebar();
+    }
   }
 
   onMainAreaClick(): void {
@@ -428,7 +592,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       this.selectedTools.set([...current, {
         tool_id: tool.tool_id,
         name: tool.name,
-        slug: tool.slug
+        slug: tool.slug,
+        sideEffect: tool.side_effect
       }]);
       // Show doc tip when an analyzer tool is selected (if no doc already picked)
       const isAnalyzer = this.DOC_REQUIRING_SLUGS.includes(tool.slug) ||
@@ -464,12 +629,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   /** Show onboarding tooltip for document picker — max 3 times */
   private maybeShowDocTip(): void {
     try {
-      const count = parseInt(localStorage.getItem(this.DOC_TIP_KEY) || '0', 10);
+      const key = this.getDocTipKey();
+      const count = parseInt(localStorage.getItem(key) || '0', 10);
       if (count >= 3) return;
       // Show quickly after tool selection
       setTimeout(() => {
         this.showDocTip.set(true);
-        localStorage.setItem(this.DOC_TIP_KEY, String(count + 1));
+        localStorage.setItem(key, String(count + 1));
         // Auto-dismiss after 5 seconds
         this.docTipTimer = setTimeout(() => this.showDocTip.set(false), 5000);
       }, 300);
@@ -480,19 +646,41 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.showDocTip.set(false);
     if (this.docTipTimer) { clearTimeout(this.docTipTimer); this.docTipTimer = null; }
     // Mark as fully dismissed — won't show again
-    try { localStorage.setItem(this.DOC_TIP_KEY, '3'); } catch {}
+    try { localStorage.setItem(this.getDocTipKey(), '3'); } catch {}
   }
 
   onSubmit(): void {
     if (!this.queryText.trim() || this.isActiveSessionQuerying() || !this.hasBusinessRegistered()) return;
+    if (!this.businessId()) {
+      this.error.set('Your workspace is still loading. Please try again in a moment.');
+      return;
+    }
 
     const userMessage = this.queryText.trim();
-    const toolsUsed = this.selectedTools().map(t => t.name).join(', ') || undefined;
+    const selectedToolNames = this.selectedTools().map(t => t.name);
+    const idempotencyKey = this.queryService.generateIdempotencyKey();
     this.queryText = '';
+    this.resetTextareaHeight();
     this.error.set(null);
 
+    // Ensure we have an active session before proceeding.
+    // If none exists, create one synchronously (local-first) so the query
+    // can fire immediately. The backend save happens in the background.
     if (!this.activeSessionId()) {
-      this.createNewSession();
+      const now = new Date();
+      const fallbackSession: ChatSession = {
+        id: `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        title: 'New Chat',
+        messages: [],
+        createdAt: now,
+        updatedAt: now,
+        isHydrated: true,
+      };
+      this.sessionService.updateLocalSession(fallbackSession);
+      this.activeSessionId.set(fallbackSession.id);
+      this.queryService.setSessionId(fallbackSession.id);
+      // Fire-and-forget: persist to backend
+      this.sessionService.saveSession(fallbackSession).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
 
     // Track this session as querying
@@ -504,7 +692,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       role: 'user',
       content: userMessage,
       timestamp: new Date(),
-      toolUsed: toolsUsed
+      toolUsed: selectedToolNames[0],
+      toolsUsed: selectedToolNames,
+      selectedTools: this.selectedTools().map(t => t.slug),
+      idempotencyKey
     };
 
     const loadingMsg: ChatMessage = {
@@ -520,20 +711,33 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       messages: [...session.messages, userMsg, loadingMsg],
       title: session.messages.length === 0 ? this.generateTitle(userMessage) : session.title,
       updatedAt: new Date()
-    }));
+    }), true); // moveToTop: user sent a message
 
     this.shouldScrollToBottom = true;
 
     // Build options with active_tools if tools are selected
     const selectedSlugs = this.selectedTools().map(t => t.slug);
-    const options: any = {};
+    const options: QueryOptions = { idempotency_key: idempotencyKey };
     if (selectedSlugs.length > 0) options.tools = selectedSlugs;
     if (this.selectedDocument()) options.document_id = this.selectedDocument()!.document_id;
     if (this.cachedDocFilenames().length > 0) options.document_filenames = this.cachedDocFilenames();
     if (this.selectedKBEntries().length > 0) options.kb_entry_ids = this.selectedKBEntries().map(e => e.entry_id);
 
-    this.queryService.executeQuery(this.businessId(), userMessage, Object.keys(options).length > 0 ? options : undefined).subscribe({
+    const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, options);
+
+    this.queryService.executeQuery(this.businessId(), userMessage, options)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
+        })
+      )
+      .subscribe({
       next: (response) => {
+        const normalized = this.queryService.normalizeResponse(response, {
+          query: userMessage,
+          selectedTools: selectedSlugs
+        });
         // Update the specific session that initiated this query (not necessarily the active one)
         this.updateSession(querySessionId, session => ({
           ...session,
@@ -541,9 +745,19 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             m.isLoading ? {
               id: `msg_${Date.now()}_response`,
               role: 'assistant' as const,
-              content: response.data?.response || 'I apologize, but I couldn\'t process that request.',
+              content: normalized?.response || response.data?.response || 'I apologize, but I couldn\'t process that request.',
               timestamp: new Date(),
-              toolUsed: response.data?.tools_used?.[0]
+              toolUsed: normalized?.toolsUsed?.[0],
+              toolsUsed: normalized?.toolsUsed,
+              sources: normalized?.sources,
+              tokenUsage: normalized?.tokenUsage,
+              responseMode: normalized?.responseMode,
+              structuredData: normalized?.structuredData,
+              contextStrategy: normalized?.contextStrategy,
+              cache: normalized?.cache,
+              executionWarnings: normalized?.executionWarnings,
+              requestId: normalized?.requestId,
+              traceId: normalized?.traceId
             } : m
           ),
           updatedAt: new Date()
@@ -559,22 +773,143 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           this.selectedDocument.set(null);
           this.selectedKBEntries.set([]);
         }
-        // Clear querying state for this session
-        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
       },
       error: (err) => {
+        const normalizedError = this.queryService.normalizeError(err);
         this.updateSession(querySessionId, session => ({
           ...session,
-          messages: session.messages.filter(m => !m.isLoading)
+          messages: session.messages.map(m => m.isLoading ? {
+            id: `msg_${Date.now()}_error`,
+            role: 'assistant' as const,
+            content: normalizedError.message,
+            timestamp: new Date(),
+            isError: true,
+            retrySnapshot,
+            idempotencyKey,
+            traceId: normalizedError.traceId,
+          } : m),
+          updatedAt: new Date()
         }));
+        this.saveSession(querySessionId);
         // Only show error if user is still on the session that errored
         if (this.activeSessionId() === querySessionId) {
-          this.error.set(err.error?.message || 'Something went wrong. Please try again.');
+          this.error.set(normalizedError.message);
         }
-        // Clear querying state for this session
-        this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(querySessionId); return next; });
       }
     });
+  }
+
+  retryMessage(message: ChatMessage): void {
+    const snapshot = message.retrySnapshot;
+    if (!snapshot || this.queryingSessionIds().has(snapshot.sessionId)) {
+      return;
+    }
+    if (this.retryRequiresConfirmation(snapshot) && typeof window !== 'undefined') {
+      const confirmed = window.confirm('This retry may contact an external or write-capable tool. Continue?');
+      if (!confirmed) {
+        return;
+      }
+    }
+    this.error.set(null);
+    const sessionId = snapshot.sessionId;
+    this.queryingSessionIds.update(ids => { const next = new Set(ids); next.add(sessionId); return next; });
+    this.updateSession(sessionId, session => ({
+      ...session,
+      messages: session.messages.map(m =>
+        m.id === message.id
+          ? { ...m, content: '', isLoading: true, isError: false }
+          : m
+      ),
+      updatedAt: new Date()
+    }));
+
+    const options: QueryOptions = {
+      tools: snapshot.selectedTools,
+      document_id: snapshot.documentId || undefined,
+      document_filenames: snapshot.documentFilenames,
+      kb_entry_ids: snapshot.kbEntryIds,
+      session_id: snapshot.sessionId,
+      idempotency_key: snapshot.idempotencyKey,
+    };
+    const retryPerfSuffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const retryStartMark = `ask_ai.retry.start.${retryPerfSuffix}`;
+    const retryEndMark = `ask_ai.retry.end.${retryPerfSuffix}`;
+    this.markPerf(retryStartMark);
+
+    this.queryService.executeQuery(this.businessId(), snapshot.query, options)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.queryingSessionIds.update(ids => { const next = new Set(ids); next.delete(sessionId); return next; });
+        })
+      )
+      .subscribe({
+        next: (response) => {
+          this.markPerf(retryEndMark);
+          this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
+          const normalized = this.queryService.normalizeResponse(response, {
+            query: snapshot.query,
+            selectedTools: snapshot.selectedTools
+          });
+          this.updateSession(sessionId, session => ({
+            ...session,
+            messages: session.messages.map(m =>
+              m.id === message.id ? {
+                id: `msg_${Date.now()}_response`,
+                role: 'assistant' as const,
+                content: normalized?.response || response.data?.response || 'I apologize, but I couldn\'t process that request.',
+                timestamp: new Date(),
+                toolUsed: normalized?.toolsUsed?.[0],
+                toolsUsed: normalized?.toolsUsed,
+                sources: normalized?.sources,
+                tokenUsage: normalized?.tokenUsage,
+                responseMode: normalized?.responseMode,
+                structuredData: normalized?.structuredData,
+                contextStrategy: normalized?.contextStrategy,
+                cache: normalized?.cache,
+                executionWarnings: normalized?.executionWarnings,
+                requestId: normalized?.requestId,
+                traceId: normalized?.traceId,
+                idempotencyKey: snapshot.idempotencyKey,
+              } : m
+            ),
+            updatedAt: new Date()
+          }));
+          this.saveSession(sessionId);
+          if (this.activeSessionId() === sessionId) {
+            this.shouldScrollToBottom = true;
+          }
+        },
+        error: (err) => {
+          this.markPerf(retryEndMark);
+          this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
+          const normalizedError = this.queryService.normalizeError(err);
+          this.updateSession(sessionId, session => ({
+            ...session,
+            messages: session.messages.map(m =>
+              m.id === message.id ? {
+                ...m,
+                content: normalizedError.message,
+                timestamp: new Date(),
+                isLoading: false,
+                isError: true,
+                retrySnapshot: snapshot,
+                traceId: normalizedError.traceId,
+              } : m
+            ),
+            updatedAt: new Date()
+          }));
+          this.saveSession(sessionId);
+          if (this.activeSessionId() === sessionId) {
+            this.error.set(normalizedError.message);
+          }
+        }
+      });
+  }
+
+  isRetryingMessage(message: ChatMessage): boolean {
+    const sessionId = message.retrySnapshot?.sessionId;
+    return sessionId ? this.queryingSessionIds().has(sessionId) : false;
   }
 
   onKeydown(event: Event): void {
@@ -585,24 +920,94 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     }
   }
 
+  autoGrowTextarea(event: Event): void {
+    const textarea = event.target as HTMLTextAreaElement;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = textarea.scrollHeight + 'px';
+  }
+
+  private resetTextareaHeight(): void {
+    const el = this.queryInput()?.nativeElement;
+    if (el) {
+      el.style.height = 'auto';
+    }
+  }
+
   useSuggestedPrompt(prompt: string): void {
     this.queryText = prompt;
     this.onSubmit();
   }
 
-  private updateActiveSession(updater: (session: ChatSession) => ChatSession): void {
+  private buildRetrySnapshot(
+    query: string,
+    sessionId: string,
+    idempotencyKey: string,
+    options: QueryOptions
+  ): QueryRetrySnapshot {
+    return {
+      query,
+      selectedTools: [...(options.tools || [])],
+      selectedToolSideEffects: this.selectedTools().map(tool => tool.sideEffect || 'external_write'),
+      documentId: options.document_id || null,
+      documentFilename: this.selectedDocument()?.filename || null,
+      documentFilenames: [...(options.document_filenames || [])],
+      kbEntryIds: [...(options.kb_entry_ids || [])],
+      sessionId,
+      idempotencyKey,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  private retryRequiresConfirmation(snapshot: QueryRetrySnapshot): boolean {
+    return (snapshot.selectedToolSideEffects || []).some(effect =>
+      effect !== 'none' && effect !== 'read'
+    );
+  }
+
+  private markAskAiFmp(): void {
+    if (this.askAiFmpMarked) {
+      return;
+    }
+    this.askAiFmpMarked = true;
+    this.markPerf('ask_ai.fmp.end');
+    this.measurePerf('ask_ai.fmp.duration', 'ask_ai.fmp.start', 'ask_ai.fmp.end');
+  }
+
+  private markPerf(name: string): void {
+    if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
+      performance.mark(name);
+    }
+  }
+
+  private measurePerf(name: string, start: string, end: string): void {
+    if (typeof performance === 'undefined' || typeof performance.measure !== 'function') {
+      return;
+    }
+    try {
+      performance.measure(name, start, end);
+    } catch {
+      // Missing marks are non-critical and should never affect user flow.
+    }
+  }
+
+  private updateActiveSession(updater: (session: ChatSession) => ChatSession, moveToTop: boolean = false): void {
     const activeId = this.activeSessionId();
     if (!activeId) return;
-    this.updateSession(activeId, updater);
+    this.updateSession(activeId, updater, moveToTop);
   }
 
   /** Update a specific session by ID — works even if it's not the active session */
-  private updateSession(sessionId: string, updater: (session: ChatSession) => ChatSession): void {
+  private updateSession(sessionId: string, updater: (session: ChatSession) => ChatSession, moveToTop: boolean = false): void {
     const session = this.sessions().find(s => s.id === sessionId);
     if (session) {
       const updated = updater(session);
-      this.sessionService.updateLocalSession(updated);
+      this.sessionService.updateLocalSession(updated, moveToTop);
     }
+  }
+
+  private getDocTipKey(): string {
+    return `${this.DOC_TIP_KEY}:${this.identityScope.storageSuffix()}`;
   }
 
   private generateTitle(message: string): string {
@@ -623,10 +1028,95 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.showSidebar.update(v => !v);
   }
 
+  private closeSidebarOnSmallScreen(): void {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+      this.showSidebar.set(false);
+    }
+  }
+
   formatTime(date: Date): string {
     return new Date(date).toLocaleTimeString('en-US', { 
       hour: 'numeric', minute: '2-digit', hour12: true 
     });
+  }
+
+  getMessageTools(message: ChatMessage): string[] {
+    if (message.toolsUsed?.length) {
+      return message.toolsUsed;
+    }
+    return message.toolUsed ? [message.toolUsed] : [];
+  }
+
+  copyMessage(message: ChatMessage): void {
+    if (!message.content) return;
+    this.writeToClipboard(message.content).then(() => {
+      if (this.copyResetTimer) clearTimeout(this.copyResetTimer);
+      this.copiedMessageId.set(message.id);
+      this.copyResetTimer = setTimeout(() => this.copiedMessageId.set(null), 2000);
+    });
+  }
+
+  copyCodeBlockFromMessage(event: MouseEvent, messageId: string): void {
+    const target = event.target as HTMLElement | null;
+    const pre = target?.closest('pre');
+    if (!pre) return;
+
+    const codeText = pre.textContent?.trim();
+    if (!codeText) return;
+
+    event.stopPropagation();
+    this.writeToClipboard(codeText).then(() => {
+      if (this.copyResetTimer) clearTimeout(this.copyResetTimer);
+      this.copiedMessageId.set(messageId);
+      this.copyResetTimer = setTimeout(() => this.copiedMessageId.set(null), 2000);
+    });
+  }
+
+  private writeToClipboard(value: string): Promise<void> {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(value).catch(() => this.copyWithTextarea(value));
+    }
+    return this.copyWithTextarea(value);
+  }
+
+  private copyWithTextarea(value: string): Promise<void> {
+    return new Promise((resolve) => {
+      const textarea = document.createElement('textarea');
+      textarea.value = value;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      resolve();
+    });
+  }
+
+  getMessageSources(message: ChatMessage) {
+    return message.sources || [];
+  }
+
+  getTokenTotal(message: ChatMessage): number {
+    const usage = message.tokenUsage as any;
+    if (!usage) return 0;
+    // CE returns {pass1: {total}, pass2: {total}, combined: {total}}
+    if (usage.combined?.total) return usage.combined.total;
+    // Flat format: {total}
+    if (typeof usage.total === 'number') return usage.total;
+    // Flat format: {pass1_input, pass1_output, pass2_input, pass2_output}
+    const p1 = (usage.pass1_input || 0) + (usage.pass1_output || 0);
+    const p2 = (usage.pass2_input || 0) + (usage.pass2_output || 0);
+    if (p1 + p2 > 0) return p1 + p2;
+    // Nested pass1/pass2 without combined
+    const p1t = usage.pass1?.total || 0;
+    const p2t = usage.pass2?.total || 0;
+    return p1t + p2t;
+  }
+
+  formatSourceLabel(source: { label?: string; locator?: string | null }): string {
+    const label = source.label || 'Source';
+    return source.locator ? `${label} - ${source.locator}` : label;
   }
 
   /**

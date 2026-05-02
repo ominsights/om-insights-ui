@@ -91,12 +91,12 @@ export function checkTypePattern(content: string, entryType: string): boolean {
   standalone: true,
   imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe],
   template: `
-    <div class="p-6 lg:p-8 max-w-[1400px] mx-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <!-- Header -->
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
-          <h1 class="text-3xl font-bold text-gray-900 tracking-tight">{{ title() }}</h1>
-          <p class="text-sm text-gray-500 mt-1.5">{{ subtitle() }}</p>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ title() }}</h1>
+          <p class="text-sm sm:text-base text-gray-500 mt-1.5">{{ subtitle() }}</p>
         </div>
         <div *ngIf="!showEditor()" class="flex flex-col sm:flex-row w-full sm:w-auto shrink-0 gap-3 mt-2 sm:mt-0">
           <button (click)="toggleExtractStyle()"

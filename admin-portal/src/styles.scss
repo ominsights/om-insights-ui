@@ -2,9 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-// Import Google Fonts - Using Inter for clean, modern feel
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
 // =============================================================================
 // BRAND COLOR SYSTEM - Aligned with Logo
 // Navy (#1a2744) = Trust, Authority, Headers
@@ -45,8 +42,27 @@
   --color-warning: #f59e0b;
   --color-danger: #ef4444;
   
-  --sidebar-width: 280px;
-  --header-height: 72px;
+  // Layout contract tokens
+  --owner-top-nav-height: 64px;
+  --owner-bottom-nav-height: 64px;
+  --admin-header-height: 72px;
+  --admin-sidebar-width: 280px;
+  --workspace-sidebar-width: 256px;
+  --workspace-sidebar-collapsed-width: 64px;
+  --workspace-mobile-header-height: 52px;
+  --page-padding-x: 1rem;
+  --page-padding-y: 1.5rem;
+  --app-viewport-height: 100vh;
+
+  // Temporary aliases while shell components migrate to contract tokens.
+  --sidebar-width: var(--admin-sidebar-width);
+  --header-height: var(--admin-header-height);
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-viewport-height: 100dvh;
+  }
 }
 
 // =============================================================================
@@ -57,13 +73,25 @@ html {
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   @apply text-gray-900 antialiased;
   background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+@media (pointer: coarse) {
+  ::-webkit-scrollbar {
+    display: none;
+  }
+
+  .btn-sm,
+  .btn-md,
+  .btn-lg {
+    min-height: 44px;
+  }
 }
 
 // Hardware acceleration for animations
