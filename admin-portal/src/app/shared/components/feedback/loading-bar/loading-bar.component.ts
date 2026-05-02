@@ -14,7 +14,7 @@ import { LoadingService } from '@core/services/loading.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (loadingService.isLoading()) {
-      <div class="fixed top-0 left-0 right-0 z-[9999] h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 animate-loading-bar shadow-lg shadow-blue-500/50"></div>
+      <div class="fixed top-0 left-0 right-0 z-100 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 animate-loading-bar shadow-lg shadow-blue-500/50"></div>
     }
   `,
   styles: [`

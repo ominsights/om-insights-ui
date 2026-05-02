@@ -15,7 +15,7 @@ import { ToastService, Toast, ToastType } from '@core/services/toast.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div 
-      class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full"
+      class="fixed bottom-4 right-4 z-90 flex flex-col gap-2 max-w-sm w-full"
       aria-live="polite"
     >
       @for (toast of toastService.toasts(); track toast.id) {

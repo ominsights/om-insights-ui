@@ -190,6 +190,7 @@
       <button type="button"
               (click)="toggleSidebar(); $event.stopPropagation()"
               class="min-h-11 inline-flex items-center justify-center gap-2 px-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
+              [attr.aria-label]="showSidebar() ? 'Hide chats sidebar' : 'Show chats sidebar'"
               [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
         @if (showSidebar()) {
           <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
@@ -217,6 +218,7 @@
     <button type="button"
             (click)="toggleSidebar(); $event.stopPropagation()"
             class="hidden lg:inline-flex absolute top-3 left-4 z-40 min-w-11 min-h-11 items-center justify-center bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
+            [attr.aria-label]="showSidebar() ? 'Hide chats sidebar' : 'Show chats sidebar'"
             [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
       @if (showSidebar()) {
         <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
@@ -471,7 +473,7 @@
                 </div>
                 <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                   <div class="h-full rounded-full transition-all duration-300"
-                       [style.width.%]="Math.min(budgetPercent(), 100)"
+                       [style.width.%]="budgetBarWidth()"
                        [class]="budgetStatus() === 'exceeded' ? 'bg-red-500' : budgetStatus() === 'warning' ? 'bg-amber-500' : 'bg-indigo-500'">
                   </div>
                 </div>

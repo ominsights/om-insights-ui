@@ -279,13 +279,30 @@ export class QueryService {
       (typeof error?.message === 'string' ? error.message : null) ||
       null;
 
-    const message = rawMessage || 'Something went wrong. Please try again.';
+    const message = this.sanitizeErrorMessage(rawMessage);
 
     return {
       message,
       traceId,
       errorContext
     };
+  }
+
+  private sanitizeErrorMessage(rawMessage: string | null): string {
+    const fallback = 'Something went wrong. Please try again.';
+    const message = rawMessage?.replace(/\s+/g, ' ').trim();
+
+    if (!message) {
+      return fallback;
+    }
+
+    const unsafePattern = /traceback|stack trace|mongodb|mongo|redis|postgres|mysql|sqlalchemy|pymongo|localhost|127\.0\.0\.1|0\.0\.0\.0|internal server|connection string|execute-api|amazonaws|arn:aws|access[_-]?key|secret|\.py\b|\.ts\b|\bat\s+[\w.$<>]+\s*\(/i;
+
+    if (unsafePattern.test(message)) {
+      return fallback;
+    }
+
+    return message.length > 200 ? `${message.slice(0, 200)}...` : message;
   }
 
   // ============================================================================

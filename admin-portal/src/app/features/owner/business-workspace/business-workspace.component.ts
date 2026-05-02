@@ -4,7 +4,7 @@
  * and a router-outlet for child views.
  */
 
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, HostListener, inject, signal, computed } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { BusinessService } from '@core/services/business.service';
 import { getSubdomainName, BUSINESS_DOMAINS } from '@core/models/business.model';
@@ -120,4 +120,9 @@ export class BusinessWorkspaceComponent {
   toggleMobileSidebar(): void { this.mobileSidebarOpen.update(v => !v); }
   closeMobileSidebar(): void { this.mobileSidebarOpen.set(false); }
   onNavClick(): void { this.mobileSidebarOpen.set(false); }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.closeMobileSidebar();
+  }
 }

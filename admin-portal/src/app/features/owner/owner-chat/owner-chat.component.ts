@@ -101,7 +101,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   );
 
   readonly budgetPercent = computed(() =>
-    Math.min(100, Math.round((this.selectedTokenTotal() / this.TOKEN_BUDGET) * 100))
+    Math.round((this.selectedTokenTotal() / this.TOKEN_BUDGET) * 100)
+  );
+
+  readonly budgetBarWidth = computed(() =>
+    Math.min(this.budgetPercent(), 100)
   );
 
   readonly budgetStatus = computed(() => {

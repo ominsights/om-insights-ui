@@ -302,7 +302,6 @@ export class AuthService {
     }
     
     this.bumpAuthEpoch('tokens_updated', true);
-    console.log('AuthService: Tokens updated, business_id:', businessId);
   }
 
   /**
