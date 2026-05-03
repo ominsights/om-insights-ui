@@ -5,18 +5,24 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
+import { LucideAngularModule } from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
 import {
   CLIENT_ROLE_OPTIONS,
   COURT_TYPE_OPTIONS,
+  LegalChangeSignal,
   LegalMatter,
   LegalMatterFormPayload,
+  LegalObligation,
+  LegalTimelineEvent,
   MATTER_STATUS_OPTIONS,
   MATTER_TYPE_OPTIONS,
   UpdateLegalMatterPayload,
   labelForOption,
 } from '../../models/legal-matter.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
+
+type MatterDetailTab = 'overview' | 'timeline' | 'obligations';
 
 interface MatterDocument {
   id: string;
@@ -45,7 +51,7 @@ interface RawProject {
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, LegalMatterFormComponent],
+  imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent],
   templateUrl: './legal-matter-detail.component.html',
   styleUrls: ['./legal-matter-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,14 +67,31 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly matter = this.store.selectedMatter;
   readonly isLoading = this.store.isLoading;
   readonly isSaving = this.store.isSaving;
+  readonly timeline = this.store.timeline;
+  readonly obligations = this.store.obligations;
+  readonly changeSignals = this.store.changeSignals;
+  readonly sourceSnapshot = this.store.sourceSnapshot;
+  readonly isSourceSnapshotLoading = this.store.isSourceSnapshotLoading;
 
   readonly isEditing = signal(false);
+  readonly activeTab = signal<MatterDetailTab>('overview');
+  readonly showArchiveConfirm = signal(false);
+  readonly showSourceSnapshot = signal(false);
   readonly documents = signal<MatterDocument[]>([]);
   readonly linkedDocumentIds = signal<Set<string>>(new Set<string>());
   readonly documentsLoading = signal(false);
   readonly documentSearch = signal('');
 
   readonly linkedDocuments = computed(() => this.documents().filter(document => this.linkedDocumentIds().has(document.id)));
+  readonly openObligationCount = computed(() =>
+    this.obligations().filter(obligation => this.canReviewObligation(obligation)).length
+  );
+  readonly unreviewedObligationCount = computed(() =>
+    this.obligations().filter(obligation => this.canReviewObligation(obligation)).length
+  );
+  readonly newChangeSignalCount = computed(() =>
+    this.changeSignals().filter(changeSignal => changeSignal.is_new_since_last_review).length
+  );
   readonly filteredDocuments = computed(() => {
     const query = this.documentSearch().trim().toLowerCase();
     if (!query) {
@@ -88,6 +111,7 @@ export class LegalMatterDetailComponent implements OnInit {
     }
 
     this.loadMatter(matterId);
+    this.store.loadMatterWorkflows(matterId);
     this.loadDocuments();
   }
 
@@ -175,9 +199,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return;
     }
 
-    this.store.updateMatter(matter.matter_id, {
-      linked_document_ids: Array.from(this.linkedDocumentIds()),
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.store.linkDocuments(matter.matter_id, Array.from(this.linkedDocumentIds())).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updatedMatter => {
         this.linkedDocumentIds.set(new Set(updatedMatter.linked_document_ids));
         this.toast.success({ title: 'Documents linked', message: 'Matter document links updated.' });
@@ -188,19 +210,85 @@ export class LegalMatterDetailComponent implements OnInit {
     });
   }
 
-  deleteMatter(): void {
+  openSourceSnapshot(): void {
     const matter = this.matter();
-    if (!matter || !window.confirm(`Archive "${matter.title}"?`)) {
+    if (!matter?.import_snapshot_id) {
+      this.toast.error({ title: 'No source snapshot', message: 'This matter was not created from a court import.' });
+      return;
+    }
+
+    this.showSourceSnapshot.set(true);
+    this.store.loadSourceSnapshot(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      error: () => {
+        this.toast.error({ title: 'Source unavailable', message: 'The import source could not be opened.' });
+      },
+    });
+  }
+
+  closeSourceSnapshot(): void {
+    this.showSourceSnapshot.set(false);
+    this.store.clearSourceSnapshot();
+  }
+
+  requestArchive(): void {
+    const matter = this.matter();
+    if (!matter) {
+      return;
+    }
+    this.showArchiveConfirm.set(true);
+  }
+
+  cancelArchive(): void {
+    this.showArchiveConfirm.set(false);
+  }
+
+  confirmArchive(): void {
+    const matter = this.matter();
+    if (!matter) {
       return;
     }
 
     this.store.deleteMatter(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.showArchiveConfirm.set(false);
         this.toast.success({ title: 'Matter archived', message: 'The matter was removed from the active list.' });
         void this.router.navigate(['/my/business/vertical/legal']);
       },
       error: () => {
         this.toast.error({ title: 'Could not archive matter', message: 'Please try again.' });
+      },
+    });
+  }
+
+  acceptObligation(obligation: LegalObligation): void {
+    this.reviewObligation(obligation, 'accept');
+  }
+
+  dismissObligation(obligation: LegalObligation): void {
+    this.reviewObligation(obligation, 'dismiss');
+  }
+
+  canReviewObligation(obligation: LegalObligation): boolean {
+    return obligation.status !== 'accepted' && obligation.status !== 'done' && obligation.status !== 'dismissed';
+  }
+
+  private reviewObligation(obligation: LegalObligation, decision: 'accept' | 'dismiss'): void {
+    const matter = this.matter();
+    if (!matter || !obligation.action_id) {
+      return;
+    }
+
+    this.store.reviewObligation(matter.matter_id, obligation.action_id, decision).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.toast.success({
+          title: decision === 'accept' ? 'Review accepted' : 'Review dismissed',
+          message: decision === 'accept'
+            ? 'The imported order review is now part of the action ledger.'
+            : 'The imported order review was dismissed.',
+        });
+      },
+      error: () => {
+        this.toast.error({ title: 'Could not update review', message: 'Please try again.' });
       },
     });
   }
@@ -257,8 +345,79 @@ export class LegalMatterDetailComponent implements OnInit {
     }
   }
 
+  formatJson(value: unknown): string {
+    return JSON.stringify(value ?? {}, null, 2);
+  }
+
   documentCheckboxId(documentId: string): string {
     return `matter-document-${documentId}`;
+  }
+
+  setTab(tab: MatterDetailTab): void {
+    this.activeTab.set(tab);
+  }
+
+  timelineEventLabel(event: LegalTimelineEvent): string {
+    return this.titleCase(event.event_type);
+  }
+
+  changeSignalLabel(changeSignal: LegalChangeSignal): string {
+    return this.titleCase(changeSignal.change_kind);
+  }
+
+  obligationStatusLabel(obligation: LegalObligation): string {
+    return this.titleCase(obligation.status ?? obligation.review_status);
+  }
+
+  trustStateLabel(trustState: string | null | undefined): string {
+    if (trustState === 'verified') {
+      return 'Verified';
+    }
+    if (trustState === 'ai_extracted_needs_review') {
+      return 'Needs review';
+    }
+    if (trustState === 'cannot_determine') {
+      return 'Cannot determine';
+    }
+    if (trustState === 'conflicting_sources') {
+      return 'Conflicting sources';
+    }
+    if (trustState === 'manual') {
+      return 'Manual';
+    }
+    return 'Unreviewed';
+  }
+
+  trustStateClass(trustState: string | null | undefined): string {
+    if (trustState === 'verified') {
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    }
+    if (trustState === 'cannot_determine' || trustState === 'conflicting_sources') {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
+    if (trustState === 'ai_extracted_needs_review') {
+      return 'bg-sky-50 text-sky-700 border-sky-200';
+    }
+    return 'bg-gray-50 text-gray-600 border-gray-200';
+  }
+
+  obligationStatusClass(obligation: LegalObligation): string {
+    if (obligation.status === 'accepted' || obligation.status === 'done' || obligation.review_status === 'verified') {
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    }
+    if (obligation.status === 'dismissed') {
+      return 'bg-gray-50 text-gray-600 border-gray-200';
+    }
+    return 'bg-amber-50 text-amber-800 border-amber-200';
+  }
+
+  private titleCase(value: string | null | undefined): string {
+    if (!value) {
+      return '-';
+    }
+    return value
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, letter => letter.toUpperCase());
   }
 
   statusChipClass(matter: LegalMatter): string {

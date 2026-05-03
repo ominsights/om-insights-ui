@@ -3,7 +3,7 @@
  * User authentication page
  */
 
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { RouterLink, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
@@ -16,7 +16,8 @@ import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive
   standalone: true,
   imports: [RouterLink, ReactiveFormsModule, FormsModule, ResponsiveOverlayComponent],
   templateUrl: './login.component.html',
-  styleUrls: ['./login.component.scss']
+  styleUrls: ['./login.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);

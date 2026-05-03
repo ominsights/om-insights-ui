@@ -19,6 +19,13 @@ export type LegalClientRole =
   | 'defendant'
   | 'claimant'
   | 'other';
+export type LegalTrustState =
+  | 'verified'
+  | 'ai_extracted_needs_review'
+  | 'cannot_determine'
+  | 'conflicting_sources'
+  | 'manual';
+export type LegalObligationReviewDecision = 'accept' | 'dismiss';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -50,9 +57,173 @@ export interface LegalMatter {
   tags: string[];
   next_date_source?: string | null;
   last_verified_at?: string | null;
+  import_snapshot_id?: string | null;
+  import_provider?: string | null;
+  imported_at?: string | null;
+  last_synced_at?: string | null;
+  sync_status?: string | null;
+  trust_state?: LegalTrustState | null;
+  unreviewed_change_signal_count: number;
+  latest_change_signal_at?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface LegalProviderWarning {
+  code: string;
+  message: string;
+  field?: string | null;
+  trust_state: LegalTrustState;
+}
+
+export interface LegalMatterImportDraft {
+  provider: string;
+  provider_request_id?: string | null;
+  cnr_number?: string | null;
+  court_type: LegalCourtType;
+  court_name?: string | null;
+  case_type?: string | null;
+  case_number?: string | null;
+  filing_number?: string | null;
+  registration_number?: string | null;
+  status?: string | null;
+  stage?: string | null;
+  title?: string | null;
+  petitioners: string[];
+  respondents: string[];
+  advocates: string[];
+  acts_sections: string[];
+  next_date?: string | null;
+  filing_date?: string | null;
+  registration_date?: string | null;
+  source_warnings: LegalProviderWarning[];
+  raw_snapshot_id?: string | null;
+  trust_state: LegalTrustState;
+}
+
+export interface LegalTimelineEvent {
+  event_id?: string;
+  matter_id?: string;
+  business_id?: string;
+  event_type: string;
+  event_date?: string | null;
+  title: string;
+  description?: string | null;
+  source_type: string;
+  source_ref?: string | null;
+  source_snapshot_id?: string | null;
+  confidence?: number | null;
+  review_status: string;
+  trust_state: LegalTrustState;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface LegalCourtOrderDraft {
+  provider: string;
+  order_id?: string | null;
+  order_date?: string | null;
+  title?: string | null;
+  filename?: string | null;
+  order_url?: string | null;
+  text_available: boolean;
+  text_excerpt?: string | null;
+  markdown_available: boolean;
+  source_ref?: string | null;
+  trust_state: LegalTrustState;
+  source_warnings: LegalProviderWarning[];
+}
+
+export interface LegalObligation {
+  action_id?: string;
+  matter_id?: string;
+  business_id?: string;
+  action_type?: string;
+  description: string;
+  responsible_party?: string | null;
+  owner_user_id?: string | null;
+  due_date?: string | null;
+  priority?: string;
+  status?: string;
+  source_event_id?: string | null;
+  source_order_id?: string | null;
+  source_document_id?: string | null;
+  source_snapshot_id?: string | null;
+  source_ref?: string | null;
+  proof_required?: string | null;
+  proof_document_ids?: string[];
+  confidence?: number | null;
+  review_status: string;
+  trust_state: LegalTrustState;
+  client_safe_summary?: string | null;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface LegalChangeSignal {
+  change_id?: string;
+  matter_id?: string;
+  business_id?: string;
+  change_kind: string;
+  title: string;
+  description?: string | null;
+  detected_at: string;
+  source_type: string;
+  source_ref?: string | null;
+  source_snapshot_id?: string | null;
+  previous_value?: unknown;
+  new_value?: unknown;
+  trust_state: LegalTrustState;
+  is_new_since_last_review: boolean;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface LegalMatterImportPreview {
+  snapshot_id: string;
+  snapshot_expires_at: string;
+  provider: string;
+  matter: LegalMatterImportDraft;
+  timeline_events: LegalTimelineEvent[];
+  orders: LegalCourtOrderDraft[];
+  obligation_candidates: LegalObligation[];
+  change_signals: LegalChangeSignal[];
+  warnings: LegalProviderWarning[];
+}
+
+export interface LegalMatterImportConfirm {
+  matter_id: string;
+  snapshot_id: string;
+  matter: LegalMatter;
+  timeline_count: number;
+  obligation_count: number;
+  change_signal_count: number;
+}
+
+export interface LegalMatterSourceSnapshot {
+  snapshot_id: string;
+  matter_id?: string | null;
+  provider: string;
+  provider_request_id?: string | null;
+  request_kind: string;
+  request_hash?: string | null;
+  status: string;
+  redacted: boolean;
+  stored: boolean;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+  warnings: LegalProviderWarning[];
+  normalized_payload: Record<string, unknown>;
+  raw_payload?: unknown;
 }
 
 export interface LegalMatterListResponse {
@@ -94,6 +265,23 @@ export interface LegalMatterFormPayload {
 
 export type CreateLegalMatterPayload = LegalMatterFormPayload;
 export type UpdateLegalMatterPayload = Partial<LegalMatterFormPayload>;
+
+export interface ImportLegalMatterPreviewPayload {
+  cnr_number: string;
+}
+
+export interface ConfirmLegalMatterImportPayload {
+  snapshot_id: string;
+  matter?: CreateLegalMatterPayload;
+}
+
+export interface ReviewLegalObligationPayload {
+  decision: LegalObligationReviewDecision;
+}
+
+export interface LinkLegalMatterDocumentsPayload {
+  linked_document_ids: string[];
+}
 
 export const MATTER_TYPE_OPTIONS: readonly SelectOption<LegalMatterType>[] = [
   { value: 'litigation', label: 'Litigation' },

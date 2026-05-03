@@ -5,10 +5,20 @@ import { map } from 'rxjs/operators';
 import { ApiResponse } from '@core/models/api.model';
 import { environment } from '@env';
 import {
+  ConfirmLegalMatterImportPayload,
   CreateLegalMatterPayload,
+  ImportLegalMatterPreviewPayload,
+  LegalChangeSignal,
+  LinkLegalMatterDocumentsPayload,
   LegalMatter,
+  LegalMatterImportConfirm,
+  LegalMatterImportPreview,
   LegalMatterListParams,
   LegalMatterListResponse,
+  LegalObligation,
+  LegalMatterSourceSnapshot,
+  ReviewLegalObligationPayload,
+  LegalTimelineEvent,
   UpdateLegalMatterPayload,
 } from '../models/legal-matter.model';
 
@@ -40,6 +50,18 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.matter));
   }
 
+  previewImportFromCnr(payload: ImportLegalMatterPreviewPayload): Observable<LegalMatterImportPreview> {
+    return this.http
+      .post<ApiResponse<LegalMatterImportPreview>>(`${this.apiUrl}/matters/import-cnr/preview`, payload)
+      .pipe(map(response => response.data));
+  }
+
+  confirmImportFromCnr(payload: ConfirmLegalMatterImportPayload): Observable<LegalMatterImportConfirm> {
+    return this.http
+      .post<ApiResponse<LegalMatterImportConfirm>>(`${this.apiUrl}/matters/import-cnr/confirm`, payload)
+      .pipe(map(response => response.data));
+  }
+
   getMatter(matterId: string): Observable<LegalMatter> {
     return this.http
       .get<ApiResponse<{ matter: LegalMatter }>>(`${this.apiUrl}/matters/${matterId}`)
@@ -56,5 +78,45 @@ export class LegalMatterApiService {
     return this.http
       .delete<ApiResponse<{ matter_id: string }>>(`${this.apiUrl}/matters/${matterId}`)
       .pipe(map(() => void 0));
+  }
+
+  linkDocuments(matterId: string, payload: LinkLegalMatterDocumentsPayload): Observable<LegalMatter> {
+    return this.http
+      .post<ApiResponse<{ matter: LegalMatter }>>(`${this.apiUrl}/matters/${matterId}/documents/link`, payload)
+      .pipe(map(response => response.data.matter));
+  }
+
+  getSourceSnapshot(matterId: string): Observable<LegalMatterSourceSnapshot> {
+    return this.http
+      .get<ApiResponse<{ source_snapshot: LegalMatterSourceSnapshot }>>(`${this.apiUrl}/matters/${matterId}/source-snapshot`)
+      .pipe(map(response => response.data.source_snapshot));
+  }
+
+  listTimeline(matterId: string): Observable<LegalTimelineEvent[]> {
+    return this.http
+      .get<ApiResponse<{ timeline_events: LegalTimelineEvent[] }>>(`${this.apiUrl}/matters/${matterId}/timeline`)
+      .pipe(map(response => response.data.timeline_events));
+  }
+
+  listObligations(matterId: string): Observable<LegalObligation[]> {
+    return this.http
+      .get<ApiResponse<{ obligations: LegalObligation[] }>>(`${this.apiUrl}/matters/${matterId}/obligations`)
+      .pipe(map(response => response.data.obligations));
+  }
+
+  reviewObligation(
+    matterId: string,
+    actionId: string,
+    payload: ReviewLegalObligationPayload
+  ): Observable<LegalObligation> {
+    return this.http
+      .post<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/review`, payload)
+      .pipe(map(response => response.data.obligation));
+  }
+
+  listChangeSignals(matterId: string): Observable<LegalChangeSignal[]> {
+    return this.http
+      .get<ApiResponse<{ change_signals: LegalChangeSignal[] }>>(`${this.apiUrl}/matters/${matterId}/change-signals`)
+      .pipe(map(response => response.data.change_signals));
   }
 }
