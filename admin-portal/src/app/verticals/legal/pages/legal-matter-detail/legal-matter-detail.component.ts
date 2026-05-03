@@ -5,7 +5,24 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
-import { LucideAngularModule } from 'lucide-angular';
+import {
+  Archive,
+  ArrowLeft,
+  Check,
+  Clock3,
+  FileText,
+  ListChecks,
+  LoaderCircle,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Pencil,
+  ScanSearch,
+  Search,
+  ShieldAlert,
+  TriangleAlert,
+  X,
+} from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
 import {
   CLIENT_ROLE_OPTIONS,
@@ -13,6 +30,7 @@ import {
   LegalChangeSignal,
   LegalMatter,
   LegalMatterFormPayload,
+  LegalMatterSourceSnapshot,
   LegalObligation,
   LegalTimelineEvent,
   MATTER_STATUS_OPTIONS,
@@ -48,10 +66,48 @@ interface RawProject {
   documents?: RawProjectDocument[];
 }
 
+interface SourceSnapshotSummary {
+  title: string;
+  courtLine: string;
+  partiesLine: string;
+  cnrNumber: string;
+  caseNumber: string;
+  filingNumber: string;
+  nextDate: string;
+  filingDate: string;
+  limitationDate: string;
+  timelineCount: number;
+  orderCount: number;
+  obligationCount: number;
+  changeSignalCount: number;
+  trustState: string;
+}
+
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
   imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({
+        Archive,
+        ArrowLeft,
+        Check,
+        Clock3,
+        FileText,
+        ListChecks,
+        LoaderCircle,
+        Pencil,
+        ScanSearch,
+        Search,
+        ShieldAlert,
+        TriangleAlert,
+        X,
+      }),
+    },
+  ],
   templateUrl: './legal-matter-detail.component.html',
   styleUrls: ['./legal-matter-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -111,7 +167,6 @@ export class LegalMatterDetailComponent implements OnInit {
     }
 
     this.loadMatter(matterId);
-    this.store.loadMatterWorkflows(matterId);
     this.loadDocuments();
   }
 
@@ -119,6 +174,7 @@ export class LegalMatterDetailComponent implements OnInit {
     this.store.loadMatter(matterId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: matter => {
         this.linkedDocumentIds.set(new Set(matter.linked_document_ids));
+        this.store.loadMatterWorkflows(matter.matter_id);
       },
       error: () => {
         this.toast.error({ title: 'Matter not found', message: 'The legal matter could not be opened.' });
@@ -349,6 +405,33 @@ export class LegalMatterDetailComponent implements OnInit {
     return JSON.stringify(value ?? {}, null, 2);
   }
 
+  sourceSnapshotSummary(snapshot: LegalMatterSourceSnapshot): SourceSnapshotSummary {
+    const payload = snapshot.normalized_payload ?? {};
+    const matter = this.asRecord(payload['matter']);
+    const petitioners = this.asStringArray(matter['petitioners']);
+    const respondents = this.asStringArray(matter['respondents']);
+    const courtName = this.asString(matter['court_name']) || 'Court not available';
+    const status = this.asString(matter['status']);
+    const stage = this.asString(matter['stage']);
+
+    return {
+      title: this.asString(matter['title']) || this.matter()?.title || 'Imported matter',
+      courtLine: [courtName, status, stage].filter(Boolean).join(' · '),
+      partiesLine: [petitioners[0], respondents[0]].filter(Boolean).join(' vs ') || '-',
+      cnrNumber: this.asString(matter['cnr_number']) || '-',
+      caseNumber: this.asString(matter['case_number']) || '-',
+      filingNumber: this.asString(matter['filing_number']) || '-',
+      nextDate: this.asString(matter['next_date']) || '',
+      filingDate: this.asString(matter['filing_date']) || '',
+      limitationDate: this.asString(matter['limitation_date']) || '',
+      timelineCount: this.asArray(payload['timeline_events']).length,
+      orderCount: this.asArray(payload['orders']).length,
+      obligationCount: this.asArray(payload['obligation_candidates']).length,
+      changeSignalCount: this.asArray(payload['change_signals']).length,
+      trustState: this.asString(matter['trust_state']) || 'ai_extracted_needs_review',
+    };
+  }
+
   documentCheckboxId(documentId: string): string {
     return `matter-document-${documentId}`;
   }
@@ -418,6 +501,22 @@ export class LegalMatterDetailComponent implements OnInit {
     return value
       .replace(/_/g, ' ')
       .replace(/\b\w/g, letter => letter.toUpperCase());
+  }
+
+  private asRecord(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  }
+
+  private asArray(value: unknown): unknown[] {
+    return Array.isArray(value) ? value : [];
+  }
+
+  private asString(value: unknown): string {
+    return typeof value === 'string' ? value : '';
+  }
+
+  private asStringArray(value: unknown): string[] {
+    return Array.isArray(value) ? value.filter(item => typeof item === 'string') as string[] : [];
   }
 
   statusChipClass(matter: LegalMatter): string {

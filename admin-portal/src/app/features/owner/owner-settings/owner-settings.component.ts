@@ -3,9 +3,10 @@
  * Account and business settings for owners
  */
 
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { BusinessService } from '@core/services/business.service';
@@ -17,14 +18,16 @@ import { Business } from '@core/models/business.model';
   standalone: true,
   imports: [ReactiveFormsModule],
   templateUrl: './owner-settings.component.html',
-  styleUrls: ['./owner-settings.component.scss']
+  styleUrls: ['./owner-settings.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class OwnerSettingsComponent {
+export class OwnerSettingsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly businessService = inject(BusinessService);
   private readonly domainCatalog = inject(DomainCatalogService);
+  private readonly destroyRef = inject(DestroyRef);
   
   isSaving = signal(false);
   isSavingBusiness = signal(false);
@@ -69,7 +72,7 @@ export class OwnerSettingsComponent {
 
   ngOnInit(): void {
     if (this.user?.business_id) {
-      this.businessService.getMyBusiness().subscribe({
+      this.businessService.getMyBusiness().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (biz) => {
           this.business.set(biz);
           if (biz) {
@@ -97,7 +100,7 @@ export class OwnerSettingsComponent {
     
     const { name, phone } = this.profileForm.value;
     
-    this.authService.updateProfile({ name, phone }).subscribe({
+    this.authService.updateProfile({ name, phone }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isSaving.set(false);
         this.toast.success({ title: 'Profile Updated', message: 'Your changes have been saved' });
@@ -122,7 +125,7 @@ export class OwnerSettingsComponent {
     
     const { currentPassword, newPassword } = this.passwordForm.value;
     
-    this.authService.changePassword(currentPassword, newPassword).subscribe({
+    this.authService.changePassword(currentPassword, newPassword).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.toast.success({ title: 'Password Changed', message: 'Your password has been updated' });
         this.passwordForm.reset();
@@ -147,7 +150,7 @@ export class OwnerSettingsComponent {
     this.isSavingBusiness.set(true);
     const formValue = this.businessForm.value;
 
-    this.businessService.updateMyBusiness(formValue).subscribe({
+    this.businessService.updateMyBusiness(formValue).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
         this.business.set(updated);
         this.isSavingBusiness.set(false);

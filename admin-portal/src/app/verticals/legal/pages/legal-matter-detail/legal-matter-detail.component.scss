@@ -76,3 +76,75 @@
   font-weight: 700;
   text-align: right;
 }
+
+.source-metric,
+.source-count {
+  background: #fff;
+  border: 1px solid rgb(167 243 208);
+  border-radius: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem;
+}
+
+.source-metric span,
+.source-count span {
+  color: #047857;
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.source-metric strong,
+.source-count strong {
+  color: #111827;
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 800;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.source-count {
+  border-color: #e5e7eb;
+}
+
+.source-count strong {
+  font-size: 1.35rem;
+}
+
+.source-count span {
+  color: #6b7280;
+}
+
+.source-label {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  display: inline-flex;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  margin-top: 0.55rem;
+  padding: 0.28rem 0.45rem;
+}
+
+.source-label.provider {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.source-label.created {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.source-label.review,
+.source-label.missing {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}

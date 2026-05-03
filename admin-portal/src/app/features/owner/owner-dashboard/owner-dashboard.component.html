@@ -33,7 +33,7 @@
       <!-- Greeting Header -->
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Good morning, {{ firstName() }} 👋</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{{ greeting() }}, {{ firstName() }} 👋</h1>
           <p class="text-slate-500 mt-2 font-medium text-sm sm:text-lg">Here's what's happening with your business today.</p>
         </div>
         <div class="flex items-center gap-3">
@@ -129,10 +129,10 @@
             </div>
             <div>
               <div class="flex items-baseline gap-1">
-                <p class="text-2xl font-extrabold text-slate-900">{{ usageStats().queries }}</p>
-                <p class="text-sm font-bold text-slate-400">/{{ usageStats().queryLimit }}</p>
+                <p class="text-xl font-extrabold text-slate-900">{{ usageStats().queriesLabel }}</p>
+                <p class="text-sm font-bold text-slate-400">/{{ usageStats().queryLimitLabel }}</p>
               </div>
-              <p class="text-xs text-slate-500 font-medium mt-1">This month</p>
+              <p class="text-xs text-slate-500 font-medium mt-1">Ask AI access</p>
             </div>
           </div>
 

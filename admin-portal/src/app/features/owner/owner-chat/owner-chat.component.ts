@@ -1098,6 +1098,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return message.sources || [];
   }
 
+  hasLaterAssistantSuccess(message: ChatMessage): boolean {
+    if (!message.isError) return false;
+    const currentMessages = this.messages();
+    const messageIndex = currentMessages.findIndex(m => m.id === message.id);
+    if (messageIndex < 0) return false;
+    return currentMessages.slice(messageIndex + 1).some(m =>
+      m.role === 'assistant' && !m.isError && !m.isLoading && !!m.content?.trim()
+    );
+  }
+
   getTokenTotal(message: ChatMessage): number {
     const usage = message.tokenUsage as any;
     if (!usage) return 0;

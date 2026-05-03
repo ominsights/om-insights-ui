@@ -3,7 +3,7 @@
  * Browse and manage AI tools available for this business vertical.
  */
 
-import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,7 +18,8 @@ import { ToolWizardComponent } from './tool-wizard/tool-wizard.component';
   standalone: true,
   imports: [FormsModule, ToolWizardComponent],
   templateUrl: './workspace-tools.component.html',
-  styleUrls: ['./workspace-tools.component.scss']
+  styleUrls: ['./workspace-tools.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class WorkspaceToolsComponent implements OnInit {
   readonly toolService = inject(ToolService);

@@ -4,7 +4,20 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastService } from '@core/services/toast.service';
-import { LucideAngularModule } from 'lucide-angular';
+import {
+  Bell,
+  Check,
+  CircleAlert,
+  Download,
+  LoaderCircle,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Minus,
+  Plus,
+  Search,
+  X,
+} from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
 import {
   COURT_TYPE_OPTIONS,
@@ -24,6 +37,13 @@ type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
   selector: 'app-legal-matter-list',
   standalone: true,
   imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({ Bell, Check, CircleAlert, Download, LoaderCircle, Minus, Plus, Search, X }),
+    },
+  ],
   templateUrl: './legal-matter-list.component.html',
   styleUrls: ['./legal-matter-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

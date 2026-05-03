@@ -11,13 +11,14 @@
  * That lives in My Business (/my/business).
  */
 
-import { Component, DestroyRef, inject, computed, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, computed, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
 import { DashboardPrefetchService } from '@core/services/dashboard-prefetch.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
+import { SessionService } from '@core/services/session.service';
 import { Business } from '@core/models/business.model';
 
 /** A notification/alert item surfaced on the dashboard */
@@ -42,18 +43,28 @@ export interface ActivityItem {
   icon: string;
 }
 
+interface UsageStats {
+  queriesLabel: string;
+  queryLimitLabel: string;
+  storage: string;
+  storageLimit: string;
+  documentsCount: number;
+}
+
 @Component({
   selector: 'app-owner-dashboard',
   standalone: true,
   imports: [RouterLink],
   templateUrl: './owner-dashboard.component.html',
-  styleUrls: ['./owner-dashboard.component.scss']
+  styleUrls: ['./owner-dashboard.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
   private readonly dashboardPrefetchService = inject(DashboardPrefetchService);
   private readonly domainCatalog = inject(DomainCatalogService);
+  private readonly sessionService = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
 
   // State
@@ -61,11 +72,11 @@ export class OwnerDashboardComponent implements OnInit {
   isLoading = signal(true);
 
   // Usage vitals
-  usageStats = signal({
-    queries: 0,
-    queryLimit: 50,
+  usageStats = signal<UsageStats>({
+    queriesLabel: 'Included',
+    queryLimitLabel: 'plan',
     storage: '0 KB',
-    storageLimit: '500 MB',
+    storageLimit: '10 GB',
     documentsCount: 0,
   });
 
@@ -81,6 +92,13 @@ export class OwnerDashboardComponent implements OnInit {
   firstName = computed(() => {
     const name = this.authService.currentUser()?.name || 'User';
     return name.split(' ')[0];
+  });
+
+  greeting = computed(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
   });
 
   businessName = computed(() => this.business()?.business_name || '');
@@ -107,11 +125,7 @@ export class OwnerDashboardComponent implements OnInit {
     return 'Free';
   });
 
-  queryUsagePercent = computed(() => {
-    const stats = this.usageStats();
-    if (!stats.queryLimit) return 0;
-    return Math.min(100, Math.round((stats.queries / stats.queryLimit) * 100));
-  });
+  queryUsagePercent = computed(() => 100);
 
   hasAlerts = computed(() => this.alerts().length > 0);
   hasActivities = computed(() => this.activities().length > 0);
@@ -164,12 +178,12 @@ export class OwnerDashboardComponent implements OnInit {
       next: (usage) => {
         const storageMB = usage.storage_used_bytes / (1024 * 1024);
         this.usageStats.set({
-          queries: 0, // TODO: wire to actual query count when backend tracks it
-          queryLimit: 50,
+          queriesLabel: 'Included',
+          queryLimitLabel: 'plan',
           storage: storageMB < 1
             ? (usage.storage_used_bytes / 1024).toFixed(1) + ' KB'
             : storageMB.toFixed(1) + ' MB',
-          storageLimit: '500 MB',
+          storageLimit: '10 GB',
           documentsCount: usage.documents_count,
         });
       },
@@ -191,8 +205,31 @@ export class OwnerDashboardComponent implements OnInit {
    * Empty until wired to a real activity/audit API.
    */
   private loadActivities(): void {
-    // Will be populated from backend activity API
-    this.activities.set([]);
+    this.sessionService.loadSessions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (sessions) => {
+        const recentChats = sessions.slice(0, 3).map(session => ({
+          id: session.id,
+          type: 'query' as const,
+          title: session.title || 'Ask AI conversation',
+          subtitle: session.lastMessagePreview || `${session.messageCount || session.messages.length || 0} messages`,
+          timestamp: this.formatRelativeDate(session.updatedAt),
+          icon: '💬',
+        }));
+        this.activities.set(recentChats);
+      },
+      error: () => this.activities.set([])
+    });
+  }
+
+  private formatRelativeDate(date: Date): string {
+    const diffMs = Date.now() - date.getTime();
+    const diffMinutes = Math.max(0, Math.round(diffMs / 60_000));
+    if (diffMinutes < 1) return 'Just now';
+    if (diffMinutes < 60) return `${diffMinutes}m ago`;
+    const diffHours = Math.round(diffMinutes / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.round(diffHours / 24);
+    return `${diffDays}d ago`;
   }
 
   dismissAlert(alertId: string): void {

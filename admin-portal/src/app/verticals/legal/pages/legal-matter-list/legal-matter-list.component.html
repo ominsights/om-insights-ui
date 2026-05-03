@@ -84,7 +84,7 @@
         </label>
         <button class="btn-primary btn-md" type="button" [disabled]="isImporting()" (click)="previewImport()">
           @if (isImporting()) {
-            <lucide-icon name="loader-2" [size]="18" class="animate-spin"></lucide-icon>
+            <lucide-icon name="loader-circle" [size]="18" class="animate-spin"></lucide-icon>
           } @else {
             <lucide-icon name="search" [size]="18"></lucide-icon>
           }
@@ -197,7 +197,7 @@
             <button class="btn-secondary btn-md" type="button" (click)="clearImportPreview()">Clear preview</button>
             <button class="btn-primary btn-md" type="button" [disabled]="isImporting()" (click)="confirmImport()">
               @if (isImporting()) {
-                <lucide-icon name="loader-2" [size]="18" class="animate-spin"></lucide-icon>
+                <lucide-icon name="loader-circle" [size]="18" class="animate-spin"></lucide-icon>
               } @else {
                 <lucide-icon name="check" [size]="18"></lucide-icon>
               }
