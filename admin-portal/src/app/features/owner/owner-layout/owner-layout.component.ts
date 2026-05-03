@@ -3,11 +3,12 @@
  * Layout wrapper for business owner pages
  */
 
-import { Component, inject, signal, computed, ElementRef, ViewChild, AfterViewInit } from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { AuthService } from '@core/services/auth.service';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
 
 @Component({
   selector: 'app-owner-layout',
@@ -18,6 +19,7 @@ import { AuthService } from '@core/services/auth.service';
 })
 export class OwnerLayoutComponent {
   private readonly authService = inject(AuthService);
+  private readonly domainCatalog = inject(DomainCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
 
   showUserMenu = signal(false);
@@ -36,6 +38,7 @@ export class OwnerLayoutComponent {
   menuItems = ['settings', 'help', 'logout'];
 
   constructor() {
+    this.domainCatalog.load().subscribe({ error: () => {} });
     this.navItems = [
       {
         path: '/my/dashboard',

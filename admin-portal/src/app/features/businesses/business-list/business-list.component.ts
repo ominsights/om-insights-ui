@@ -10,7 +10,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { BusinessStore } from '@core/store';
 import { BusinessStatus, BusinessListParams } from '@core/models';
-import { BUSINESS_CATEGORIES, INDIAN_CITIES } from '@core/config/app.config';
+import { BUSINESS_CATEGORIES, INDIAN_CITIES } from '@core/config/legacy.config';
 import { getGradientForName, getInitials } from '@core/utils/avatar.util';
 import {
   CardComponent, ButtonComponent, InputComponent, SelectComponent,

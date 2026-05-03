@@ -3,14 +3,15 @@
  * 3-step wizard for registering a new business
  */
 
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
 import { ToastService } from '@core/services/toast.service';
-import { BUSINESS_DOMAINS, getDomainById, getDomainName, getSubdomainName } from '@core/models/business.model';
 
 @Component({
   selector: 'app-business-register',
@@ -19,19 +20,23 @@ import { BUSINESS_DOMAINS, getDomainById, getDomainName, getSubdomainName } from
   templateUrl: './business-register.component.html',
   styleUrls: ['./business-register.component.scss']
 })
-export class BusinessRegisterComponent {
+export class BusinessRegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
+  private readonly domainCatalog = inject(DomainCatalogService);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   currentStep = signal(1);
   isSubmitting = signal(false);
   errorMessage = signal('');
   selectedDomain = signal<string | null>(null);
 
-  domains = BUSINESS_DOMAINS;
+  domains = this.domainCatalog.domains;
+  isCatalogLoading = this.domainCatalog.isLoading;
+  catalogError = this.domainCatalog.error;
 
   steps = [
     { number: 1, label: 'Business Info' },
@@ -54,11 +59,8 @@ export class BusinessRegisterComponent {
   availableSubdomains = computed(() => {
     const domainId = this.selectedDomain();
     if (!domainId) return [];
-    return getDomainById(domainId)?.subdomains || [];
+    return this.domainCatalog.getDomain(domainId)?.subdomains || [];
   });
-
-  getDomainName = getDomainName;
-  getSubdomainName = getSubdomainName;
 
   constructor() {
     const user = this.authService.currentUser();
@@ -68,6 +70,18 @@ export class BusinessRegisterComponent {
       const phone = user.phone.replace(/^\+91/, '');
       this.businessForm.patchValue({ phone });
     }
+  }
+
+  ngOnInit(): void {
+    this.loadDomainCatalog();
+  }
+
+  loadDomainCatalog(): void {
+    this.domainCatalog.load({ forceRefresh: !!this.catalogError() }).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      error: () => {}
+    });
   }
 
   selectDomain(domainId: string): void {
@@ -93,7 +107,15 @@ export class BusinessRegisterComponent {
     const domain = this.businessForm.get('domain')?.value;
     const subdomain = this.businessForm.get('subdomain')?.value;
     if (!domain || !subdomain) return '';
-    return `${getDomainName(domain)} → ${getSubdomainName(domain, subdomain)}`;
+    return `${this.getDomainName(domain)} → ${this.getSubdomainName(domain, subdomain)}`;
+  }
+
+  getDomainName(domainId: string): string {
+    return this.domainCatalog.domainName(domainId);
+  }
+
+  getSubdomainName(domainId: string, subdomainId: string): string {
+    return this.domainCatalog.subdomainName(domainId, subdomainId);
   }
 
   getValidationErrors(): Array<{ field: string; message: string; step: number }> {
@@ -169,7 +191,6 @@ export class BusinessRegisterComponent {
       business_name: f.business_name,
       domain: f.domain,
       subdomain: f.subdomain,
-      category: f.subdomain,
       city: f.city,
       area: f.area,
       phone: f.phone,

@@ -30,6 +30,7 @@ export interface Tool {
   enabled?: boolean;
   tags: string[];
   source?: 'system' | 'custom';
+  requires_document?: boolean;
   contract_role?: ToolContractRole;
   selection_visibility?: ToolSelectionVisibility;
   side_effect?: ToolSideEffect;

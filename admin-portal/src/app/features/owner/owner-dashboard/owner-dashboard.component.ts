@@ -17,7 +17,8 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
 import { DashboardPrefetchService } from '@core/services/dashboard-prefetch.service';
-import { Business, getDomainName, getSubdomainName, BUSINESS_DOMAINS } from '@core/models/business.model';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
+import { Business } from '@core/models/business.model';
 
 /** A notification/alert item surfaced on the dashboard */
 export interface DashboardAlert {
@@ -52,6 +53,7 @@ export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
   private readonly dashboardPrefetchService = inject(DashboardPrefetchService);
+  private readonly domainCatalog = inject(DomainCatalogService);
   private readonly destroyRef = inject(DestroyRef);
 
   // State
@@ -86,16 +88,15 @@ export class OwnerDashboardComponent implements OnInit {
   businessCategory = computed(() => {
     const biz = this.business();
     if (!biz) return '';
-    if (biz.subdomain) return getSubdomainName(biz.domain, biz.subdomain);
-    if (biz.domain) return getDomainName(biz.domain);
+    if (biz.subdomain) return this.domainCatalog.subdomainName(biz.domain, biz.subdomain);
+    if (biz.domain) return this.domainCatalog.domainName(biz.domain);
     return '';
   });
 
   domainIcon = computed(() => {
     const biz = this.business();
     if (!biz) return '🏢';
-    const domain = BUSINESS_DOMAINS.find(d => d.id === biz.domain);
-    return domain?.icon || '🏢';
+    return this.domainCatalog.domainIcon(biz.domain);
   });
 
   planLabel = computed(() => {

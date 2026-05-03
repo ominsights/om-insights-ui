@@ -13,3 +13,4 @@ export * from './loading.service';
 export * from './session.service';
 export * from './knowledge-base.service';
 export * from './identity-scope.service';
+export * from './domain-catalog.service';

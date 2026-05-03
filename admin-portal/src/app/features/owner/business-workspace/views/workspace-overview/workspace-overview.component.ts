@@ -13,7 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
-import { Business, getDomainName, getSubdomainName, BUSINESS_DOMAINS, Project } from '@core/models/business.model';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
+import { Business, Project } from '@core/models/business.model';
 
 @Component({
   selector: 'app-workspace-overview',
@@ -26,6 +27,7 @@ export class WorkspaceOverviewComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly authService = inject(AuthService);
   private readonly toolService = inject(ToolService);
+  private readonly domainCatalog = inject(DomainCatalogService);
   private readonly destroyRef = inject(DestroyRef);
 
   business = signal<Business | null>(null);
@@ -43,16 +45,15 @@ export class WorkspaceOverviewComponent implements OnInit {
   businessCategory = computed(() => {
     const biz = this.business();
     if (!biz) return '';
-    if (biz.subdomain) return getSubdomainName(biz.domain, biz.subdomain);
-    if (biz.domain) return getDomainName(biz.domain);
+    if (biz.subdomain) return this.domainCatalog.subdomainName(biz.domain, biz.subdomain);
+    if (biz.domain) return this.domainCatalog.domainName(biz.domain);
     return '';
   });
 
   domainIcon = computed(() => {
     const biz = this.business();
     if (!biz) return '🏢';
-    const domain = BUSINESS_DOMAINS.find(d => d.id === biz.domain);
-    return domain?.icon || '🏢';
+    return this.domainCatalog.domainIcon(biz.domain);
   });
 
   recentProjects = computed(() => this.projects().slice(0, 4));

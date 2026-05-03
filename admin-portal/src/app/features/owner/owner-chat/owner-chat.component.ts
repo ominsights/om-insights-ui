@@ -149,7 +149,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Onboarding tooltip — shows when analyzer tool selected, max 3 times
   readonly showDocTip = signal(false);
   private readonly DOC_TIP_KEY = 'om_doc_tip_count';
-  private readonly DOC_REQUIRING_SLUGS = ['document_analyzer', 'contract_analyzer', 'risk_analyzer', 'financial_analyzer'];
   private docTipTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Session State - now from service
@@ -600,9 +599,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         sideEffect: tool.side_effect
       }]);
       // Show doc tip when an analyzer tool is selected (if no doc already picked)
-      const isAnalyzer = this.DOC_REQUIRING_SLUGS.includes(tool.slug) ||
-        tool.name.toLowerCase().includes('analyzer');
-      if (isAnalyzer && !this.selectedDocument()) {
+      if (tool.requires_document === true && !this.selectedDocument()) {
         this.maybeShowDocTip();
       }
     }

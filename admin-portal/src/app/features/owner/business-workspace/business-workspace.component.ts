@@ -7,7 +7,7 @@
 import { Component, HostListener, inject, signal, computed } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { BusinessService } from '@core/services/business.service';
-import { getSubdomainName, BUSINESS_DOMAINS } from '@core/models/business.model';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
 
 export interface WorkspaceSidebarItem {
   id: string;
@@ -89,6 +89,7 @@ const ICON_PATHS: Record<string, string[]> = {
 })
 export class BusinessWorkspaceComponent {
   private readonly businessService = inject(BusinessService);
+  private readonly domainCatalog = inject(DomainCatalogService);
 
   readonly sidebarCollapsed = signal(false);
   readonly mobileSidebarOpen = signal(false);
@@ -99,12 +100,12 @@ export class BusinessWorkspaceComponent {
   readonly businessSubdomain = computed(() => {
     const biz = this.business();
     if (!biz) return '';
-    return getSubdomainName(biz.domain, biz.subdomain);
+    return this.domainCatalog.subdomainName(biz.domain, biz.subdomain);
   });
   readonly domainIcon = computed(() => {
     const biz = this.business();
     if (!biz) return '🏢';
-    return BUSINESS_DOMAINS.find(d => d.id === biz.domain)?.icon || '🏢';
+    return this.domainCatalog.domainIcon(biz.domain);
   });
 
   readonly sidebarItems = computed(() => getSidebarItems());

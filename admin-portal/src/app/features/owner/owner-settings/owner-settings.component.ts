@@ -9,7 +9,8 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { BusinessService } from '@core/services/business.service';
-import { Business, getDomainName } from '@core/models/business.model';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
+import { Business } from '@core/models/business.model';
 
 @Component({
   selector: 'app-owner-settings',
@@ -23,6 +24,7 @@ export class OwnerSettingsComponent {
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly businessService = inject(BusinessService);
+  private readonly domainCatalog = inject(DomainCatalogService);
   
   isSaving = signal(false);
   isSavingBusiness = signal(false);
@@ -61,7 +63,9 @@ export class OwnerSettingsComponent {
     { key: 'marketing', title: 'Marketing Updates', description: 'Receive tips and product updates', enabled: true }
   ];
   
-  getDomainName = getDomainName;
+  getDomainName(domainId: string): string {
+    return this.domainCatalog.domainName(domainId);
+  }
 
   ngOnInit(): void {
     if (this.user?.business_id) {

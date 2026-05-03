@@ -9,7 +9,8 @@ import { RouterModule, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { BusinessStore } from '@core/store';
-import { BUSINESS_CATEGORIES, INDIAN_CITIES, PHONE_REGEX, URL_REGEX } from '@core/config/app.config';
+import { URL_REGEX } from '@core/config/app.config';
+import { BUSINESS_CATEGORIES, INDIAN_CITIES, PHONE_REGEX } from '@core/config/legacy.config';
 import { 
   CardComponent, 
   ButtonComponent, 

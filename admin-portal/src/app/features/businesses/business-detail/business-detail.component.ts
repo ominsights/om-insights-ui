@@ -10,7 +10,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { BusinessStore } from '@core/store';
 import { ToastService } from '@core/services';
 import { BusinessStatus, STATUS_CONFIGS, canTransitionTo } from '@core/models';
-import { BUSINESS_CATEGORIES } from '@core/config/app.config';
+import { BUSINESS_CATEGORIES } from '@core/config/legacy.config';
 import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent } from '@shared/components';
 
 @Component({

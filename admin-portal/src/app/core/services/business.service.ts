@@ -59,9 +59,10 @@ const WORKSPACE_CACHE_TTL_MS = 30_000;
 
 export interface BusinessRegisterRequest {
   business_name: string;
-  domain?: string;      // e.g., 'food_beverage'
-  subdomain?: string;   // e.g., 'cafe'
-  category?: string;    // Legacy field, maps to subdomain
+  domain?: string;
+  subdomain?: string;
+  /** @deprecated New owner registration sends domain/subdomain only. */
+  category?: string;
   city: string;
   area: string;
   address?: string;

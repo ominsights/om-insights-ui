@@ -67,19 +67,32 @@
               <div>
                 <label class="label">Professional Domain *</label>
                 <p class="text-sm text-gray-500 mb-3">Select your primary business area</p>
-                <div class="grid grid-cols-2 gap-3">
-                  @for (domain of domains; track domain.id) {
-                    <button
-                      type="button"
-                      (click)="selectDomain(domain.id)"
-                      class="p-4 rounded-xl border-2 text-left transition-all hover:border-blue-300"
-                      [class]="selectedDomain() === domain.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-white'"
-                    >
-                      <span class="text-2xl mb-2 block">{{ domain.icon }}</span>
-                      <span class="font-medium text-gray-900 text-sm">{{ domain.name }}</span>
+                @if (isCatalogLoading()) {
+                  <div class="p-4 rounded-xl border border-gray-200 bg-gray-50 text-sm text-gray-600">
+                    Loading business domains...
+                  </div>
+                } @else if (catalogError()) {
+                  <div class="p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-700">
+                    <p>{{ catalogError() }}</p>
+                    <button type="button" (click)="loadDomainCatalog()" class="mt-2 text-red-800 underline font-medium">
+                      Retry
                     </button>
-                  }
-                </div>
+                  </div>
+                } @else {
+                  <div class="grid grid-cols-2 gap-3">
+                    @for (domain of domains(); track domain.id) {
+                      <button
+                        type="button"
+                        (click)="selectDomain(domain.id)"
+                        class="p-4 rounded-xl border-2 text-left transition-all hover:border-blue-300"
+                        [class]="selectedDomain() === domain.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-white'"
+                      >
+                        <span class="text-2xl mb-2 block">{{ domain.icon }}</span>
+                        <span class="font-medium text-gray-900 text-sm">{{ domain.name }}</span>
+                      </button>
+                    }
+                  </div>
+                }
                 @if (isFieldInvalid('domain')) {
                   <p class="error-text mt-2">Please select a domain</p>
                 }
