@@ -1,0 +1,20 @@
+:host {
+  display: block;
+}
+
+.icon-btn {
+  align-items: center;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  color: #4b5563;
+  display: inline-flex;
+  height: 2.5rem;
+  justify-content: center;
+  transition: all 150ms ease;
+  width: 2.5rem;
+}
+
+.icon-btn:hover {
+  background: #f9fafb;
+  color: #111827;
+}

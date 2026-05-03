@@ -1,0 +1,220 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+  <a class="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900 mb-5" routerLink="/my/business/vertical/legal">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+    </svg>
+    Matters
+  </a>
+
+  @if (matter(); as currentMatter) {
+    <div class="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5 mb-6">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="statusChipClass(currentMatter)">
+            {{ statusLabel(currentMatter) }}
+          </span>
+          <span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600">
+            {{ matterTypeLabel(currentMatter) }}
+          </span>
+          <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
+            {{ courtTypeLabel(currentMatter) }}
+          </span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ currentMatter.title }}</h1>
+        <p class="text-sm text-gray-600 mt-2">{{ currentMatter.court_name }}</p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 w-full xl:w-auto">
+        <button class="btn-secondary btn-md w-full sm:w-auto" type="button" (click)="isEditing.set(!isEditing())">
+          {{ isEditing() ? 'Close edit' : 'Edit matter' }}
+        </button>
+        <button class="btn-secondary btn-md danger w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="deleteMatter()">
+          Archive
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-6">
+      <main class="space-y-6">
+        @if (isEditing()) {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <h2 class="text-lg font-bold text-gray-900 mb-5">Edit matter</h2>
+            <app-legal-matter-form
+              [matter]="currentMatter"
+              [isSaving]="isSaving()"
+              submitLabel="Save changes"
+              (submitMatter)="updateMatter($event)"
+              (cancel)="isEditing.set(false)"
+            />
+          </section>
+        } @else {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="detail-field">
+                <span>Client</span>
+                <strong>{{ currentMatter.client_name }}</strong>
+                <small>{{ clientRoleLabel(currentMatter) }}</small>
+              </div>
+              <div class="detail-field">
+                <span>Opponent</span>
+                <strong>{{ currentMatter.opponent_name || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Case type</span>
+                <strong>{{ currentMatter.case_type || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Case number</span>
+                <strong>{{ currentMatter.case_number || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>CNR number</span>
+                <strong>{{ currentMatter.cnr_number || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Filing number</span>
+                <strong>{{ currentMatter.filing_number || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Next date</span>
+                <strong>{{ formatDate(currentMatter.next_date) }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Limitation date</span>
+                <strong>{{ formatDate(currentMatter.limitation_date) }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Filing date</span>
+                <strong>{{ formatDate(currentMatter.filing_date) }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Practice area</span>
+                <strong>{{ currentMatter.practice_area || '-' }}</strong>
+              </div>
+            </div>
+
+            @if (currentMatter.tags.length) {
+              <div class="mt-6">
+                <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Tags</p>
+                <div class="flex flex-wrap gap-2">
+                  @for (tag of currentMatter.tags; track tag) {
+                    <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-600">{{ tag }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="mt-6">
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Notes</p>
+              <p class="text-sm leading-6 text-gray-700 whitespace-pre-line">{{ currentMatter.notes || '-' }}</p>
+            </div>
+          </section>
+        }
+
+        <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+            <div>
+              <h2 class="text-lg font-bold text-gray-900">Linked documents</h2>
+              <p class="text-sm text-gray-500 mt-1">{{ linkedDocuments().length }} selected for this matter.</p>
+            </div>
+            <button class="btn-primary btn-md w-full md:w-auto" type="button" [disabled]="isSaving()" (click)="saveDocumentLinks()">
+              {{ isSaving() ? 'Saving...' : 'Save links' }}
+            </button>
+          </div>
+
+          @if (linkedDocuments().length) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+              @for (document of linkedDocuments(); track document.id) {
+                <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                  <p class="font-semibold text-sm text-gray-900 truncate" [title]="document.name">{{ document.name }}</p>
+                  <p class="text-xs text-emerald-700 mt-1 truncate">{{ document.projectName }}</p>
+                </div>
+              }
+            </div>
+          }
+
+          <label class="relative block mb-4">
+            <span class="sr-only">Search documents</span>
+            <svg class="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              class="input pl-11"
+              type="text"
+              placeholder="Search existing documents..."
+              [ngModel]="documentSearch()"
+              (ngModelChange)="documentSearch.set($event)"
+            />
+          </label>
+
+          @if (documentsLoading()) {
+            <div class="flex items-center justify-center py-10">
+              <div class="w-7 h-7 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          } @else if (filteredDocuments().length === 0) {
+            <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+              <p class="text-sm font-semibold text-gray-800">No documents found</p>
+              <p class="text-sm text-gray-500 mt-1">Upload documents from the workspace documents area first.</p>
+            </div>
+          } @else {
+            <div class="divide-y divide-gray-100 border border-gray-200 rounded-lg overflow-hidden">
+              @for (document of filteredDocuments(); track document.id) {
+                <label class="flex items-start gap-3 p-3 hover:bg-gray-50 transition" [attr.for]="documentCheckboxId(document.id)">
+                  <input
+                    class="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                    type="checkbox"
+                    [id]="documentCheckboxId(document.id)"
+                    [checked]="isLinked(document.id)"
+                    (change)="toggleDocument(document.id, $any($event.target).checked)"
+                  />
+                  <span class="min-w-0">
+                    <span class="block text-sm font-semibold text-gray-900 truncate" [title]="document.name">{{ document.name }}</span>
+                    <span class="block text-xs text-gray-500 mt-1 truncate">{{ document.projectName }} - {{ document.status }}</span>
+                  </span>
+                </label>
+              }
+            </div>
+          }
+        </section>
+      </main>
+
+      <aside class="space-y-4">
+        <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 class="text-sm font-bold text-gray-900 mb-4">Matter dates</h2>
+          <div class="space-y-3">
+            <div class="mini-row">
+              <span>Next date</span>
+              <strong>{{ formatDate(currentMatter.next_date) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Limitation</span>
+              <strong>{{ formatDate(currentMatter.limitation_date) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Filed</span>
+              <strong>{{ formatDate(currentMatter.filing_date) }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 class="text-sm font-bold text-gray-900 mb-4">Record</h2>
+          <div class="space-y-3">
+            <div class="mini-row">
+              <span>Created</span>
+              <strong>{{ formatDateTime(currentMatter.created_at) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Updated</span>
+              <strong>{{ formatDateTime(currentMatter.updated_at) }}</strong>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  } @else {
+    <div class="flex items-center justify-center py-16">
+      <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  }
+</div>

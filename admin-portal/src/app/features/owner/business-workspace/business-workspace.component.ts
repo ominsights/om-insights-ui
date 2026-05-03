@@ -4,10 +4,11 @@
  * and a router-outlet for child views.
  */
 
-import { Component, HostListener, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, signal, computed } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { BusinessService } from '@core/services/business.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
+import { workspaceVerticalNavForDomain } from '../../../verticals/vertical-manifest';
 
 export interface WorkspaceSidebarItem {
   id: string;
@@ -19,11 +20,11 @@ export interface WorkspaceSidebarItem {
   section: 'main' | 'tools' | 'insights';
 }
 
-function getSidebarItems(): WorkspaceSidebarItem[] {
+function getSidebarItems(verticalItems: WorkspaceSidebarItem[] = []): WorkspaceSidebarItem[] {
   const docLabel = 'Documents';
   const kbLabel = 'Knowledge Base';
 
-  return [
+  const items: WorkspaceSidebarItem[] = [
     { id: 'overview', path: '/my/business', label: 'Overview', icon: 'layout-grid', exact: true, section: 'main' },
     { id: 'projects', path: '/my/business/projects', label: 'Projects', icon: 'folder-open', exact: false, section: 'main' },
     { id: 'documents', path: '/my/business/documents', label: docLabel, icon: 'file-text', exact: false, section: 'main' },
@@ -33,6 +34,12 @@ function getSidebarItems(): WorkspaceSidebarItem[] {
     { id: 'tool-requests', path: '/my/business/tool-requests', label: 'Tool Requests', icon: 'message-square-plus', exact: false, section: 'tools' },
     { id: 'knowledge', path: '/my/business/knowledge', label: kbLabel, icon: 'book-open', exact: false, section: 'insights' },
     { id: 'analytics', path: '/my/business/analytics', label: 'Analytics', icon: 'bar-chart-2', exact: false, section: 'insights' },
+  ];
+
+  return [
+    ...items.slice(0, 3),
+    ...verticalItems,
+    ...items.slice(3),
   ];
 }
 
@@ -49,6 +56,12 @@ const ICON_PATHS: Record<string, string[]> = {
     'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z',
     'M14 2v6h6',
     'M16 13H8', 'M16 17H8', 'M10 9H8'
+  ],
+  'briefcase': [
+    'M10 6V5a2 2 0 012-2h0a2 2 0 012 2v1',
+    'M3 8a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z',
+    'M3 13h18',
+    'M9 13v2h6v-2'
   ],
   'zap': [
     'M13 2L3 14h9l-1 8 10-12h-9l1-8z'
@@ -85,7 +98,8 @@ const ICON_PATHS: Record<string, string[]> = {
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './business-workspace.component.html',
-  styleUrls: ['./business-workspace.component.scss']
+  styleUrls: ['./business-workspace.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BusinessWorkspaceComponent {
   private readonly businessService = inject(BusinessService);
@@ -108,7 +122,18 @@ export class BusinessWorkspaceComponent {
     return this.domainCatalog.domainIcon(biz.domain);
   });
 
-  readonly sidebarItems = computed(() => getSidebarItems());
+  readonly verticalSidebarItems = computed(() =>
+    workspaceVerticalNavForDomain(this.business()?.domain).map(item => ({
+      id: item.id,
+      path: item.path,
+      label: item.label,
+      icon: item.icon,
+      badge: item.badge,
+      exact: item.exact,
+      section: item.section,
+    }))
+  );
+  readonly sidebarItems = computed(() => getSidebarItems(this.verticalSidebarItems()));
   readonly mainItems = computed(() => this.sidebarItems().filter(i => i.section === 'main'));
   readonly toolItems = computed(() => this.sidebarItems().filter(i => i.section === 'tools'));
   readonly insightItems = computed(() => this.sidebarItems().filter(i => i.section === 'insights'));

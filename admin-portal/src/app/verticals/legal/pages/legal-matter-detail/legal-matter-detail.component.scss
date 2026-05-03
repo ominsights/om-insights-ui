@@ -1,0 +1,52 @@
+:host {
+  display: block;
+}
+
+.danger {
+  color: #be123c;
+}
+
+.detail-field {
+  border-bottom: 1px solid #f3f4f6;
+  min-width: 0;
+  padding-bottom: 0.875rem;
+}
+
+.detail-field span,
+.mini-row span {
+  color: #6b7280;
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.detail-field strong {
+  color: #111827;
+  display: block;
+  font-size: 0.95rem;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.detail-field small {
+  color: #6b7280;
+  display: block;
+  font-size: 0.8rem;
+  margin-top: 0.125rem;
+}
+
+.mini-row {
+  align-items: flex-start;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.mini-row strong {
+  color: #111827;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: right;
+}
