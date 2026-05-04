@@ -8,7 +8,9 @@ import { ChangeDetectionStrategy, Component, HostListener, inject, signal, compu
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { BusinessService } from '@core/services/business.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
-import { workspaceVerticalNavForDomain } from '../../../verticals/vertical-manifest';
+import { workspaceVerticalNavForDomain, type WorkspaceVerticalNavSection } from '../../../verticals/vertical-manifest';
+
+export type WorkspaceSidebarSectionId = 'workspace' | 'documents' | 'tools' | 'insights' | WorkspaceVerticalNavSection;
 
 export interface WorkspaceSidebarItem {
   id: string;
@@ -17,7 +19,14 @@ export interface WorkspaceSidebarItem {
   icon: string;
   badge?: string;
   exact: boolean;
-  section: 'main' | 'tools' | 'insights';
+  section: WorkspaceSidebarSectionId;
+  sectionLabel?: string;
+}
+
+interface WorkspaceSidebarSectionGroup {
+  id: WorkspaceSidebarSectionId;
+  label: string;
+  items: WorkspaceSidebarItem[];
 }
 
 function getSidebarItems(verticalItems: WorkspaceSidebarItem[] = []): WorkspaceSidebarItem[] {
@@ -25,22 +34,60 @@ function getSidebarItems(verticalItems: WorkspaceSidebarItem[] = []): WorkspaceS
   const kbLabel = 'Knowledge Base';
 
   const items: WorkspaceSidebarItem[] = [
-    { id: 'overview', path: '/my/business', label: 'Overview', icon: 'layout-grid', exact: true, section: 'main' },
-    { id: 'projects', path: '/my/business/projects', label: 'Projects', icon: 'folder-open', exact: false, section: 'main' },
-    { id: 'documents', path: '/my/business/documents', label: docLabel, icon: 'file-text', exact: false, section: 'main' },
+    { id: 'overview', path: '/my/business', label: 'Overview', icon: 'layout-grid', exact: true, section: 'workspace' },
+    { id: 'projects', path: '/my/business/projects', label: 'Projects', icon: 'folder-open', exact: false, section: 'workspace' },
     { id: 'tools', path: '/my/business/tools', label: 'AI Tools', icon: 'zap', exact: false, section: 'tools' },
     { id: 'workflows', path: '/my/business/workflows', label: 'Workflows', icon: 'git-branch', badge: 'Soon', exact: false, section: 'tools' },
     { id: 'agents', path: '/my/business/agents', label: 'AI Agents', icon: 'bot', badge: 'Soon', exact: false, section: 'tools' },
     { id: 'tool-requests', path: '/my/business/tool-requests', label: 'Tool Requests', icon: 'message-square-plus', exact: false, section: 'tools' },
-    { id: 'knowledge', path: '/my/business/knowledge', label: kbLabel, icon: 'book-open', exact: false, section: 'insights' },
+    { id: 'documents', path: '/my/business/documents', label: docLabel, icon: 'file-text', exact: false, section: 'documents' },
+    { id: 'knowledge', path: '/my/business/knowledge', label: kbLabel, icon: 'book-open', exact: false, section: 'documents' },
     { id: 'analytics', path: '/my/business/analytics', label: 'Analytics', icon: 'bar-chart-2', exact: false, section: 'insights' },
   ];
 
   return [
-    ...items.slice(0, 3),
+    ...items.slice(0, 2),
     ...verticalItems,
-    ...items.slice(3),
+    ...items.slice(2),
   ];
+}
+
+function sectionLabelFor(item: WorkspaceSidebarItem): string {
+  if (item.sectionLabel) return item.sectionLabel;
+  switch (item.section) {
+    case 'workspace': return 'Workspace';
+    case 'documents': return 'Document Management';
+    case 'tools': return 'AI & Tools';
+    case 'insights': return 'Insights';
+    default: return 'Practice Management';
+  }
+}
+
+function sectionRank(section: WorkspaceSidebarSectionId): number {
+  if (section === 'workspace') return 0;
+  if (section.startsWith('vertical.')) return 10;
+  if (section === 'documents') return 20;
+  if (section === 'tools') return 30;
+  return 40;
+}
+
+function groupSidebarItems(items: WorkspaceSidebarItem[]): WorkspaceSidebarSectionGroup[] {
+  const groups = new Map<WorkspaceSidebarSectionId, WorkspaceSidebarSectionGroup>();
+
+  for (const item of items) {
+    const group = groups.get(item.section);
+    if (group) {
+      group.items.push(item);
+    } else {
+      groups.set(item.section, {
+        id: item.section,
+        label: sectionLabelFor(item),
+        items: [item],
+      });
+    }
+  }
+
+  return Array.from(groups.values()).sort((a, b) => sectionRank(a.id) - sectionRank(b.id));
 }
 
 // SVG icon paths — each icon needs the FULL set of path data
@@ -131,12 +178,11 @@ export class BusinessWorkspaceComponent {
       badge: item.badge,
       exact: item.exact,
       section: item.section,
+      sectionLabel: item.sectionLabel,
     }))
   );
   readonly sidebarItems = computed(() => getSidebarItems(this.verticalSidebarItems()));
-  readonly mainItems = computed(() => this.sidebarItems().filter(i => i.section === 'main'));
-  readonly toolItems = computed(() => this.sidebarItems().filter(i => i.section === 'tools'));
-  readonly insightItems = computed(() => this.sidebarItems().filter(i => i.section === 'insights'));
+  readonly navSections = computed(() => groupSidebarItems(this.sidebarItems()));
 
   getIconPaths(icon: string): string[] {
     return ICON_PATHS[icon] || [];

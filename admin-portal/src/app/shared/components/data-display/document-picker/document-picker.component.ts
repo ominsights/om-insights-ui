@@ -20,6 +20,7 @@ import { DocumentSearchResult } from '@core/models';
 export class DocumentPickerComponent {
   private readonly businessService = inject(BusinessService);
   private readonly destroyRef = inject(DestroyRef);
+  private hasRequestedRecentDocuments = false;
 
   // Inputs/Outputs
   readonly visible = input<boolean>(false);
@@ -41,8 +42,14 @@ export class DocumentPickerComponent {
   constructor() {
     // Load recent docs when picker becomes visible
     effect(() => {
-      if (this.visible() && this.recentDocuments().length === 0 && !this.selectedDocument()) {
-        this.loadRecentDocuments();
+      if (!this.visible()) {
+        this.hasRequestedRecentDocuments = false;
+        return;
+      }
+
+      if (!this.hasRequestedRecentDocuments && this.recentDocuments().length === 0 && !this.selectedDocument()) {
+        this.hasRequestedRecentDocuments = true;
+        queueMicrotask(() => this.loadRecentDocuments());
       }
     });
 

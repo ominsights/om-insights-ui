@@ -34,50 +34,22 @@
 
     <!-- Navigation -->
     <nav class="sidebar-nav">
-      <div class="nav-section">
-        @if (!sidebarCollapsed()) { <span class="nav-section-label">Workspace</span> }
-        @for (item of mainItems(); track item.id) {
-          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
-            <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
-            </svg>
-            @if (!sidebarCollapsed()) {
-              <span class="nav-label">{{ item.label }}</span>
-              @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
-            }
-          </a>
-        }
-      </div>
-
-      <div class="nav-section">
-        @if (!sidebarCollapsed()) { <span class="nav-section-label">AI &amp; Tools</span> }
-        @for (item of toolItems(); track item.id) {
-          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
-            <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
-            </svg>
-            @if (!sidebarCollapsed()) {
-              <span class="nav-label">{{ item.label }}</span>
-              @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
-            }
-          </a>
-        }
-      </div>
-
-      <div class="nav-section">
-        @if (!sidebarCollapsed()) { <span class="nav-section-label">Insights</span> }
-        @for (item of insightItems(); track item.id) {
-          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
-            <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-              @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
-            </svg>
-            @if (!sidebarCollapsed()) {
-              <span class="nav-label">{{ item.label }}</span>
-              @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
-            }
-          </a>
-        }
-      </div>
+      @for (section of navSections(); track section.id) {
+        <div class="nav-section">
+          @if (!sidebarCollapsed()) { <span class="nav-section-label">{{ section.label }}</span> }
+          @for (item of section.items; track item.id) {
+            <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
+              <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
+              </svg>
+              @if (!sidebarCollapsed()) {
+                <span class="nav-label">{{ item.label }}</span>
+                @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
+              }
+            </a>
+          }
+        </div>
+      }
     </nav>
 
     <!-- Footer -->

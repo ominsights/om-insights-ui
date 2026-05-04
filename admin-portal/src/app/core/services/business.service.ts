@@ -55,6 +55,17 @@ type StorageUsage = {
   documents_count: number;
 };
 
+export interface DashboardAttentionAlert {
+  id: string;
+  type: 'deadline' | 'info' | 'success' | 'warning';
+  title: string;
+  message: string;
+  actionLabel?: string;
+  actionRoute?: string;
+  timestamp: string;
+  icon: string;
+}
+
 const WORKSPACE_CACHE_TTL_MS = 30_000;
 
 export interface BusinessRegisterRequest {
@@ -354,6 +365,22 @@ export class BusinessService {
 
     return this.http.get<ApiResponse<BusinessAnalytics>>(`${this.apiUrl}/businesses/me/analytics`, { params }).pipe(
       map(response => response.data)
+    );
+  }
+
+  /**
+   * Get vertical-neutral dashboard attention items for the current business.
+   */
+  getDashboardAttention(limit: number = 5): Observable<DashboardAttentionAlert[]> {
+    const scope = this.identityScope.capture();
+    const params = new HttpParams().set('limit', String(limit));
+
+    return this.http.get<ApiResponse<{ alerts: DashboardAttentionAlert[] }>>(
+      `${this.apiUrl}/businesses/me/attention`,
+      { params }
+    ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
+      map(response => response.data.alerts || [])
     );
   }
 

@@ -25,6 +25,9 @@ export class LoginComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+  readonly demoEmail = 'legal.demo@omtest.com';
+  readonly demoPassword = 'DemoLegal123';
+
   showPassword = signal(false);
   isLoading = signal(false);
   errorMessage = signal('');
@@ -44,6 +47,14 @@ export class LoginComponent {
   isFieldInvalid(field: string): boolean {
     const control = this.loginForm.get(field);
     return !!(control && control.invalid && control.touched);
+  }
+
+  useDemoCredentials(): void {
+    this.loginForm.patchValue({
+      email: this.demoEmail,
+      password: this.demoPassword,
+    });
+    this.errorMessage.set('');
   }
 
   onSubmit(): void {

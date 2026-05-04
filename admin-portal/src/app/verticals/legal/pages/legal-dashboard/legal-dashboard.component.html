@@ -1,16 +1,16 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-  <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5 mb-6">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+  <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-5">
     <div>
-      <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">Legal vertical</p>
-      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Legal Dashboard</h1>
-      <p class="text-sm text-gray-500 mt-1">Matter dates, court updates, CNR import, and obligation review in one place.</p>
+      <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">Legal command center</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">What needs attention now?</h1>
+      <p class="text-sm text-gray-500 mt-1">Prioritized matters, listed dates, review items, and evidence shortcuts for the practice day.</p>
     </div>
-    <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-      <a routerLink="/my/business/vertical/legal/matters" class="btn-secondary btn-md w-full sm:w-auto">
+    <div class="hidden lg:flex gap-2 w-auto">
+      <a routerLink="/my/business/vertical/legal/matters" class="btn-secondary btn-md justify-center">
         <lucide-icon name="briefcase-business" [size]="18"></lucide-icon>
-        View Matters
+        Matters
       </a>
-      <button class="btn-primary btn-md w-full sm:w-auto" type="button" (click)="importFromCnr()">
+      <button class="btn-primary btn-md justify-center" type="button" (click)="importFromCnr()">
         <lucide-icon name="download" [size]="18"></lucide-icon>
         Import CNR
       </button>
@@ -18,24 +18,29 @@
   </div>
 
   @if (isLoading()) {
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+    <div class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm mb-5 animate-pulse">
+      <div class="h-3 w-28 rounded bg-gray-100 mb-4"></div>
+      <div class="h-8 w-2/3 rounded bg-gray-200 mb-4"></div>
+      <div class="h-4 w-full rounded bg-gray-100 mb-2"></div>
+      <div class="h-4 w-3/4 rounded bg-gray-100"></div>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
       @for (item of [1, 2, 3, 4]; track item) {
         <div class="rounded-lg border border-gray-200 bg-white p-4 animate-pulse">
-          <div class="h-3 w-24 rounded bg-gray-100 mb-4"></div>
-          <div class="h-8 w-14 rounded bg-gray-200 mb-3"></div>
-          <div class="h-3 w-32 rounded bg-gray-100"></div>
+          <div class="h-3 w-20 rounded bg-gray-100 mb-3"></div>
+          <div class="h-7 w-10 rounded bg-gray-200"></div>
         </div>
       }
     </div>
   } @else if (error()) {
-    <section class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-10 text-center mb-6">
+    <section class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-10 text-center">
       <lucide-icon name="circle-alert" [size]="34" class="text-rose-700 mx-auto mb-3"></lucide-icon>
       <h2 class="text-lg font-extrabold text-rose-950">Could not load legal matters.</h2>
       <p class="text-sm text-rose-800 mt-1">Please retry once the Business Service is reachable.</p>
       <button class="btn-primary btn-md mt-5" type="button" (click)="loadMatters()">Retry</button>
     </section>
   } @else if (!hasMatters()) {
-    <section class="rounded-lg border-2 border-dashed border-emerald-200 bg-emerald-50/60 px-4 py-12 text-center mb-6">
+    <section class="rounded-lg border-2 border-dashed border-emerald-200 bg-emerald-50/60 px-4 py-12 text-center">
       <div class="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center mx-auto mb-4">
         <lucide-icon name="scale" [size]="34" class="text-emerald-600"></lucide-icon>
       </div>
@@ -54,175 +59,247 @@
       </div>
     </section>
   } @else {
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-      @for (stat of stats(); track stat.label) {
+    <section class="rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
+      <div class="h-1" [ngClass]="priorityAccentClass(nextPriority().tone)"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div class="p-5 sm:p-6" [ngClass]="priorityBriefClass(nextPriority().tone)">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
+            <div class="min-w-0">
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-600">{{ nextPriority().label }}</p>
+              <h2 class="text-xl sm:text-3xl font-extrabold text-gray-950 mt-2 leading-tight" [title]="nextPriority().title">
+                {{ nextPriority().title }}
+              </h2>
+              <p class="text-sm sm:text-base text-gray-700 mt-3 max-w-3xl">{{ nextPriority().detail }}</p>
+              <div class="flex flex-wrap gap-2 mt-4">
+                @if (nextPriority().meta) {
+                  <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
+                    {{ nextPriority().meta }}
+                  </span>
+                }
+                @if (nextPriority().matter; as priorityMatter) {
+                  <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
+                    {{ priorityMatter.court_name || 'Court not set' }}
+                  </span>
+                }
+                <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
+                  {{ activeMatterCount() }} active matters
+                </span>
+              </div>
+            </div>
+            <div class="hidden sm:flex w-12 h-12 rounded-lg bg-white/80 items-center justify-center shrink-0 text-gray-800 shadow-sm">
+              <lucide-icon name="alert-triangle" [size]="24"></lucide-icon>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:flex gap-3 mt-6">
+            @if (nextPriority().matter; as priorityMatter) {
+              <a [routerLink]="['/my/business/vertical/legal/matters', priorityMatter.matter_id]" class="btn-primary btn-md col-span-2 sm:col-span-1 sm:w-auto justify-center">
+                <lucide-icon name="arrow-right" [size]="18"></lucide-icon>
+                {{ nextPriority().actionLabel || 'Open matter' }}
+              </a>
+            } @else {
+              <a routerLink="/my/business/vertical/legal/matters" class="btn-primary btn-md col-span-2 sm:col-span-1 sm:w-auto justify-center">
+                <lucide-icon name="arrow-right" [size]="18"></lucide-icon>
+                View matters
+              </a>
+            }
+            <a routerLink="/my/business/documents" class="btn-secondary btn-md sm:w-auto justify-center">
+              <lucide-icon name="file-text" [size]="18"></lucide-icon>
+              Evidence
+            </a>
+            <a routerLink="/my/chat" class="btn-secondary btn-md sm:w-auto justify-center">
+              <lucide-icon name="message-square-text" [size]="18"></lucide-icon>
+              Ask AI
+            </a>
+          </div>
+        </div>
+
+        <div class="border-t lg:border-t-0 lg:border-l border-gray-200 bg-white p-5">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-sm font-extrabold text-gray-950">Quick actions</h2>
+              <p class="text-xs text-gray-500 mt-1">Short paths for daily legal work.</p>
+            </div>
+            <lucide-icon name="shield-check" [size]="21" class="text-emerald-600"></lucide-icon>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <a routerLink="/my/business/vertical/legal/matters" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 hover:bg-white hover:border-gray-300 transition">
+              Matters
+            </a>
+            <a routerLink="/my/business/documents" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 hover:bg-white hover:border-gray-300 transition">
+              Documents
+            </a>
+            <a routerLink="/my/chat" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 hover:bg-white hover:border-gray-300 transition">
+              Ask AI
+            </a>
+            <button type="button" (click)="importFromCnr()" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-left text-sm font-bold text-emerald-900 hover:bg-emerald-100 transition">
+              Import CNR
+            </button>
+          </div>
+          <div class="mt-4">
+            <label>
+              <span class="text-xs font-bold uppercase tracking-wide text-gray-500">CNR lookup</span>
+              <input
+                class="input uppercase mt-2"
+                type="text"
+                placeholder="Enter CNR number"
+                [ngModel]="cnrInput()"
+                (ngModelChange)="cnrInput.set($event)"
+                (keyup.enter)="importFromCnr()"
+              />
+            </label>
+            <button class="btn-primary btn-md w-full mt-3 justify-center" type="button" (click)="importFromCnr()">
+              <lucide-icon name="search" [size]="18"></lucide-icon>
+              Review import
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      @for (signal of readinessSignals(); track signal.label) {
         <a
-          routerLink="/my/business/vertical/legal/matters"
-          [queryParams]="stat.queryParams"
-          class="rounded-lg border p-4 transition hover:-translate-y-0.5 hover:shadow-sm"
-          [ngClass]="statCardClass(stat.tone)"
+          [routerLink]="signal.route"
+          class="rounded-lg border px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-sm"
+          [ngClass]="readinessClass(signal.tone)"
         >
           <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide opacity-80">{{ stat.label }}</p>
-              <p class="text-3xl font-extrabold mt-2">{{ stat.value }}</p>
-              <p class="text-xs font-medium opacity-75 mt-1">{{ stat.helper }}</p>
+            <div class="min-w-0">
+              <p class="text-xs font-bold uppercase tracking-wide opacity-75">{{ signal.label }}</p>
+              <p class="text-2xl font-extrabold mt-1">{{ signal.value }}</p>
+              <p class="text-xs font-semibold opacity-70 mt-1 truncate">{{ signal.helper }}</p>
             </div>
-            <div class="w-10 h-10 rounded-full bg-white/80 flex items-center justify-center shrink-0">
-              <lucide-icon [name]="stat.icon" [size]="20"></lucide-icon>
+            <div class="w-9 h-9 rounded-lg bg-white/75 flex items-center justify-center shrink-0">
+              <lucide-icon [name]="signal.icon" [size]="18"></lucide-icon>
             </div>
           </div>
         </a>
       }
     </div>
-  }
 
-  <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-6">
-    <section class="rounded-lg border border-emerald-200 bg-white p-5 shadow-sm lg:col-span-3">
-      <div class="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h2 class="text-lg font-extrabold text-gray-900">Import from eCourts</h2>
-          <p class="text-sm text-gray-500 mt-1">Enter a CNR and review the court snapshot before saving it as a matter.</p>
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5">
+      <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-gray-950">Needs review</h2>
+            <p class="text-sm text-gray-500 mt-1">Court updates and obligations merged into one daily queue.</p>
+          </div>
+          <a routerLink="/my/business/vertical/legal/matters" class="text-sm font-bold text-emerald-700 hover:text-emerald-800">
+            View all matters
+          </a>
         </div>
-        <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700">
-          <lucide-icon name="gavel" [size]="20"></lucide-icon>
-        </div>
-      </div>
-      <label>
-        <span class="sr-only">CNR number</span>
-        <input
-          class="input uppercase"
-          type="text"
-          placeholder="Enter CNR number"
-          [ngModel]="cnrInput()"
-          (ngModelChange)="cnrInput.set($event)"
-          (keyup.enter)="importFromCnr()"
-        />
-      </label>
-      <button class="btn-primary btn-md w-full mt-3" type="button" (click)="importFromCnr()">
-        <lucide-icon name="search" [size]="18"></lucide-icon>
-        Open Import Review
-      </button>
-    </section>
 
-    <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm lg:col-span-2">
-      <div class="flex items-center justify-between gap-4 mb-4">
-        <div>
-          <h2 class="text-lg font-extrabold text-gray-900">Next 7 Days</h2>
-          <p class="text-sm text-gray-500 mt-1">The next five listed matter dates.</p>
-        </div>
-        <lucide-icon name="calendar-days" [size]="22" class="text-amber-600"></lucide-icon>
-      </div>
-
-      @if (upcomingHearings().length) {
-        <div class="divide-y divide-gray-100">
-          @for (matter of upcomingHearings(); track matter.matter_id) {
-            <a
-              class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-3 hover:bg-gray-50 -mx-2 px-2 rounded-lg transition"
-              [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
-            >
-              <div class="min-w-0">
-                <p class="font-bold text-gray-900 truncate" [title]="matter.title">{{ matter.title }}</p>
-                <p class="text-sm text-gray-500 truncate" [title]="matter.court_name">{{ matter.court_name }}</p>
+        @if (isObligationHealthLoading()) {
+          <div class="space-y-3">
+            @for (item of [1, 2, 3]; track item) {
+              <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 animate-pulse">
+                <div class="h-3 w-28 rounded bg-gray-200 mb-3"></div>
+                <div class="h-5 w-2/3 rounded bg-gray-300 mb-2"></div>
+                <div class="h-3 w-full rounded bg-gray-200"></div>
               </div>
-              <div class="text-left sm:text-right shrink-0">
-                <p class="text-sm font-bold text-amber-800">{{ formatDate(matter.next_date) }}</p>
-                <p class="text-xs text-gray-500">{{ statusLabel(matter) }}</p>
-              </div>
-            </a>
-          }
-        </div>
-      } @else {
-        <div class="rounded-lg border border-gray-200 bg-gray-50 p-5 text-center">
-          <p class="text-sm font-bold text-gray-900">No upcoming hearings found.</p>
-          <p class="text-sm text-gray-500 mt-1">Add next dates to matters and they will appear here.</p>
-        </div>
-      }
-    </section>
-  </div>
-
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
-      <div class="flex items-center justify-between gap-4 mb-4">
-        <div>
-          <h2 class="text-lg font-extrabold text-gray-900">Court Updates Pending</h2>
-          <p class="text-sm text-gray-500 mt-1">Matters with new change signals to review.</p>
-        </div>
-        <lucide-icon name="bell" [size]="22" class="text-slate-600"></lucide-icon>
-      </div>
-
-      @if (pendingCourtUpdates().length) {
-        <div class="space-y-3">
-          @for (matter of pendingCourtUpdates(); track matter.matter_id) {
-            <a
-              class="flex items-start justify-between gap-4 rounded-lg border border-amber-200 bg-amber-50 p-3 hover:border-amber-300 transition"
-              [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
-            >
-              <div class="min-w-0">
-                <p class="font-bold text-gray-900 truncate" [title]="matter.title">{{ matter.title }}</p>
-                <p class="text-sm text-amber-800 mt-1">{{ matter.unreviewed_change_signal_count }} update{{ matter.unreviewed_change_signal_count === 1 ? '' : 's' }} pending review</p>
-              </div>
-              <lucide-icon name="circle-alert" [size]="18" class="text-amber-700 shrink-0 mt-0.5"></lucide-icon>
-            </a>
-          }
-        </div>
-      } @else {
-        <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-5 text-center">
-          <lucide-icon name="check" [size]="24" class="text-emerald-700 mx-auto mb-2"></lucide-icon>
-          <p class="text-sm font-bold text-emerald-900">You're caught up. ✅</p>
-          <p class="text-sm text-emerald-700 mt-1">New court updates will appear here after import or sync.</p>
-        </div>
-      }
-    </section>
-
-    <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
-      <div class="flex items-center justify-between gap-4 mb-4">
-        <div>
-          <h2 class="text-lg font-extrabold text-gray-900">Obligation Health</h2>
-          <p class="text-sm text-gray-500 mt-1">AI-extracted from court orders — review before hearings.</p>
-        </div>
-        <lucide-icon name="list-checks" [size]="22" class="text-emerald-600"></lucide-icon>
-      </div>
-
-      @if (isObligationHealthLoading()) {
-        <div class="grid grid-cols-2 gap-3">
-          @for (item of [1, 2, 3, 4]; track item) {
-            <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 animate-pulse">
-              <div class="h-3 w-20 rounded bg-gray-200 mb-3"></div>
-              <div class="h-7 w-10 rounded bg-gray-300"></div>
+            }
+          </div>
+        } @else {
+          @if (obligationHealthError()) {
+            <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 mb-3">
+              {{ obligationHealthError() }}
             </div>
           }
+
+          @if (attentionQueue().length) {
+            <div class="space-y-3">
+              @for (item of attentionQueue(); track item.id) {
+                <a
+                  class="block rounded-lg border p-4 transition"
+                  [ngClass]="attentionItemClass(item.tone)"
+                  [routerLink]="['/my/business/vertical/legal/matters', item.matter.matter_id]"
+                >
+                  <div class="flex items-start justify-between gap-4">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wide text-gray-600">{{ item.label }}</span>
+                        <span class="text-xs font-semibold text-gray-500">{{ item.meta }}</span>
+                      </div>
+                      <p class="text-base font-extrabold text-gray-950 mt-2 truncate" [title]="item.title">{{ item.title }}</p>
+                      <p class="text-sm text-gray-700 mt-1 line-clamp-2">{{ item.detail }}</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-white/80 flex items-center justify-center shrink-0 text-gray-800">
+                      <lucide-icon [name]="item.icon" [size]="19"></lucide-icon>
+                    </div>
+                  </div>
+                </a>
+              }
+            </div>
+          } @else {
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-center">
+              <lucide-icon name="check" [size]="24" class="text-emerald-700 mx-auto mb-2"></lucide-icon>
+              <p class="text-sm font-bold text-emerald-900">No review queue right now.</p>
+              <p class="text-sm text-emerald-700 mt-1">Court updates and extracted obligations will appear here when they need action.</p>
+            </div>
+          }
+        }
+      </section>
+
+      <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-4 mb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-gray-950">Next listed dates</h2>
+            <p class="text-sm text-gray-500 mt-1">The next five active matters by date.</p>
+          </div>
+          <lucide-icon name="calendar-days" [size]="22" class="text-amber-600"></lucide-icon>
         </div>
-      } @else {
-        @if (obligationHealthError()) {
-          <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 mb-3">
-            {{ obligationHealthError() }}
+
+        @if (upcomingHearings().length) {
+          <div class="space-y-2">
+            @for (matter of upcomingHearings(); track matter.matter_id) {
+              <a
+                class="block rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 hover:bg-white hover:border-gray-300 transition"
+                [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="font-bold text-gray-950 truncate" [title]="matter.title">{{ matter.title }}</p>
+                    <p class="text-xs text-gray-500 truncate mt-1" [title]="matter.court_name">{{ matter.court_name }}</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="text-sm font-extrabold text-amber-800">{{ formatDate(matter.next_date) }}</p>
+                    <p class="text-xs text-gray-500">{{ statusLabel(matter) }}</p>
+                  </div>
+                </div>
+              </a>
+            }
+          </div>
+        } @else {
+          <div class="rounded-lg border border-gray-200 bg-gray-50 p-5 text-center">
+            <p class="text-sm font-bold text-gray-900">No upcoming dates found.</p>
+            <p class="text-sm text-gray-500 mt-1">Add next dates to matters and they will appear here.</p>
           </div>
         }
 
-        <div class="grid grid-cols-2 gap-3">
-          <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
-            <p class="text-xs font-bold uppercase tracking-wide text-amber-800">Needs Review</p>
-            <p class="text-2xl font-extrabold text-amber-900 mt-1">{{ obligationHealth().pendingReview }}</p>
-          </div>
-          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-            <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Verified</p>
-            <p class="text-2xl font-extrabold text-emerald-900 mt-1">{{ obligationHealth().verified }}</p>
-          </div>
-          <div class="rounded-lg border border-rose-200 bg-rose-50 p-4">
-            <p class="text-xs font-bold uppercase tracking-wide text-rose-800">Overdue</p>
-            <p class="text-2xl font-extrabold text-rose-900 mt-1">{{ obligationHealth().overdue }}</p>
-          </div>
-          <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-            <p class="text-xs font-bold uppercase tracking-wide text-gray-600">Total</p>
-            <p class="text-2xl font-extrabold text-gray-900 mt-1">{{ obligationHealth().total }}</p>
+        <div class="mt-5 border-t border-gray-100 pt-4">
+          <h3 class="text-sm font-extrabold text-gray-950">Readiness snapshot</h3>
+          <div class="grid grid-cols-2 gap-2 mt-3 text-sm">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Linked docs</p>
+              <p class="text-lg font-extrabold text-blue-900">{{ linkedDocumentCount() }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">AI ready</p>
+              <p class="text-lg font-extrabold" [ngClass]="linkedDocumentCount() > 0 ? 'text-emerald-900' : 'text-slate-700'">
+                {{ linkedDocumentCount() > 0 ? 'Yes' : 'No' }}
+              </p>
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Verified</p>
+              <p class="text-lg font-extrabold text-emerald-900">{{ obligationHealth().verified }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Pending</p>
+              <p class="text-lg font-extrabold text-amber-900">{{ obligationHealth().pendingReview }}</p>
+            </div>
           </div>
         </div>
-
-        @if (obligationHealth().total === 0) {
-          <p class="text-sm text-gray-500 mt-4">No obligations found yet. Imported orders and reviewed action items will update this panel.</p>
-        }
-      }
-    </section>
-  </div>
+      </section>
+    </div>
+  }
 </div>

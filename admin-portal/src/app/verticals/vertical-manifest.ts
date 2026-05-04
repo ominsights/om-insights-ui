@@ -1,3 +1,7 @@
+import { LEGAL_WORKSPACE_NAV_ITEMS } from './legal/legal.manifest';
+
+export type WorkspaceVerticalNavSection = `vertical.${string}` | 'documents' | 'tools' | 'insights';
+
 export interface WorkspaceVerticalNavItem {
   id: string;
   domain: string;
@@ -6,31 +10,13 @@ export interface WorkspaceVerticalNavItem {
   icon: string;
   badge?: string;
   exact: boolean;
-  section: 'main' | 'tools' | 'insights';
+  section: WorkspaceVerticalNavSection;
+  sectionLabel?: string;
   priority: number;
 }
 
 export const WORKSPACE_VERTICAL_NAV_ITEMS = [
-  {
-    id: 'legal.dashboard',
-    domain: 'legal',
-    path: '/my/business/vertical/legal',
-    label: 'Dashboard',
-    icon: 'layout-grid',
-    exact: true,
-    section: 'main',
-    priority: 25,
-  },
-  {
-    id: 'legal.matters',
-    domain: 'legal',
-    path: '/my/business/vertical/legal/matters',
-    label: 'Matters',
-    icon: 'briefcase',
-    exact: false,
-    section: 'main',
-    priority: 30,
-  },
+  ...LEGAL_WORKSPACE_NAV_ITEMS,
 ] as const satisfies readonly WorkspaceVerticalNavItem[];
 
 export function workspaceVerticalNavForDomain(domain: string | null | undefined): WorkspaceVerticalNavItem[] {

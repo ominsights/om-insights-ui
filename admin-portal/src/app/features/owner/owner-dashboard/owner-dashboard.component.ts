@@ -51,6 +51,14 @@ interface UsageStats {
   documentsCount: number;
 }
 
+interface DashboardQuickAction {
+  label: string;
+  description: string;
+  route: string;
+  icon: string;
+  tone: 'emerald' | 'blue' | 'slate';
+}
+
 @Component({
   selector: 'app-owner-dashboard',
   standalone: true,
@@ -129,6 +137,38 @@ export class OwnerDashboardComponent implements OnInit {
 
   hasAlerts = computed(() => this.alerts().length > 0);
   hasActivities = computed(() => this.activities().length > 0);
+  primaryAlert = computed(() => this.alerts()[0] || null);
+  secondaryAlerts = computed(() => this.alerts().slice(1, 4));
+  attentionSummary = computed(() => {
+    const count = this.alerts().length;
+    if (count === 0) return 'No critical items';
+    if (count === 1) return '1 critical item';
+    return `${count} critical items`;
+  });
+
+  readonly quickActions: DashboardQuickAction[] = [
+    {
+      label: 'Ask AI',
+      description: 'Continue research, drafting, and analysis',
+      route: '/my/chat',
+      icon: '💬',
+      tone: 'emerald',
+    },
+    {
+      label: 'Upload document',
+      description: 'Add files for workspace and AI context',
+      route: '/my/business/documents',
+      icon: '📄',
+      tone: 'blue',
+    },
+    {
+      label: 'My Business',
+      description: 'Open projects, documents, tools, and insights',
+      route: '/my/business',
+      icon: '🏢',
+      tone: 'slate',
+    },
+  ];
 
   // Benefits for no-business state
   benefits = [
@@ -191,13 +231,11 @@ export class OwnerDashboardComponent implements OnInit {
     });
   }
 
-  /**
-   * Load alerts/notifications.
-   * Empty until wired to a real notifications API.
-   */
   private loadAlerts(): void {
-    // Will be populated from backend notifications API
-    this.alerts.set([]);
+    this.businessService.getDashboardAttention(5).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: alerts => this.alerts.set(alerts),
+      error: () => this.alerts.set([])
+    });
   }
 
   /**
@@ -251,6 +289,23 @@ export class OwnerDashboardComponent implements OnInit {
       case 'warning': return 'text-red-700';
       case 'success': return 'text-emerald-700';
       default: return 'text-blue-700';
+    }
+  }
+
+  getAttentionAccentClass(type: string): string {
+    switch (type) {
+      case 'deadline': return 'bg-amber-500';
+      case 'warning': return 'bg-red-500';
+      case 'success': return 'bg-emerald-500';
+      default: return 'bg-blue-500';
+    }
+  }
+
+  getQuickActionClass(tone: DashboardQuickAction['tone']): string {
+    switch (tone) {
+      case 'emerald': return 'hover:border-emerald-200 hover:bg-emerald-50/70';
+      case 'blue': return 'hover:border-blue-200 hover:bg-blue-50/70';
+      default: return 'hover:border-slate-300 hover:bg-slate-50';
     }
   }
 }

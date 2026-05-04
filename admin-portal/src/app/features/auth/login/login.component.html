@@ -27,11 +27,22 @@
       </div>
       
       <!-- Demo Credentials Notice -->
-      <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6" role="note" aria-label="Demo credentials">
-        <p class="text-sm text-blue-800 font-medium mb-2">Demo user</p>
-        <div class="text-sm text-blue-700 space-y-1">
-          <p><strong>User:</strong> <span class="font-mono bg-blue-100 px-1.5 py-0.5 rounded">ominsights2025&#64;gmail.com</span></p>
-          <p>Use the current local test password.</p>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-4 mb-6" role="note" aria-label="Legal demo credentials">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm text-emerald-900 font-bold mb-2">Legal demo workspace</p>
+            <div class="text-sm text-emerald-800 space-y-1">
+              <p><strong>Email:</strong> <span class="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-100">{{ demoEmail }}</span></p>
+              <p><strong>Password:</strong> <span class="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-100">{{ demoPassword }}</span></p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 text-xs font-bold text-emerald-700 hover:text-emerald-900 px-3 py-2 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-100 transition-colors"
+            (click)="useDemoCredentials()"
+          >
+            Use demo
+          </button>
         </div>
       </div>
       
@@ -244,22 +255,22 @@
         </svg>
       </div>
       
-      <h2 class="text-3xl font-bold mb-4">Your AI Workspace Awaits</h2>
-      <p class="text-xl text-white/80 leading-relaxed">Access your documents, tools, and insights — all in one place.</p>
+      <h2 class="text-3xl font-bold mb-4">Legal Demo Workspace</h2>
+      <p class="text-xl text-white/80 leading-relaxed">Explore CNR-driven matters, uploaded case files, and document-grounded Ask AI in one account.</p>
       
       <!-- Stats -->
       <div class="grid grid-cols-3 gap-6 mt-12">
         <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
-          <p class="text-3xl font-bold">⚡</p>
-          <p class="text-sm text-white/70 mt-1">Instant Search</p>
+          <p class="text-3xl font-bold">5</p>
+          <p class="text-sm text-white/70 mt-1">Matters</p>
         </div>
         <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
-          <p class="text-3xl font-bold">🔒</p>
-          <p class="text-sm text-white/70 mt-1">Secure & Private</p>
+          <p class="text-3xl font-bold">3</p>
+          <p class="text-sm text-white/70 mt-1">Sources</p>
         </div>
         <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
-          <p class="text-3xl font-bold">🛠️</p>
-          <p class="text-sm text-white/70 mt-1">AI Tools</p>
+          <p class="text-3xl font-bold">AI</p>
+          <p class="text-sm text-white/70 mt-1">Live Query</p>
         </div>
       </div>
     </div>
