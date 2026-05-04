@@ -3,7 +3,7 @@
  * Account and business settings for owners
  */
 
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, computed, signal } from '@angular/core';
 
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,6 +12,13 @@ import { ToastService } from '@core/services/toast.service';
 import { BusinessService } from '@core/services/business.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
 import { Business } from '@core/models/business.model';
+
+interface NotificationSetting {
+  key: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+}
 
 @Component({
   selector: 'app-owner-settings',
@@ -31,11 +38,32 @@ export class OwnerSettingsComponent implements OnInit {
   
   isSaving = signal(false);
   isSavingBusiness = signal(false);
+  isSavingPassword = signal(false);
   
   user = this.authService.currentUser();
   userInitials = this.user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
   
   business = signal<Business | null>(null);
+
+  businessInitials = computed(() => {
+    const name = this.business()?.business_name || this.user?.name || 'Workspace';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+  });
+
+  planLabel = computed(() => {
+    const plan = this.business()?.plan || 'starter';
+    return plan.charAt(0).toUpperCase() + plan.slice(1);
+  });
+
+  domainLabel = computed(() => {
+    const domain = this.business()?.domain;
+    return domain ? this.domainCatalog.domainName(domain) : 'Workspace';
+  });
+
+  businessLocationLabel = computed(() => {
+    const location = this.business()?.location;
+    return [location?.area, location?.city].filter(Boolean).join(', ') || 'Location not set';
+  });
 
   profileForm: FormGroup = this.fb.group({
     name: [this.user?.name || '', Validators.required],
@@ -59,12 +87,12 @@ export class OwnerSettingsComponent implements OnInit {
     confirmPassword: ['', Validators.required]
   });
   
-  notifications = [
+  notifications = signal<NotificationSetting[]>([
     { key: 'email_daily', title: 'Daily Summary', description: 'Receive a daily email with conversation stats', enabled: true },
     { key: 'email_weekly', title: 'Weekly Report', description: 'Get a weekly analytics report', enabled: true },
     { key: 'sms_alerts', title: 'SMS Alerts', description: 'Get SMS for important updates', enabled: false },
     { key: 'marketing', title: 'Marketing Updates', description: 'Receive tips and product updates', enabled: true }
-  ];
+  ]);
   
   getDomainName(domainId: string): string {
     return this.domainCatalog.domainName(domainId);
@@ -125,12 +153,15 @@ export class OwnerSettingsComponent implements OnInit {
     
     const { currentPassword, newPassword } = this.passwordForm.value;
     
+    this.isSavingPassword.set(true);
     this.authService.changePassword(currentPassword, newPassword).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.isSavingPassword.set(false);
         this.toast.success({ title: 'Password Changed', message: 'Your password has been updated' });
         this.passwordForm.reset();
       },
       error: (err) => {
+        this.isSavingPassword.set(false);
         const errorMsg = err.error?.error?.message || 'Failed to change password';
         this.toast.error({ title: 'Error', message: errorMsg });
       }
@@ -138,10 +169,11 @@ export class OwnerSettingsComponent implements OnInit {
   }
   
   toggleNotification(key: string): void {
-    const notification = this.notifications.find(n => n.key === key);
-    if (notification) {
-      notification.enabled = !notification.enabled;
-    }
+    this.notifications.update(notifications => notifications.map(notification =>
+      notification.key === key
+        ? { ...notification, enabled: !notification.enabled }
+        : notification
+    ));
   }
 
   saveBusinessProfile(): void {

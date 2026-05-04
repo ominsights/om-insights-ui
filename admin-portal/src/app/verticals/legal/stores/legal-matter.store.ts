@@ -289,4 +289,24 @@ export class LegalMatterStore {
       finalize(() => this._isSaving.set(false))
     );
   }
+
+  reviewChangeSignal(matterId: string, changeId: string, reviewed = true): Observable<LegalChangeSignal> {
+    this._isSaving.set(true);
+    this._error.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.reviewChangeSignal(matterId, changeId, { reviewed }).pipe(
+      tap(updatedSignal => {
+        if (!this.identityScope.isCurrent(scope)) {
+          return;
+        }
+        this._changeSignals.update(changeSignals =>
+          changeSignals.map(changeSignal =>
+            changeSignal.change_id === updatedSignal.change_id ? updatedSignal : changeSignal
+          )
+        );
+      }),
+      finalize(() => this._isSaving.set(false))
+    );
+  }
 }

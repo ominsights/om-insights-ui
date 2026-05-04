@@ -15,8 +15,10 @@ import {
   LegalMatterImportPreview,
   LegalMatterListParams,
   LegalMatterListResponse,
+  LegalReadinessPacket,
   LegalObligation,
   LegalMatterSourceSnapshot,
+  ReviewLegalChangeSignalPayload,
   ReviewLegalObligationPayload,
   LegalTimelineEvent,
   UpdateLegalMatterPayload,
@@ -118,5 +120,27 @@ export class LegalMatterApiService {
     return this.http
       .get<ApiResponse<{ change_signals: LegalChangeSignal[] }>>(`${this.apiUrl}/matters/${matterId}/change-signals`)
       .pipe(map(response => response.data.change_signals));
+  }
+
+  reviewChangeSignal(
+    matterId: string,
+    changeId: string,
+    payload: ReviewLegalChangeSignalPayload
+  ): Observable<LegalChangeSignal> {
+    return this.http
+      .patch<ApiResponse<{ change_signal: LegalChangeSignal }>>(`${this.apiUrl}/matters/${matterId}/change-signals/${changeId}`, payload)
+      .pipe(map(response => response.data.change_signal));
+  }
+
+  prepareReadinessPacket(matterId: string): Observable<LegalReadinessPacket> {
+    return this.http
+      .post<ApiResponse<{ packet: LegalReadinessPacket }>>(`${this.apiUrl}/matters/${matterId}/readiness/prepare`, {})
+      .pipe(map(response => response.data.packet));
+  }
+
+  getLatestReadinessPacket(matterId: string): Observable<LegalReadinessPacket> {
+    return this.http
+      .get<ApiResponse<{ packet: LegalReadinessPacket }>>(`${this.apiUrl}/matters/${matterId}/readiness/latest`)
+      .pipe(map(response => response.data.packet));
   }
 }

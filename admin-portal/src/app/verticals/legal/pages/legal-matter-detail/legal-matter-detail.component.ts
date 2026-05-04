@@ -325,7 +325,8 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   canReviewObligation(obligation: LegalObligation): boolean {
-    return obligation.status !== 'accepted' && obligation.status !== 'done' && obligation.status !== 'dismissed';
+    const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
+    return ['', 'needs_review', 'unreviewed'].includes(reviewStatus);
   }
 
   private reviewObligation(obligation: LegalObligation, decision: 'accept' | 'dismiss'): void {
@@ -457,11 +458,20 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   trustStateLabel(trustState: string | null | undefined): string {
-    if (trustState === 'verified') {
-      return 'Verified';
+    if (trustState === 'provider_verified' || trustState === 'verified') {
+      return 'Provider verified';
     }
-    if (trustState === 'ai_extracted_needs_review') {
-      return 'Needs review';
+    if (trustState === 'user_verified' || trustState === 'manual') {
+      return 'User verified';
+    }
+    if (trustState === 'ai_inferred') {
+      return 'AI inferred';
+    }
+    if (trustState === 'unreviewed' || trustState === 'ai_extracted_needs_review') {
+      return 'Unreviewed';
+    }
+    if (trustState === 'stale') {
+      return 'Stale';
     }
     if (trustState === 'cannot_determine') {
       return 'Cannot determine';
@@ -469,27 +479,34 @@ export class LegalMatterDetailComponent implements OnInit {
     if (trustState === 'conflicting_sources') {
       return 'Conflicting sources';
     }
-    if (trustState === 'manual') {
-      return 'Manual';
-    }
     return 'Unreviewed';
   }
 
   trustStateClass(trustState: string | null | undefined): string {
-    if (trustState === 'verified') {
+    if (trustState === 'provider_verified' || trustState === 'verified') {
+      return 'bg-sky-50 text-sky-700 border-sky-200';
+    }
+    if (trustState === 'user_verified' || trustState === 'manual') {
       return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     }
     if (trustState === 'cannot_determine' || trustState === 'conflicting_sources') {
       return 'bg-amber-50 text-amber-800 border-amber-200';
     }
-    if (trustState === 'ai_extracted_needs_review') {
-      return 'bg-sky-50 text-sky-700 border-sky-200';
+    if (trustState === 'ai_inferred' || trustState === 'ai_extracted_needs_review' || trustState === 'unreviewed') {
+      return 'bg-yellow-50 text-yellow-800 border-yellow-200';
+    }
+    if (trustState === 'stale') {
+      return 'bg-gray-100 text-gray-700 border-gray-300';
     }
     return 'bg-gray-50 text-gray-600 border-gray-200';
   }
 
   obligationStatusClass(obligation: LegalObligation): string {
-    if (obligation.status === 'accepted' || obligation.status === 'done' || obligation.review_status === 'verified') {
+    if (
+      obligation.status === 'accepted' ||
+      obligation.status === 'done' ||
+      ['verified', 'edited'].includes(obligation.review_status)
+    ) {
       return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     }
     if (obligation.status === 'dismissed') {

@@ -20,12 +20,17 @@ export type LegalClientRole =
   | 'claimant'
   | 'other';
 export type LegalTrustState =
+  | 'provider_verified'
+  | 'user_verified'
+  | 'ai_inferred'
+  | 'unreviewed'
+  | 'stale'
   | 'verified'
   | 'ai_extracted_needs_review'
   | 'cannot_determine'
   | 'conflicting_sources'
   | 'manual';
-export type LegalObligationReviewDecision = 'accept' | 'dismiss';
+export type LegalObligationReviewDecision = 'accept' | 'dismiss' | 'verified' | 'dismissed' | 'edited' | 'cannot_determine';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -221,9 +226,54 @@ export interface LegalMatterSourceSnapshot {
   created_at: string;
   updated_at: string;
   expires_at: string;
+  raw_snapshot_id?: string | null;
+  retained_until?: string | null;
   warnings: LegalProviderWarning[];
+  source_refs: LegalReadinessSource[];
   normalized_payload: Record<string, unknown>;
   raw_payload?: unknown;
+}
+
+export interface LegalReadinessSource {
+  source_ref: string;
+  source_type: 'court_order' | 'timeline_event' | 'uploaded_document' | 'obligation' | 'authority' | 'matter_field';
+  provider: 'ecourts_india' | 'indian_kanoon' | 'ominsights';
+  title: string;
+  document_id?: string | null;
+  snapshot_id?: string | null;
+  retained_until?: string | null;
+  excerpt?: string | null;
+}
+
+export interface LegalReadinessSection {
+  section_key: string;
+  title: string;
+  content: string;
+  items: Record<string, unknown>[];
+  source_refs: string[];
+  trust_state: LegalTrustState;
+  warnings: string[];
+}
+
+export interface LegalReadinessPacket {
+  packet_id: string;
+  business_id: string;
+  matter_id: string;
+  generated_at: string;
+  generated_by: string;
+  status: 'completed' | 'partial' | 'failed';
+  sections: LegalReadinessSection[];
+  source_list: LegalReadinessSource[];
+  source_map: LegalReadinessSource[];
+  warnings: string[];
+  linked_document_ids: string[];
+  timeline_event_ids: string[];
+  obligation_ids: string[];
+  change_signal_ids: string[];
+  ai_sections: 'pending_phase_3';
+  model_metadata: Record<string, unknown>;
+  latency_ms: number;
+  created_at: string;
 }
 
 export interface LegalMatterListResponse {
@@ -276,7 +326,15 @@ export interface ConfirmLegalMatterImportPayload {
 }
 
 export interface ReviewLegalObligationPayload {
-  decision: LegalObligationReviewDecision;
+  decision?: LegalObligationReviewDecision;
+  review_status?: LegalObligationReviewDecision;
+  description?: string;
+  review_note?: string;
+}
+
+export interface ReviewLegalChangeSignalPayload {
+  reviewed: boolean;
+  review_note?: string;
 }
 
 export interface LinkLegalMatterDocumentsPayload {

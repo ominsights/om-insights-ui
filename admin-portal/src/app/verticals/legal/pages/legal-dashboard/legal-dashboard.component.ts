@@ -453,12 +453,13 @@ export class LegalDashboardComponent implements OnInit {
     for (const obligation of obligations) {
       const isDismissed = this.isDismissedObligation(obligation);
       const isVerified = this.isVerifiedObligation(obligation);
+      const isPending = this.isPendingObligation(obligation);
 
       if (isDismissed) {
         health.dismissed += 1;
       } else if (isVerified) {
         health.verified += 1;
-      } else {
+      } else if (isPending) {
         health.pendingReview += 1;
         if (obligation.due_date && obligation.due_date < today) {
           health.overdue += 1;
@@ -470,7 +471,8 @@ export class LegalDashboardComponent implements OnInit {
   }
 
   private isPendingObligation(obligation: LegalObligation): boolean {
-    return !this.isDismissedObligation(obligation) && !this.isVerifiedObligation(obligation);
+    const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
+    return ['', 'needs_review', 'unreviewed'].includes(reviewStatus);
   }
 
   private isDismissedObligation(obligation: LegalObligation): boolean {
@@ -480,7 +482,7 @@ export class LegalDashboardComponent implements OnInit {
 
   private isVerifiedObligation(obligation: LegalObligation): boolean {
     const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
-    return ['accepted', 'approved', 'verified', 'reviewed'].includes(reviewStatus);
+    return ['accepted', 'approved', 'verified', 'reviewed', 'edited'].includes(reviewStatus);
   }
 
   private priorityRank(priority: string | null | undefined): number {

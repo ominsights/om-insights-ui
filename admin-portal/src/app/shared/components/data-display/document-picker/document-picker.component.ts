@@ -49,9 +49,9 @@ export class DocumentPickerComponent {
 
       if (!this.hasRequestedRecentDocuments && this.recentDocuments().length === 0 && !this.selectedDocument()) {
         this.hasRequestedRecentDocuments = true;
-        queueMicrotask(() => this.loadRecentDocuments());
+        this.loadRecentDocuments();
       }
-    });
+    }, { allowSignalWrites: true });
 
     // Debounced search
     this.searchSubject.pipe(

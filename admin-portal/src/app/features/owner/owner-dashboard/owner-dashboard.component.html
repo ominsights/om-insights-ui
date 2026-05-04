@@ -67,7 +67,7 @@
                 </div>
                 <div class="flex flex-wrap sm:flex-col items-center sm:items-end gap-2 flex-shrink-0">
                   @if (alert.actionRoute) {
-                    <a [routerLink]="alert.actionRoute" class="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-slate-800">
+                    <a [href]="alert.actionRoute" (click)="openAttentionRoute(alert.actionRoute, $event)" class="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-slate-800">
                       {{ alert.actionLabel || 'Open' }}
                       <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                     </a>
@@ -88,7 +88,7 @@
                           <p class="truncate text-sm font-bold text-slate-900">{{ item.title }}</p>
                           <p class="mt-1 line-clamp-2 text-xs leading-5" [class]="getAlertTextClass(item.type)">{{ item.message }}</p>
                           @if (item.actionRoute) {
-                            <a [routerLink]="item.actionRoute" class="mt-2 inline-flex text-xs font-bold text-slate-700 hover:text-slate-950">{{ item.actionLabel || 'Open' }} →</a>
+                            <a [href]="item.actionRoute" (click)="openAttentionRoute(item.actionRoute, $event)" class="mt-2 inline-flex text-xs font-bold text-slate-700 hover:text-slate-950">{{ item.actionLabel || 'Open' }} →</a>
                           }
                         </div>
                       </div>

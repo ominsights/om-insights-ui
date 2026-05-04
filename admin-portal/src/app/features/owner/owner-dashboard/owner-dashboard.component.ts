@@ -13,7 +13,7 @@
 
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, computed, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
 import { DashboardPrefetchService } from '@core/services/dashboard-prefetch.service';
@@ -74,6 +74,7 @@ export class OwnerDashboardComponent implements OnInit {
   private readonly domainCatalog = inject(DomainCatalogService);
   private readonly sessionService = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   // State
   business = signal<Business | null>(null);
@@ -272,6 +273,11 @@ export class OwnerDashboardComponent implements OnInit {
 
   dismissAlert(alertId: string): void {
     this.alerts.update(alerts => alerts.filter(a => a.id !== alertId));
+  }
+
+  openAttentionRoute(route: string, event: MouseEvent): void {
+    event.preventDefault();
+    void this.router.navigateByUrl(route);
   }
 
   getAlertColorClass(type: string): string {

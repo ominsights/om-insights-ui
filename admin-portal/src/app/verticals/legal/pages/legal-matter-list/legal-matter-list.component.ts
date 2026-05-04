@@ -61,12 +61,14 @@ export class LegalMatterListComponent implements OnInit {
   readonly isSaving = this.store.isSaving;
   readonly isImporting = this.store.isImporting;
   readonly importPreview = this.store.importPreview;
+  readonly error = this.store.error;
 
   readonly searchQuery = signal('');
   readonly statusFilter = signal<LegalMatterStatus | ''>('');
   readonly showCreateForm = signal(false);
   readonly showImportPanel = signal(false);
   readonly cnrInput = signal('');
+  readonly importError = signal<string | null>(null);
   readonly statusOptions = MATTER_STATUS_OPTIONS;
 
   readonly hasActiveFilters = computed(() => Boolean(this.searchQuery().trim() || this.statusFilter()));
@@ -154,10 +156,12 @@ export class LegalMatterListComponent implements OnInit {
   closeImportPanel(): void {
     this.showImportPanel.set(false);
     this.cnrInput.set('');
+    this.importError.set(null);
     this.store.clearImportPreview();
   }
 
   clearImportPreview(): void {
+    this.importError.set(null);
     this.store.clearImportPreview();
   }
 
@@ -176,6 +180,7 @@ export class LegalMatterListComponent implements OnInit {
 
   previewImport(): void {
     const cnrNumber = this.cnrInput().trim().toUpperCase();
+    this.importError.set(null);
     if (!cnrNumber) {
       this.toast.error({ title: 'CNR required', message: 'Enter a CNR number to import a matter.' });
       return;
@@ -184,10 +189,13 @@ export class LegalMatterListComponent implements OnInit {
     this.store.previewImportFromCnr({ cnr_number: cnrNumber }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: preview => {
         this.cnrInput.set(preview.matter.cnr_number ?? cnrNumber);
+        this.importError.set(null);
         this.toast.success({ title: 'Court record found', message: 'Review the imported matter before saving.' });
       },
-      error: () => {
-        this.toast.error({ title: 'Import failed', message: 'The court record could not be imported.' });
+      error: (error) => {
+        const message = this.importFailureMessage(error);
+        this.importError.set(message);
+        this.toast.error({ title: 'Import failed', message });
       },
     });
   }
@@ -351,5 +359,56 @@ export class LegalMatterListComponent implements OnInit {
       needsReview.push(`${preview.warnings.length} provider warning${preview.warnings.length === 1 ? '' : 's'}`);
     }
     return needsReview;
+  }
+
+  private importFailureMessage(error: unknown): string {
+    const code = this.errorCode(error);
+    if (code === 'LEGAL_PROVIDER_NOT_FOUND') {
+      return 'No court record found for this CNR. Check the number and try again.';
+    }
+    if (code === 'LEGAL_PROVIDER_TIMEOUT') {
+      return 'Could not reach court data. Try again.';
+    }
+    if (code === 'LEGAL_PROVIDER_RATE_LIMIT') {
+      return 'Court data is busy right now. Please retry in a minute.';
+    }
+    if (code === 'LEGAL_PROVIDER_NOT_CONFIGURED') {
+      return 'Court data provider is not available right now. Try again.';
+    }
+    if (code === 'VALIDATION_ERROR') {
+      return 'Check the CNR format and try again.';
+    }
+    return this.errorMessage(error, 'The court record could not be imported. Try again.');
+  }
+
+  private errorCode(error: unknown): string | null {
+    return this.errorValue(error, 'code');
+  }
+
+  private errorMessage(error: unknown, fallback: string): string {
+    return this.errorValue(error, 'message') || fallback;
+  }
+
+  private errorValue(error: unknown, key: 'code' | 'message'): string | null {
+    const response = error as {
+      error?: {
+        [field: string]: unknown;
+        error?: { [field: string]: unknown };
+      };
+      [field: string]: unknown;
+    };
+    const nested = response.error?.error?.[key];
+    if (typeof nested === 'string' && nested.trim()) {
+      return nested;
+    }
+    const top = response.error?.[key];
+    if (typeof top === 'string' && top.trim()) {
+      return top;
+    }
+    const direct = response[key];
+    if (typeof direct === 'string' && direct.trim()) {
+      return direct;
+    }
+    return null;
   }
 }
