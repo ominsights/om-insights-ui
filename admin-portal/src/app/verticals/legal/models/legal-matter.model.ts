@@ -52,6 +52,8 @@ export interface LegalMatter {
   client_name: string;
   client_role: LegalClientRole;
   opponent_name?: string | null;
+  petitioners: string[];
+  respondents: string[];
   next_date?: string | null;
   limitation_date?: string | null;
   filing_date?: string | null;
@@ -64,6 +66,7 @@ export interface LegalMatter {
   last_verified_at?: string | null;
   import_snapshot_id?: string | null;
   import_provider?: string | null;
+  provider?: string | null;
   imported_at?: string | null;
   last_synced_at?: string | null;
   sync_status?: string | null;
@@ -163,6 +166,7 @@ export interface LegalObligation {
   review_status: string;
   trust_state: LegalTrustState;
   client_safe_summary?: string | null;
+  review_metadata?: Record<string, unknown>;
   reviewed_at?: string | null;
   reviewed_by?: string | null;
   is_active?: boolean;
@@ -236,7 +240,7 @@ export interface LegalMatterSourceSnapshot {
 
 export interface LegalReadinessSource {
   source_ref: string;
-  source_type: 'court_order' | 'timeline_event' | 'uploaded_document' | 'obligation' | 'authority' | 'matter_field';
+  source_type: 'court_order' | 'timeline_event' | 'uploaded_document' | 'obligation' | 'authority';
   provider: 'ecourts_india' | 'indian_kanoon' | 'ominsights';
   title: string;
   document_id?: string | null;
@@ -303,6 +307,8 @@ export interface LegalMatterFormPayload {
   client_name: string;
   client_role: LegalClientRole;
   opponent_name?: string | null;
+  petitioners?: string[];
+  respondents?: string[];
   next_date?: string | null;
   limitation_date?: string | null;
   filing_date?: string | null;
