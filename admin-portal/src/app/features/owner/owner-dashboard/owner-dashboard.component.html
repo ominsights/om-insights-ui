@@ -11,11 +11,10 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span class="text-emerald-300 text-sm font-medium">Get started in 3 minutes</span>
         </div>
-        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">Register Your Business<br/><span class="text-emerald-400">&amp; Start Using AI Tools Today</span></h2>
-        <p class="text-lg text-slate-300 mb-8 max-w-xl">Set up your AI-powered assistant and get immediate access to professional tools.</p>
+        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">Set Up Your Legal Practice</h2>
+        <p class="text-lg text-slate-300 mb-8 max-w-xl">Register your practice to unlock CNR import, matter tracking, and hearing preparation.</p>
         <a routerLink="/my/business/register" class="inline-flex items-center gap-3 px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl font-bold text-lg transition-all hover:scale-105 shadow-lg shadow-emerald-500/25">
-          Register Your Business
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+          Register My Practice →
         </a>
       </div>
     </div>
@@ -63,6 +62,11 @@
               </div>
             </div>
           }
+        </div>
+      } @else {
+        <div class="rounded-2xl border border-emerald-100 bg-emerald-50 px-5 py-4">
+          <p class="text-sm font-bold text-emerald-900">You're all caught up.</p>
+          <p class="text-sm text-emerald-700 mt-1">Import a matter to see deadline alerts here.</p>
         </div>
       }
 
@@ -197,7 +201,7 @@
                   <svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
                 </div>
                 <h3 class="text-slate-900 font-bold mb-1">No Activity Yet</h3>
-                <p class="text-sm text-slate-500 max-w-[200px]">Your recent interactions and events will appear here.</p>
+                <p class="text-sm text-slate-500 max-w-[220px]">Your recent AI conversations will appear here.</p>
               </div>
             }
           </div>

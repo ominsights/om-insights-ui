@@ -162,7 +162,7 @@ export class LegalMatterDetailComponent implements OnInit {
   ngOnInit(): void {
     const matterId = this.route.snapshot.paramMap.get('matterId');
     if (!matterId) {
-      void this.router.navigate(['/my/business/vertical/legal']);
+      void this.router.navigate(['/my/business/vertical/legal/matters']);
       return;
     }
 
@@ -178,7 +178,7 @@ export class LegalMatterDetailComponent implements OnInit {
       },
       error: () => {
         this.toast.error({ title: 'Matter not found', message: 'The legal matter could not be opened.' });
-        void this.router.navigate(['/my/business/vertical/legal']);
+        void this.router.navigate(['/my/business/vertical/legal/matters']);
       },
     });
   }
@@ -308,7 +308,7 @@ export class LegalMatterDetailComponent implements OnInit {
       next: () => {
         this.showArchiveConfirm.set(false);
         this.toast.success({ title: 'Matter archived', message: 'The matter was removed from the active list.' });
-        void this.router.navigate(['/my/business/vertical/legal']);
+        void this.router.navigate(['/my/business/vertical/legal/matters']);
       },
       error: () => {
         this.toast.error({ title: 'Could not archive matter', message: 'Please try again.' });
@@ -382,6 +382,10 @@ export class LegalMatterDetailComponent implements OnInit {
     } catch {
       return dateValue;
     }
+  }
+
+  matterDateLabel(matter: LegalMatter): string {
+    return matter.status === 'disposed' ? 'Listed' : 'Next';
   }
 
   formatDateTime(dateValue: string | null | undefined): string {

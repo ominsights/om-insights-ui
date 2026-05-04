@@ -227,7 +227,7 @@
       </label>
       <label>
         <span class="sr-only">Matter status</span>
-        <select class="input" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+        <select class="input" [ngModel]="statusFilter()" (ngModelChange)="updateStatusFilter($event)">
           <option value="">All statuses</option>
           @for (option of statusOptions; track option.value) {
             <option [value]="option.value">{{ option.label }}</option>
@@ -250,9 +250,15 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7h-6l-2-2H4a2 2 0 00-2 2v11a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z" />
         </svg>
       </div>
-      <h2 class="text-base font-bold text-gray-900">No matters found</h2>
-      <p class="text-sm text-gray-500 mt-1 mb-4">Create a matter to start linking documents and dates.</p>
-      <button class="btn-primary btn-sm" type="button" (click)="openCreateForm()">Create Matter</button>
+      <h2 class="text-base font-bold text-gray-900">{{ hasActiveFilters() ? 'No matching matters' : 'No matters found' }}</h2>
+      <p class="text-sm text-gray-500 mt-1 mb-4">
+        {{ hasActiveFilters() ? 'Adjust the search or status filter to see more matters.' : 'Create a matter to start linking documents and dates.' }}
+      </p>
+      @if (hasActiveFilters()) {
+        <button class="btn-secondary btn-sm" type="button" (click)="clearFilters()">Clear filters</button>
+      } @else {
+        <button class="btn-primary btn-sm" type="button" (click)="openCreateForm()">Create Matter</button>
+      }
     </div>
   } @else {
     <div class="space-y-3">
@@ -293,7 +299,7 @@
 
             <div class="flex flex-col sm:flex-row lg:flex-col gap-2 lg:items-end shrink-0">
               <span class="inline-flex items-center justify-center rounded-full border px-3 py-1.5 text-xs font-bold" [ngClass]="dateChipClass(matter.next_date)">
-                Next: {{ formatDate(matter.next_date) }}
+                {{ matterDateLabel(matter) }}: {{ formatDate(matter.next_date) }}
               </span>
               <span class="inline-flex items-center justify-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-600">
                 {{ matter.linked_document_ids.length }} docs

@@ -12,9 +12,19 @@ export interface WorkspaceVerticalNavItem {
 
 export const WORKSPACE_VERTICAL_NAV_ITEMS = [
   {
-    id: 'legal.matters',
+    id: 'legal.dashboard',
     domain: 'legal',
     path: '/my/business/vertical/legal',
+    label: 'Dashboard',
+    icon: 'layout-grid',
+    exact: true,
+    section: 'main',
+    priority: 25,
+  },
+  {
+    id: 'legal.matters',
+    domain: 'legal',
+    path: '/my/business/vertical/legal/matters',
     label: 'Matters',
     icon: 'briefcase',
     exact: false,

@@ -3,7 +3,7 @@
  * Marketing landing page for OmInsights
  */
 
-import { Component, inject, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, computed } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
@@ -13,7 +13,8 @@ import { AuthService } from '@core/services/auth.service';
   standalone: true,
   imports: [RouterLink],
   templateUrl: './landing.component.html',
-  styleUrls: ['./landing.component.scss']
+  styleUrls: ['./landing.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingComponent {
   private readonly authService = inject(AuthService);
@@ -24,40 +25,40 @@ export class LandingComponent {
 
   features = [
     {
+      icon: '⚖️',
+      title: 'Case Document Analysis',
+      description: 'Ask questions across FIRs, judgments, contracts, and case files. Court-data-backed answers, not hallucinations.',
+      bgColor: 'bg-amber-50'
+    },
+    {
+      icon: '📋',
+      title: 'Matter Readiness Packets',
+      description: 'Import a CNR and get a prepare-for-hearing packet: open obligations, timeline changes, linked documents, missing proof.',
+      bgColor: 'bg-blue-50'
+    },
+    {
       icon: '🔍',
-      title: 'Document Search',
-      description: 'Search across all your documents instantly. Find what you need in seconds, not hours.',
-      bgColor: 'bg-blue-100'
-    },
-    {
-      icon: '📄',
-      title: 'Smart Summaries',
-      description: 'Get concise summaries of any document. Extract key points automatically.',
-      bgColor: 'bg-green-100'
-    },
-    {
-      icon: '🛠️',
-      title: 'Professional Tools',
-      description: 'AI tools designed for your profession. More tools added based on what you need.',
-      bgColor: 'bg-purple-100'
+      title: 'eCourts Data + Your Documents',
+      description: 'Court records meet your uploaded pleadings and orders. Everything in one verified, source-linked workspace.',
+      bgColor: 'bg-indigo-50'
     },
     {
       icon: '🔒',
-      title: 'Your Data, Private',
-      description: 'Your documents stay yours. Secure, private, and under your control.',
-      bgColor: 'bg-red-100'
+      title: 'Private. Never Trained On.',
+      description: 'Your case files never leave your workspace. No shared models. No client data used for AI training. Ever.',
+      bgColor: 'bg-rose-50'
     },
     {
-      icon: '⚡',
-      title: 'Instant Answers',
-      description: 'Ask questions in natural language. Get accurate answers from your own data.',
-      bgColor: 'bg-yellow-100'
+      icon: '📅',
+      title: 'Change Signals After Every Refresh',
+      description: 'Refresh a matter and instantly see what changed — new orders, date shifts, status updates.',
+      bgColor: 'bg-emerald-50'
     },
     {
-      icon: '📊',
-      title: 'Gets Smarter',
-      description: 'The more you use it, the better it understands your work and needs.',
-      bgColor: 'bg-indigo-100'
+      icon: '✅',
+      title: 'Reviewed, Not Just Generated',
+      description: 'AI extracts obligations from court orders. You review, verify, dismiss, or edit. Nothing is marked done without your sign-off.',
+      bgColor: 'bg-purple-50'
     }
   ];
 
@@ -65,19 +66,19 @@ export class LandingComponent {
     {
       number: 1,
       title: 'Create Your Account',
-      description: 'Sign up and select your profession. Takes just 2 minutes.',
+      description: 'Sign up as a lawyer or law firm. Takes 2 minutes. No credit card.',
       icon: 'user-plus'
     },
     {
       number: 2,
-      title: 'Upload Your Documents',
-      description: 'Upload your files, reports, and reference materials. We process and index them.',
+      title: 'Import a CNR',
+      description: 'Paste your first CNR number. We pull the court record, timeline, orders, and parties from eCourtsIndia.',
       icon: 'upload'
     },
     {
       number: 3,
-      title: 'Start Querying',
-      description: 'Ask questions, use tools, find answers. Your AI workspace is ready.',
+      title: 'Prepare for Your Next Hearing',
+      description: 'Review obligations, link documents, and generate a hearing-ready packet — source-backed and exportable.',
       icon: 'search'
     }
   ];

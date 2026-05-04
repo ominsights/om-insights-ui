@@ -1,7 +1,7 @@
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastService } from '@core/services/toast.service';
 import {
@@ -51,6 +51,7 @@ type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
 export class LegalMatterListComponent implements OnInit {
   private readonly store = inject(LegalMatterStore);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -68,6 +69,7 @@ export class LegalMatterListComponent implements OnInit {
   readonly cnrInput = signal('');
   readonly statusOptions = MATTER_STATUS_OPTIONS;
 
+  readonly hasActiveFilters = computed(() => Boolean(this.searchQuery().trim() || this.statusFilter()));
   readonly activeCount = computed(() => this.matters().filter(matter => matter.status === 'active').length);
   readonly upcomingCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'upcoming' || this.dateTone(matter.next_date) === 'today').length);
   readonly overdueCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'overdue').length);
@@ -96,7 +98,23 @@ export class LegalMatterListComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    this.loadMatters();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const requestedStatus = params.get('status') as LegalMatterStatus | null;
+      const status = requestedStatus && MATTER_STATUS_OPTIONS.some(option => option.value === requestedStatus)
+        ? requestedStatus
+        : '';
+      this.statusFilter.set(status);
+
+      if (params.get('import') === 'cnr') {
+        this.openImportPanel();
+        const cnr = params.get('cnr');
+        if (cnr) {
+          this.cnrInput.set(cnr.trim().toUpperCase());
+        }
+      }
+
+      this.loadMatters();
+    });
   }
 
   loadMatters(): void {
@@ -112,6 +130,11 @@ export class LegalMatterListComponent implements OnInit {
   clearFilters(): void {
     this.searchQuery.set('');
     this.statusFilter.set('');
+    this.loadMatters();
+  }
+
+  updateStatusFilter(status: LegalMatterStatus | ''): void {
+    this.statusFilter.set(status);
     this.loadMatters();
   }
 
@@ -257,8 +280,15 @@ export class LegalMatterListComponent implements OnInit {
     }
   }
 
+  matterDateLabel(matter: LegalMatter): string {
+    return matter.status === 'disposed' ? 'Listed' : 'Next';
+  }
+
   primaryCaseLabel(matter: LegalMatter): string {
-    return matter.case_number || matter.cnr_number || matter.case_type || this.courtTypeLabel(matter);
+    if (matter.cnr_number) {
+      return `CNR ${matter.cnr_number}`;
+    }
+    return matter.case_number || matter.case_type || this.courtTypeLabel(matter);
   }
 
   changeSignalLabel(matter: LegalMatter): string {

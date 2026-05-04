@@ -1,5 +1,5 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-  <a class="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900 mb-5" routerLink="/my/business/vertical/legal">
+  <a class="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900 mb-5" routerLink="/my/business/vertical/legal/matters">
     <lucide-icon name="arrow-left" [size]="16"></lucide-icon>
     Matters
   </a>
@@ -146,7 +146,7 @@
                 <strong>{{ currentMatter.filing_number || '-' }}</strong>
               </div>
               <div class="detail-field">
-                <span>Next date</span>
+                <span>{{ matterDateLabel(currentMatter) }} date</span>
                 <strong>{{ formatDate(currentMatter.next_date) }}</strong>
               </div>
               <div class="detail-field">
@@ -367,7 +367,7 @@
           <h2 class="text-sm font-bold text-gray-900 mb-4">Matter dates</h2>
           <div class="space-y-3">
             <div class="mini-row">
-              <span>Next date</span>
+              <span>{{ matterDateLabel(currentMatter) }}</span>
               <strong>{{ formatDate(currentMatter.next_date) }}</strong>
             </div>
             <div class="mini-row">

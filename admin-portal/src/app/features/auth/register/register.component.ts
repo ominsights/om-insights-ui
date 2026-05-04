@@ -1,9 +1,9 @@
 /**
  * Register Component
- * Account registration for business owners
+ * Account registration for legal practitioners
  */
 
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { RouterLink, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
@@ -31,7 +31,8 @@ function passwordValidator(control: AbstractControl): ValidationErrors | null {
   standalone: true,
   imports: [RouterLink, ReactiveFormsModule, ResponsiveOverlayComponent],
   templateUrl: './register.component.html',
-  styleUrls: ['./register.component.scss']
+  styleUrls: ['./register.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
@@ -46,9 +47,9 @@ export class RegisterComponent {
   showPrivacyModal = signal(false);
 
   benefits = [
-    'Free to start, upgrade when you need',
-    'Upload documents and start querying in minutes',
-    'Your data stays private and secure'
+    'Built for Indian lawyers and law firms',
+    'Private AI backed by eCourts data and your own case files',
+    'Obligation tracking, CNR import, hearing readiness — from day one'
   ];
 
   registerForm: FormGroup = this.fb.group({

@@ -1,9 +1,9 @@
 /**
  * Business Registration Component
- * 3-step wizard for registering a new business
+ * 3-step wizard for registering a legal practice
  */
 
-import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -18,7 +18,8 @@ import { ToastService } from '@core/services/toast.service';
   standalone: true,
   imports: [RouterLink, ReactiveFormsModule],
   templateUrl: './business-register.component.html',
-  styleUrls: ['./business-register.component.scss']
+  styleUrls: ['./business-register.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BusinessRegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -39,7 +40,7 @@ export class BusinessRegisterComponent implements OnInit {
   catalogError = this.domainCatalog.error;
 
   steps = [
-    { number: 1, label: 'Business Info' },
+    { number: 1, label: 'Practice Info' },
     { number: 2, label: 'Contact' },
     { number: 3, label: 'Review' }
   ];
@@ -122,7 +123,7 @@ export class BusinessRegisterComponent implements OnInit {
     const errors: Array<{ field: string; message: string; step: number }> = [];
 
     const fieldConfig: Record<string, { message: string; step: number }> = {
-      business_name: { message: 'Business name is required', step: 1 },
+      business_name: { message: 'Practice name is required', step: 1 },
       domain: { message: 'Please select a domain', step: 1 },
       subdomain: { message: 'Please select a specialization', step: 1 },
       city: { message: 'City is required', step: 1 },
@@ -214,7 +215,7 @@ export class BusinessRegisterComponent implements OnInit {
         this.isSubmitting.set(false);
         this.toast.success({
           title: 'Welcome aboard! 🎉',
-          message: 'Your business is ready. Start exploring your AI tools!'
+          message: 'Your legal practice workspace is ready.'
         });
         this.router.navigate(['/my/dashboard']);
       },

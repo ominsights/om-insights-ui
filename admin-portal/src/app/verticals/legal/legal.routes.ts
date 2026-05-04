@@ -11,6 +11,11 @@ export const LEGAL_ROUTES: Routes = [
     children: [
       {
         path: '',
+        loadComponent: () => import('./pages/legal-dashboard/legal-dashboard.component').then(m => m.LegalDashboardComponent),
+        title: 'Legal Dashboard | OmInsights',
+      },
+      {
+        path: 'matters',
         loadComponent: () => import('./pages/legal-matter-list/legal-matter-list.component').then(m => m.LegalMatterListComponent),
         title: 'Legal Matters | OmInsights',
       },
