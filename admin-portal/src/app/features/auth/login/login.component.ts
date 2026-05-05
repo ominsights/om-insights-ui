@@ -10,11 +10,46 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } 
 import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
+import {
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  ClipboardCheck,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  LogIn,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Mail,
+  ShieldCheck,
+} from 'lucide-angular';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, FormsModule, ResponsiveOverlayComponent],
+  imports: [RouterLink, ReactiveFormsModule, FormsModule, ResponsiveOverlayComponent, LucideAngularModule],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({
+        Check,
+        CheckCircle2,
+        CircleAlert,
+        ClipboardCheck,
+        Eye,
+        EyeOff,
+        KeyRound,
+        Loader2,
+        LogIn,
+        Mail,
+        ShieldCheck,
+      }),
+    },
+  ],
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

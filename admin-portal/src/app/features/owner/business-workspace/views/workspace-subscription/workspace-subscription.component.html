@@ -1,0 +1,83 @@
+<div class="subscription-page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">Business mode</p>
+      <h1>Plan and usage</h1>
+      <p>Track matter-readiness capacity, beta access, and payment-ready plan limits for this workspace.</p>
+    </div>
+    <a routerLink="/my/business" class="quiet-link">Back to workspace</a>
+  </header>
+
+  @if (snapshot(); as plan) {
+    <section class="summary-band">
+      <div>
+        <p class="eyebrow">Current plan</p>
+        <h2>{{ currentPlan()?.display_name || plan.plan }}</h2>
+        <p class="status-line">
+          Status: {{ plan.status }}
+          @if (plan.renews_at) {
+            <span> · Renews {{ plan.renews_at | date: 'mediumDate' }}</span>
+          }
+        </p>
+        @if (grantText(); as grant) {
+          <p class="grant-line">{{ grant }}</p>
+        }
+      </div>
+      <a class="primary-action" href="#plans">View plans</a>
+    </section>
+
+    <section class="usage-section">
+      <div class="section-head">
+        <h2>Usage</h2>
+        <p>Limits and burst controls are enforced by Business Service. Daily and monthly counters show their reset cycle.</p>
+      </div>
+      <app-business-usage-meters
+        [usage]="plan.entitlements"
+        [labels]="usageLabels"
+        [upgradeLabels]="usageUpgradeLabels"
+      />
+    </section>
+  } @else if (isLoading()) {
+    <section class="empty-state">Loading subscription details...</section>
+  } @else {
+    <section class="empty-state">No business subscription was found for this account.</section>
+  }
+
+  <section id="plans" class="plans-section">
+    <div class="section-head">
+      <h2>Plans</h2>
+      <p>Choose by the number of matters your practice needs to keep hearing-ready. Payment checkout will attach to this catalog.</p>
+    </div>
+
+    <div class="plans-grid">
+      @for (plan of plans(); track plan.plan_code) {
+        <article class="plan-tile" [class.current]="plan.plan_code === snapshot()?.plan" [class.enterprise]="plan.plan_code === 'enterprise'">
+          <div class="plan-title-row">
+            <h3>{{ plan.display_name }}</h3>
+            @if (plan.plan_code === snapshot()?.plan) {
+              <span>Current</span>
+            }
+          </div>
+          <p class="plan-promise">{{ planPromise(plan) }}</p>
+          <p class="price">{{ price(plan) }}</p>
+          <p class="annual">{{ annual(plan) }}</p>
+          <p class="rate-limit">{{ rateLimit(plan) }}</p>
+          <dl>
+            <div><dt>Matters</dt><dd>{{ limit(plan, 'active_matters') }}</dd></div>
+            <div><dt>AI actions</dt><dd>{{ limit(plan, plan.plan_code === 'free' ? 'ai_actions_daily' : 'ai_actions_monthly') }}</dd></div>
+            <div><dt>Packets</dt><dd>{{ limit(plan, 'hearing_packets_monthly') }}</dd></div>
+            <div><dt>Storage</dt><dd>{{ limit(plan, 'storage_bytes') }}</dd></div>
+            <div><dt>KB entries</dt><dd>{{ limit(plan, 'kb_entries') }}</dd></div>
+            <div><dt>Custom tools</dt><dd>{{ limit(plan, 'custom_tools') }}</dd></div>
+          </dl>
+          @if (plan.plan_code === snapshot()?.plan) {
+            <span class="plan-action is-current" aria-current="true">{{ planAction(plan) }}</span>
+          } @else {
+            <button class="plan-action is-disabled" type="button" disabled aria-disabled="true">{{ planAction(plan) }}</button>
+            <p class="checkout-note">Checkout will attach here when payments go live.</p>
+          }
+        </article>
+      }
+    </div>
+  </section>
+</div>

@@ -1,5 +1,5 @@
 export type LegalMatterType = 'litigation' | 'advisory' | 'transactional' | 'arbitration';
-export type LegalMatterStatus = 'active' | 'disposed' | 'archived' | 'stayed';
+export type LegalMatterStatus = 'active' | 'disposed' | 'archived' | 'stayed' | 'inactive_over_limit';
 export type LegalCourtType =
   | 'supreme_court'
   | 'high_court'
@@ -31,6 +31,16 @@ export type LegalTrustState =
   | 'conflicting_sources'
   | 'manual';
 export type LegalObligationReviewDecision = 'accept' | 'dismiss' | 'verified' | 'dismissed' | 'edited' | 'cannot_determine';
+export type LegalMatterDocumentRole = 'pleading' | 'order' | 'evidence' | 'correspondence' | 'note' | 'other';
+export type LegalMatterCheckUpdatesStatus = 'changes_found' | 'no_changes' | 'no_cnr' | 'provider_unavailable';
+export type LegalReadinessSourceType =
+  | 'matter_field'
+  | 'court_order'
+  | 'timeline_event'
+  | 'change_signal'
+  | 'uploaded_document'
+  | 'obligation'
+  | 'authority';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -59,6 +69,7 @@ export interface LegalMatter {
   filing_date?: string | null;
   linked_project_id?: string | null;
   linked_document_ids: string[];
+  linked_document_links: LegalMatterDocumentLink[];
   practice_area?: string | null;
   notes?: string | null;
   tags: string[];
@@ -70,12 +81,18 @@ export interface LegalMatter {
   imported_at?: string | null;
   last_synced_at?: string | null;
   sync_status?: string | null;
+  last_refresh_snapshot_id?: string | null;
   trust_state?: LegalTrustState | null;
   unreviewed_change_signal_count: number;
   latest_change_signal_at?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface LegalMatterDocumentLink {
+  document_id: string;
+  role: LegalMatterDocumentRole;
 }
 
 export interface LegalProviderWarning {
@@ -127,6 +144,19 @@ export interface LegalTimelineEvent {
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface LegalMatterCheckUpdatesResult {
+  status: LegalMatterCheckUpdatesStatus;
+  message?: string | null;
+  checked_at: string;
+  matter: LegalMatter;
+  snapshot_id?: string | null;
+  created_timeline_count: number;
+  created_obligation_count: number;
+  created_change_signal_count: number;
+  changed: boolean;
+  warnings: LegalProviderWarning[];
 }
 
 export interface LegalCourtOrderDraft {
@@ -240,7 +270,7 @@ export interface LegalMatterSourceSnapshot {
 
 export interface LegalReadinessSource {
   source_ref: string;
-  source_type: 'court_order' | 'timeline_event' | 'uploaded_document' | 'obligation' | 'authority';
+  source_type: LegalReadinessSourceType;
   provider: 'ecourts_india' | 'indian_kanoon' | 'ominsights';
   title: string;
   document_id?: string | null;
@@ -270,6 +300,7 @@ export interface LegalReadinessPacket {
   source_list: LegalReadinessSource[];
   source_map: LegalReadinessSource[];
   warnings: string[];
+  staleness_warnings: string[];
   linked_document_ids: string[];
   timeline_event_ids: string[];
   obligation_ids: string[];
@@ -314,6 +345,7 @@ export interface LegalMatterFormPayload {
   filing_date?: string | null;
   linked_project_id?: string | null;
   linked_document_ids?: string[];
+  linked_document_links?: LegalMatterDocumentLink[];
   practice_area?: string | null;
   notes?: string | null;
   tags: string[];
@@ -345,7 +377,34 @@ export interface ReviewLegalChangeSignalPayload {
 
 export interface LinkLegalMatterDocumentsPayload {
   linked_document_ids: string[];
+  linked_documents?: LegalMatterDocumentLink[];
 }
+
+export interface LinkLegalObligationProofDocumentsPayload {
+  proof_document_ids: string[];
+}
+
+export interface LogLegalHearingOutcomePayload {
+  hearing_date: string;
+  outcome: string;
+  next_date?: string | null;
+  directions: string[];
+}
+
+export interface LegalHearingOutcomeResult {
+  matter: LegalMatter;
+  timeline_event: LegalTimelineEvent;
+  obligation_candidates: LegalObligation[];
+}
+
+export const DOCUMENT_ROLE_OPTIONS: readonly SelectOption<LegalMatterDocumentRole>[] = [
+  { value: 'pleading', label: 'Pleading' },
+  { value: 'order', label: 'Order' },
+  { value: 'evidence', label: 'Evidence' },
+  { value: 'correspondence', label: 'Correspondence' },
+  { value: 'note', label: 'Note' },
+  { value: 'other', label: 'Other' },
+];
 
 export const MATTER_TYPE_OPTIONS: readonly SelectOption<LegalMatterType>[] = [
   { value: 'litigation', label: 'Litigation' },

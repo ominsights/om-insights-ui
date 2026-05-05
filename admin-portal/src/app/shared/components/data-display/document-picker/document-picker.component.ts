@@ -10,6 +10,18 @@ import { Subject, debounceTime, distinctUntilChanged, switchMap, of } from 'rxjs
 import { BusinessService } from '@core/services/business.service';
 import { DocumentSearchResult } from '@core/models';
 
+interface RecentDocumentListItem {
+  document_id?: string;
+  _id?: string;
+  filename: string;
+  project_name?: string | null;
+  uploaded_at?: string;
+  created_at?: string;
+  size_bytes?: number;
+  file_size?: number;
+  status: string;
+}
+
 @Component({
   selector: 'app-document-picker',
   standalone: true,
@@ -49,7 +61,7 @@ export class DocumentPickerComponent {
 
       if (!this.hasRequestedRecentDocuments && this.recentDocuments().length === 0 && !this.selectedDocument()) {
         this.hasRequestedRecentDocuments = true;
-        this.loadRecentDocuments();
+        queueMicrotask(() => this.loadRecentDocuments());
       }
     }, { allowSignalWrites: true });
 
@@ -120,14 +132,16 @@ export class DocumentPickerComponent {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: (res) => {
-        const docs: DocumentSearchResult[] = (res.documents || []).map((d: any) => ({
-          document_id: d.document_id || d._id,
-          filename: d.filename,
-          project_name: d.project_name || null,
-          uploaded_at: d.uploaded_at || d.created_at,
-          file_size: d.size_bytes || d.file_size || 0,
-          status: d.status,
-        }));
+        const docs: DocumentSearchResult[] = ((res.documents || []) as RecentDocumentListItem[])
+          .map(d => ({
+            document_id: d.document_id || d._id || '',
+            filename: d.filename,
+            project_name: d.project_name || null,
+            uploaded_at: d.uploaded_at || d.created_at || '',
+            file_size: d.size_bytes || d.file_size || 0,
+            status: d.status,
+          }))
+          .filter(d => d.document_id.length > 0);
         this.recentDocuments.set(docs);
         this.isLoadingRecent.set(false);
       },

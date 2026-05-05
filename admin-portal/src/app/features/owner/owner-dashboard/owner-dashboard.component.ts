@@ -19,7 +19,9 @@ import { BusinessService } from '@core/services/business.service';
 import { DashboardPrefetchService } from '@core/services/dashboard-prefetch.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
 import { SessionService } from '@core/services/session.service';
+import { SubscriptionService } from '@core/services/subscription.service';
 import { Business } from '@core/models/business.model';
+import { UsageLimit } from '@core/models/subscription.model';
 
 /** A notification/alert item surfaced on the dashboard */
 export interface DashboardAlert {
@@ -59,6 +61,14 @@ interface DashboardQuickAction {
   tone: 'emerald' | 'blue' | 'slate';
 }
 
+const PLAN_LABELS: Record<string, string> = {
+  free: 'Free',
+  starter: 'Starter',
+  professional: 'Professional',
+  chambers: 'Chambers',
+  enterprise: 'Enterprise',
+};
+
 @Component({
   selector: 'app-owner-dashboard',
   standalone: true,
@@ -73,19 +83,21 @@ export class OwnerDashboardComponent implements OnInit {
   private readonly dashboardPrefetchService = inject(DashboardPrefetchService);
   private readonly domainCatalog = inject(DomainCatalogService);
   private readonly sessionService = inject(SessionService);
+  private readonly subscriptionService = inject(SubscriptionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
 
   // State
   business = signal<Business | null>(null);
   isLoading = signal(true);
+  readonly subscriptionSnapshot = this.subscriptionService.snapshot;
 
   // Usage vitals
   usageStats = signal<UsageStats>({
     queriesLabel: 'Included',
     queryLimitLabel: 'plan',
     storage: '0 KB',
-    storageLimit: '10 GB',
+    storageLimit: 'Plan',
     documentsCount: 0,
   });
 
@@ -127,14 +139,25 @@ export class OwnerDashboardComponent implements OnInit {
   });
 
   planLabel = computed(() => {
-    const plan = this.business()?.plan;
+    const plan = this.subscriptionSnapshot()?.plan || this.business()?.plan;
+    if (plan && PLAN_LABELS[plan]) return PLAN_LABELS[plan];
     if (plan === 'pro') return 'Pro';
     if (plan === 'starter') return 'Starter';
     if (plan === 'growth') return 'Growth';
     return 'Free';
   });
 
-  queryUsagePercent = computed(() => 100);
+  queryLimit = computed(() => this.subscriptionSnapshot()?.entitlements?.['ai_actions'] ?? null);
+  queryUsagePercent = computed(() => this.usagePercent(this.queryLimit()));
+  queryUsageText = computed(() => this.usageText(this.queryLimit(), 'Included'));
+  queryResetText = computed(() => this.queryLimit()?.reset_label || 'Plan access');
+  storageLimit = computed(() => this.subscriptionSnapshot()?.entitlements?.['storage_bytes'] ?? null);
+  storageUsageText = computed(() => {
+    const limit = this.storageLimit();
+    if (!limit) return { used: this.usageStats().storage, limit: this.usageStats().storageLimit };
+    return { used: this.formatBytes(limit.used), limit: this.formatBytes(limit.limit) };
+  });
+  documentsCount = computed(() => this.subscriptionSnapshot()?.entitlements?.['documents']?.used ?? this.usageStats().documentsCount);
 
   hasAlerts = computed(() => this.alerts().length > 0);
   hasActivities = computed(() => this.activities().length > 0);
@@ -167,6 +190,13 @@ export class OwnerDashboardComponent implements OnInit {
       description: 'Open projects, documents, tools, and insights',
       route: '/my/business',
       icon: '🏢',
+      tone: 'slate',
+    },
+    {
+      label: 'Plan & Usage',
+      description: 'Check limits before the next matter',
+      route: '/my/business/subscription',
+      icon: '📊',
       tone: 'slate',
     },
   ];
@@ -224,12 +254,45 @@ export class OwnerDashboardComponent implements OnInit {
           storage: storageMB < 1
             ? (usage.storage_used_bytes / 1024).toFixed(1) + ' KB'
             : storageMB.toFixed(1) + ' MB',
-          storageLimit: '10 GB',
+          storageLimit: 'Plan',
           documentsCount: usage.documents_count,
         });
       },
       error: () => {}
     });
+
+    this.subscriptionService.loadSnapshot().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      error: () => {}
+    });
+  }
+
+  private usagePercent(limit: UsageLimit | null): number {
+    if (!limit || limit.limit === -1) return 100;
+    if (limit.limit <= 0) return limit.used > 0 ? 100 : 0;
+    return Math.min(Math.round((limit.used / limit.limit) * 100), 100);
+  }
+
+  private usageText(limit: UsageLimit | null, fallback: string): { used: string; limit: string } {
+    if (!limit) return { used: fallback, limit: 'plan' };
+    if (limit.limit === -1) return { used: String(limit.used), limit: 'Unlimited' };
+    return { used: String(limit.used), limit: String(limit.limit) };
+  }
+
+  private formatBytes(bytes: number): string {
+    if (bytes >= 1024 * 1024 * 1024) {
+      return `${this.formatCompactNumber(bytes / (1024 * 1024 * 1024))} GB`;
+    }
+    if (bytes >= 1024 * 1024) {
+      return `${this.formatCompactNumber(bytes / (1024 * 1024))} MB`;
+    }
+    if (bytes >= 1024) {
+      return `${this.formatCompactNumber(bytes / 1024)} KB`;
+    }
+    return `${bytes} B`;
+  }
+
+  private formatCompactNumber(value: number): string {
+    return value >= 10 ? value.toFixed(0) : value.toFixed(1).replace(/\.0$/, '');
   }
 
   private loadAlerts(): void {

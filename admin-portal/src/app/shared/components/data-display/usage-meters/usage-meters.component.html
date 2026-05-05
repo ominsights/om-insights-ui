@@ -1,0 +1,17 @@
+<div class="usage-meters" [class.compact]="compact()">
+  @for (row of rows(); track row.key) {
+    <div class="meter-row">
+      <div class="meter-head">
+        <span class="meter-label">{{ row.label }}</span>
+        <span class="meter-value">{{ row.display }}</span>
+      </div>
+      <div class="meter-track" aria-hidden="true">
+        <span class="meter-fill" [class.warn]="row.tone === 'warn'" [class.danger]="row.tone === 'danger'" [style.width.%]="row.percent"></span>
+      </div>
+      <p class="meter-reset">{{ row.resetLabel }}</p>
+      @if (row.tone === 'danger') {
+        <a routerLink="/my/business/subscription" class="meter-link">{{ row.upgradeText }}</a>
+      }
+    </div>
+  }
+</div>

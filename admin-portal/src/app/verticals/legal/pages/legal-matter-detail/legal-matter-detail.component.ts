@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY } from 'rxjs';
+import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
 import {
@@ -11,12 +13,15 @@ import {
   Check,
   Clock3,
   FileText,
+  Link2,
   ListChecks,
   LoaderCircle,
+  NotebookPen,
   LucideAngularModule,
   LucideIconProvider,
   LUCIDE_ICONS,
   Pencil,
+  RefreshCw,
   ScanSearch,
   Search,
   ShieldAlert,
@@ -27,11 +32,17 @@ import { LegalMatterFormComponent } from '../../components/legal-matter-form/leg
 import {
   CLIENT_ROLE_OPTIONS,
   COURT_TYPE_OPTIONS,
+  DOCUMENT_ROLE_OPTIONS,
   LegalChangeSignal,
+  LegalCourtOrderDraft,
   LegalMatter,
+  LegalMatterDocumentLink,
+  LegalMatterDocumentRole,
   LegalMatterFormPayload,
   LegalMatterSourceSnapshot,
   LegalObligation,
+  LegalReadinessPacket,
+  LegalReadinessSource,
   LegalTimelineEvent,
   MATTER_STATUS_OPTIONS,
   MATTER_TYPE_OPTIONS,
@@ -83,6 +94,17 @@ interface SourceSnapshotSummary {
   trustState: string;
 }
 
+interface CourtOrderRecord {
+  id: string;
+  title: string;
+  subtitle: string;
+  orderUrl: string;
+  textAvailable: boolean;
+  markdownAvailable: boolean;
+  warningCount: number;
+  searchText: string;
+}
+
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
@@ -97,9 +119,12 @@ interface SourceSnapshotSummary {
         Check,
         Clock3,
         FileText,
+        Link2,
         ListChecks,
         LoaderCircle,
+        NotebookPen,
         Pencil,
+        RefreshCw,
         ScanSearch,
         Search,
         ShieldAlert,
@@ -128,17 +153,45 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly changeSignals = this.store.changeSignals;
   readonly sourceSnapshot = this.store.sourceSnapshot;
   readonly isSourceSnapshotLoading = this.store.isSourceSnapshotLoading;
+  readonly readinessPacket = this.store.readinessPacket;
+  readonly isReadinessLoading = this.store.isReadinessLoading;
+  readonly isPreparingReadiness = this.store.isPreparingReadiness;
+  readonly isCheckingUpdates = this.store.isCheckingUpdates;
+  readonly isLoggingHearing = this.store.isLoggingHearing;
+  readonly documentRoleOptions = DOCUMENT_ROLE_OPTIONS;
 
   readonly isEditing = signal(false);
   readonly activeTab = signal<MatterDetailTab>('overview');
   readonly showArchiveConfirm = signal(false);
+  readonly showHearingCapture = signal(false);
   readonly showSourceSnapshot = signal(false);
   readonly documents = signal<MatterDocument[]>([]);
   readonly linkedDocumentIds = signal<Set<string>>(new Set<string>());
+  readonly documentRoles = signal<Record<string, LegalMatterDocumentRole>>({});
   readonly documentsLoading = signal(false);
   readonly documentSearch = signal('');
+  readonly hearingDate = signal(this.todayIso());
+  readonly hearingOutcome = signal('');
+  readonly hearingNextDate = signal('');
+  readonly hearingDirections = signal('');
+  readonly hearingOutcomeMaxLength = 500;
+  readonly hearingDirectionsMaxCount = 10;
 
   readonly linkedDocuments = computed(() => this.documents().filter(document => this.linkedDocumentIds().has(document.id)));
+  readonly linkedDocumentLinks = computed<LegalMatterDocumentLink[]>(() =>
+    Array.from(this.linkedDocumentIds()).map(documentId => ({
+      document_id: documentId,
+      role: this.documentRoles()[documentId] ?? 'other',
+    }))
+  );
+  readonly hearingOutcomeCharacters = computed(() => this.hearingOutcome().trim().length);
+  readonly hearingDirectionCount = computed(() => this.directionLines().length);
+  readonly canSaveHearingOutcome = computed(() =>
+    this.hearingDate().trim().length > 0 &&
+    this.hearingOutcomeCharacters() > 0 &&
+    this.hearingOutcomeCharacters() <= this.hearingOutcomeMaxLength &&
+    this.hearingDirectionCount() <= this.hearingDirectionsMaxCount
+  );
   readonly openObligationCount = computed(() =>
     this.obligations().filter(obligation => this.canReviewObligation(obligation)).length
   );
@@ -158,29 +211,66 @@ export class LegalMatterDetailComponent implements OnInit {
       document.projectName.toLowerCase().includes(query)
     );
   });
+  readonly readinessSections = computed(() =>
+    (this.readinessPacket()?.sections ?? []).filter(section => section.section_key !== 'source_list')
+  );
+  readonly readinessSourcesPreview = computed(() => (this.readinessPacket()?.source_list ?? []).slice(0, 6));
+  readonly courtOrderRecords = computed(() => {
+    const snapshot = this.sourceSnapshot();
+    const snapshotOrders = snapshot
+      ? this.asArray(snapshot.normalized_payload['orders'])
+        .map((order, index) => this.toCourtOrderRecord(order, index))
+        .filter((order): order is CourtOrderRecord => Boolean(order))
+      : [];
 
-  ngOnInit(): void {
-    const matterId = this.route.snapshot.paramMap.get('matterId');
-    if (!matterId) {
-      void this.router.navigate(['/my/business/vertical/legal/matters']);
-      return;
+    if (snapshotOrders.length) {
+      return snapshotOrders;
     }
 
-    this.loadMatter(matterId);
-    this.loadDocuments();
-  }
+    return this.obligations()
+      .filter(obligation => obligation.action_type === 'imported_order_review' || Boolean(obligation.source_order_id))
+      .map((obligation, index) => this.toCourtOrderRecordFromObligation(obligation, index))
+      .filter((order): order is CourtOrderRecord => Boolean(order));
+  });
+  readonly readinessWarnings = computed(() => {
+    const packet = this.readinessPacket();
+    if (!packet) {
+      return [];
+    }
+    return [
+      ...packet.staleness_warnings.map(warning => `Staleness: ${warning}`),
+      ...packet.warnings,
+    ];
+  });
 
-  loadMatter(matterId: string): void {
-    this.store.loadMatter(matterId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: matter => {
-        this.linkedDocumentIds.set(new Set(matter.linked_document_ids));
-        this.store.loadMatterWorkflows(matter.matter_id);
-      },
-      error: () => {
-        this.toast.error({ title: 'Matter not found', message: 'The legal matter could not be opened.' });
-        void this.router.navigate(['/my/business/vertical/legal/matters']);
-      },
-    });
+  ngOnInit(): void {
+    this.loadDocuments();
+    this.route.paramMap.pipe(
+      map(params => params.get('matterId')),
+      distinctUntilChanged(),
+      switchMap(matterId => {
+        if (!matterId) {
+          void this.router.navigate(['/my/business/vertical/legal/matters']);
+          return EMPTY;
+        }
+
+        this.resetRouteState();
+        return this.store.loadMatter(matterId).pipe(
+          tap(matter => {
+            this.hydrateDocumentLinks(matter);
+            this.store.loadMatterWorkflows(matter.matter_id);
+            this.store.loadLatestReadinessPacket(matter.matter_id);
+            this.prefetchSourceSnapshot(matter);
+          }),
+          catchError(() => {
+            this.toast.error({ title: 'Matter not found', message: 'The legal matter could not be opened.' });
+            void this.router.navigate(['/my/business/vertical/legal/matters']);
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
   }
 
   loadDocuments(): void {
@@ -214,6 +304,14 @@ export class LegalMatterDetailComponent implements OnInit {
     });
   }
 
+  focusDocumentSearchForOrder(order: CourtOrderRecord): void {
+    this.documentSearch.set(order.searchText);
+    this.toast.info({
+      title: 'Find uploaded order',
+      message: 'Select the matching PDF below and set its role to Order.',
+    });
+  }
+
   updateMatter(payload: LegalMatterFormPayload): void {
     const matter = this.matter();
     if (!matter) {
@@ -227,7 +325,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
     this.store.updateMatter(matter.matter_id, update).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updatedMatter => {
-        this.linkedDocumentIds.set(new Set(updatedMatter.linked_document_ids));
+        this.hydrateDocumentLinks(updatedMatter);
         this.isEditing.set(false);
         this.toast.success({ title: 'Matter updated', message: 'Changes saved.' });
       },
@@ -242,11 +340,31 @@ export class LegalMatterDetailComponent implements OnInit {
       const next = new Set(current);
       if (checked) {
         next.add(documentId);
+        this.documentRoles.update(roles => ({ ...roles, [documentId]: roles[documentId] ?? 'other' }));
       } else {
         next.delete(documentId);
+        this.documentRoles.update(roles => {
+          const { [documentId]: _removed, ...rest } = roles;
+          return rest;
+        });
       }
       return next;
     });
+  }
+
+  onDocumentToggle(documentId: string, event: Event): void {
+    const target = event.target instanceof HTMLInputElement ? event.target : null;
+    this.toggleDocument(documentId, target?.checked ?? false);
+  }
+
+  setDocumentRole(documentId: string, role: LegalMatterDocumentRole | string): void {
+    const safeRole = this.isDocumentRole(role) ? role : 'other';
+    this.linkedDocumentIds.update(current => {
+      const next = new Set(current);
+      next.add(documentId);
+      return next;
+    });
+    this.documentRoles.update(roles => ({ ...roles, [documentId]: safeRole }));
   }
 
   saveDocumentLinks(): void {
@@ -255,13 +373,69 @@ export class LegalMatterDetailComponent implements OnInit {
       return;
     }
 
-    this.store.linkDocuments(matter.matter_id, Array.from(this.linkedDocumentIds())).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.store.linkDocuments(matter.matter_id, this.linkedDocumentLinks()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updatedMatter => {
-        this.linkedDocumentIds.set(new Set(updatedMatter.linked_document_ids));
+        this.hydrateDocumentLinks(updatedMatter);
         this.toast.success({ title: 'Documents linked', message: 'Matter document links updated.' });
       },
       error: () => {
         this.toast.error({ title: 'Could not link documents', message: 'Please try again.' });
+      },
+    });
+  }
+
+  checkForUpdates(): void {
+    const matter = this.matter();
+    if (!matter) {
+      return;
+    }
+
+    this.store.checkForUpdates(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.hydrateDocumentLinks(result.matter);
+        this.store.loadMatterWorkflows(matter.matter_id);
+        if (result.status === 'no_cnr') {
+          this.toast.info({
+            title: 'CNR needed',
+            message: result.message || 'Add a CNR before checking court updates.',
+          });
+          return;
+        }
+        if (result.status === 'provider_unavailable') {
+          this.toast.warning({
+            title: 'Court check unavailable',
+            message: result.message || 'The matter was marked checked, but provider refresh is unavailable.',
+          });
+          return;
+        }
+        this.toast.success({
+          title: result.changed ? 'Court updates found' : 'No new court activity',
+          message: result.changed
+            ? `${result.created_change_signal_count} signal(s), ${result.created_timeline_count} timeline event(s), and ${result.created_obligation_count} order review(s) were added.`
+            : 'Matter checked against the provider record.',
+        });
+      },
+      error: () => {
+        this.toast.error({ title: 'Could not check updates', message: 'Provider refresh is unavailable right now.' });
+      },
+    });
+  }
+
+  prepareReadinessPacket(): void {
+    const matter = this.matter();
+    if (!matter) {
+      return;
+    }
+
+    this.store.prepareReadinessPacket(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: packet => {
+        this.toast.success({
+          title: 'Readiness packet ready',
+          message: `${packet.sections.length} sections prepared for the next hearing.`,
+        });
+      },
+      error: () => {
+        this.toast.error({ title: 'Could not prepare packet', message: 'Please try again.' });
       },
     });
   }
@@ -284,6 +458,19 @@ export class LegalMatterDetailComponent implements OnInit {
   closeSourceSnapshot(): void {
     this.showSourceSnapshot.set(false);
     this.store.clearSourceSnapshot();
+  }
+
+  private resetRouteState(): void {
+    this.isEditing.set(false);
+    this.activeTab.set('overview');
+    this.showArchiveConfirm.set(false);
+    this.showHearingCapture.set(false);
+    this.showSourceSnapshot.set(false);
+    this.documentSearch.set('');
+    this.linkedDocumentIds.set(new Set<string>());
+    this.documentRoles.set({});
+    this.resetHearingCapture();
+    this.store.clearMatterDetail();
   }
 
   requestArchive(): void {
@@ -350,8 +537,77 @@ export class LegalMatterDetailComponent implements OnInit {
     });
   }
 
+  toggleObligationProofDocument(obligation: LegalObligation, documentId: string, checked: boolean): void {
+    const matter = this.matter();
+    if (!matter || !obligation.action_id) {
+      return;
+    }
+    const current = new Set(obligation.proof_document_ids ?? []);
+    if (checked) {
+      current.add(documentId);
+    } else {
+      current.delete(documentId);
+    }
+    this.store.linkObligationProofDocuments(
+      matter.matter_id,
+      obligation.action_id,
+      Array.from(current)
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.toast.success({ title: 'Proof links updated', message: 'The obligation proof set was saved.' });
+      },
+      error: () => {
+        this.toast.error({ title: 'Could not save proof', message: 'Proof documents must stay linked to this matter.' });
+      },
+    });
+  }
+
+  onObligationProofToggle(obligation: LegalObligation, documentId: string, event: Event): void {
+    const target = event.target instanceof HTMLInputElement ? event.target : null;
+    this.toggleObligationProofDocument(obligation, documentId, target?.checked ?? false);
+  }
+
+  isProofLinked(obligation: LegalObligation, documentId: string): boolean {
+    return (obligation.proof_document_ids ?? []).includes(documentId);
+  }
+
+  submitHearingOutcome(): void {
+    const matter = this.matter();
+    if (!matter || !this.canSaveHearingOutcome()) {
+      return;
+    }
+    this.store.logHearingOutcome(matter.matter_id, {
+      hearing_date: this.hearingDate(),
+      outcome: this.hearingOutcome().trim(),
+      next_date: this.hearingNextDate().trim() || null,
+      directions: this.directionLines(),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.hydrateDocumentLinks(result.matter);
+        this.resetHearingCapture();
+        this.showHearingCapture.set(false);
+        this.activeTab.set('timeline');
+        this.toast.success({
+          title: 'Hearing captured',
+          message: `${result.obligation_candidates.length} follow-up direction(s) added for review.`,
+        });
+      },
+      error: () => {
+        this.toast.error({ title: 'Could not log hearing', message: 'Please check the hearing details and try again.' });
+      },
+    });
+  }
+
   isLinked(documentId: string): boolean {
     return this.linkedDocumentIds().has(documentId);
+  }
+
+  documentRole(documentId: string): LegalMatterDocumentRole {
+    return this.documentRoles()[documentId] ?? 'other';
+  }
+
+  documentRoleLabel(role: LegalMatterDocumentRole | string | null | undefined): string {
+    return labelForOption(DOCUMENT_ROLE_OPTIONS, role ?? 'other') || 'Other';
   }
 
   matterTypeLabel(matter: LegalMatter): string {
@@ -406,8 +662,115 @@ export class LegalMatterDetailComponent implements OnInit {
     }
   }
 
+  courtSyncLabel(matter: LegalMatter): string {
+    if (this.hasSyncFailure(matter)) {
+      return 'Last check failed';
+    }
+    if (!matter.last_synced_at) {
+      return 'Never refreshed';
+    }
+    const ageDays = this.syncAgeDays(matter);
+    if (!Number.isFinite(ageDays)) {
+      return 'Check date unknown';
+    }
+    if (ageDays === 0) {
+      return 'Checked today';
+    }
+    if (ageDays === 1) {
+      return 'Checked yesterday';
+    }
+    return `Checked ${ageDays} days ago`;
+  }
+
+  courtSyncDetail(matter: LegalMatter): string {
+    if (this.hasSyncFailure(matter)) {
+      return 'Provider refresh did not complete. Try again before relying on readiness facts.';
+    }
+    if (!matter.last_synced_at) {
+      return 'Run a court check before the next hearing prep.';
+    }
+    const ageDays = this.syncAgeDays(matter);
+    if (!Number.isFinite(ageDays)) {
+      return 'Refresh before relying on readiness facts.';
+    }
+    if (ageDays >= 7) {
+      return 'Court data is stale for hearing prep.';
+    }
+    if (ageDays >= 3) {
+      return 'Court data is aging. Refresh if a hearing is close.';
+    }
+    return 'Court sync is fresh enough for this packet.';
+  }
+
+  courtSyncClass(matter: LegalMatter): string {
+    if (this.hasSyncFailure(matter)) {
+      return 'border-rose-200 bg-rose-50 text-rose-800';
+    }
+    if (!matter.last_synced_at || this.syncAgeDays(matter) >= 7) {
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+    }
+    if (this.syncAgeDays(matter) >= 3) {
+      return 'border-yellow-200 bg-yellow-50 text-yellow-800';
+    }
+    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+  }
+
   formatJson(value: unknown): string {
     return JSON.stringify(value ?? {}, null, 2);
+  }
+
+  readinessGeneratedLabel(packet: LegalReadinessPacket): string {
+    return `${this.formatDateTime(packet.generated_at)} · ${packet.sections.length} sections · ${packet.source_list.length} sources`;
+  }
+
+  readinessItemRows(item: Record<string, unknown>): { label: string; value: string }[] {
+    const priority = [
+      'label',
+      'value',
+      'date',
+      'status',
+      'days_until',
+      'description',
+      'title',
+      'filename',
+      'role',
+      'document_id',
+      'proof_document_ids',
+      'sync_status',
+      'last_checked_at',
+      'message',
+      'field',
+      'source_ref',
+    ];
+    return Object.entries(item)
+      .filter(([, value]) => value !== null && value !== undefined && value !== '')
+      .sort(([left], [right]) => {
+        const leftIndex = priority.indexOf(left);
+        const rightIndex = priority.indexOf(right);
+        return (leftIndex === -1 ? priority.length : leftIndex) - (rightIndex === -1 ? priority.length : rightIndex);
+      })
+      .slice(0, 4)
+      .map(([key, value]) => ({ label: this.titleCase(key), value: this.formatReadinessValue(value) }));
+  }
+
+  formatReadinessValue(value: unknown): string {
+    if (value === null || value === undefined || value === '') {
+      return '-';
+    }
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+    if (Array.isArray(value)) {
+      return value.length ? value.map(item => this.formatReadinessValue(item)).join(', ') : '-';
+    }
+    if (typeof value === 'object') {
+      return JSON.stringify(value);
+    }
+    return String(value);
+  }
+
+  sourceTypeLabel(source: LegalReadinessSource): string {
+    return this.titleCase(source.source_type);
   }
 
   sourceSnapshotSummary(snapshot: LegalMatterSourceSnapshot): SourceSnapshotSummary {
@@ -434,6 +797,65 @@ export class LegalMatterDetailComponent implements OnInit {
       obligationCount: this.asArray(payload['obligation_candidates']).length,
       changeSignalCount: this.asArray(payload['change_signals']).length,
       trustState: this.asString(matter['trust_state']) || 'ai_extracted_needs_review',
+    };
+  }
+
+  private prefetchSourceSnapshot(matter: LegalMatter): void {
+    if (!matter.import_snapshot_id) {
+      this.store.clearSourceSnapshot();
+      return;
+    }
+
+    this.store.loadSourceSnapshot(matter.matter_id).pipe(
+      catchError(() => EMPTY),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
+  }
+
+  private toCourtOrderRecord(order: unknown, index: number): CourtOrderRecord | null {
+    const record = this.asRecord(order) as Partial<LegalCourtOrderDraft>;
+    const title = this.asString(record.title) ||
+      this.asString(record.filename) ||
+      this.asString(record.order_id) ||
+      `Court order ${index + 1}`;
+    const orderDate = this.asString(record.order_date);
+    const filename = this.asString(record.filename);
+    const orderId = this.asString(record.order_id);
+    const subtitle = [orderDate ? this.formatDate(orderDate) : '', filename || orderId]
+      .filter(Boolean)
+      .join(' · ') || 'Order metadata from court data';
+    const searchText = filename || title || orderId;
+
+    const recordId = orderId || filename || String(index);
+
+    return {
+      id: `${recordId}-${index}`,
+      title,
+      subtitle,
+      orderUrl: this.asString(record.order_url),
+      textAvailable: Boolean(record.text_available),
+      markdownAvailable: Boolean(record.markdown_available),
+      warningCount: Array.isArray(record.source_warnings) ? record.source_warnings.length : 0,
+      searchText,
+    };
+  }
+
+  private toCourtOrderRecordFromObligation(obligation: LegalObligation, index: number): CourtOrderRecord | null {
+    const sourceRef = obligation.source_order_id || obligation.source_ref || obligation.action_id || String(index);
+    const title = obligation.source_order_id
+      ? `Order record ${obligation.source_order_id}`
+      : `Order review ${index + 1}`;
+    const subtitle = [obligation.description, sourceRef].filter(Boolean).join(' · ');
+
+    return {
+      id: `${sourceRef}-${index}`,
+      title,
+      subtitle,
+      orderUrl: '',
+      textAvailable: false,
+      markdownAvailable: false,
+      warningCount: 0,
+      searchText: '',
     };
   }
 
@@ -515,6 +937,21 @@ export class LegalMatterDetailComponent implements OnInit {
     return 'bg-amber-50 text-amber-800 border-amber-200';
   }
 
+  private hasSyncFailure(matter: LegalMatter): boolean {
+    return ['refresh_failed', 'provider_unavailable'].includes(matter.sync_status || '');
+  }
+
+  private syncAgeDays(matter: LegalMatter): number {
+    if (!matter.last_synced_at) {
+      return Number.POSITIVE_INFINITY;
+    }
+    const checkedAt = new Date(matter.last_synced_at).getTime();
+    if (Number.isNaN(checkedAt)) {
+      return Number.POSITIVE_INFINITY;
+    }
+    return Math.max(0, Math.floor((Date.now() - checkedAt) / 86_400_000));
+  }
+
   private titleCase(value: string | null | undefined): string {
     if (!value) {
       return '-';
@@ -522,6 +959,39 @@ export class LegalMatterDetailComponent implements OnInit {
     return value
       .replace(/_/g, ' ')
       .replace(/\b\w/g, letter => letter.toUpperCase());
+  }
+
+  private hydrateDocumentLinks(matter: LegalMatter): void {
+    const links = matter.linked_document_links?.length
+      ? matter.linked_document_links
+      : matter.linked_document_ids.map(documentId => ({ document_id: documentId, role: 'other' as const }));
+    this.linkedDocumentIds.set(new Set(links.map(link => link.document_id)));
+    this.documentRoles.set(links.reduce<Record<string, LegalMatterDocumentRole>>((roles, link) => ({
+      ...roles,
+      [link.document_id]: link.role,
+    }), {}));
+  }
+
+  private directionLines(): string[] {
+    return this.hearingDirections()
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean);
+  }
+
+  private resetHearingCapture(): void {
+    this.hearingDate.set(this.todayIso());
+    this.hearingOutcome.set('');
+    this.hearingNextDate.set('');
+    this.hearingDirections.set('');
+  }
+
+  private todayIso(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  private isDocumentRole(value: string): value is LegalMatterDocumentRole {
+    return DOCUMENT_ROLE_OPTIONS.some(option => option.value === value);
   }
 
   private asRecord(value: unknown): Record<string, unknown> {

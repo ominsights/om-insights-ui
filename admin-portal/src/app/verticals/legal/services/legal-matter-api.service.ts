@@ -9,8 +9,12 @@ import {
   CreateLegalMatterPayload,
   ImportLegalMatterPreviewPayload,
   LegalChangeSignal,
+  LegalHearingOutcomeResult,
   LinkLegalMatterDocumentsPayload,
+  LinkLegalObligationProofDocumentsPayload,
+  LogLegalHearingOutcomePayload,
   LegalMatter,
+  LegalMatterCheckUpdatesResult,
   LegalMatterImportConfirm,
   LegalMatterImportPreview,
   LegalMatterListParams,
@@ -88,6 +92,12 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.matter));
   }
 
+  checkForUpdates(matterId: string): Observable<LegalMatterCheckUpdatesResult> {
+    return this.http
+      .post<ApiResponse<LegalMatterCheckUpdatesResult>>(`${this.apiUrl}/matters/${matterId}/check-updates`, {})
+      .pipe(map(response => response.data));
+  }
+
   getSourceSnapshot(matterId: string): Observable<LegalMatterSourceSnapshot> {
     return this.http
       .get<ApiResponse<{ source_snapshot: LegalMatterSourceSnapshot }>>(`${this.apiUrl}/matters/${matterId}/source-snapshot`)
@@ -114,6 +124,35 @@ export class LegalMatterApiService {
     return this.http
       .post<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/review`, payload)
       .pipe(map(response => response.data.obligation));
+  }
+
+  linkObligationProofDocuments(
+    matterId: string,
+    actionId: string,
+    payload: LinkLegalObligationProofDocumentsPayload
+  ): Observable<LegalObligation> {
+    return this.http
+      .post<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/proof-documents`, payload)
+      .pipe(map(response => response.data.obligation));
+  }
+
+  unlinkObligationProofDocument(
+    matterId: string,
+    actionId: string,
+    documentId: string
+  ): Observable<LegalObligation> {
+    return this.http
+      .delete<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/proof-documents/${documentId}`)
+      .pipe(map(response => response.data.obligation));
+  }
+
+  logHearingOutcome(
+    matterId: string,
+    payload: LogLegalHearingOutcomePayload
+  ): Observable<LegalHearingOutcomeResult> {
+    return this.http
+      .post<ApiResponse<LegalHearingOutcomeResult>>(`${this.apiUrl}/matters/${matterId}/timeline/post-hearing`, payload)
+      .pipe(map(response => response.data));
   }
 
   listChangeSignals(matterId: string): Observable<LegalChangeSignal[]> {

@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EntitlementDenial } from '@core/models/subscription.model';
+import { SubscriptionService } from '@core/services/subscription.service';
 import { ToastService } from '@core/services/toast.service';
 import {
   Bell,
@@ -19,6 +21,7 @@ import {
   X,
 } from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
+import { BusinessUpgradePromptComponent } from '@shared/components/feedback/upgrade-prompt/upgrade-prompt.component';
 import {
   COURT_TYPE_OPTIONS,
   CreateLegalMatterPayload,
@@ -36,7 +39,7 @@ type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
 @Component({
   selector: 'app-legal-matter-list',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent],
+  imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent, BusinessUpgradePromptComponent],
   providers: [
     {
       provide: LUCIDE_ICONS,
@@ -51,6 +54,7 @@ type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
 export class LegalMatterListComponent implements OnInit {
   private readonly store = inject(LegalMatterStore);
   private readonly toast = inject(ToastService);
+  private readonly subscriptionService = inject(SubscriptionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -62,6 +66,7 @@ export class LegalMatterListComponent implements OnInit {
   readonly isImporting = this.store.isImporting;
   readonly importPreview = this.store.importPreview;
   readonly error = this.store.error;
+  readonly subscriptionSnapshot = this.subscriptionService.snapshot;
 
   readonly searchQuery = signal('');
   readonly statusFilter = signal<LegalMatterStatus | ''>('');
@@ -69,9 +74,11 @@ export class LegalMatterListComponent implements OnInit {
   readonly showImportPanel = signal(false);
   readonly cnrInput = signal('');
   readonly importError = signal<string | null>(null);
+  readonly upgradePrompt = signal<EntitlementDenial | null>(null);
   readonly statusOptions = MATTER_STATUS_OPTIONS;
 
   readonly hasActiveFilters = computed(() => Boolean(this.searchQuery().trim() || this.statusFilter()));
+  readonly activeMatterUsage = computed(() => this.subscriptionSnapshot()?.entitlements['active_matters'] ?? null);
   readonly activeCount = computed(() => this.matters().filter(matter => matter.status === 'active').length);
   readonly upcomingCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'upcoming' || this.dateTone(matter.next_date) === 'today').length);
   readonly overdueCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'overdue').length);
@@ -117,6 +124,7 @@ export class LegalMatterListComponent implements OnInit {
 
       this.loadMatters();
     });
+    this.subscriptionService.loadSnapshot().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
   }
 
   loadMatters(): void {
@@ -169,13 +177,50 @@ export class LegalMatterListComponent implements OnInit {
     this.store.createMatter(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: matter => {
         this.toast.success({ title: 'Matter created', message: 'The legal matter is ready.' });
+        this.subscriptionService.refresh();
         this.showCreateForm.set(false);
         void this.router.navigate(['/my/business/vertical/legal/matters', matter.matter_id]);
       },
-      error: () => {
+      error: error => {
+        const denial = this.subscriptionService.extractEntitlementDenial(error);
+        if (denial) {
+          this.upgradePrompt.set(denial);
+          this.toast.warning({ title: 'Plan limit reached', message: denial.message });
+          return;
+        }
         this.toast.error({ title: 'Could not create matter', message: 'Please check the matter details and try again.' });
       },
     });
+  }
+
+  upgradePromptTitle(denial: EntitlementDenial): string {
+    switch (denial.action) {
+      case 'create_legal_matter':
+        return 'Add your next active matter';
+      case 'generate_hearing_packet':
+        return 'Prepare more hearing packets';
+      case 'query':
+        return 'Continue matter research';
+      case 'upload_document':
+        return 'Add more case documents';
+      default:
+        return 'Plan limit reached';
+    }
+  }
+
+  upgradePromptCopy(denial: EntitlementDenial): string {
+    switch (denial.action) {
+      case 'create_legal_matter':
+        return 'You have already made one matter active. Add the next case when your practice needs another hearing-ready file.';
+      case 'generate_hearing_packet':
+        return 'Your next hearing packet should not wait until the night before court.';
+      case 'query':
+        return 'Your research rhythm is working. Upgrade to keep asking without waiting for the next reset.';
+      case 'upload_document':
+        return 'Your matter file is growing. Upgrade so the full record stays in one place.';
+      default:
+        return 'Your practice is using this workspace enough for the next plan to start paying for itself.';
+    }
   }
 
   previewImport(): void {

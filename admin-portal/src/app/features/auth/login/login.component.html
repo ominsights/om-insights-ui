@@ -1,170 +1,209 @@
-<div class="min-h-[var(--app-viewport-height)] flex">
-  <!-- Skip to main content link for accessibility -->
-  <a href="#login-form" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-blue-600 focus:text-white focus:rounded-lg">
-    Skip to login form
-  </a>
-  
-  <!-- Left Side - Form -->
-  <div class="flex-1 flex items-center justify-center p-4 sm:p-8 bg-white">
+<a href="#login-form" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-slate-950 focus:px-4 focus:py-2 focus:text-white">
+  Skip to login form
+</a>
+
+<div class="min-h-[var(--app-viewport-height)] bg-slate-50 lg:grid lg:grid-cols-[0.92fr_1.08fr]">
+  <main class="flex items-center justify-center px-5 py-8 sm:px-8 lg:bg-white">
     <div class="w-full max-w-md animate-slide-up">
-      <!-- Logo -->
-      <div class="flex items-center gap-3 mb-8">
-        <a routerLink="/" class="flex items-center gap-3 hover:opacity-90 transition-opacity" aria-label="OmInsights - Go to home">
-          <div class="w-12 h-12 flex-shrink-0">
-            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-              <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#1a2744"/>
-              <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
-            </svg>
-          </div>
-          <span class="text-2xl font-bold text-gray-900">OmInsights</span>
-        </a>
+      <a routerLink="/" class="mb-9 inline-flex items-center gap-3 transition-opacity hover:opacity-90" aria-label="OmInsights home">
+        <div class="h-12 w-12 flex-shrink-0">
+          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-full w-full" aria-hidden="true">
+            <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#172033"/>
+            <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
+          </svg>
+        </div>
+        <span class="text-2xl font-black tracking-tight text-slate-950">OmInsights</span>
+      </a>
+
+      <div class="mb-7">
+        <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-black uppercase tracking-[0.14em] text-emerald-800">
+          <lucide-icon name="shield-check" [size]="15"></lucide-icon>
+          Matter readiness desk
+        </div>
+        <h1 class="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Return to your hearing workbench.</h1>
+        <p class="mt-3 text-slate-600">Open court timelines, reviewed obligations, linked documents, and source-backed AI sessions.</p>
       </div>
-      
-      <!-- Welcome Text -->
-      <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900 mb-2">Welcome back</h1>
-        <p class="text-gray-600">Sign in to access your workspace</p>
-      </div>
-      
-      <!-- Demo Credentials Notice -->
-      <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-4 mb-6" role="note" aria-label="Legal demo credentials">
-        <div class="flex items-start justify-between gap-3">
+
+      <div class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" role="note" aria-label="Legal demo credentials">
+        <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="text-sm text-emerald-900 font-bold mb-2">Legal demo workspace</p>
-            <div class="text-sm text-emerald-800 space-y-1">
-              <p><strong>Email:</strong> <span class="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-100">{{ demoEmail }}</span></p>
-              <p><strong>Password:</strong> <span class="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-100">{{ demoPassword }}</span></p>
+            <p class="text-sm font-black text-emerald-950">Inspect the legal demo</p>
+            <p class="mt-1 text-sm leading-6 text-emerald-900">Use the demo workspace to see CNR matters, source-linked documents, and readiness states.</p>
+            <div class="mt-3 space-y-1 text-sm text-emerald-900">
+              <p><strong>Email:</strong> <span class="rounded border border-emerald-200 bg-white px-1.5 py-0.5 font-mono">{{ demoEmail }}</span></p>
+              <p><strong>Password:</strong> <span class="rounded border border-emerald-200 bg-white px-1.5 py-0.5 font-mono">{{ demoPassword }}</span></p>
             </div>
           </div>
           <button
             type="button"
-            class="shrink-0 text-xs font-bold text-emerald-700 hover:text-emerald-900 px-3 py-2 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-100 transition-colors"
+            class="shrink-0 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-black text-emerald-800 transition-colors hover:bg-emerald-100"
             (click)="useDemoCredentials()"
           >
             Use demo
           </button>
         </div>
       </div>
-      
-      <!-- Login Form -->
+
       <form id="login-form" [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="space-y-6" aria-label="Login form">
-        <!-- Email -->
         <div>
           <label for="email" class="label">Email Address</label>
-          <input 
-            id="email"
-            type="email" 
-            formControlName="email"
-            class="input"
-            [class.input-error]="isFieldInvalid('email')"
-            placeholder="you@company.com"
-            autocomplete="email"
-            [attr.aria-invalid]="isFieldInvalid('email')"
-            [attr.aria-describedby]="isFieldInvalid('email') ? 'email-error' : null"
-          >
+          <div class="relative">
+            <lucide-icon name="mail" [size]="18" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></lucide-icon>
+            <input
+              id="email"
+              type="email"
+              formControlName="email"
+              class="input"
+              style="padding-left: 3.25rem;"
+              [class.input-error]="isFieldInvalid('email')"
+              placeholder="you@company.com"
+              autocomplete="email"
+              [attr.aria-invalid]="isFieldInvalid('email')"
+              [attr.aria-describedby]="isFieldInvalid('email') ? 'email-error' : null"
+            >
+          </div>
           @if (isFieldInvalid('email')) {
             <p id="email-error" class="error-text" role="alert">
-              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
-              </svg>
+              <lucide-icon name="circle-alert" [size]="16"></lucide-icon>
               Please enter a valid email address
             </p>
           }
         </div>
-        
-        <!-- Password -->
+
         <div>
-          <div class="flex items-center justify-between mb-2">
+          <div class="mb-2 flex items-center justify-between">
             <label for="password" class="label mb-0">Password</label>
-            <button 
-              type="button" 
+            <button
+              type="button"
               (click)="showForgotPassword.set(true)"
-              class="text-sm text-blue-600 hover:text-blue-700 font-medium"
+              class="text-sm font-semibold text-emerald-700 hover:text-emerald-900"
             >
               Forgot password?
             </button>
           </div>
           <div class="relative">
-            <input 
+            <lucide-icon name="key-round" [size]="18" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></lucide-icon>
+            <input
               id="password"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
-              class="input pr-12"
+              class="input"
+              style="padding-left: 3.25rem; padding-right: 3.25rem;"
               [class.input-error]="isFieldInvalid('password')"
-              placeholder="••••••••"
+              placeholder="Enter your password"
               autocomplete="current-password"
               [attr.aria-invalid]="isFieldInvalid('password')"
               [attr.aria-describedby]="isFieldInvalid('password') ? 'password-error' : null"
             >
-            <button 
+            <button
               type="button"
               (click)="showPassword.set(!showPassword())"
-              class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700"
               [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
               [attr.aria-pressed]="showPassword()"
             >
-              @if (showPassword()) {
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                </svg>
-              } @else {
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                </svg>
-              }
+              <lucide-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="20"></lucide-icon>
             </button>
           </div>
           @if (isFieldInvalid('password')) {
             <p id="password-error" class="error-text" role="alert">
-              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
-              </svg>
+              <lucide-icon name="circle-alert" [size]="16"></lucide-icon>
               Password is required
             </p>
           }
         </div>
-        
-        <!-- Error Message -->
+
         @if (errorMessage()) {
-          <div class="bg-red-50 border border-red-100 rounded-xl p-4" role="alert">
-            <p class="text-sm text-red-700 flex items-center gap-2">
-              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-              </svg>
-              {{ errorMessage() }}
+          <div class="rounded-xl border border-red-100 bg-red-50 p-4" role="alert">
+            <p class="flex items-start gap-2 text-sm text-red-700">
+              <lucide-icon name="circle-alert" [size]="18" class="mt-0.5 flex-shrink-0"></lucide-icon>
+              <span>{{ errorMessage() }}</span>
             </p>
           </div>
         }
-        
-        <!-- Submit Button -->
-        <button 
-          type="submit" 
-          class="btn-primary btn-lg w-full"
+
+        <button
+          type="submit"
+          class="btn-primary btn-lg w-full justify-center"
           [disabled]="isLoading()"
           [attr.aria-busy]="isLoading()"
         >
           @if (isLoading()) {
-            <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
+            <lucide-icon name="loader-2" [size]="20" class="animate-spin"></lucide-icon>
             <span>Signing in...</span>
           } @else {
-            Sign In
+            <lucide-icon name="log-in" [size]="20"></lucide-icon>
+            <span>Sign In</span>
           }
         </button>
       </form>
-      
-      <!-- Register Link -->
-      <p class="mt-8 text-center text-gray-600">
-        Don't have an account? 
-        <a routerLink="/register" class="text-blue-600 hover:text-blue-700 font-semibold">Create one</a>
+
+      <p class="mt-8 text-center text-slate-600">
+        New to OmInsights?
+        <a routerLink="/register" class="font-black text-emerald-700 hover:text-emerald-900">Create a legal workspace</a>
       </p>
     </div>
-  </div>
+  </main>
 
-<!-- Forgot Password Modal -->
+  <aside class="relative hidden overflow-hidden bg-slate-950 p-10 text-white lg:flex lg:items-center lg:justify-center">
+    <div
+      class="absolute inset-0 opacity-20"
+      aria-hidden="true"
+      style="background-image: linear-gradient(rgba(255,255,255,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.18) 1px, transparent 1px); background-size: 46px 46px;"
+    ></div>
+
+    <div class="relative w-full max-w-xl">
+      <div class="mb-8">
+        <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-300">Today in your chamber</p>
+        <h2 class="mt-3 text-4xl font-black tracking-tight">Know what needs attention before court.</h2>
+        <p class="mt-4 text-lg leading-8 text-slate-300">The public promise is visible in the product: ready, review, missing, stale.</p>
+      </div>
+
+      <div class="overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.08] shadow-2xl backdrop-blur">
+        <div class="border-b border-white/10 p-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm font-black text-white">Matter readiness</p>
+              <p class="mt-1 text-xs text-slate-300">Next hearing in 6 days</p>
+            </div>
+            <span class="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-xs font-black text-amber-200">2 reviews left</span>
+          </div>
+        </div>
+
+        <div class="space-y-3 p-5">
+          <div class="rounded-2xl border border-emerald-300/20 bg-emerald-300/10 p-4">
+            <div class="flex items-center gap-3">
+              <lucide-icon name="check-circle-2" [size]="22" class="text-emerald-300"></lucide-icon>
+              <div>
+                <p class="font-black">Court timeline checked</p>
+                <p class="text-sm text-emerald-100/80">CNR source linked and refreshed.</p>
+              </div>
+            </div>
+          </div>
+          <div class="rounded-2xl border border-amber-300/20 bg-amber-300/10 p-4">
+            <div class="flex items-center gap-3">
+              <lucide-icon name="clipboard-check" [size]="22" class="text-amber-200"></lucide-icon>
+              <div>
+                <p class="font-black">Order obligation unreviewed</p>
+                <p class="text-sm text-amber-100/80">AI marked it. Lawyer must accept or dismiss.</p>
+              </div>
+            </div>
+          </div>
+          <div class="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-4">
+            <div class="flex items-center gap-3">
+              <lucide-icon name="circle-alert" [size]="22" class="text-rose-200"></lucide-icon>
+              <div>
+                <p class="font-black">Proof document missing</p>
+                <p class="text-sm text-rose-100/80">Packet warns before the next date.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
 @if (showForgotPassword()) {
   <app-responsive-overlay
     [open]="true"
@@ -174,20 +213,19 @@
     (closed)="showForgotPassword.set(false)"
   >
     <div overlayHeader>
-      <h2 id="forgot-password-title" class="text-xl font-bold text-gray-900">Reset Password</h2>
+      <h2 id="forgot-password-title" class="text-xl font-black text-slate-950">Reset Password</h2>
     </div>
 
     <div overlayBody class="px-5 py-5 sm:px-6 sm:py-6">
-      
       @if (!resetEmailSent()) {
-        <p class="text-gray-600 mb-6">Enter your email address and we'll send you a link to reset your password.</p>
-        
+        <p class="mb-6 text-slate-600">Enter your email address and we will send you a link to reset your password.</p>
+
         <form (ngSubmit)="onForgotPassword()" class="space-y-4">
           <div>
             <label for="reset-email" class="label">Email Address</label>
-            <input 
+            <input
               id="reset-email"
-              type="email" 
+              type="email"
               [(ngModel)]="resetEmail"
               [ngModelOptions]="{standalone: true}"
               class="input"
@@ -195,21 +233,18 @@
               required
             >
           </div>
-          
+
           @if (resetError()) {
             <p class="text-sm text-red-600" role="alert">{{ resetError() }}</p>
           }
-          
-          <button 
-            type="submit" 
-            class="btn-primary btn-md w-full"
+
+          <button
+            type="submit"
+            class="btn-primary btn-md w-full justify-center"
             [disabled]="isResetting()"
           >
             @if (isResetting()) {
-              <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-              </svg>
+              <lucide-icon name="loader-2" [size]="18" class="animate-spin"></lucide-icon>
               Sending...
             } @else {
               Send Reset Link
@@ -217,16 +252,14 @@
           </button>
         </form>
       } @else {
-        <div class="text-center py-4">
-          <div class="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
-            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-            </svg>
+        <div class="py-4 text-center">
+          <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <lucide-icon name="check" [size]="30"></lucide-icon>
           </div>
-          <h3 class="text-lg font-semibold text-gray-900 mb-2">Check your email</h3>
-          <p class="text-gray-600 mb-4">We've sent a password reset link to <strong>{{ resetEmail }}</strong></p>
-          <button 
-            type="button" 
+          <h3 class="mb-2 text-lg font-black text-slate-950">Check your email</h3>
+          <p class="mb-4 text-slate-600">We sent a password reset link to <strong>{{ resetEmail }}</strong></p>
+          <button
+            type="button"
             (click)="showForgotPassword.set(false); resetEmailSent.set(false)"
             class="btn-secondary btn-md"
           >
@@ -237,42 +270,3 @@
     </div>
   </app-responsive-overlay>
 }
-  
-  <!-- Right Side - Visual -->
-  <div class="hidden lg:flex flex-1 gradient-primary items-center justify-center p-12 relative overflow-hidden">
-    <!-- Background Pattern -->
-    <div class="absolute inset-0 opacity-10">
-      <div class="absolute top-20 right-20 w-64 h-64 rounded-full border-2 border-white"></div>
-      <div class="absolute bottom-20 left-20 w-96 h-96 rounded-full border-2 border-white"></div>
-      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full border-2 border-white"></div>
-    </div>
-    
-    <div class="relative z-10 text-center text-white max-w-lg">
-      <!-- Icon -->
-      <div class="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-xl flex items-center justify-center mx-auto mb-8 animate-float">
-        <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-        </svg>
-      </div>
-      
-      <h2 class="text-3xl font-bold mb-4">Legal Demo Workspace</h2>
-      <p class="text-xl text-white/80 leading-relaxed">Explore CNR-driven matters, uploaded case files, and document-grounded Ask AI in one account.</p>
-      
-      <!-- Stats -->
-      <div class="grid grid-cols-3 gap-6 mt-12">
-        <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
-          <p class="text-3xl font-bold">5</p>
-          <p class="text-sm text-white/70 mt-1">Matters</p>
-        </div>
-        <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
-          <p class="text-3xl font-bold">3</p>
-          <p class="text-sm text-white/70 mt-1">Sources</p>
-        </div>
-        <div class="bg-white/10 backdrop-blur-xl rounded-2xl p-4">
-          <p class="text-3xl font-bold">AI</p>
-          <p class="text-sm text-white/70 mt-1">Live Query</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>

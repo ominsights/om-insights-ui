@@ -42,6 +42,7 @@ function getSidebarItems(verticalItems: WorkspaceSidebarItem[] = []): WorkspaceS
     { id: 'tool-requests', path: '/my/business/tool-requests', label: 'Tool Requests', icon: 'message-square-plus', exact: false, section: 'tools' },
     { id: 'documents', path: '/my/business/documents', label: docLabel, icon: 'file-text', exact: false, section: 'documents' },
     { id: 'knowledge', path: '/my/business/knowledge', label: kbLabel, icon: 'book-open', exact: false, section: 'documents' },
+    { id: 'subscription', path: '/my/business/subscription', label: 'Plan & Usage', icon: 'settings', exact: false, section: 'insights' },
     { id: 'analytics', path: '/my/business/analytics', label: 'Analytics', icon: 'bar-chart-2', exact: false, section: 'insights' },
   ];
 

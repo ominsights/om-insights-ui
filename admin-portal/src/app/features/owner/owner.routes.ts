@@ -92,6 +92,11 @@ export const OWNER_ROUTES: Routes = [
         loadComponent: () => import('./owner-analytics/owner-analytics.component').then(m => m.OwnerAnalyticsComponent),
         title: 'Analytics | OmInsights',
       },
+      {
+        path: 'subscription',
+        loadComponent: () => import('./business-workspace/views/workspace-subscription/workspace-subscription.component').then(m => m.WorkspaceSubscriptionComponent),
+        title: 'Plan & Usage | OmInsights',
+      },
     ],
   },
 
@@ -111,5 +116,10 @@ export const OWNER_ROUTES: Routes = [
     path: 'settings',
     loadComponent: () => import('./owner-settings/owner-settings.component').then(m => m.OwnerSettingsComponent),
     title: 'Settings | OmInsights',
+  },
+  {
+    path: 'settings/subscription',
+    redirectTo: 'business/subscription',
+    pathMatch: 'full',
   },
 ];

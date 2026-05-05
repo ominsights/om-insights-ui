@@ -173,7 +173,7 @@
         <!-- Right Side: Vitals Grid (Spans 4 cols) -->
         <div class="md:col-span-4 grid grid-cols-2 gap-4">
           <!-- Plan -->
-          <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+          <a routerLink="/my/business/subscription" class="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex flex-col justify-between hover:shadow-md hover:border-emerald-200 transition-shadow">
             <div class="flex items-start justify-between mb-4">
               <span class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Plan</span>
               <div class="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400">{{ domainIcon() }}</div>
@@ -182,7 +182,7 @@
               <p class="text-2xl font-extrabold text-slate-900">{{ planLabel() }}</p>
               <p class="text-xs text-slate-500 font-medium mt-1 truncate">{{ businessCategory() }}</p>
             </div>
-          </div>
+          </a>
           
           <!-- Queries -->
           <div class="bg-gradient-to-br from-blue-50 to-white rounded-3xl p-5 border border-blue-100/50 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden">
@@ -197,10 +197,10 @@
             </div>
             <div>
               <div class="flex items-baseline gap-1">
-                <p class="text-xl font-extrabold text-slate-900">{{ usageStats().queriesLabel }}</p>
-                <p class="text-sm font-bold text-slate-400">/{{ usageStats().queryLimitLabel }}</p>
+                <p class="text-xl font-extrabold text-slate-900">{{ queryUsageText().used }}</p>
+                <p class="text-sm font-bold text-slate-400">/{{ queryUsageText().limit }}</p>
               </div>
-              <p class="text-xs text-slate-500 font-medium mt-1">Ask AI access</p>
+              <p class="text-xs text-slate-500 font-medium mt-1">{{ queryResetText() }}</p>
             </div>
           </div>
 
@@ -213,8 +213,8 @@
               </div>
             </div>
             <div>
-              <p class="text-2xl font-extrabold text-slate-900">{{ usageStats().storage }}</p>
-              <p class="text-xs text-slate-500 font-medium mt-1">of {{ usageStats().storageLimit }}</p>
+              <p class="text-2xl font-extrabold text-slate-900">{{ storageUsageText().used }}</p>
+              <p class="text-xs text-slate-500 font-medium mt-1">of {{ storageUsageText().limit }}</p>
             </div>
           </div>
 
@@ -227,7 +227,7 @@
               </div>
             </div>
             <div>
-              <p class="text-2xl font-extrabold text-slate-900">{{ usageStats().documentsCount }}</p>
+              <p class="text-2xl font-extrabold text-slate-900">{{ documentsCount() }}</p>
               <p class="text-xs text-slate-500 font-medium mt-1">Total Uploaded</p>
             </div>
           </div>
@@ -240,7 +240,7 @@
               <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
               Recent Activity
             </h2>
-            <button class="text-xs font-bold text-emerald-600 hover:text-emerald-700 transition-colors bg-emerald-50 px-3 py-1.5 rounded-lg">View All</button>
+            <a routerLink="/my/chat" class="text-xs font-bold text-emerald-600 hover:text-emerald-700 transition-colors bg-emerald-50 px-3 py-1.5 rounded-lg">View All</a>
           </div>
           
           <div class="flex-1 overflow-y-auto">
@@ -298,6 +298,12 @@
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                 </div>
                 Account Settings
+              </a>
+              <a routerLink="/my/business/subscription" class="flex items-center gap-4 px-4 py-3 rounded-2xl text-sm font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-all border border-transparent hover:border-slate-100 group">
+                <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-white group-hover:shadow-sm transition-all text-slate-500">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M7 16V8m5 8V5m5 11v-6"/></svg>
+                </div>
+                Plan &amp; Usage
               </a>
               <a routerLink="/my/business/tool-requests" class="flex items-center gap-4 px-4 py-3 rounded-2xl text-sm font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-all border border-transparent hover:border-slate-100 group">
                 <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-white group-hover:shadow-sm transition-all text-slate-500">

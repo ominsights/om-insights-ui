@@ -1,347 +1,382 @@
-<!-- Navigation -->
-<nav class="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-xl border-b border-gray-100/50">
-  <div class="max-w-7xl mx-auto px-6 lg:px-8">
-    <div class="flex items-center justify-between h-20">
-      <!-- Logo -->
-      <a routerLink="/" class="flex items-center gap-3 group" aria-label="OmInsights - Go to home">
-        <div class="w-11 h-11 flex-shrink-0 transition-transform duration-300 group-hover:scale-105">
-          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-            <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#1a2744"/>
-            <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981" class="group-hover:animate-lightning"/>
-          </svg>
-        </div>
-        <span class="text-2xl font-extrabold text-gray-900">OmInsights</span>
-      </a>
-      
-      <!-- Nav Links -->
-      <div class="hidden md:flex items-center gap-8">
-        <a href="#features" class="text-gray-600 hover:text-emerald-600 font-medium transition-colors duration-200">Features</a>
-        <a href="#how-it-works" class="text-gray-600 hover:text-emerald-600 font-medium transition-colors duration-200">How it Works</a>
+<nav class="fixed inset-x-0 top-0 z-50 border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
+  <div class="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 sm:px-6 lg:px-8">
+    <a routerLink="/" class="group flex items-center gap-3" aria-label="OmInsights home">
+      <div class="h-11 w-11 flex-shrink-0 transition-transform duration-300 group-hover:scale-105">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-full w-full" aria-hidden="true">
+          <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#172033"/>
+          <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
+        </svg>
       </div>
-      
-      <!-- CTA Buttons -->
-      <div class="flex items-center gap-4">
-        @if (isLoggedIn()) {
-          <a [routerLink]="dashboardLink()" class="btn-primary btn-md">Go to Dashboard</a>
-        } @else {
-          <a routerLink="/login" class="text-gray-700 font-semibold hover:text-emerald-600 transition-colors duration-200">Login</a>
-          <a routerLink="/register" class="btn-primary btn-md">Start Free</a>
-        }
-      </div>
+      <span class="text-xl font-black tracking-tight text-slate-950 sm:text-2xl">OmInsights</span>
+    </a>
+
+    <div class="hidden items-center gap-7 text-sm font-semibold text-slate-600 md:flex">
+      <a href="#readiness" class="transition-colors hover:text-emerald-700">Readiness</a>
+      <a href="#trust" class="transition-colors hover:text-emerald-700">Trust</a>
+      <a href="#workflow" class="transition-colors hover:text-emerald-700">Workflow</a>
+      <a href="#pricing" class="transition-colors hover:text-emerald-700">Pricing</a>
+    </div>
+
+    <div class="flex items-center gap-3">
+      @if (isLoggedIn()) {
+        <a [routerLink]="dashboardLink()" class="btn-primary btn-md">
+          Go to Dashboard
+        </a>
+      } @else {
+        <a routerLink="/login" class="hidden font-semibold text-slate-700 transition-colors hover:text-emerald-700 sm:inline-flex">
+          Sign in
+        </a>
+        <a routerLink="/register" class="btn-primary btn-md">
+          Start Free
+        </a>
+      }
     </div>
   </div>
 </nav>
 
-<!-- Hero Section -->
-<section class="relative min-h-[var(--app-viewport-height)] pt-32 pb-20 overflow-hidden bg-gradient-to-b from-gray-50 via-white to-emerald-50/30">
-  <!-- Animated Background Elements -->
-  <div class="absolute inset-0 overflow-hidden pointer-events-none">
-    <div class="absolute top-20 right-[10%] w-[500px] h-[500px] bg-emerald-400/10 rounded-full blur-3xl animate-float"></div>
-    <div class="absolute bottom-20 left-[5%] w-[600px] h-[600px] bg-emerald-300/10 rounded-full blur-3xl animate-float" style="animation-delay: 3s"></div>
-    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-gradient-to-br from-emerald-100/20 to-transparent rounded-full blur-3xl"></div>
-  </div>
-  
-  <div class="relative max-w-7xl mx-auto px-6 lg:px-8">
-    <div class="grid lg:grid-cols-2 gap-16 items-center min-h-[calc(var(--app-viewport-height)-200px)]">
-      <!-- Left Content -->
-      <div class="animate-slide-up">
-        <!-- Badge -->
-        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200/50 mb-8 shadow-sm">
-          <span class="relative flex h-2.5 w-2.5">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-          </span>
-          <span class="text-sm font-semibold text-emerald-700">Legal AI workspace for Indian practitioners</span>
+<main class="bg-white">
+  <section class="relative overflow-hidden bg-slate-50 pt-24">
+    <div
+      class="absolute inset-0 opacity-60"
+      aria-hidden="true"
+      style="background-image: linear-gradient(#dbe3ef 1px, transparent 1px), linear-gradient(90deg, #dbe3ef 1px, transparent 1px); background-size: 52px 52px;"
+    ></div>
+    <div class="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-white to-transparent" aria-hidden="true"></div>
+
+    <div class="relative mx-auto max-w-7xl px-5 pb-14 pt-12 sm:px-6 lg:px-8 lg:pb-16">
+      <div class="max-w-4xl">
+        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-4 py-2 text-sm font-bold text-emerald-800 shadow-sm">
+          <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+          Built for Indian litigation teams preparing for the next date
         </div>
-        
-        <!-- Headline -->
-        <h1 class="text-5xl lg:text-6xl xl:text-7xl font-black text-gray-900 leading-[1.1] mb-6 tracking-tight">
-          Your AI Workspace
-          <br>
-          <span class="text-gradient">for Legal Work</span>
+
+        <h1 class="max-w-5xl text-4xl font-black leading-[1.05] tracking-tight text-slate-950 sm:text-5xl lg:text-7xl">
+          Matter readiness for Indian litigators.
         </h1>
-        
-        <p class="text-xl text-gray-600 mb-10 leading-relaxed max-w-xl">
-          OmInsights gives Indian lawyers and law firms a private AI assistant backed by eCourts data, uploaded case files, and reviewed obligation tracking.
+
+        <p class="mt-6 max-w-3xl text-lg leading-8 text-slate-600 sm:text-xl">
+          Import a CNR, link your case files, review AI-detected obligations, and generate a source-checkable hearing packet before you walk into court.
         </p>
-        
-        <!-- CTA Buttons -->
-        <div class="flex flex-wrap gap-4 mb-12">
+
+        <div class="mt-9 flex flex-col gap-3 sm:flex-row">
           @if (isLoggedIn()) {
-            <a [routerLink]="dashboardLink()" class="btn-primary btn-lg group">
-              Go to Dashboard
-              <svg class="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-              </svg>
+            <a [routerLink]="dashboardLink()" class="btn-primary btn-lg group justify-center">
+              Open Workspace
+              <lucide-icon name="arrow-right" [size]="20" class="transition-transform group-hover:translate-x-1"></lucide-icon>
             </a>
           } @else {
-            <a routerLink="/register" class="btn-primary btn-lg group">
-              Start Free — No Credit Card
-              <svg class="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-              </svg>
+            <a routerLink="/register" class="btn-primary btn-lg group justify-center">
+              Start Matter Readiness
+              <lucide-icon name="arrow-right" [size]="20" class="transition-transform group-hover:translate-x-1"></lucide-icon>
             </a>
           }
-          <a href="#how-it-works" class="btn-secondary btn-lg">See How It Works</a>
+          <a href="#workflow" class="btn-secondary btn-lg justify-center">
+            See the Workflow
+          </a>
         </div>
-        
-        <!-- Trust Indicators -->
-        <div class="flex items-center gap-6">
-          <div class="flex -space-x-3">
-            @for (i of [1,2,3,4,5]; track i) {
-              <div class="w-10 h-10 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white text-xs font-bold"
-                   [style.background]="'linear-gradient(135deg, #1a2744 0%, #334e68 100%)'">
-                {{ ['R', 'S', 'A', 'P', 'M'][i-1] }}
-              </div>
-            }
-          </div>
-          <div>
-            <div class="flex items-center gap-0.5 text-amber-400">
-              @for (i of [1,2,3,4,5]; track i) {
-                <svg class="w-5 h-5 fill-current" viewBox="0 0 20 20">
-                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-                </svg>
-              }
+      </div>
+
+      <div class="mt-12 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <div class="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.14)]">
+          <div class="flex items-center justify-between border-b border-slate-200 bg-slate-950 px-5 py-4 text-white sm:px-6">
+            <div>
+              <p class="text-sm font-semibold text-emerald-300">OmInsights Matter Desk</p>
+              <p class="mt-1 text-xs text-slate-300">OS/1234/2024 - Next hearing readiness</p>
             </div>
-            <p class="text-sm text-gray-500 font-medium">Built with legal practitioners in mind</p>
+            <span class="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-200">
+              3 sources linked
+            </span>
+          </div>
+
+          <div class="grid gap-0 lg:grid-cols-[0.95fr_1.05fr]">
+            <div class="border-b border-slate-200 bg-slate-50 p-5 sm:p-6 lg:border-b-0 lg:border-r">
+              <div class="mb-5 flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Court record</p>
+                  <h2 class="mt-1 text-xl font-black text-slate-950">CNR imported</h2>
+                </div>
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-700">
+                  <lucide-icon name="scale" [size]="24"></lucide-icon>
+                </div>
+              </div>
+
+              <dl class="space-y-3 text-sm">
+                <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+                  <dt class="font-semibold text-slate-600">Next date</dt>
+                  <dd class="font-black text-slate-950">12 Jun 2026</dd>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
+                  <dt class="font-semibold text-slate-600">Stage</dt>
+                  <dd class="font-black text-slate-950">Arguments</dd>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                  <dt class="font-semibold text-amber-800">Change since refresh</dt>
+                  <dd class="font-black text-amber-900">New order</dd>
+                </div>
+              </dl>
+
+              <div class="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Ask AI with sources</p>
+                <p class="mt-2 text-sm font-semibold leading-6 text-slate-900">
+                  "What is still pending before the next hearing?"
+                </p>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Court timeline</span>
+                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Order PDF</span>
+                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Affidavit draft</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-5 sm:p-6">
+              <div class="mb-5 flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Readiness packet</p>
+                  <h2 class="mt-1 text-xl font-black text-slate-950">Before the next date</h2>
+                </div>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-black text-amber-800">Review needed</span>
+              </div>
+
+              <div class="space-y-3">
+                @for (check of readinessChecks; track check.title) {
+                  <div class="rounded-2xl border p-4" [class]="check.tone">
+                    <div class="flex items-start gap-3">
+                      <span class="mt-1 h-2.5 w-2.5 flex-shrink-0 rounded-full" [class]="check.dot"></span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <p class="font-black text-slate-950">{{ check.title }}</p>
+                          <span class="rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-black">{{ check.status }}</span>
+                        </div>
+                        <p class="mt-1 text-sm leading-6">{{ check.detail }}</p>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white">
+                <div class="flex items-center justify-between gap-4">
+                  <div>
+                    <p class="text-sm font-black">Packet can be generated</p>
+                    <p class="mt-1 text-xs leading-5 text-slate-300">AI sections remain labelled until lawyer review is complete.</p>
+                  </div>
+                  <lucide-icon name="file-check-2" [size]="30" class="text-emerald-300"></lucide-icon>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="grid gap-4">
+          @for (stat of heroStats; track stat.label) {
+            <div class="rounded-[20px] border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{{ stat.label }}</p>
+              <p class="mt-2 text-2xl font-black text-slate-950">{{ stat.value }}</p>
+              <p class="mt-2 text-sm leading-6 text-slate-600">{{ stat.description }}</p>
+            </div>
+          }
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="readiness" class="bg-white py-20 sm:py-24">
+    <div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+      <div class="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-end">
+        <div>
+          <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">The product promise</p>
+          <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
+            Do not ask a lawyer to trust a black box.
+          </h2>
+          <p class="mt-5 text-lg leading-8 text-slate-600">
+            OmInsights turns matter preparation into visible states: what came from court data, what came from your files, what the AI inferred, and what the lawyer has actually reviewed.
+          </p>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-3">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+            <lucide-icon name="search-check" [size]="28" class="text-emerald-700"></lucide-icon>
+            <h3 class="mt-4 font-black text-slate-950">Inspect</h3>
+            <p class="mt-2 text-sm leading-6 text-emerald-900">Every important answer must point back to a source.</p>
+          </div>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <lucide-icon name="clipboard-check" [size]="28" class="text-amber-700"></lucide-icon>
+            <h3 class="mt-4 font-black text-slate-950">Review</h3>
+            <p class="mt-2 text-sm leading-6 text-amber-900">Obligations start unreviewed and need lawyer action.</p>
+          </div>
+          <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5">
+            <lucide-icon name="circle-alert" [size]="28" class="text-rose-700"></lucide-icon>
+            <h3 class="mt-4 font-black text-slate-950">Resolve</h3>
+            <p class="mt-2 text-sm leading-6 text-rose-900">Missing proof and stale facts are made visible before hearing day.</p>
           </div>
         </div>
       </div>
-      
-      <!-- Right Content - Hero Visual -->
-      <div class="relative animate-slide-up lg:animate-hero-float" style="animation-delay: 0.2s">
-        <div class="relative mx-auto w-full max-w-lg">
-          <!-- Glow Effect Behind Card -->
-          <div class="absolute -inset-4 bg-gradient-to-r from-emerald-500/20 to-emerald-600/20 rounded-[2rem] blur-2xl opacity-60"></div>
-          
-          <!-- Main Card -->
-          <div class="relative bg-white rounded-3xl shadow-elevated overflow-hidden border border-gray-100">
-            <!-- Header with Logo -->
-            <div class="bg-gradient-to-r from-[#1a2744] to-[#243b53] px-6 py-5">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-                  <svg viewBox="0 0 48 48" fill="none" class="w-6 h-6">
-                    <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
-                  </svg>
+    </div>
+  </section>
+
+  <section id="trust" class="border-y border-slate-200 bg-slate-950 py-20 text-white sm:py-24">
+    <div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+      <div class="grid gap-12 lg:grid-cols-[1fr_1fr] lg:items-center">
+        <div>
+          <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-300">Why this is different</p>
+          <h2 class="mt-4 text-3xl font-black tracking-tight sm:text-5xl">
+            A readiness system, not a legal chatbot.
+          </h2>
+          <p class="mt-5 text-lg leading-8 text-slate-300">
+            The moat is not provider access alone. The moat is reviewed matter memory: court changes, documents, obligations, and lawyer decisions compounding into a workflow the chamber depends on every week.
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          @for (principle of trustPrinciples; track principle.label) {
+            <div class="rounded-2xl border border-white/10 bg-white/[0.06] p-5">
+              <div class="flex items-start gap-4">
+                <div class="rounded-xl bg-emerald-400/10 p-2 text-emerald-300">
+                  <lucide-icon name="shield-check" [size]="22"></lucide-icon>
                 </div>
                 <div>
-                  <p class="text-white font-bold">OmInsights Legal Workspace</p>
-                  <p class="text-white/60 text-sm">Matter readiness and legal AI</p>
+                  <h3 class="font-black">{{ principle.label }}</h3>
+                  <p class="mt-2 text-sm leading-6 text-slate-300">{{ principle.detail }}</p>
                 </div>
               </div>
             </div>
-            
-            <!-- Query Interface -->
-            <div class="p-6 space-y-4">
-              <!-- Query Input -->
-              <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                <p class="text-xs text-gray-400 mb-2 font-medium uppercase tracking-wide">Ask about your matter</p>
-                <p class="text-gray-900 font-medium">"What changed since the last hearing in this CNR matter?"</p>
-              </div>
-              
-              <!-- Tool Selection -->
-              <div class="flex gap-2 flex-wrap">
-                <span class="px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full text-sm font-semibold border border-emerald-100">🏛️ CNR Import</span>
-                <span class="px-3 py-1.5 bg-amber-50 text-amber-700 rounded-full text-sm font-semibold border border-amber-100">📌 Obligation Review</span>
-              </div>
-              
-              <!-- Response Preview -->
-              <div class="bg-gradient-to-br from-gray-50 to-emerald-50/30 rounded-xl p-4 border border-gray-100">
-                <p class="text-sm text-gray-600 mb-3 font-medium">Your matter needs attention:</p>
-                <div class="space-y-2">
-                  <div class="flex items-center gap-3 p-3 bg-white rounded-lg shadow-sm border border-gray-50">
-                    <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center text-lg">📄</div>
-                    <div class="flex-1 min-w-0">
-                      <p class="text-sm font-semibold text-gray-900 truncate">High Court matter - CNR imported</p>
-                      <p class="text-xs text-red-600 font-medium">⚠️ Hearing due this week</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-3 p-3 bg-white rounded-lg shadow-sm border border-gray-50">
-                    <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center text-lg">📄</div>
-                    <div class="flex-1 min-w-0">
-                      <p class="text-sm font-semibold text-gray-900 truncate">Order obligation pending review</p>
-                      <p class="text-xs text-amber-600 font-medium">⏰ Lawyer verification required</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Floating Badge - Instant -->
-          <div class="absolute -right-6 top-24 bg-white rounded-2xl shadow-elevated p-4 animate-float border border-gray-100" style="animation-delay: 1s">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
-                <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                </svg>
-              </div>
-              <div>
-                <p class="font-bold text-gray-900">Live Dates</p>
-                <p class="text-xs text-gray-500">Court readiness</p>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Floating Badge - Accurate -->
-          <div class="absolute -left-6 bottom-24 bg-white rounded-2xl shadow-elevated p-4 animate-float border border-gray-100" style="animation-delay: 2.5s">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
-                <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-              </div>
-              <div>
-                <p class="font-bold text-gray-900">Verified</p>
-                <p class="text-xs text-gray-500">Source-backed</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Features Section -->
-<section id="features" class="py-24 bg-white">
-  <div class="max-w-7xl mx-auto px-6 lg:px-8">
-    <div class="text-center mb-16">
-      <span class="inline-block px-4 py-1.5 bg-emerald-100 text-emerald-700 rounded-full text-sm font-bold mb-4">FEATURES</span>
-      <h2 class="text-4xl lg:text-5xl font-black text-gray-900 mb-4 tracking-tight">Legal AI That Starts With the Case File</h2>
-      <p class="text-xl text-gray-600 max-w-2xl mx-auto">CNR records, pleadings, orders, obligations, and answers stay source-linked</p>
-    </div>
-    
-    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-      @for (feature of features; track feature.title; let i = $index) {
-        <div class="feature-card animate-slide-up" [style.animation-delay]="(i * 0.1) + 's'">
-          <div class="w-14 h-14 rounded-2xl flex items-center justify-center mb-6" [class]="feature.bgColor">
-            <span class="text-3xl">{{ feature.icon }}</span>
-          </div>
-          <h3 class="text-xl font-bold text-gray-900 mb-3">{{ feature.title }}</h3>
-          <p class="text-gray-600 leading-relaxed">{{ feature.description }}</p>
-        </div>
-      }
-    </div>
-  </div>
-</section>
-
-<!-- How It Works Section -->
-<section id="how-it-works" class="py-24 bg-gradient-to-b from-gray-50 to-white">
-  <div class="max-w-7xl mx-auto px-6 lg:px-8">
-    <div class="text-center mb-16">
-      <span class="inline-block px-4 py-1.5 bg-emerald-100 text-emerald-700 rounded-full text-sm font-bold mb-4">HOW IT WORKS</span>
-      <h2 class="text-4xl lg:text-5xl font-black text-gray-900 mb-4 tracking-tight">Get Hearing-Ready in 3 Steps</h2>
-      <p class="text-xl text-gray-600">Create your account, import a CNR, and prepare from verified sources</p>
-    </div>
-    
-    <div class="grid md:grid-cols-3 gap-8 lg:gap-12">
-      @for (step of steps; track step.number) {
-        <div class="relative">
-          <!-- Connector Line -->
-          @if (step.number < 3) {
-            <div class="hidden md:block absolute top-20 left-[60%] w-[80%] h-0.5 bg-gradient-to-r from-emerald-300 to-emerald-100"></div>
           }
-          
-          <div class="relative text-center">
-            <!-- Step Number -->
-            <div class="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center text-white text-2xl font-black mx-auto mb-6 relative z-10 shadow-lg shadow-emerald-500/30">
-              {{ step.number }}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="bg-white py-20 sm:py-24">
+    <div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+        <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">Core capabilities</p>
+        <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
+          The workflow a litigation desk already wishes it had.
+        </h2>
+      </div>
+
+      <div class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        @for (feature of features; track feature.title) {
+          <article class="rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm transition-transform duration-200 hover:-translate-y-1 hover:shadow-xl">
+            <div class="mb-5 inline-flex rounded-2xl border p-3" [class]="feature.iconClass">
+              <lucide-icon [name]="feature.icon" [size]="26"></lucide-icon>
             </div>
-            
-            <!-- Icon -->
-            <div class="w-24 h-24 mx-auto mb-6 rounded-2xl bg-white shadow-soft flex items-center justify-center border border-gray-100">
-              @if (step.icon === 'user-plus') {
-                <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
-                </svg>
-              } @else if (step.icon === 'upload') {
-                <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
-                </svg>
-              } @else if (step.icon === 'search') {
-                <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
+            <h3 class="text-xl font-black text-slate-950">{{ feature.title }}</h3>
+            <p class="mt-3 text-sm leading-7 text-slate-600">{{ feature.description }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id="workflow" class="bg-slate-50 py-20 sm:py-24">
+    <div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+      <div class="mx-auto max-w-3xl text-center">
+        <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">The beta path</p>
+        <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
+          One CNR to one ready matter in minutes.
+        </h2>
+        <p class="mt-5 text-lg leading-8 text-slate-600">
+          The first user moment should be simple: paste one CNR, see the matter, inspect the timeline, review trust states, and know what to do next.
+        </p>
+      </div>
+
+      <div class="mt-14 grid gap-5 md:grid-cols-3">
+        @for (step of steps; track step.number) {
+          <article class="relative overflow-hidden rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="mb-8 flex items-center justify-between">
+              <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-xl font-black text-white">
+                {{ step.number }}
+              </span>
+              <div class="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
+                <lucide-icon [name]="step.icon" [size]="26"></lucide-icon>
+              </div>
+            </div>
+            <h3 class="text-xl font-black text-slate-950">{{ step.title }}</h3>
+            <p class="mt-3 text-sm leading-7 text-slate-600">{{ step.description }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing" class="bg-white py-20 sm:py-24">
+    <div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+      <div class="mx-auto max-w-3xl text-center">
+        <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">Pricing hypothesis</p>
+        <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
+          Start small. Prove weekly value. Upgrade with usage.
+        </h2>
+        <p class="mt-5 text-lg leading-8 text-slate-600">
+          Plans are designed around active matters, AI actions, hearing packets, and storage, not vague seats.
+        </p>
+      </div>
+
+      @if (publicPlans().length > 0) {
+        <div class="mt-14 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          @for (plan of publicPlans(); track plan.plan_code) {
+            <article
+              class="relative rounded-[20px] border bg-white p-6 shadow-sm"
+              [class.border-emerald-500]="isRecommended(plan)"
+              [class.shadow-xl]="isRecommended(plan)"
+              [class.border-slate-200]="!isRecommended(plan)"
+            >
+              @if (isRecommended(plan)) {
+                <span class="absolute -top-3 left-5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-black text-white">Best beta signal</span>
               }
-            </div>
-            
-            <h3 class="text-xl font-bold text-gray-900 mb-3">{{ step.title }}</h3>
-            <p class="text-gray-600">{{ step.description }}</p>
-          </div>
+
+              <h3 class="text-xl font-black text-slate-950">{{ plan.display_name }}</h3>
+              <p class="mt-2 min-h-12 text-sm leading-6 text-slate-600">{{ planPromise(plan) }}</p>
+              <p class="mt-6 text-3xl font-black text-slate-950">{{ monthlyPrice(plan) }}</p>
+              <p class="mt-1 text-sm font-semibold text-slate-500">{{ annualPrice(plan) }}</p>
+
+              <ul class="mt-6 space-y-3">
+                @for (highlight of planHighlights(plan); track highlight) {
+                  <li class="flex items-start gap-3 text-sm text-slate-700">
+                    <lucide-icon name="check" [size]="18" class="mt-0.5 flex-shrink-0 text-emerald-600"></lucide-icon>
+                    <span>{{ highlight }}</span>
+                  </li>
+                }
+              </ul>
+
+              <a routerLink="/register" class="btn-secondary btn-md mt-7 w-full justify-center">
+                Choose {{ plan.display_name }}
+              </a>
+            </article>
+          }
         </div>
-      }
-    </div>
-    
-    <div class="text-center mt-16">
-      @if (isLoggedIn()) {
-        <a [routerLink]="dashboardLink()" class="btn-primary btn-lg">Go to Dashboard</a>
       } @else {
-        <a routerLink="/register" class="btn-primary btn-lg">Start Free — No Credit Card</a>
+        <div class="mx-auto mt-12 max-w-2xl rounded-[20px] border border-slate-200 bg-slate-50 p-8 text-center">
+          <h3 class="text-xl font-black text-slate-950">Beta pricing is being finalized</h3>
+          <p class="mt-3 text-slate-600">Create an account to join the first legal matter-readiness cohort.</p>
+          <a routerLink="/register" class="btn-primary btn-md mt-6 justify-center">Join the Beta</a>
+        </div>
       }
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- Testimonial Section -->
-<section class="py-24 gradient-navy relative overflow-hidden">
-  <!-- Background Pattern -->
-  <div class="absolute inset-0 opacity-5">
-    <div class="absolute inset-0" style="background-image: url('data:image/svg+xml,%3Csvg width=&quot;60&quot; height=&quot;60&quot; viewBox=&quot;0 0 60 60&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;%3E%3Cg fill=&quot;none&quot; fill-rule=&quot;evenodd&quot;%3E%3Cg fill=&quot;%23ffffff&quot; fill-opacity=&quot;1&quot;%3E%3Cpath d=&quot;M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z&quot;/%3E%3C/g%3E%3C/g%3E%3C/svg%3E');"></div>
-  </div>
-  
-  <div class="relative max-w-4xl mx-auto px-6 lg:px-8 text-center">
-    <div class="w-20 h-20 rounded-2xl bg-white/10 flex items-center justify-center mx-auto mb-8 backdrop-blur-sm">
-      <span class="text-4xl">💬</span>
-    </div>
-    <blockquote class="text-2xl lg:text-3xl font-medium text-white mb-8 leading-relaxed">
-      "OmInsights keeps my matters, dates, and documents in one place. I can review court updates, prepare for hearings, 
-      and ask questions without losing the source trail."
-    </blockquote>
-    <div class="flex items-center justify-center gap-4">
-      <div class="w-14 h-14 rounded-full bg-emerald-500 flex items-center justify-center text-white font-bold text-xl shadow-lg">PS</div>
-      <div class="text-left">
-        <p class="font-bold text-white">Priya Sharma</p>
-        <p class="text-white/60">Legal Practitioner</p>
+  <section class="bg-slate-950 px-5 py-16 text-white sm:px-6">
+    <div class="mx-auto flex max-w-7xl flex-col gap-8 rounded-[28px] border border-white/10 bg-white/[0.06] p-7 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
+      <div class="max-w-3xl">
+        <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-300">First public promise</p>
+        <h2 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Make the next hearing inspectable before it becomes urgent.</h2>
+        <p class="mt-4 text-slate-300">OmInsights is built for lawyers who want AI leverage without losing control over facts, sources, and professional judgment.</p>
       </div>
+      @if (isLoggedIn()) {
+        <a [routerLink]="dashboardLink()" class="btn-primary btn-lg justify-center">Open Workspace</a>
+      } @else {
+        <a routerLink="/register" class="btn-primary btn-lg justify-center">Create Legal Workspace</a>
+      }
     </div>
-  </div>
-</section>
+  </section>
+</main>
 
-<!-- CTA Section -->
-<section class="py-24 bg-gradient-to-b from-gray-900 to-[#1a2744]">
-  <div class="max-w-4xl mx-auto px-6 lg:px-8 text-center">
-    @if (isLoggedIn()) {
-      <h2 class="text-4xl lg:text-5xl font-black text-white mb-6 tracking-tight">Welcome Back!</h2>
-      <p class="text-xl text-gray-400 mb-10">Continue where you left off in your AI workspace</p>
-      <a [routerLink]="dashboardLink()" class="btn-primary btn-lg">Go to Dashboard</a>
-    } @else {
-      <h2 class="text-4xl lg:text-5xl font-black text-white mb-6 tracking-tight">Ready for Matter-First Legal AI?</h2>
-      <p class="text-xl text-gray-400 mb-10">Start with CNR import, hearing visibility, source-backed AI, and obligation review.</p>
-      <div class="flex flex-wrap justify-center gap-4">
-        <a routerLink="/register" class="btn-primary btn-lg">Start Free — No Credit Card</a>
-        <a href="#features" class="btn bg-white/10 text-white btn-lg hover:bg-white/20 border border-white/10">
-          Learn More
-        </a>
-      </div>
-    }
-  </div>
-</section>
-
-<!-- Footer -->
-<footer class="bg-[#1a2744] border-t border-white/5 py-12">
-  <div class="max-w-7xl mx-auto px-6 lg:px-8">
-    <div class="flex flex-col md:flex-row justify-between items-center gap-6">
-      <a routerLink="/" class="flex items-center gap-3 group" aria-label="OmInsights - Go to home">
-        <div class="w-10 h-10 flex-shrink-0 transition-transform duration-300 group-hover:scale-105">
-          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-            <path d="M6 12C6 8.68629 8.68629 6 12 6H36C39.3137 6 42 8.68629 42 12V32C42 35.3137 39.3137 38 36 38H14L6 46V12Z" fill="#243b53"/>
-            <path d="M26 14L18 26H23L22 34L30 22H25L26 14Z" fill="#10b981"/>
-          </svg>
-        </div>
-        <span class="text-xl font-bold text-white">OmInsights</span>
-      </a>
-      <p class="text-gray-500 text-sm">© 2026 OmInsights. Made with ❤️ in India</p>
+<footer class="border-t border-slate-200 bg-white py-8">
+  <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 text-sm text-slate-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+    <p>&copy; 2026 OmInsights. Matter readiness for document-heavy professional work.</p>
+    <div class="flex flex-wrap gap-5">
+      <a routerLink="/login" class="font-semibold text-slate-600 hover:text-emerald-700">Sign in</a>
+      <a routerLink="/register" class="font-semibold text-slate-600 hover:text-emerald-700">Start free</a>
     </div>
   </div>
 </footer>
