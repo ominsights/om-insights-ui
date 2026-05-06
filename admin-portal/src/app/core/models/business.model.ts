@@ -59,103 +59,14 @@ export interface Subdomain {
   icon?: string;
 }
 
+// Domain/Subdomain types are kept for typing. The actual catalog data
+// comes from DomainCatalogService backed by GET /v1/businesses/domain-catalog.
+
 export interface Domain {
   id: string;
   name: string;
   icon: string;
   subdomains: Subdomain[];
-}
-
-/**
- * Master list of domains and subdomains
- * This drives the UI dropdowns and tool selection
- * 
- * PRIMARY VERTICALS (Jan 2026): Legal and CA
- * These are professionals who benefit most from RAG + customized tools
- */
-export const BUSINESS_DOMAINS: Domain[] = [
-  // PRIMARY VERTICALS
-  {
-    id: 'legal',
-    name: 'Legal Services',
-    icon: '⚖️',
-    subdomains: [
-      { id: 'general', name: 'General Practice' },
-      { id: 'litigation', name: 'Litigation & Disputes' },
-      { id: 'corporate', name: 'Corporate & Commercial' },
-      { id: 'tax_advisory', name: 'Tax & Regulatory' },
-    ]
-  },
-  {
-    id: 'ca',
-    name: 'Chartered Accountancy',
-    icon: '📊',
-    subdomains: [
-      { id: 'general', name: 'General Practice' },
-      { id: 'audit', name: 'Audit & Assurance' },
-      { id: 'tax', name: 'Tax & GST' },
-      { id: 'advisory', name: 'Accounting & Advisory' },
-    ]
-  },
-  // FUTURE VERTICALS
-  {
-    id: 'consulting',
-    name: 'Consulting',
-    icon: '💼',
-    subdomains: [
-      { id: 'general', name: 'General Consulting' },
-      { id: 'management', name: 'Management & Strategy' },
-      { id: 'technology', name: 'Technology & HR' },
-    ]
-  },
-];
-
-// Helper functions
-export function getDomainById(domainId: string): Domain | undefined {
-  return BUSINESS_DOMAINS.find(d => d.id === domainId);
-}
-
-export function getSubdomainsByDomain(domainId: string): Subdomain[] {
-  return getDomainById(domainId)?.subdomains || [];
-}
-
-export function getDomainName(domainId: string): string {
-  return getDomainById(domainId)?.name || domainId;
-}
-
-/**
- * Map old subdomain IDs to new consolidated IDs.
- * Existing MongoDB documents may have these old values.
- */
-const SUBDOMAIN_MIGRATION: Record<string, Record<string, string>> = {
-  legal: {
-    criminal: 'litigation', civil: 'litigation', family: 'litigation',
-    property: 'corporate', ip: 'corporate',
-    tax: 'tax_advisory',
-  },
-  ca: {
-    compliance: 'audit',
-    gst: 'tax',
-    accounting: 'advisory',
-  },
-  consulting: {
-    business: 'management',
-    it: 'technology', hr: 'technology',
-  },
-};
-
-export function getSubdomainName(domainId: string, subdomainId: string): string {
-  const domain = getDomainById(domainId);
-  if (!domain) return subdomainId;
-  // Try direct match first, then migrate old ID
-  const direct = domain.subdomains.find(s => s.id === subdomainId);
-  if (direct) return direct.name;
-  const migrated = SUBDOMAIN_MIGRATION[domainId]?.[subdomainId];
-  if (migrated) {
-    const mapped = domain.subdomains.find(s => s.id === migrated);
-    if (mapped) return mapped.name;
-  }
-  return subdomainId;
 }
 
 
@@ -193,8 +104,8 @@ export interface ToolConfig {
 export interface Business {
   business_id: string;
   business_name: string;
-  domain: string;      // e.g., 'food_beverage'
-  subdomain: string;   // e.g., 'cafe'
+  domain: string;      // e.g., 'legal'
+  subdomain: string;   // e.g., 'litigation'
   category?: string;   // Legacy field, maps to subdomain
   location: BusinessLocation;
   contact: BusinessContact;

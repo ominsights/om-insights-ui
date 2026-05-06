@@ -8,7 +8,7 @@
  * - Quick actions menu
  */
 
-import { Component, Input, Output, EventEmitter, signal, inject, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
@@ -24,8 +24,8 @@ import { AuthService } from '@core/services/auth.service';
 export class HeaderComponent {
   private readonly authService = inject(AuthService);
   
-  @Input() pageTitle?: string;
-  @Output() toggleSidebar = new EventEmitter<void>();
+  readonly pageTitle = input<string | undefined>();
+  readonly toggleSidebar = output<void>();
   
   showUserMenu = signal(false);
   

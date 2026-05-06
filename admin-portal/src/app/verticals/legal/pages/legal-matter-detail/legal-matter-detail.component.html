@@ -1,0 +1,991 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+  <a class="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900 mb-5" routerLink="/my/business/vertical/legal/matters">
+    <lucide-icon name="arrow-left" [size]="16"></lucide-icon>
+    Matters
+  </a>
+
+  @if (matter(); as currentMatter) {
+    <div class="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5 mb-6">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="statusChipClass(currentMatter)">
+            {{ statusLabel(currentMatter) }}
+          </span>
+          <span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600">
+            {{ matterTypeLabel(currentMatter) }}
+          </span>
+          <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
+            {{ courtTypeLabel(currentMatter) }}
+          </span>
+          @if (currentMatter.trust_state) {
+            <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="trustStateClass(currentMatter.trust_state)">
+              {{ trustStateLabel(currentMatter.trust_state) }}
+            </span>
+          }
+          @if (currentMatter.cnr_number) {
+            <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="courtSyncClass(currentMatter)">
+              {{ courtSyncLabel(currentMatter) }}
+            </span>
+          }
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ currentMatter.title }}</h1>
+        <p class="text-sm text-gray-600 mt-2">{{ currentMatter.court_name }}</p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 w-full xl:w-auto">
+        <button
+          class="btn-primary btn-md w-full sm:w-auto"
+          type="button"
+          [disabled]="isCheckingUpdates() || !currentMatter.cnr_number"
+          (click)="checkForUpdates()"
+        >
+          @if (isCheckingUpdates()) {
+            <lucide-icon name="loader-circle" [size]="18" class="animate-spin"></lucide-icon>
+            Checking...
+          } @else {
+            <lucide-icon name="refresh-cw" [size]="18"></lucide-icon>
+            Check updates
+          }
+        </button>
+        <button class="btn-secondary btn-md w-full sm:w-auto" type="button" (click)="isEditing.set(!isEditing())">
+          <lucide-icon name="pencil" [size]="18"></lucide-icon>
+          {{ isEditing() ? 'Close edit' : 'Edit matter' }}
+        </button>
+        <button class="btn-secondary btn-md danger w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="requestArchive()">
+          <lucide-icon name="archive" [size]="18"></lucide-icon>
+          Archive
+        </button>
+      </div>
+    </div>
+
+    <div class="mb-6 border-b border-gray-200">
+      <nav class="flex gap-2 overflow-x-auto" aria-label="Matter sections">
+        <button
+          class="tab-button"
+          type="button"
+          [class.active]="activeTab() === 'overview'"
+          [attr.aria-selected]="activeTab() === 'overview'"
+          (click)="setTab('overview')"
+        >
+          <lucide-icon name="file-text" [size]="16"></lucide-icon>
+          Overview
+        </button>
+        <button
+          class="tab-button"
+          type="button"
+          [class.active]="activeTab() === 'timeline'"
+          [attr.aria-selected]="activeTab() === 'timeline'"
+          (click)="setTab('timeline')"
+        >
+          <lucide-icon name="clock-3" [size]="16"></lucide-icon>
+          Timeline
+          <span>{{ timeline().length }}</span>
+        </button>
+        <button
+          class="tab-button"
+          type="button"
+          [class.active]="activeTab() === 'obligations'"
+          [attr.aria-selected]="activeTab() === 'obligations'"
+          (click)="setTab('obligations')"
+        >
+          <lucide-icon name="list-checks" [size]="16"></lucide-icon>
+          Obligations
+          <span>{{ obligations().length }}</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-6">
+      <main class="space-y-6">
+        @if (isEditing()) {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <h2 class="text-lg font-bold text-gray-900 mb-5">Edit matter</h2>
+            <app-legal-matter-form
+              [matter]="currentMatter"
+              [isSaving]="isSaving()"
+              submitLabel="Save changes"
+              (submitMatter)="updateMatter($event)"
+              (cancel)="isEditing.set(false)"
+            />
+          </section>
+        } @else if (activeTab() === 'overview') {
+          @if (changeSignals().length) {
+            <section class="rounded-lg border border-amber-200 bg-amber-50 p-4 sm:p-5">
+              <div class="flex items-start gap-3">
+                <lucide-icon name="triangle-alert" [size]="20" class="text-amber-700 mt-0.5"></lucide-icon>
+                <div class="min-w-0">
+                  <h2 class="text-sm font-extrabold text-amber-950">Recent court activity</h2>
+                  <p class="text-sm text-amber-800 mt-1">{{ newChangeSignalCount() }} new signal(s) from the imported court record.</p>
+                  <div class="mt-3 space-y-2">
+                    @for (changeSignal of changeSignals(); track changeSignal.change_id || $index) {
+                      <div class="rounded-lg border border-amber-200 bg-white/70 p-3">
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                          <span class="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                            {{ changeSignalLabel(changeSignal) }}
+                          </span>
+                          <span class="text-xs font-semibold text-amber-800">{{ formatDateTime(changeSignal.detected_at) }}</span>
+                        </div>
+                        <p class="text-sm font-bold text-gray-900">{{ changeSignal.title }}</p>
+                        @if (changeSignal.description) {
+                          <p class="text-sm text-gray-600 mt-1">{{ changeSignal.description }}</p>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+            </section>
+          }
+
+          <section class="rounded-lg border border-emerald-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                    <lucide-icon name="list-checks" [size]="19"></lucide-icon>
+                  </span>
+                  <div>
+                    <h2 class="text-lg font-extrabold text-gray-900">Pre-hearing readiness</h2>
+                    <p class="text-sm text-gray-500 mt-0.5">
+                      @if (readinessPacket(); as packet) {
+                        {{ readinessGeneratedLabel(packet) }}
+                      } @else {
+                        Prepare a source-checkable packet for the next hearing.
+                      }
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <button
+                class="btn-primary btn-md w-full lg:w-auto"
+                type="button"
+                [disabled]="isPreparingReadiness() || isReadinessLoading()"
+                (click)="prepareReadinessPacket()"
+              >
+                @if (isPreparingReadiness()) {
+                  <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
+                  Preparing...
+                } @else {
+                  <lucide-icon name="list-checks" [size]="17"></lucide-icon>
+                  Prepare for next hearing
+                }
+              </button>
+            </div>
+
+            @if (isReadinessLoading()) {
+              <div class="mt-5 flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-600">
+                <lucide-icon name="loader-circle" [size]="17" class="animate-spin text-emerald-700"></lucide-icon>
+                Checking latest packet...
+              </div>
+            } @else {
+              @if (readinessPacket(); as packet) {
+                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <span class="text-xs font-bold uppercase text-gray-500">Sections</span>
+                    <strong class="mt-1 block text-xl font-extrabold text-gray-950">{{ packet.sections.length }}</strong>
+                  </div>
+                  <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <span class="text-xs font-bold uppercase text-gray-500">Sources</span>
+                    <strong class="mt-1 block text-xl font-extrabold text-gray-950">{{ packet.source_list.length }}</strong>
+                  </div>
+                  <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <span class="text-xs font-bold uppercase text-gray-500">Warnings</span>
+                    <strong class="mt-1 block text-xl font-extrabold text-gray-950">{{ readinessWarnings().length }}</strong>
+                  </div>
+                </div>
+
+                @if (readinessWarnings().length) {
+                  <div class="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                    <h3 class="text-sm font-extrabold text-amber-950">Warnings</h3>
+                    <ul class="mt-2 space-y-1">
+                      @for (warning of readinessWarnings(); track warning) {
+                        <li class="text-sm text-amber-800">{{ warning }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
+
+                <div class="mt-5 divide-y divide-gray-100 border-y border-gray-100">
+                  @for (section of readinessSections(); track section.section_key) {
+                    <article class="py-4">
+                      <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                          <h3 class="text-sm font-extrabold text-gray-950">{{ section.title }}</h3>
+                          <p class="mt-1 text-sm text-gray-600">{{ section.content }}</p>
+                        </div>
+                        <span class="inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="trustStateClass(section.trust_state)">
+                          {{ trustStateLabel(section.trust_state) }}
+                        </span>
+                      </div>
+                      @if (section.items.length) {
+                        <div class="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+                          @for (item of section.items.slice(0, 4); track $index) {
+                            <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                              @for (row of readinessItemRows(item); track row.label) {
+                                <div class="flex gap-3 justify-between text-sm">
+                                  <span class="font-semibold text-gray-500">{{ row.label }}</span>
+                                  <strong class="text-right font-bold text-gray-900 break-words">{{ row.value }}</strong>
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    </article>
+                  }
+                </div>
+
+                @if (readinessSourcesPreview().length) {
+                  <div class="mt-5">
+                    <h3 class="text-sm font-extrabold text-gray-900">Source list</h3>
+                    <div class="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+                      @for (source of readinessSourcesPreview(); track source.source_ref) {
+                        <div class="rounded-lg border border-gray-200 bg-white p-3">
+                          <div class="flex items-center justify-between gap-3">
+                            <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                              {{ sourceTypeLabel(source) }}
+                            </span>
+                            <span class="text-[11px] font-bold uppercase text-gray-400">{{ source.provider }}</span>
+                          </div>
+                          <p class="mt-2 text-sm font-bold text-gray-900">{{ source.title }}</p>
+                          @if (source.excerpt) {
+                            <p class="mt-1 line-clamp-2 text-xs text-gray-500">{{ source.excerpt }}</p>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              } @else {
+                <div class="mt-5 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/60 p-5">
+                  <p class="text-sm font-bold text-emerald-950">No readiness packet yet</p>
+                  <p class="text-sm text-emerald-800 mt-1">Generate one after reviewing documents, court activity, and imported obligations.</p>
+                </div>
+              }
+            }
+          </section>
+
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="detail-field">
+                <span>Client</span>
+                <strong>{{ currentMatter.client_name }}</strong>
+                <small>{{ clientRoleLabel(currentMatter) }}</small>
+              </div>
+              <div class="detail-field">
+                <span>Opponent</span>
+                <strong>{{ currentMatter.opponent_name || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Case type</span>
+                <strong>{{ currentMatter.case_type || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Case number</span>
+                <strong>{{ currentMatter.case_number || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>CNR number</span>
+                <strong>{{ currentMatter.cnr_number || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Filing number</span>
+                <strong>{{ currentMatter.filing_number || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>{{ matterDateLabel(currentMatter) }} date</span>
+                <strong>{{ formatDate(currentMatter.next_date) }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Limitation date</span>
+                <strong>{{ formatDate(currentMatter.limitation_date) }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Filing date</span>
+                <strong>{{ formatDate(currentMatter.filing_date) }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Practice area</span>
+                <strong>{{ currentMatter.practice_area || '-' }}</strong>
+              </div>
+            </div>
+
+            @if (currentMatter.tags.length) {
+              <div class="mt-6">
+                <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Tags</p>
+                <div class="flex flex-wrap gap-2">
+                  @for (tag of currentMatter.tags; track tag) {
+                    <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-600">{{ tag }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="mt-6">
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Notes</p>
+              <p class="text-sm leading-6 text-gray-700 whitespace-pre-line">{{ currentMatter.notes || '-' }}</p>
+            </div>
+          </section>
+
+          @if (courtOrderRecords().length || (isSourceSnapshotLoading() && currentMatter.import_snapshot_id)) {
+            <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+              <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <h2 class="text-lg font-bold text-gray-900">Court orders from court data</h2>
+                  <p class="text-sm text-gray-500 mt-1">Metadata only. Link uploaded PDFs for Ask AI analysis.</p>
+                </div>
+                <span class="inline-flex w-fit items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700">
+                  <lucide-icon name="file-text" [size]="14"></lucide-icon>
+                  {{ courtOrderRecords().length }} found
+                </span>
+              </div>
+
+              @if (isSourceSnapshotLoading() && !courtOrderRecords().length) {
+                <div class="mt-5 flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-600">
+                  <lucide-icon name="loader-circle" [size]="18" class="animate-spin"></lucide-icon>
+                  Loading order metadata...
+                </div>
+              } @else {
+                <div class="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-2">
+                  @for (order of courtOrderRecords(); track order.id) {
+                    <article class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                          <p class="truncate text-sm font-extrabold text-gray-900" [title]="order.title">{{ order.title }}</p>
+                          <p class="mt-1 truncate text-xs font-semibold text-gray-500" [title]="order.subtitle">{{ order.subtitle }}</p>
+                        </div>
+                        <span class="shrink-0 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
+                          Metadata
+                        </span>
+                      </div>
+
+                      <div class="mt-3 flex flex-wrap gap-2">
+                        @if (order.textAvailable || order.markdownAvailable) {
+                          <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                            Use uploaded PDF
+                          </span>
+                        }
+                        @if (order.warningCount) {
+                          <span class="rounded-full border border-yellow-200 bg-yellow-50 px-2 py-0.5 text-[11px] font-bold text-yellow-800">
+                            {{ order.warningCount }} warning(s)
+                          </span>
+                        }
+                      </div>
+
+                      <div class="mt-4 flex flex-wrap gap-2">
+                        <button class="btn-secondary btn-sm" type="button" (click)="focusDocumentSearchForOrder(order)">
+                          <lucide-icon name="search" [size]="15"></lucide-icon>
+                          Find uploaded PDF
+                        </button>
+                        @if (order.orderUrl) {
+                          <a class="btn-secondary btn-sm" [href]="order.orderUrl" target="_blank" rel="noopener noreferrer">
+                            <lucide-icon name="link-2" [size]="15"></lucide-icon>
+                            Open source PDF
+                          </a>
+                        }
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          <section id="linked-documents" class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+              <div>
+                <h2 class="text-lg font-bold text-gray-900">Linked documents</h2>
+                <p class="text-sm text-gray-500 mt-1">{{ linkedDocuments().length }} selected for this matter.</p>
+              </div>
+              <button class="btn-primary btn-md w-full md:w-auto" type="button" [disabled]="isSaving()" (click)="saveDocumentLinks()">
+                {{ isSaving() ? 'Saving...' : 'Save links' }}
+              </button>
+            </div>
+
+            @if (linkedDocuments().length) {
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+                @for (document of linkedDocuments(); track document.id) {
+                  <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-sm text-gray-900 truncate" [title]="document.name">{{ document.name }}</p>
+                        <p class="text-xs text-emerald-700 mt-1 truncate">{{ document.projectName }}</p>
+                      </div>
+                      <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                        {{ documentRoleLabel(documentRole(document.id)) }}
+                      </span>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            <label class="relative block mb-4">
+              <span class="sr-only">Search documents</span>
+              <lucide-icon name="search" [size]="20" class="text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
+              <input
+                class="input pl-11"
+                type="text"
+                placeholder="Search existing documents..."
+                [ngModel]="documentSearch()"
+                (ngModelChange)="documentSearch.set($event)"
+              />
+            </label>
+
+            @if (documentsLoading()) {
+              <div class="flex items-center justify-center py-10">
+                <div class="w-7 h-7 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            } @else if (filteredDocuments().length === 0) {
+              <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+                <p class="text-sm font-semibold text-gray-800">No documents found</p>
+                <p class="text-sm text-gray-500 mt-1">Upload documents from the workspace documents area first.</p>
+              </div>
+            } @else {
+              <div class="divide-y divide-gray-100 border border-gray-200 rounded-lg overflow-hidden">
+                @for (document of filteredDocuments(); track document.id) {
+                  <label class="flex items-start gap-3 p-3 hover:bg-gray-50 transition" [attr.for]="documentCheckboxId(document.id)">
+                    <input
+                      class="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                      type="checkbox"
+                      [id]="documentCheckboxId(document.id)"
+                      [checked]="isLinked(document.id)"
+                      (change)="onDocumentToggle(document.id, $event)"
+                    />
+                    <span class="min-w-0">
+                      <span class="block text-sm font-semibold text-gray-900 truncate" [title]="document.name">{{ document.name }}</span>
+                      <span class="block text-xs text-gray-500 mt-1 truncate">{{ document.projectName }} - {{ document.status }}</span>
+                      @if (isLinked(document.id)) {
+                        <span class="mt-2 flex flex-wrap items-center gap-2">
+                          <span class="text-xs font-bold uppercase text-gray-500">Role</span>
+                          <select
+                            class="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-semibold text-gray-700 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                            [ngModel]="documentRole(document.id)"
+                            (click)="$event.stopPropagation()"
+                            (ngModelChange)="setDocumentRole(document.id, $event)"
+                          >
+                            @for (role of documentRoleOptions; track role.value) {
+                              <option [value]="role.value">{{ role.label }}</option>
+                            }
+                          </select>
+                        </span>
+                      }
+                    </span>
+                  </label>
+                }
+              </div>
+            }
+          </section>
+        } @else if (activeTab() === 'timeline') {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="flex items-start justify-between gap-4 mb-5">
+              <div>
+                <h2 class="text-lg font-bold text-gray-900">Timeline</h2>
+                <p class="text-sm text-gray-500 mt-1">Imported hearing history and court lifecycle events.</p>
+              </div>
+              <div class="flex shrink-0 flex-col items-end gap-2">
+                <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-600">
+                  {{ timeline().length }} events
+                </span>
+                <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture.set(!showHearingCapture())">
+                  <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
+                  {{ showHearingCapture() ? 'Close note' : 'Log hearing' }}
+                </button>
+              </div>
+            </div>
+
+            @if (showHearingCapture()) {
+              <div class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <label class="block">
+                    <span class="text-xs font-bold uppercase text-emerald-800">Hearing date</span>
+                    <input class="input mt-1" type="date" [ngModel]="hearingDate()" (ngModelChange)="hearingDate.set($event)" />
+                  </label>
+                  <label class="block">
+                    <span class="text-xs font-bold uppercase text-emerald-800">Next date, if known</span>
+                    <input class="input mt-1" type="date" [ngModel]="hearingNextDate()" (ngModelChange)="hearingNextDate.set($event)" />
+                  </label>
+                </div>
+                <label class="mt-3 block">
+                  <span class="text-xs font-bold uppercase text-emerald-800">What happened</span>
+                  <textarea
+                    class="input mt-1 min-h-24"
+                    placeholder="Capture the court outcome while it is fresh..."
+                    [attr.maxlength]="hearingOutcomeMaxLength"
+                    [ngModel]="hearingOutcome()"
+                    (ngModelChange)="hearingOutcome.set($event)"
+                  ></textarea>
+                  <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingOutcomeCharacters() > hearingOutcomeMaxLength" [class.text-emerald-800]="hearingOutcomeCharacters() <= hearingOutcomeMaxLength">
+                    {{ hearingOutcomeCharacters() }}/{{ hearingOutcomeMaxLength }}
+                  </span>
+                </label>
+                <label class="mt-3 block">
+                  <span class="text-xs font-bold uppercase text-emerald-800">Possible directions</span>
+                  <textarea
+                    class="input mt-1 min-h-20"
+                    placeholder="One direction per line"
+                    [ngModel]="hearingDirections()"
+                    (ngModelChange)="hearingDirections.set($event)"
+                  ></textarea>
+                  <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingDirectionCount() > hearingDirectionsMaxCount" [class.text-emerald-800]="hearingDirectionCount() <= hearingDirectionsMaxCount">
+                    {{ hearingDirectionCount() }}/{{ hearingDirectionsMaxCount }} directions
+                  </span>
+                </label>
+                <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture.set(false)">Cancel</button>
+                  <button
+                    class="btn-primary btn-sm"
+                    type="button"
+                    [disabled]="!canSaveHearingOutcome() || isLoggingHearing()"
+                    (click)="submitHearingOutcome()"
+                  >
+                    @if (isLoggingHearing()) {
+                      <lucide-icon name="loader-circle" [size]="16" class="animate-spin"></lucide-icon>
+                      Saving...
+                    } @else {
+                      <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
+                      Save hearing note
+                    }
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (timeline().length === 0) {
+              <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
+                <p class="text-sm font-semibold text-gray-800">No timeline events yet</p>
+                <p class="text-sm text-gray-500 mt-1">Import a CNR record to seed the case timeline.</p>
+              </div>
+            } @else {
+              <div class="space-y-4">
+                @for (event of timeline(); track event.event_id || $index) {
+                  <article class="relative pl-7">
+                    <span class="absolute left-0 top-1.5 h-3 w-3 rounded-full bg-emerald-500 ring-4 ring-emerald-50"></span>
+                    <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                      <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span class="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-bold text-gray-700">
+                          {{ timelineEventLabel(event) }}
+                        </span>
+                        <span class="text-xs font-semibold text-gray-500">{{ formatDate(event.event_date) }}</span>
+                        <span class="rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="trustStateClass(event.trust_state)">
+                          {{ trustStateLabel(event.trust_state) }}
+                        </span>
+                      </div>
+                      <h3 class="text-sm font-extrabold text-gray-900">{{ event.title }}</h3>
+                      @if (event.description) {
+                        <p class="text-sm text-gray-600 leading-6 mt-2 whitespace-pre-line">{{ event.description }}</p>
+                      }
+                      @if (event.source_ref) {
+                        <p class="text-xs font-semibold text-gray-500 mt-3">Source: {{ event.source_ref }}</p>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </section>
+        } @else {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-5">
+              <div>
+                <h2 class="text-lg font-bold text-gray-900">Order reviews</h2>
+                <p class="text-sm text-gray-500 mt-1">
+                  {{ unreviewedObligationCount() }} need review · {{ obligations().length }} total shown.
+                </p>
+              </div>
+              <span class="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+                <lucide-icon name="shield-alert" [size]="15"></lucide-icon>
+                Review required
+              </span>
+            </div>
+
+            @if (obligations().length === 0) {
+              <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
+                <p class="text-sm font-semibold text-gray-800">No imported order records yet</p>
+                <p class="text-sm text-gray-500 mt-1">Orders will appear here for review before they become verified action items.</p>
+              </div>
+            } @else {
+              <div class="space-y-3">
+                @for (obligation of obligations(); track obligation.action_id || $index) {
+                  <article class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                          <span class="rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="obligationStatusClass(obligation)">
+                            {{ obligationStatusLabel(obligation) }}
+                          </span>
+                          <span class="rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="trustStateClass(obligation.trust_state)">
+                            {{ trustStateLabel(obligation.trust_state) }}
+                          </span>
+                        </div>
+                        <h3 class="text-sm font-extrabold text-gray-900">{{ obligation.description }}</h3>
+                        @if (obligation.source_ref) {
+                          <p class="text-xs font-semibold text-gray-500 mt-2">Source: {{ obligation.source_ref }}</p>
+                        }
+                      </div>
+                      <div class="shrink-0 text-left lg:text-right">
+                        <p class="text-xs font-bold uppercase text-gray-500">Due</p>
+                        <p class="text-sm font-bold text-gray-900 mt-1">{{ formatDate(obligation.due_date) }}</p>
+                      </div>
+                    </div>
+                    @if (canReviewObligation(obligation)) {
+                      <div class="mt-4 flex flex-col sm:flex-row sm:justify-end gap-2">
+                        <button
+                          class="btn-secondary btn-sm"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="dismissObligation(obligation)"
+                        >
+                          <lucide-icon name="x" [size]="16"></lucide-icon>
+                          Dismiss
+                        </button>
+                        <button
+                          class="btn-primary btn-sm"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="acceptObligation(obligation)"
+                        >
+                          <lucide-icon name="check" [size]="16"></lucide-icon>
+                          Accept review
+                        </button>
+                      </div>
+                    } @else if (obligation.reviewed_at) {
+                      <p class="mt-3 text-xs font-semibold text-gray-500">Reviewed {{ formatDateTime(obligation.reviewed_at) }}</p>
+                    }
+
+                    <div class="mt-4 rounded-lg border border-gray-200 bg-white p-3">
+                      <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p class="text-xs font-bold uppercase text-gray-500">Proof documents</p>
+                          <p class="text-sm text-gray-600">{{ obligation.proof_document_ids?.length || 0 }} linked as proof.</p>
+                        </div>
+                        <lucide-icon name="link-2" [size]="16" class="text-gray-400"></lucide-icon>
+                      </div>
+                      @if (linkedDocuments().length) {
+                        <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+                          @for (document of linkedDocuments(); track document.id) {
+                            <label class="flex items-start gap-2 rounded-md border border-gray-100 bg-gray-50 p-2">
+                              <input
+                                class="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                                type="checkbox"
+                                [checked]="isProofLinked(obligation, document.id)"
+                                [disabled]="isSaving()"
+                                (change)="onObligationProofToggle(obligation, document.id, $event)"
+                              />
+                              <span class="min-w-0">
+                                <span class="block truncate text-xs font-bold text-gray-800" [title]="document.name">{{ document.name }}</span>
+                                <span class="mt-0.5 block text-[11px] font-semibold text-gray-500">{{ documentRoleLabel(documentRole(document.id)) }}</span>
+                              </span>
+                            </label>
+                          }
+                        </div>
+                      } @else {
+                        <p class="mt-3 rounded-md border border-dashed border-gray-200 bg-gray-50 p-3 text-sm text-gray-500">
+                          Link matter documents in Overview before attaching proof.
+                        </p>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </section>
+        }
+      </main>
+
+      <aside class="space-y-4">
+        <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 class="text-sm font-bold text-gray-900 mb-4">Matter dates</h2>
+          <div class="space-y-3">
+            <div class="mini-row">
+              <span>{{ matterDateLabel(currentMatter) }}</span>
+              <strong>{{ formatDate(currentMatter.next_date) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Limitation</span>
+              <strong>{{ formatDate(currentMatter.limitation_date) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Filed</span>
+              <strong>{{ formatDate(currentMatter.filing_date) }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 class="text-sm font-bold text-gray-900 mb-4">Import audit</h2>
+          @if (currentMatter.cnr_number) {
+            <div class="mb-4 rounded-lg border p-3" [ngClass]="courtSyncClass(currentMatter)">
+              <div class="flex items-start gap-2">
+                <lucide-icon name="shield-alert" [size]="16" class="mt-0.5"></lucide-icon>
+                <div class="min-w-0">
+                  <p class="text-sm font-extrabold">{{ courtSyncLabel(currentMatter) }}</p>
+                  <p class="mt-1 text-xs font-semibold leading-5">{{ courtSyncDetail(currentMatter) }}</p>
+                </div>
+              </div>
+            </div>
+          }
+          <div class="space-y-3">
+            <div class="mini-row">
+              <span>Provider</span>
+              <strong>{{ currentMatter.import_provider || 'Manual' }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Snapshot</span>
+              <strong>{{ currentMatter.import_snapshot_id ? currentMatter.import_snapshot_id.slice(0, 8) : '-' }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Imported</span>
+              <strong>{{ formatDateTime(currentMatter.imported_at) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Last checked</span>
+              <strong>{{ formatDateTime(currentMatter.last_synced_at) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Sync status</span>
+              <strong>{{ currentMatter.sync_status || '-' }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Refresh snapshot</span>
+              <strong>{{ currentMatter.last_refresh_snapshot_id ? currentMatter.last_refresh_snapshot_id.slice(0, 8) : '-' }}</strong>
+            </div>
+          </div>
+          <button
+            class="btn-primary btn-sm w-full mt-4"
+            type="button"
+            [disabled]="isCheckingUpdates() || !currentMatter.cnr_number"
+            (click)="checkForUpdates()"
+          >
+            @if (isCheckingUpdates()) {
+              <lucide-icon name="loader-circle" [size]="16" class="animate-spin"></lucide-icon>
+              Checking...
+            } @else {
+              <lucide-icon name="refresh-cw" [size]="16"></lucide-icon>
+              Check court updates
+            }
+          </button>
+          <button
+            class="btn-secondary btn-sm w-full mt-2"
+            type="button"
+            [disabled]="!currentMatter.import_snapshot_id || isSourceSnapshotLoading()"
+            (click)="openSourceSnapshot()"
+          >
+            @if (isSourceSnapshotLoading()) {
+              <lucide-icon name="loader-circle" [size]="16" class="animate-spin"></lucide-icon>
+            } @else {
+              <lucide-icon name="scan-search" [size]="16"></lucide-icon>
+            }
+            View import evidence
+          </button>
+        </section>
+
+        <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 class="text-sm font-bold text-gray-900 mb-4">Record</h2>
+          <div class="space-y-3">
+            <div class="mini-row">
+              <span>Created</span>
+              <strong>{{ formatDateTime(currentMatter.created_at) }}</strong>
+            </div>
+            <div class="mini-row">
+              <span>Updated</span>
+              <strong>{{ formatDateTime(currentMatter.updated_at) }}</strong>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    @if (showArchiveConfirm()) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 px-4" role="dialog" aria-modal="true">
+        <div class="w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 p-5">
+          <div class="flex items-start gap-3">
+            <div class="h-10 w-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
+              <lucide-icon name="archive" [size]="20"></lucide-icon>
+            </div>
+            <div>
+              <h2 class="text-lg font-extrabold text-gray-900">Archive matter?</h2>
+              <p class="text-sm text-gray-600 mt-2">This removes "{{ currentMatter.title }}" from the active matter list.</p>
+            </div>
+          </div>
+          <div class="mt-5 flex flex-col sm:flex-row sm:justify-end gap-3">
+            <button class="btn-secondary btn-md" type="button" (click)="cancelArchive()">Cancel</button>
+            <button class="btn-secondary btn-md danger" type="button" [disabled]="isSaving()" (click)="confirmArchive()">
+              Archive
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (showSourceSnapshot()) {
+      <div class="fixed inset-0 z-50 flex justify-end bg-gray-950/40" role="dialog" aria-modal="true">
+        <div class="h-full w-full max-w-3xl bg-white shadow-xl border-l border-gray-200 overflow-y-auto">
+          <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-200 bg-white p-5">
+            <div>
+              <h2 class="text-lg font-extrabold text-gray-900">Import evidence</h2>
+              <p class="text-sm text-gray-500 mt-1">Court data saved for this matter, with technical evidence available below.</p>
+            </div>
+            <button class="icon-btn" type="button" aria-label="Close source inspection" (click)="closeSourceSnapshot()">
+              <lucide-icon name="x" [size]="20"></lucide-icon>
+            </button>
+          </div>
+
+          @if (isSourceSnapshotLoading()) {
+            <div class="flex items-center justify-center py-16">
+              <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          } @else {
+            @if (sourceSnapshot(); as snapshot) {
+              <div class="p-5 space-y-5">
+                @if (sourceSnapshotSummary(snapshot); as summary) {
+                  <section class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Court import summary</p>
+                        <h3 class="mt-2 text-lg font-extrabold text-gray-950">{{ summary.title }}</h3>
+                        <p class="mt-1 text-sm font-semibold text-emerald-900">{{ summary.courtLine }}</p>
+                        <p class="mt-1 text-sm text-emerald-800">{{ summary.partiesLine }}</p>
+                      </div>
+                      <span
+                        class="inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-bold"
+                        [ngClass]="trustStateClass(summary.trustState)"
+                      >
+                        {{ trustStateLabel(summary.trustState) }}
+                      </span>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+                      <div class="source-metric">
+                        <span>CNR</span>
+                        <strong>{{ summary.cnrNumber }}</strong>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Case no.</span>
+                        <strong>{{ summary.caseNumber }}</strong>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Next date</span>
+                        <strong>{{ formatDate(summary.nextDate) }}</strong>
+                        <em class="source-label review">Needs review</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Filed</span>
+                        <strong>{{ formatDate(summary.filingDate) }}</strong>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Limitation</span>
+                        <strong>{{ formatDate(summary.limitationDate) }}</strong>
+                        <em class="source-label missing">Missing</em>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="rounded-lg border border-gray-200 bg-white p-4">
+                    <h3 class="text-sm font-extrabold text-gray-900">What OmInsights created</h3>
+                    <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+                      <div class="source-count">
+                        <strong>{{ summary.timelineCount }}</strong>
+                        <span>Timeline events</span>
+                        <em class="source-label created">Created from hearings</em>
+                      </div>
+                      <div class="source-count">
+                        <strong>{{ summary.orderCount }}</strong>
+                        <span>Order records</span>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-count">
+                        <strong>{{ summary.obligationCount }}</strong>
+                        <span>Order reviews</span>
+                        <em class="source-label review">Needs review</em>
+                      </div>
+                      <div class="source-count">
+                        <strong>{{ summary.changeSignalCount }}</strong>
+                        <span>Change signals</span>
+                        <em class="source-label created">OmInsights created</em>
+                      </div>
+                    </div>
+                  </section>
+                }
+
+                <section class="rounded-lg border border-gray-200 bg-white p-4">
+                  <h3 class="text-sm font-extrabold text-gray-900">Audit record</h3>
+                  <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="detail-field">
+                      <span>Provider</span>
+                      <strong>{{ snapshot.provider }}</strong>
+                    </div>
+                    <div class="detail-field">
+                      <span>Request</span>
+                      <strong>{{ snapshot.request_kind }}</strong>
+                    </div>
+                    <div class="detail-field">
+                      <span>Snapshot</span>
+                      <strong>{{ snapshot.snapshot_id.slice(0, 8) }}</strong>
+                    </div>
+                    <div class="detail-field">
+                      <span>Stored until</span>
+                      <strong>{{ formatDateTime(snapshot.expires_at) }}</strong>
+                    </div>
+                  </div>
+                </section>
+
+                @if (snapshot.warnings.length) {
+                  <section class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                    <h3 class="text-sm font-extrabold text-amber-950">Provider warnings</h3>
+                    <ul class="mt-2 space-y-1">
+                      @for (warning of snapshot.warnings; track warning.code + warning.field) {
+                        <li class="text-sm text-amber-800">{{ warning.message }}</li>
+                      }
+                    </ul>
+                  </section>
+                }
+
+                <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                  <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Technical normalized JSON</summary>
+                  <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.normalized_payload) }}</pre>
+                </details>
+
+                <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                  <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Raw provider payload</summary>
+                  <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.raw_payload) }}</pre>
+                </details>
+              </div>
+            } @else {
+              <div class="p-8 text-center">
+                <p class="text-sm font-semibold text-gray-800">Source snapshot unavailable</p>
+                <p class="text-sm text-gray-500 mt-1">The import source may have expired.</p>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
+  } @else {
+    @if (detailLoadError(); as errorMessage) {
+      <section class="mx-auto max-w-2xl rounded-lg border border-amber-200 bg-amber-50 p-5 sm:p-6 text-center">
+        <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+          <lucide-icon name="triangle-alert" [size]="22"></lucide-icon>
+        </div>
+        <h1 class="mt-4 text-xl font-extrabold text-amber-950">Matter could not be opened</h1>
+        <p class="mt-2 text-sm leading-6 text-amber-800">{{ errorMessage }}</p>
+        <div class="mt-5 flex flex-col sm:flex-row sm:justify-center gap-3">
+          <button class="btn-primary btn-md w-full sm:w-auto" type="button" (click)="retryMatterLoad()">
+            <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
+            Retry
+          </button>
+          <a class="btn-secondary btn-md w-full sm:w-auto" routerLink="/my/business/vertical/legal/matters">
+            Back to matters
+          </a>
+        </div>
+      </section>
+    } @else {
+      <div class="flex items-center justify-center py-16">
+        <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    }
+  }
+</div>

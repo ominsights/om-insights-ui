@@ -1,15 +1,31 @@
 /**
  * Register Component
- * Account registration for business owners
+ * Account registration for legal practitioners
  */
 
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { RouterLink, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
 import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
+import {
+  Check,
+  CircleAlert,
+  ClipboardCheck,
+  Eye,
+  EyeOff,
+  FileCheck2,
+  KeyRound,
+  Loader2,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Mail,
+  SearchCheck,
+  UserPlus,
+} from 'lucide-angular';
 
 // Custom password validator matching backend requirements
 function passwordValidator(control: AbstractControl): ValidationErrors | null {
@@ -29,9 +45,29 @@ function passwordValidator(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, ResponsiveOverlayComponent],
+  imports: [RouterLink, ReactiveFormsModule, ResponsiveOverlayComponent, LucideAngularModule],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({
+        Check,
+        CircleAlert,
+        ClipboardCheck,
+        Eye,
+        EyeOff,
+        FileCheck2,
+        KeyRound,
+        Loader2,
+        Mail,
+        SearchCheck,
+        UserPlus,
+      }),
+    },
+  ],
   templateUrl: './register.component.html',
-  styleUrls: ['./register.component.scss']
+  styleUrls: ['./register.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
@@ -46,9 +82,9 @@ export class RegisterComponent {
   showPrivacyModal = signal(false);
 
   benefits = [
-    'Free to start, upgrade when you need',
-    'Upload documents and start querying in minutes',
-    'Your data stays private and secure'
+    'Start with a CNR and build a source-linked matter record',
+    'Mark AI obligations as unreviewed until a lawyer accepts them',
+    'Generate a hearing packet that shows what is ready, missing, or stale'
   ];
 
   registerForm: FormGroup = this.fb.group({

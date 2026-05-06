@@ -1,0 +1,498 @@
+import { NgClass } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EntitlementDenial } from '@core/models/subscription.model';
+import { SubscriptionService } from '@core/services/subscription.service';
+import { ToastService } from '@core/services/toast.service';
+import {
+  Bell,
+  Check,
+  CircleAlert,
+  Download,
+  LoaderCircle,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Minus,
+  Plus,
+  Search,
+  X,
+} from 'lucide-angular';
+import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
+import { BusinessUpgradePromptComponent } from '@shared/components/feedback/upgrade-prompt/upgrade-prompt.component';
+import {
+  COURT_TYPE_OPTIONS,
+  CreateLegalMatterPayload,
+  LegalMatter,
+  LegalMatterImportPreview,
+  LegalMatterStatus,
+  MATTER_STATUS_OPTIONS,
+  MATTER_TYPE_OPTIONS,
+  labelForOption,
+} from '../../models/legal-matter.model';
+import { LegalMatterStore } from '../../stores/legal-matter.store';
+
+type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
+
+@Component({
+  selector: 'app-legal-matter-list',
+  standalone: true,
+  imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent, BusinessUpgradePromptComponent],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({ Bell, Check, CircleAlert, Download, LoaderCircle, Minus, Plus, Search, X }),
+    },
+  ],
+  templateUrl: './legal-matter-list.component.html',
+  styleUrls: ['./legal-matter-list.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LegalMatterListComponent implements OnInit {
+  private readonly store = inject(LegalMatterStore);
+  private readonly toast = inject(ToastService);
+  private readonly subscriptionService = inject(SubscriptionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly matters = this.store.matters;
+  readonly total = this.store.total;
+  readonly isLoading = this.store.isLoading;
+  readonly isSaving = this.store.isSaving;
+  readonly isImporting = this.store.isImporting;
+  readonly importPreview = this.store.importPreview;
+  readonly error = this.store.error;
+  readonly subscriptionSnapshot = this.subscriptionService.snapshot;
+
+  readonly searchQuery = signal('');
+  readonly statusFilter = signal<LegalMatterStatus | ''>('');
+  readonly showCreateForm = signal(false);
+  readonly showImportPanel = signal(false);
+  readonly cnrInput = signal('');
+  readonly importError = signal<string | null>(null);
+  readonly upgradePrompt = signal<EntitlementDenial | null>(null);
+  readonly statusOptions = MATTER_STATUS_OPTIONS;
+
+  readonly hasActiveFilters = computed(() => Boolean(this.searchQuery().trim() || this.statusFilter()));
+  readonly activeMatterUsage = computed(() => this.subscriptionSnapshot()?.entitlements['active_matters'] ?? null);
+  readonly activeCount = computed(() => this.matters().filter(matter => matter.status === 'active').length);
+  readonly upcomingCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'upcoming' || this.dateTone(matter.next_date) === 'today').length);
+  readonly overdueCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'overdue').length);
+  readonly changeSignalCount = computed(() =>
+    this.matters().reduce((total, matter) => total + (matter.unreviewed_change_signal_count ?? 0), 0)
+  );
+  readonly importPreviewReadiness = computed(() => {
+    const preview = this.importPreview();
+    if (!preview) {
+      return null;
+    }
+    return {
+      found: this.foundImportItems(preview),
+      missing: this.missingImportItems(preview),
+      needsReview: this.needsReviewImportItems(preview),
+    };
+  });
+  readonly duplicateImportMatter = computed(() => {
+    const preview = this.importPreview();
+    const cnrNumber = preview?.matter.cnr_number?.trim().toUpperCase();
+    if (!cnrNumber) {
+      return null;
+    }
+    return this.matters().find(matter => matter.cnr_number?.trim().toUpperCase() === cnrNumber) ?? null;
+  });
+  readonly prioritizedMatters = computed(() =>
+    [...this.matters()].sort((first, second) => {
+      const changeDelta = (second.unreviewed_change_signal_count ?? 0) - (first.unreviewed_change_signal_count ?? 0);
+      if (changeDelta !== 0) {
+        return changeDelta;
+      }
+      return (first.next_date ?? '9999-12-31').localeCompare(second.next_date ?? '9999-12-31');
+    })
+  );
+
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.searchQuery.set(params.get('q') ?? '');
+      const requestedStatus = params.get('status') as LegalMatterStatus | null;
+      const status = requestedStatus && MATTER_STATUS_OPTIONS.some(option => option.value === requestedStatus)
+        ? requestedStatus
+        : '';
+      this.statusFilter.set(status);
+
+      if (params.get('import') === 'cnr') {
+        this.openImportPanel();
+        const cnr = params.get('cnr');
+        if (cnr) {
+          this.cnrInput.set(cnr.trim().toUpperCase());
+        }
+      }
+
+      this.loadMatters();
+    });
+    this.subscriptionService.loadPlans().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
+    this.subscriptionService.loadSnapshot().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
+  }
+
+  loadMatters(): void {
+    const status = this.statusFilter();
+    this.store.loadMatters({
+      status: status || undefined,
+      q: this.searchQuery().trim() || undefined,
+      page: 1,
+      page_size: 50,
+    });
+  }
+
+  clearFilters(): void {
+    this.searchQuery.set('');
+    this.statusFilter.set('');
+    this.applyFilters();
+  }
+
+  updateStatusFilter(status: LegalMatterStatus | ''): void {
+    this.statusFilter.set(status);
+    this.applyFilters();
+  }
+
+  applyFilters(): void {
+    const query = this.searchQuery().trim();
+    const status = this.statusFilter();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: query || null,
+        status: status || null,
+      },
+      queryParamsHandling: 'merge',
+    }).then(changed => {
+      if (!changed) {
+        this.loadMatters();
+      }
+    });
+  }
+
+  openCreateForm(): void {
+    this.showCreateForm.set(true);
+  }
+
+  closeCreateForm(): void {
+    this.showCreateForm.set(false);
+  }
+
+  openImportPanel(): void {
+    this.showImportPanel.set(true);
+    this.showCreateForm.set(false);
+  }
+
+  closeImportPanel(): void {
+    this.showImportPanel.set(false);
+    this.cnrInput.set('');
+    this.importError.set(null);
+    this.store.clearImportPreview();
+  }
+
+  clearImportPreview(): void {
+    this.importError.set(null);
+    this.store.clearImportPreview();
+  }
+
+  createMatter(payload: CreateLegalMatterPayload): void {
+    this.store.createMatter(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: matter => {
+        this.toast.success({ title: 'Matter created', message: 'The legal matter is ready.' });
+        this.subscriptionService.refresh();
+        this.showCreateForm.set(false);
+        void this.router.navigate(['/my/business/vertical/legal/matters', matter.matter_id]);
+      },
+      error: error => {
+        const denial = this.subscriptionService.extractEntitlementDenial(error);
+        if (denial) {
+          this.upgradePrompt.set(denial);
+          this.toast.warning({ title: 'Plan limit reached', message: denial.message });
+          return;
+        }
+        this.toast.error({ title: 'Could not create matter', message: 'Please check the matter details and try again.' });
+      },
+    });
+  }
+
+  upgradePromptTitle(denial: EntitlementDenial): string {
+    switch (denial.action) {
+      case 'create_legal_matter':
+        return 'Add your next active matter';
+      case 'generate_hearing_packet':
+        return 'Prepare more hearing packets';
+      case 'query':
+        return 'Continue matter research';
+      case 'upload_document':
+        return 'Add more case documents';
+      default:
+        return 'Plan limit reached';
+    }
+  }
+
+  upgradePromptCopy(denial: EntitlementDenial): string {
+    switch (denial.action) {
+      case 'create_legal_matter':
+        return 'You have already made one matter active. Add the next case when your practice needs another hearing-ready file.';
+      case 'generate_hearing_packet':
+        return 'Your next hearing packet should not wait until the night before court.';
+      case 'query':
+        return 'Your research rhythm is working. Upgrade to keep asking without waiting for the next reset.';
+      case 'upload_document':
+        return 'Your matter file is growing. Upgrade so the full record stays in one place.';
+      default:
+        return 'Your practice is using this workspace enough for the next plan to start paying for itself.';
+    }
+  }
+
+  previewImport(): void {
+    const cnrNumber = this.cnrInput().trim().toUpperCase();
+    this.importError.set(null);
+    if (!cnrNumber) {
+      this.toast.error({ title: 'CNR required', message: 'Enter a CNR number to import a matter.' });
+      return;
+    }
+
+    this.store.previewImportFromCnr({ cnr_number: cnrNumber }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: preview => {
+        this.cnrInput.set(preview.matter.cnr_number ?? cnrNumber);
+        this.importError.set(null);
+        this.toast.success({ title: 'Court record found', message: 'Review the imported matter before saving.' });
+      },
+      error: (error) => {
+        const message = this.importFailureMessage(error);
+        this.importError.set(message);
+        this.toast.error({ title: 'Import failed', message });
+      },
+    });
+  }
+
+  confirmImport(): void {
+    const preview = this.importPreview();
+    if (!preview) {
+      return;
+    }
+    const duplicate = this.duplicateImportMatter();
+    if (duplicate) {
+      const message = 'A matter with this CNR already exists. Open the existing matter instead of importing it again.';
+      this.importError.set(message);
+      this.toast.warning({ title: 'Already imported', message });
+      return;
+    }
+
+    this.store.confirmImportFromCnr({ snapshot_id: preview.snapshot_id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.toast.success({ title: 'Matter imported', message: 'The imported matter is ready for review.' });
+        this.closeImportPanel();
+        void this.router.navigate(['/my/business/vertical/legal/matters', result.matter_id]);
+      },
+      error: (error) => {
+        const message = this.importFailureMessage(error);
+        this.importError.set(message);
+        this.toast.error({ title: 'Could not save import', message });
+      },
+    });
+  }
+
+  dateTone(dateValue: string | null | undefined): DateTone {
+    if (!dateValue) {
+      return 'none';
+    }
+
+    const today = new Date();
+    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
+    if (dateValue < todayIso) {
+      return 'overdue';
+    }
+    if (dateValue === todayIso) {
+      return 'today';
+    }
+    return 'upcoming';
+  }
+
+  dateChipClass(dateValue: string | null | undefined): string {
+    const tone = this.dateTone(dateValue);
+    if (tone === 'overdue') {
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    }
+    if (tone === 'today') {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
+    if (tone === 'upcoming') {
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    }
+    return 'bg-gray-50 text-gray-500 border-gray-200';
+  }
+
+  statusChipClass(status: LegalMatterStatus): string {
+    if (status === 'active') {
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    }
+    if (status === 'stayed') {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
+    if (status === 'disposed') {
+      return 'bg-sky-50 text-sky-700 border-sky-200';
+    }
+    return 'bg-gray-50 text-gray-600 border-gray-200';
+  }
+
+  matterTypeLabel(matter: LegalMatter): string {
+    return labelForOption(MATTER_TYPE_OPTIONS, matter.matter_type);
+  }
+
+  statusLabel(matter: LegalMatter): string {
+    return labelForOption(MATTER_STATUS_OPTIONS, matter.status);
+  }
+
+  courtTypeLabel(matter: LegalMatter): string {
+    return labelForOption(COURT_TYPE_OPTIONS, matter.court_type);
+  }
+
+  formatDate(dateValue: string | null | undefined): string {
+    if (!dateValue) {
+      return 'No date';
+    }
+    try {
+      return new Date(`${dateValue}T00:00:00`).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    } catch {
+      return dateValue;
+    }
+  }
+
+  matterDateLabel(matter: LegalMatter): string {
+    return matter.status === 'disposed' ? 'Listed' : 'Next';
+  }
+
+  primaryCaseLabel(matter: LegalMatter): string {
+    if (matter.cnr_number) {
+      return `CNR ${matter.cnr_number}`;
+    }
+    return matter.case_number || matter.case_type || this.courtTypeLabel(matter);
+  }
+
+  changeSignalLabel(matter: LegalMatter): string {
+    const count = matter.unreviewed_change_signal_count ?? 0;
+    if (count === 1) {
+      return '1 new court update';
+    }
+    return `${count} new court updates`;
+  }
+
+  private foundImportItems(preview: LegalMatterImportPreview): string[] {
+    const found: string[] = [];
+    if (preview.matter.cnr_number) {
+      found.push('CNR');
+    }
+    if (preview.matter.court_name) {
+      found.push('court');
+    }
+    if (preview.matter.petitioners.length || preview.matter.respondents.length) {
+      found.push('parties');
+    }
+    if (preview.matter.next_date) {
+      found.push('next date');
+    }
+    if (preview.timeline_events.length) {
+      found.push(`${preview.timeline_events.length} timeline event${preview.timeline_events.length === 1 ? '' : 's'}`);
+    }
+    if (preview.orders.length) {
+      found.push(`${preview.orders.length} order${preview.orders.length === 1 ? '' : 's'}`);
+    }
+    return found.length ? found : ['court response'];
+  }
+
+  private missingImportItems(preview: LegalMatterImportPreview): string[] {
+    const missing: string[] = [];
+    if (!preview.matter.court_name) {
+      missing.push('court name');
+    }
+    if (!preview.matter.petitioners.length) {
+      missing.push('petitioner');
+    }
+    if (!preview.matter.respondents.length) {
+      missing.push('respondent');
+    }
+    if (!preview.matter.next_date) {
+      missing.push('next date');
+    }
+    if (!preview.orders.length) {
+      missing.push('orders');
+    }
+    return missing;
+  }
+
+  private needsReviewImportItems(preview: LegalMatterImportPreview): string[] {
+    const needsReview = ['all imported fields'];
+    if (preview.obligation_candidates.length) {
+      needsReview.push(`${preview.obligation_candidates.length} order review${preview.obligation_candidates.length === 1 ? '' : 's'}`);
+    }
+    if (preview.warnings.length) {
+      needsReview.push(`${preview.warnings.length} provider warning${preview.warnings.length === 1 ? '' : 's'}`);
+    }
+    return needsReview;
+  }
+
+  private importFailureMessage(error: unknown): string {
+    const code = this.errorCode(error);
+    if (code === 'LEGAL_PROVIDER_NOT_FOUND') {
+      return 'No court record found for this CNR. Check the number and try again.';
+    }
+    if (code === 'LEGAL_PROVIDER_TIMEOUT') {
+      return 'Could not reach court data. Try again.';
+    }
+    if (code === 'LEGAL_PROVIDER_RATE_LIMIT') {
+      return 'Court data is busy right now. Please retry in a minute.';
+    }
+    if (code === 'LEGAL_PROVIDER_NOT_CONFIGURED') {
+      return 'Court data provider is not available right now. Try again.';
+    }
+    if (code === 'LEGAL_IMPORT_DUPLICATE_MATTER') {
+      return 'A matter with this CNR already exists. Open the existing matter instead of importing it again.';
+    }
+    if (code === 'VALIDATION_ERROR') {
+      return 'Check the CNR format and try again.';
+    }
+    return this.errorMessage(error, 'The court record could not be imported. Try again.');
+  }
+
+  private errorCode(error: unknown): string | null {
+    return this.errorValue(error, 'code');
+  }
+
+  private errorMessage(error: unknown, fallback: string): string {
+    return this.errorValue(error, 'message') || fallback;
+  }
+
+  private errorValue(error: unknown, key: 'code' | 'message'): string | null {
+    const response = error as {
+      error?: {
+        [field: string]: unknown;
+        error?: { [field: string]: unknown };
+      };
+      [field: string]: unknown;
+    };
+    const nested = response.error?.error?.[key];
+    if (typeof nested === 'string' && nested.trim()) {
+      return nested;
+    }
+    const top = response.error?.[key];
+    if (typeof top === 'string' && top.trim()) {
+      return top;
+    }
+    const direct = response[key];
+    if (typeof direct === 'string' && direct.trim()) {
+      return direct;
+    }
+    return null;
+  }
+}

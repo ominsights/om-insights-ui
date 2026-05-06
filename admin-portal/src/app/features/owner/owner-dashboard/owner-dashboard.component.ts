@@ -11,13 +11,17 @@
  * That lives in My Business (/my/business).
  */
 
-import { Component, DestroyRef, inject, computed, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, computed, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
 import { DashboardPrefetchService } from '@core/services/dashboard-prefetch.service';
-import { Business, getDomainName, getSubdomainName, BUSINESS_DOMAINS } from '@core/models/business.model';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
+import { SessionService } from '@core/services/session.service';
+import { SubscriptionService } from '@core/services/subscription.service';
+import { Business } from '@core/models/business.model';
+import { UsageLimit } from '@core/models/subscription.model';
 
 /** A notification/alert item surfaced on the dashboard */
 export interface DashboardAlert {
@@ -41,29 +45,59 @@ export interface ActivityItem {
   icon: string;
 }
 
+interface UsageStats {
+  queriesLabel: string;
+  queryLimitLabel: string;
+  storage: string;
+  storageLimit: string;
+  documentsCount: number;
+}
+
+interface DashboardQuickAction {
+  label: string;
+  description: string;
+  route: string;
+  icon: string;
+  tone: 'emerald' | 'blue' | 'slate';
+}
+
+const PLAN_LABELS: Record<string, string> = {
+  free: 'Free',
+  starter: 'Starter',
+  professional: 'Professional',
+  chambers: 'Chambers',
+  enterprise: 'Enterprise',
+};
+
 @Component({
   selector: 'app-owner-dashboard',
   standalone: true,
   imports: [RouterLink],
   templateUrl: './owner-dashboard.component.html',
-  styleUrls: ['./owner-dashboard.component.scss']
+  styleUrls: ['./owner-dashboard.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OwnerDashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
   private readonly dashboardPrefetchService = inject(DashboardPrefetchService);
+  private readonly domainCatalog = inject(DomainCatalogService);
+  private readonly sessionService = inject(SessionService);
+  private readonly subscriptionService = inject(SubscriptionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   // State
   business = signal<Business | null>(null);
   isLoading = signal(true);
+  readonly subscriptionSnapshot = this.subscriptionService.snapshot;
 
   // Usage vitals
-  usageStats = signal({
-    queries: 0,
-    queryLimit: 50,
+  usageStats = signal<UsageStats>({
+    queriesLabel: 'Included',
+    queryLimitLabel: 'plan',
     storage: '0 KB',
-    storageLimit: '500 MB',
+    storageLimit: 'Plan',
     documentsCount: 0,
   });
 
@@ -81,39 +115,91 @@ export class OwnerDashboardComponent implements OnInit {
     return name.split(' ')[0];
   });
 
+  greeting = computed(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  });
+
   businessName = computed(() => this.business()?.business_name || '');
 
   businessCategory = computed(() => {
     const biz = this.business();
     if (!biz) return '';
-    if (biz.subdomain) return getSubdomainName(biz.domain, biz.subdomain);
-    if (biz.domain) return getDomainName(biz.domain);
+    if (biz.subdomain) return this.domainCatalog.subdomainName(biz.domain, biz.subdomain);
+    if (biz.domain) return this.domainCatalog.domainName(biz.domain);
     return '';
   });
 
   domainIcon = computed(() => {
     const biz = this.business();
     if (!biz) return '🏢';
-    const domain = BUSINESS_DOMAINS.find(d => d.id === biz.domain);
-    return domain?.icon || '🏢';
+    return this.domainCatalog.domainIcon(biz.domain);
   });
 
   planLabel = computed(() => {
-    const plan = this.business()?.plan;
+    const plan = this.subscriptionSnapshot()?.plan || this.business()?.plan;
+    if (plan && PLAN_LABELS[plan]) return PLAN_LABELS[plan];
     if (plan === 'pro') return 'Pro';
     if (plan === 'starter') return 'Starter';
     if (plan === 'growth') return 'Growth';
     return 'Free';
   });
 
-  queryUsagePercent = computed(() => {
-    const stats = this.usageStats();
-    if (!stats.queryLimit) return 0;
-    return Math.min(100, Math.round((stats.queries / stats.queryLimit) * 100));
+  queryLimit = computed(() => this.subscriptionSnapshot()?.entitlements?.['ai_actions'] ?? null);
+  queryUsagePercent = computed(() => this.usagePercent(this.queryLimit()));
+  queryUsageText = computed(() => this.usageText(this.queryLimit(), 'Included'));
+  queryResetText = computed(() => this.queryLimit()?.reset_label || 'Plan access');
+  storageLimit = computed(() => this.subscriptionSnapshot()?.entitlements?.['storage_bytes'] ?? null);
+  storageUsageText = computed(() => {
+    const limit = this.storageLimit();
+    if (!limit) return { used: this.usageStats().storage, limit: this.usageStats().storageLimit };
+    return { used: this.formatBytes(limit.used), limit: this.formatBytes(limit.limit) };
   });
+  documentsCount = computed(() => this.subscriptionSnapshot()?.entitlements?.['documents']?.used ?? this.usageStats().documentsCount);
 
   hasAlerts = computed(() => this.alerts().length > 0);
   hasActivities = computed(() => this.activities().length > 0);
+  primaryAlert = computed(() => this.alerts()[0] || null);
+  secondaryAlerts = computed(() => this.alerts().slice(1, 4));
+  attentionSummary = computed(() => {
+    const count = this.alerts().length;
+    if (count === 0) return 'No critical items';
+    if (count === 1) return '1 critical item';
+    return `${count} critical items`;
+  });
+
+  readonly quickActions: DashboardQuickAction[] = [
+    {
+      label: 'Ask AI',
+      description: 'Continue research, drafting, and analysis',
+      route: '/my/chat',
+      icon: '💬',
+      tone: 'emerald',
+    },
+    {
+      label: 'Upload document',
+      description: 'Add files for workspace and AI context',
+      route: '/my/business/documents',
+      icon: '📄',
+      tone: 'blue',
+    },
+    {
+      label: 'My Business',
+      description: 'Open projects, documents, tools, and insights',
+      route: '/my/business',
+      icon: '🏢',
+      tone: 'slate',
+    },
+    {
+      label: 'Plan & Usage',
+      description: 'Check limits before the next matter',
+      route: '/my/business/subscription',
+      icon: '📊',
+      tone: 'slate',
+    },
+  ];
 
   // Benefits for no-business state
   benefits = [
@@ -163,26 +249,57 @@ export class OwnerDashboardComponent implements OnInit {
       next: (usage) => {
         const storageMB = usage.storage_used_bytes / (1024 * 1024);
         this.usageStats.set({
-          queries: 0, // TODO: wire to actual query count when backend tracks it
-          queryLimit: 50,
+          queriesLabel: 'Included',
+          queryLimitLabel: 'plan',
           storage: storageMB < 1
             ? (usage.storage_used_bytes / 1024).toFixed(1) + ' KB'
             : storageMB.toFixed(1) + ' MB',
-          storageLimit: '500 MB',
+          storageLimit: 'Plan',
           documentsCount: usage.documents_count,
         });
       },
       error: () => {}
     });
+
+    this.subscriptionService.loadSnapshot().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      error: () => {}
+    });
   }
 
-  /**
-   * Load alerts/notifications.
-   * Empty until wired to a real notifications API.
-   */
+  private usagePercent(limit: UsageLimit | null): number {
+    if (!limit || limit.limit === -1) return 100;
+    if (limit.limit <= 0) return limit.used > 0 ? 100 : 0;
+    return Math.min(Math.round((limit.used / limit.limit) * 100), 100);
+  }
+
+  private usageText(limit: UsageLimit | null, fallback: string): { used: string; limit: string } {
+    if (!limit) return { used: fallback, limit: 'plan' };
+    if (limit.limit === -1) return { used: String(limit.used), limit: 'Unlimited' };
+    return { used: String(limit.used), limit: String(limit.limit) };
+  }
+
+  private formatBytes(bytes: number): string {
+    if (bytes >= 1024 * 1024 * 1024) {
+      return `${this.formatCompactNumber(bytes / (1024 * 1024 * 1024))} GB`;
+    }
+    if (bytes >= 1024 * 1024) {
+      return `${this.formatCompactNumber(bytes / (1024 * 1024))} MB`;
+    }
+    if (bytes >= 1024) {
+      return `${this.formatCompactNumber(bytes / 1024)} KB`;
+    }
+    return `${bytes} B`;
+  }
+
+  private formatCompactNumber(value: number): string {
+    return value >= 10 ? value.toFixed(0) : value.toFixed(1).replace(/\.0$/, '');
+  }
+
   private loadAlerts(): void {
-    // Will be populated from backend notifications API
-    this.alerts.set([]);
+    this.businessService.getDashboardAttention(5).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: alerts => this.alerts.set(alerts),
+      error: () => this.alerts.set([])
+    });
   }
 
   /**
@@ -190,12 +307,40 @@ export class OwnerDashboardComponent implements OnInit {
    * Empty until wired to a real activity/audit API.
    */
   private loadActivities(): void {
-    // Will be populated from backend activity API
-    this.activities.set([]);
+    this.sessionService.loadSessions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (sessions) => {
+        const recentChats = sessions.slice(0, 3).map(session => ({
+          id: session.id,
+          type: 'query' as const,
+          title: session.title || 'Ask AI conversation',
+          subtitle: session.lastMessagePreview || `${session.messageCount || session.messages.length || 0} messages`,
+          timestamp: this.formatRelativeDate(session.updatedAt),
+          icon: '💬',
+        }));
+        this.activities.set(recentChats);
+      },
+      error: () => this.activities.set([])
+    });
+  }
+
+  private formatRelativeDate(date: Date): string {
+    const diffMs = Date.now() - date.getTime();
+    const diffMinutes = Math.max(0, Math.round(diffMs / 60_000));
+    if (diffMinutes < 1) return 'Just now';
+    if (diffMinutes < 60) return `${diffMinutes}m ago`;
+    const diffHours = Math.round(diffMinutes / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.round(diffHours / 24);
+    return `${diffDays}d ago`;
   }
 
   dismissAlert(alertId: string): void {
     this.alerts.update(alerts => alerts.filter(a => a.id !== alertId));
+  }
+
+  openAttentionRoute(route: string, event: MouseEvent): void {
+    event.preventDefault();
+    void this.router.navigateByUrl(route);
   }
 
   getAlertColorClass(type: string): string {
@@ -213,6 +358,23 @@ export class OwnerDashboardComponent implements OnInit {
       case 'warning': return 'text-red-700';
       case 'success': return 'text-emerald-700';
       default: return 'text-blue-700';
+    }
+  }
+
+  getAttentionAccentClass(type: string): string {
+    switch (type) {
+      case 'deadline': return 'bg-amber-500';
+      case 'warning': return 'bg-red-500';
+      case 'success': return 'bg-emerald-500';
+      default: return 'bg-blue-500';
+    }
+  }
+
+  getQuickActionClass(tone: DashboardQuickAction['tone']): string {
+    switch (tone) {
+      case 'emerald': return 'hover:border-emerald-200 hover:bg-emerald-50/70';
+      case 'blue': return 'hover:border-blue-200 hover:bg-blue-50/70';
+      default: return 'hover:border-slate-300 hover:bg-slate-50';
     }
   }
 }

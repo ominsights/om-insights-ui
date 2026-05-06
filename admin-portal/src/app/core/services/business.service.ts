@@ -55,13 +55,25 @@ type StorageUsage = {
   documents_count: number;
 };
 
+export interface DashboardAttentionAlert {
+  id: string;
+  type: 'deadline' | 'info' | 'success' | 'warning';
+  title: string;
+  message: string;
+  actionLabel?: string;
+  actionRoute?: string;
+  timestamp: string;
+  icon: string;
+}
+
 const WORKSPACE_CACHE_TTL_MS = 30_000;
 
 export interface BusinessRegisterRequest {
   business_name: string;
-  domain?: string;      // e.g., 'food_beverage'
-  subdomain?: string;   // e.g., 'cafe'
-  category?: string;    // Legacy field, maps to subdomain
+  domain?: string;
+  subdomain?: string;
+  /** @deprecated New owner registration sends domain/subdomain only. */
+  category?: string;
   city: string;
   area: string;
   address?: string;
@@ -151,8 +163,8 @@ export class BusinessService {
    * Register a new business for the current user
    * Backend returns new tokens with business_id after successful registration
    * 
-   * IMPORTANT: This method updates both localStorage AND returns the new tokens
-   * so the caller can update the AuthService's internal state.
+   * IMPORTANT: This method returns new tokens so the caller can update
+   * AuthService, which owns auth storage and in-memory auth state.
    */
   registerBusiness(data: BusinessRegisterRequest): Observable<{ business: Business; newTokens?: { access_token: string; refresh_token: string } }> {
     const scope = this.identityScope.capture();
@@ -160,19 +172,12 @@ export class BusinessService {
 
     const payload = { ...data };
 
-    console.log('Registering business with payload:', payload);
-
     return this.http.post<any>(`${this.apiUrl}/businesses/register`, payload).pipe(
       map(response => {
         // Extract tokens from response
         const accessToken = response?.data?.access_token || response?.access_token;
         const refreshToken = response?.data?.refresh_token || response?.refresh_token;
         const businessId = response?.data?.business_id || response?.business_id;
-
-        // Update localStorage with new tokens
-        if (accessToken && refreshToken) {
-          this.updateStoredTokens(accessToken, refreshToken, businessId);
-        }
 
         // Build business object from response
         let business: Business = {
@@ -237,30 +242,6 @@ export class BusinessService {
         throw new Error(errorMessage);
       })
     );
-  }
-
-  /**
-   * Update stored tokens after business registration
-   * Backend returns new tokens with business_id claim
-   */
-  private updateStoredTokens(accessToken: string, refreshToken: string, businessId?: string): void {
-    const STORAGE_KEY = 'ominsights_auth';
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const data = JSON.parse(stored);
-        data.access_token = accessToken;
-        data.refresh_token = refreshToken;
-        // Also update user's business_id in storage
-        if (businessId && data.user) {
-          data.user.business_id = businessId;
-        }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        console.log('Tokens and user updated in localStorage');
-      }
-    } catch (e) {
-      console.error('Failed to update tokens:', e);
-    }
   }
 
   /**
@@ -384,6 +365,22 @@ export class BusinessService {
 
     return this.http.get<ApiResponse<BusinessAnalytics>>(`${this.apiUrl}/businesses/me/analytics`, { params }).pipe(
       map(response => response.data)
+    );
+  }
+
+  /**
+   * Get vertical-neutral dashboard attention items for the current business.
+   */
+  getDashboardAttention(limit: number = 5): Observable<DashboardAttentionAlert[]> {
+    const scope = this.identityScope.capture();
+    const params = new HttpParams().set('limit', String(limit));
+
+    return this.http.get<ApiResponse<{ alerts: DashboardAttentionAlert[] }>>(
+      `${this.apiUrl}/businesses/me/attention`,
+      { params }
+    ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
+      map(response => response.data.alerts || [])
     );
   }
 

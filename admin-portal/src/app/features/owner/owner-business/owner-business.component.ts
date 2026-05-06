@@ -16,6 +16,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
@@ -24,8 +25,6 @@ import {
   Business, 
   BusinessStatus, 
   STATUS_CONFIGS,
-  getDomainName,
-  getSubdomainName,
   Project
 } from '@core/models/business.model';
 import { ProjectCardComponent } from '@shared/components/data-display/project-card/project-card.component';
@@ -41,6 +40,7 @@ export class OwnerBusinessComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly toast = inject(ToastService);
   private readonly authService = inject(AuthService);
+  private readonly domainCatalog = inject(DomainCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
   
   // Markdown cache — capped to prevent unbounded memory growth
@@ -98,8 +98,8 @@ export class OwnerBusinessComponent implements OnInit {
   businessCategory = computed(() => {
     const biz = this.business();
     if (!biz) return '';
-    if (biz.subdomain) return getSubdomainName(biz.domain, biz.subdomain);
-    if (biz.domain) return getDomainName(biz.domain);
+    if (biz.subdomain) return this.domainCatalog.subdomainName(biz.domain, biz.subdomain);
+    if (biz.domain) return this.domainCatalog.domainName(biz.domain);
     return biz.category || '';
   });
   
@@ -110,7 +110,9 @@ export class OwnerBusinessComponent implements OnInit {
     return 'Active';
   });
   
-  getDomainName = getDomainName;
+  getDomainName(domainId: string): string {
+    return this.domainCatalog.domainName(domainId);
+  }
   
   formatDate(dateStr?: string): string {
     if (!dateStr) return '-';

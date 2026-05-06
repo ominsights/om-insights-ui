@@ -1,0 +1,150 @@
+:host {
+  display: block;
+}
+
+.danger {
+  color: #be123c;
+}
+
+.tab-button {
+  align-items: center;
+  border-bottom: 2px solid transparent;
+  color: #6b7280;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  font-weight: 800;
+  gap: 0.5rem;
+  padding: 0.75rem 0.25rem;
+}
+
+.tab-button span {
+  background: #f3f4f6;
+  border-radius: 9999px;
+  color: #374151;
+  font-size: 0.75rem;
+  line-height: 1;
+  padding: 0.25rem 0.45rem;
+}
+
+.tab-button.active {
+  border-bottom-color: #059669;
+  color: #047857;
+}
+
+.detail-field {
+  border-bottom: 1px solid #f3f4f6;
+  min-width: 0;
+  padding-bottom: 0.875rem;
+}
+
+.detail-field span,
+.mini-row span {
+  color: #6b7280;
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.detail-field strong {
+  color: #111827;
+  display: block;
+  font-size: 0.95rem;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.detail-field small {
+  color: #6b7280;
+  display: block;
+  font-size: 0.8rem;
+  margin-top: 0.125rem;
+}
+
+.mini-row {
+  align-items: flex-start;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.mini-row strong {
+  color: #111827;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.source-metric,
+.source-count {
+  background: #fff;
+  border: 1px solid rgb(167 243 208);
+  border-radius: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem;
+}
+
+.source-metric span,
+.source-count span {
+  color: #047857;
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.source-metric strong,
+.source-count strong {
+  color: #111827;
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 800;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.source-count {
+  border-color: #e5e7eb;
+}
+
+.source-count strong {
+  font-size: 1.35rem;
+}
+
+.source-count span {
+  color: #6b7280;
+}
+
+.source-label {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  display: inline-flex;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  margin-top: 0.55rem;
+  padding: 0.28rem 0.45rem;
+}
+
+.source-label.provider {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.source-label.created {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.source-label.review,
+.source-label.missing {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}

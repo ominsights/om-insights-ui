@@ -101,7 +101,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   );
 
   readonly budgetPercent = computed(() =>
-    Math.min(100, Math.round((this.selectedTokenTotal() / this.TOKEN_BUDGET) * 100))
+    Math.round((this.selectedTokenTotal() / this.TOKEN_BUDGET) * 100)
+  );
+
+  readonly budgetBarWidth = computed(() =>
+    Math.min(this.budgetPercent(), 100)
   );
 
   readonly budgetStatus = computed(() => {
@@ -145,7 +149,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Onboarding tooltip — shows when analyzer tool selected, max 3 times
   readonly showDocTip = signal(false);
   private readonly DOC_TIP_KEY = 'om_doc_tip_count';
-  private readonly DOC_REQUIRING_SLUGS = ['document_analyzer', 'contract_analyzer', 'risk_analyzer', 'financial_analyzer'];
   private docTipTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Session State - now from service
@@ -596,9 +599,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         sideEffect: tool.side_effect
       }]);
       // Show doc tip when an analyzer tool is selected (if no doc already picked)
-      const isAnalyzer = this.DOC_REQUIRING_SLUGS.includes(tool.slug) ||
-        tool.name.toLowerCase().includes('analyzer');
-      if (isAnalyzer && !this.selectedDocument()) {
+      if (tool.requires_document === true && !this.selectedDocument()) {
         this.maybeShowDocTip();
       }
     }
@@ -1095,6 +1096,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   getMessageSources(message: ChatMessage) {
     return message.sources || [];
+  }
+
+  hasLaterAssistantSuccess(message: ChatMessage): boolean {
+    if (!message.isError) return false;
+    const currentMessages = this.messages();
+    const messageIndex = currentMessages.findIndex(m => m.id === message.id);
+    if (messageIndex < 0) return false;
+    return currentMessages.slice(messageIndex + 1).some(m =>
+      m.role === 'assistant' && !m.isError && !m.isLoading && !!m.content?.trim()
+    );
   }
 
   getTokenTotal(message: ChatMessage): number {

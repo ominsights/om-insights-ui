@@ -3,26 +3,67 @@
  * User authentication page
  */
 
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { RouterLink, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
+import { environment } from '@env';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
+import {
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  ClipboardCheck,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  LogIn,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Mail,
+  ShieldCheck,
+} from 'lucide-angular';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, FormsModule, ResponsiveOverlayComponent],
+  imports: [RouterLink, ReactiveFormsModule, FormsModule, ResponsiveOverlayComponent, LucideAngularModule],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({
+        Check,
+        CheckCircle2,
+        CircleAlert,
+        ClipboardCheck,
+        Eye,
+        EyeOff,
+        KeyRound,
+        Loader2,
+        LogIn,
+        Mail,
+        ShieldCheck,
+      }),
+    },
+  ],
   templateUrl: './login.component.html',
-  styleUrls: ['./login.component.scss']
+  styleUrls: ['./login.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+
+  readonly showDemoLogin = environment.features.demoLogin && !!environment.demoCredentials;
+  readonly demoEmail = environment.demoCredentials?.email ?? '';
+  readonly demoPassword = environment.demoCredentials?.password ?? '';
 
   showPassword = signal(false);
   isLoading = signal(false);
@@ -43,6 +84,14 @@ export class LoginComponent {
   isFieldInvalid(field: string): boolean {
     const control = this.loginForm.get(field);
     return !!(control && control.invalid && control.touched);
+  }
+
+  useDemoCredentials(): void {
+    this.loginForm.patchValue({
+      email: this.demoEmail,
+      password: this.demoPassword,
+    });
+    this.errorMessage.set('');
   }
 
   onSubmit(): void {

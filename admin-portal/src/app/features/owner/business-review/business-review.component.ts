@@ -9,6 +9,7 @@ import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { BusinessService } from '@core/services/business.service';
 import { EnrichmentService } from '@core/services/enrichment.service';
+import { DomainCatalogService } from '@core/services/domain-catalog.service';
 import { ToastService } from '@core/services/toast.service';
 import { ToolService } from '@core/services/tool.service';
 import { AuthService } from '@core/services/auth.service';
@@ -19,9 +20,7 @@ import {
   AIGeneratedData,
   ServiceItem,
   MenuItem,
-  FAQ,
-  getDomainName,
-  getSubdomainName
+  FAQ
 } from '@core/models/business.model';
 
 @Component({
@@ -34,6 +33,7 @@ import {
 export class BusinessReviewComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly enrichmentService = inject(EnrichmentService);
+  private readonly domainCatalog = inject(DomainCatalogService);
   private readonly toastService = inject(ToastService);
   private readonly toolService = inject(ToolService);
   private readonly router = inject(Router);
@@ -59,8 +59,8 @@ export class BusinessReviewComponent implements OnInit {
   businessCategory = computed(() => {
     const biz = this.business();
     if (!biz) return '';
-    if (biz.subdomain) return getSubdomainName(biz.domain, biz.subdomain);
-    if (biz.domain) return getDomainName(biz.domain);
+    if (biz.subdomain) return this.domainCatalog.subdomainName(biz.domain, biz.subdomain);
+    if (biz.domain) return this.domainCatalog.domainName(biz.domain);
     return biz.category || '';
   });
 

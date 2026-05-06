@@ -1,0 +1,180 @@
+<form class="space-y-6" novalidate (ngSubmit)="submitForm()">
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <label class="lg:col-span-2">
+      <span class="form-label">Matter title</span>
+      <input
+        class="input"
+        [class.input-invalid]="isRequiredFieldMissing('title')"
+        [attr.aria-invalid]="isRequiredFieldMissing('title')"
+        type="text"
+        autocomplete="off"
+        placeholder="Sharma vs State of Maharashtra"
+        [ngModel]="form().title"
+        (ngModelChange)="updateField('title', $event)"
+        name="title"
+        required
+      />
+      @if (isRequiredFieldMissing('title')) {
+        <p class="field-error">Matter title is required.</p>
+      }
+    </label>
+
+    <label>
+      <span class="form-label">Status</span>
+      <select
+        class="input"
+        [ngModel]="form().status"
+        (ngModelChange)="updateField('status', $event)"
+        name="status"
+      >
+        @for (option of matterStatuses; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span class="form-label">Matter type</span>
+      <select
+        class="input"
+        [ngModel]="form().matter_type"
+        (ngModelChange)="updateField('matter_type', $event)"
+        name="matter_type"
+      >
+        @for (option of matterTypes; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span class="form-label">Court type</span>
+      <select
+        class="input"
+        [ngModel]="form().court_type"
+        (ngModelChange)="updateField('court_type', $event)"
+        name="court_type"
+      >
+        @for (option of courtTypes; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span class="form-label">Case type</span>
+      <input
+        class="input"
+        type="text"
+        autocomplete="off"
+        placeholder="Writ Petition"
+        [ngModel]="form().case_type"
+        (ngModelChange)="updateField('case_type', $event)"
+        name="case_type"
+      />
+    </label>
+  </div>
+
+  <label>
+    <span class="form-label">Court name</span>
+    <input
+      class="input"
+      [class.input-invalid]="isRequiredFieldMissing('court_name')"
+      [attr.aria-invalid]="isRequiredFieldMissing('court_name')"
+      type="text"
+      autocomplete="off"
+      placeholder="Bombay High Court, Nagpur Bench"
+      [ngModel]="form().court_name"
+      (ngModelChange)="updateField('court_name', $event)"
+      name="court_name"
+      required
+    />
+    @if (isRequiredFieldMissing('court_name')) {
+      <p class="field-error">Court name is required.</p>
+    }
+  </label>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <label>
+      <span class="form-label">Case number</span>
+      <input class="input" type="text" autocomplete="off" placeholder="WP/1234/2025" [ngModel]="form().case_number" (ngModelChange)="updateField('case_number', $event)" name="case_number" />
+    </label>
+    <label>
+      <span class="form-label">CNR number</span>
+      <input class="input" type="text" autocomplete="off" placeholder="MHHC010123452025" [ngModel]="form().cnr_number" (ngModelChange)="updateField('cnr_number', $event)" name="cnr_number" />
+    </label>
+    <label>
+      <span class="form-label">Filing number</span>
+      <input class="input" type="text" autocomplete="off" placeholder="Filing/1234/2025" [ngModel]="form().filing_number" (ngModelChange)="updateField('filing_number', $event)" name="filing_number" />
+    </label>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <label>
+      <span class="form-label">Client name</span>
+      <input class="input" [class.input-invalid]="isRequiredFieldMissing('client_name')" [attr.aria-invalid]="isRequiredFieldMissing('client_name')" type="text" autocomplete="off" placeholder="Sharma Industries Pvt Ltd" [ngModel]="form().client_name" (ngModelChange)="updateField('client_name', $event)" name="client_name" required />
+      @if (isRequiredFieldMissing('client_name')) {
+        <p class="field-error">Client name is required.</p>
+      }
+    </label>
+    <label>
+      <span class="form-label">Client role</span>
+      <select class="input" [ngModel]="form().client_role" (ngModelChange)="updateField('client_role', $event)" name="client_role">
+        @for (option of clientRoles; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span class="form-label">Opponent</span>
+      <input class="input" type="text" autocomplete="off" placeholder="State of Maharashtra" [ngModel]="form().opponent_name" (ngModelChange)="updateField('opponent_name', $event)" name="opponent_name" />
+    </label>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <label>
+      <span class="form-label">Next date</span>
+      <input class="input" type="date" [ngModel]="form().next_date" (ngModelChange)="updateField('next_date', $event)" name="next_date" />
+    </label>
+    <label>
+      <span class="form-label">Limitation date</span>
+      <input class="input" type="date" [ngModel]="form().limitation_date" (ngModelChange)="updateField('limitation_date', $event)" name="limitation_date" />
+    </label>
+    <label>
+      <span class="form-label">Filing date</span>
+      <input class="input" type="date" [ngModel]="form().filing_date" (ngModelChange)="updateField('filing_date', $event)" name="filing_date" />
+    </label>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <label>
+      <span class="form-label">Practice area</span>
+      <input class="input" type="text" autocomplete="off" placeholder="Cheque bounce, writs, recovery" [ngModel]="form().practice_area" (ngModelChange)="updateField('practice_area', $event)" name="practice_area" />
+    </label>
+    <label>
+      <span class="form-label">Tags</span>
+      <input class="input" type="text" autocomplete="off" placeholder="urgent, section 138" [ngModel]="form().tagsText" (ngModelChange)="updateField('tagsText', $event)" name="tags" />
+    </label>
+  </div>
+
+  <label>
+    <span class="form-label">Notes</span>
+    <textarea
+      class="input min-h-28 resize-y"
+      rows="4"
+      placeholder="Last order, judge notes, next action..."
+      [ngModel]="form().notes"
+      (ngModelChange)="updateField('notes', $event)"
+      name="notes"
+    ></textarea>
+  </label>
+
+  <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+    @if (showCancel()) {
+      <button type="button" class="btn-secondary btn-md w-full sm:w-auto" (click)="cancelForm()">Cancel</button>
+    }
+    <button type="submit" class="btn-primary btn-md w-full sm:w-auto" [disabled]="isSaving()">
+      {{ isSaving() ? 'Saving...' : submitLabel() }}
+    </button>
+  </div>
+</form>

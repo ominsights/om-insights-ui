@@ -1,0 +1,99 @@
+<div class="subscription-page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">Business mode</p>
+      <h1>Plan and usage</h1>
+      <p>Track workspace capacity, beta access, and payment-ready plan limits.</p>
+    </div>
+    <a routerLink="/my/business" class="quiet-link">Back to workspace</a>
+  </header>
+
+  @if (snapshot(); as plan) {
+    <section class="summary-band">
+      <div>
+        <p class="eyebrow">Current plan</p>
+        <h2>{{ currentPlan()?.display_name || plan.plan }}</h2>
+        <p class="status-line">
+          Status: {{ plan.status }}
+          @if (plan.renews_at) {
+            <span> · Renews {{ plan.renews_at | date: 'mediumDate' }}</span>
+          }
+        </p>
+        @if (grantText(); as grant) {
+          <p class="grant-line">{{ grant }}</p>
+        }
+      </div>
+      <button class="primary-action" type="button" (click)="scrollToPlans()">View plans</button>
+    </section>
+
+    <section class="usage-section">
+      <div class="section-head">
+        <h2>Usage</h2>
+        <p>Limits and burst controls are enforced by Business Service. Daily and monthly counters show their reset cycle.</p>
+      </div>
+      <app-business-usage-meters
+        [usage]="plan.entitlements"
+        [labels]="usageLabels()"
+        [upgradeLabels]="usageUpgradeLabels()"
+      />
+    </section>
+  } @else if (isLoading()) {
+    <section class="empty-state">Loading subscription details...</section>
+  } @else {
+    <section class="empty-state">No business subscription was found for this account.</section>
+  }
+
+  <section id="plans" class="plans-section">
+    <div class="section-head">
+      <h2>Plans</h2>
+      <p>Annual checkout starts from this catalog. Access changes only after Business Service confirms the payment webhook.</p>
+    </div>
+
+    <div class="plans-grid">
+      @for (plan of plans(); track plan.plan_code) {
+        <article class="plan-tile" [class.current]="plan.plan_code === snapshot()?.plan" [class.enterprise]="plan.plan_code === 'enterprise'">
+          <div class="plan-title-row">
+            <h3>{{ plan.display_name }}</h3>
+            @if (plan.plan_code === snapshot()?.plan) {
+              <span>Current</span>
+            }
+          </div>
+          <p class="plan-promise">{{ planPromise(plan) }}</p>
+          <p class="price">{{ price(plan) }}</p>
+          <p class="annual">{{ annual(plan) }}</p>
+          <p class="rate-limit">{{ rateLimit(plan) }}</p>
+          <dl>
+            @for (key of planLimitKeys(plan); track key) {
+              <div><dt>{{ limitLabel(plan, key) }}</dt><dd>{{ limit(plan, key) }}</dd></div>
+            }
+          </dl>
+          @if (plan.plan_code === snapshot()?.plan) {
+            <span class="plan-action is-current" aria-current="true">{{ planAction(plan) }}</span>
+          } @else if (plan.plan_code === 'enterprise') {
+            <button class="plan-action" type="button" (click)="startCheckout(plan)">{{ planAction(plan) }}</button>
+            <p class="checkout-note">Enterprise stays assisted while team seats and custom contracts are finalized.</p>
+          } @else if (canCheckout(plan)) {
+            <button
+              class="plan-action"
+              type="button"
+              [attr.aria-busy]="checkoutPlan() === plan.plan_code || activationPlan() === plan.plan_code"
+              (click)="startCheckout(plan)"
+            >
+              {{ planAction(plan) }}
+            </button>
+            <p class="checkout-note">Secure annual checkout. First charge failures leave your current plan unchanged.</p>
+          } @else {
+            <span class="plan-action is-disabled" aria-disabled="true">{{ planAction(plan) }}</span>
+            <p class="checkout-note">
+              @if (plan.plan_code === 'free') {
+                Free access is preserved as the fallback if paid access expires.
+              } @else {
+                Lower-plan changes are handled through cancellation or renewal, not checkout.
+              }
+            </p>
+          }
+        </article>
+      }
+    </div>
+  </section>
+</div>

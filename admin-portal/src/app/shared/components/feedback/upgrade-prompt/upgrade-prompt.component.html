@@ -1,0 +1,17 @@
+@if (denial(); as limit) {
+  <div class="upgrade-prompt" role="alert">
+    <div class="upgrade-copy">
+      <p class="upgrade-eyebrow">Limit reached</p>
+      <h2>{{ title() }}</h2>
+      <p>{{ motivationalCopy() }}</p>
+      <p>
+        {{ limit.message }}
+        Upgrade to {{ recommendedLabel() }} to continue.
+      </p>
+    </div>
+    <div class="upgrade-actions">
+      <a routerLink="/my/business/subscription" fragment="plans" class="upgrade-primary">View Plans</a>
+      <button type="button" class="upgrade-secondary" (click)="dismiss()">Dismiss</button>
+    </div>
+  </div>
+}

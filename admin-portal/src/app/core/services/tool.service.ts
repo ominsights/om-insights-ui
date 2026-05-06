@@ -18,6 +18,7 @@ import { Observable, Subject, of } from 'rxjs';
 import { catchError, finalize, map, shareReplay, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { environment } from '@env';
 import { IdentityScopeService, IdentityScopeSnapshot } from './identity-scope.service';
+import { SubscriptionService } from './subscription.service';
 import {
   Tool,
   ToolDetails,
@@ -59,6 +60,7 @@ export class ToolService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
   private readonly identityScope = inject(IdentityScopeService);
+  private readonly subscriptionService = inject(SubscriptionService);
 
   // Cached data
   private readonly _tools = signal<Tool[]>([]);
@@ -93,6 +95,8 @@ export class ToolService {
 
   constructor() {
     this._activeScopeKey = this.identityScope.scopeKey();
+
+    this.subscriptionService.planChanged$.subscribe(() => this.clearCache());
 
     effect(() => {
       const scopeKey = this.identityScope.scopeKey();

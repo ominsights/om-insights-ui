@@ -10,7 +10,7 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./features/public/landing/landing.component').then(m => m.LandingComponent),
-    title: 'OmInsights - AI-Powered Tools for Professionals',
+    title: 'OmInsights - Matter Readiness for Indian Lawyers',
   },
 
   // Auth Routes (Guest Only)
@@ -18,13 +18,13 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent),
     canActivate: [guestGuard],
-    title: 'Login | OmInsights',
+    title: 'Sign In | OmInsights Matter Readiness',
   },
   {
     path: 'register',
     loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent),
     canActivate: [guestGuard],
-    title: 'Register | OmInsights',
+    title: 'Start Matter Readiness | OmInsights',
   },
 
   // Business Owner Routes

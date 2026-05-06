@@ -225,9 +225,12 @@ export class SessionService {
         return null;
       }),
       catchError((err) => {
-        console.error(`SessionService: Failed to fetch session ${sessionId}, falling back to localStorage`, err?.status, err?.message);
         const sessions = this.loadFromLocalStorage();
         const local = sessions.find(s => s.id === sessionId) || null;
+        if (this.isExpectedMissingDocumentSession(sessionId, err)) {
+          return of(local);
+        }
+        console.error(`SessionService: Failed to fetch session ${sessionId}, falling back to localStorage`, err?.status, err?.message);
         if (this.identityScope.isCurrent(scope)) {
           this.markSessionHydrateError(sessionId);
         }
@@ -254,6 +257,10 @@ export class SessionService {
       return of(existing);
     }
     return this.getSession(sessionId);
+  }
+
+  private isExpectedMissingDocumentSession(sessionId: string, err: unknown): boolean {
+    return sessionId.startsWith('doc_chat_') && (err as { status?: number } | null)?.status === 404;
   }
 
   /**

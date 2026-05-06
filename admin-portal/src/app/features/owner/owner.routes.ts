@@ -59,6 +59,10 @@ export const OWNER_ROUTES: Routes = [
         title: 'Documents | OmInsights',
       },
       {
+        path: 'vertical',
+        loadChildren: () => import('../../verticals/vertical.routes').then(m => m.VERTICAL_ROUTES),
+      },
+      {
         path: 'tools',
         loadComponent: () => import('./business-workspace/views/workspace-tools/workspace-tools.component').then(m => m.WorkspaceToolsComponent),
         title: 'AI Tools | OmInsights',
@@ -85,8 +89,13 @@ export const OWNER_ROUTES: Routes = [
       },
       {
         path: 'analytics',
-        loadComponent: () => import('./owner-analytics/owner-analytics.component').then(m => m.OwnerAnalyticsComponent),
-        title: 'Analytics | OmInsights',
+        redirectTo: 'subscription',
+        pathMatch: 'full',
+      },
+      {
+        path: 'subscription',
+        loadComponent: () => import('./business-workspace/views/workspace-subscription/workspace-subscription.component').then(m => m.WorkspaceSubscriptionComponent),
+        title: 'Plan & Usage | OmInsights',
       },
     ],
   },
@@ -94,7 +103,7 @@ export const OWNER_ROUTES: Routes = [
   // Legacy redirects
   {
     path: 'analytics',
-    redirectTo: 'business/analytics',
+    redirectTo: 'business/subscription',
     pathMatch: 'full',
   },
   {
@@ -107,5 +116,10 @@ export const OWNER_ROUTES: Routes = [
     path: 'settings',
     loadComponent: () => import('./owner-settings/owner-settings.component').then(m => m.OwnerSettingsComponent),
     title: 'Settings | OmInsights',
+  },
+  {
+    path: 'settings/subscription',
+    redirectTo: 'business/subscription',
+    pathMatch: 'full',
   },
 ];
