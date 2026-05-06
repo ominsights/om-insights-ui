@@ -3,10 +3,11 @@
  * Layout wrapper for business owner pages
  */
 
-import { Component, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
-import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
 
@@ -14,6 +15,7 @@ import { DomainCatalogService } from '@core/services/domain-catalog.service';
   selector: 'app-owner-layout',
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './owner-layout.component.html',
   styleUrls: ['./owner-layout.component.scss']
 })
@@ -21,6 +23,8 @@ export class OwnerLayoutComponent {
   private readonly authService = inject(AuthService);
   private readonly domainCatalog = inject(DomainCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   showUserMenu = signal(false);
   focusedMenuIndex = signal(-1);
@@ -35,10 +39,10 @@ export class OwnerLayoutComponent {
   navItems: { path: string; label: string; exact: boolean; safeIcon: SafeHtml }[];
   
   // Menu items for keyboard navigation
-  menuItems = ['settings', 'help', 'logout'];
+  menuItems = ['settings', 'logout'];
 
   constructor() {
-    this.domainCatalog.load().subscribe({ error: () => {} });
+    this.domainCatalog.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
     this.navItems = [
       {
         path: '/my/dashboard',
@@ -130,11 +134,7 @@ export class OwnerLayoutComponent {
     switch (this.menuItems[index]) {
       case 'settings':
         this.closeUserMenu();
-        // Navigation handled by routerLink
-        break;
-      case 'help':
-        this.closeUserMenu();
-        // Help action - could open help modal or navigate
+        this.router.navigate(['/my/settings']);
         break;
       case 'logout':
         this.logout();

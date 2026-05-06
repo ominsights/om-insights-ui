@@ -16,6 +16,7 @@ export interface Environment {
     multiLanguage: boolean;
     queryInterface: boolean;
     customToolAuthoring: boolean;
+    demoLogin: boolean;
     toolRequests: boolean;
   };
   timeouts: {
@@ -26,6 +27,10 @@ export interface Environment {
   pagination: {
     defaultPageSize: number;
     pageSizeOptions: number[];
+  };
+  demoCredentials?: {
+    email: string;
+    password: string;
   };
 }
 
@@ -41,6 +46,7 @@ export const environment: Environment = {
     multiLanguage: false,
     queryInterface: true,
     customToolAuthoring: true,
+    demoLogin: true,
     toolRequests: true,
   },
   timeouts: {
@@ -51,5 +57,9 @@ export const environment: Environment = {
   pagination: {
     defaultPageSize: 10,
     pageSizeOptions: [10, 25, 50, 100],
+  },
+  demoCredentials: {
+    email: 'legal.demo@omtest.com',
+    password: 'DemoLegal123',
   },
 };

@@ -17,7 +17,16 @@ export function verticalDomainMatchGuard(domain: string): CanMatchFn {
 
     return businessService.getMyBusiness().pipe(
       map(business => business?.domain === domain ? true : fallback),
-      catchError(() => of(fallback))
+      catchError(error => of(isServiceUnavailable(error) ? true : fallback))
     );
   };
+}
+
+function isServiceUnavailable(error: unknown): boolean {
+  return Boolean(
+    error &&
+    typeof error === 'object' &&
+    'status' in error &&
+    Number((error as { status?: unknown }).status) === 0
+  );
 }

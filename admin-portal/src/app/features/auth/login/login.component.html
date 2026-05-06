@@ -20,10 +20,11 @@
           <lucide-icon name="shield-check" [size]="15"></lucide-icon>
           Matter readiness desk
         </div>
-        <h1 class="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Return to your hearing workbench.</h1>
-        <p class="mt-3 text-slate-600">Open court timelines, reviewed obligations, linked documents, and source-backed AI sessions.</p>
+        <h1 class="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Your matters are waiting.</h1>
+        <p class="mt-3 text-slate-600">Court timelines, reviewed obligations, linked documents, and source-backed AI — right where you left off.</p>
       </div>
 
+      @if (showDemoLogin) {
       <div class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" role="note" aria-label="Legal demo credentials">
         <div class="flex items-start justify-between gap-4">
           <div>
@@ -43,6 +44,7 @@
           </button>
         </div>
       </div>
+      }
 
       <form id="login-form" [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="space-y-6" aria-label="Login form">
         <div>
@@ -155,8 +157,8 @@
     <div class="relative w-full max-w-xl">
       <div class="mb-8">
         <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-300">Today in your chamber</p>
-        <h2 class="mt-3 text-4xl font-black tracking-tight">Know what needs attention before court.</h2>
-        <p class="mt-4 text-lg leading-8 text-slate-300">The public promise is visible in the product: ready, review, missing, stale.</p>
+        <h2 class="mt-3 text-4xl font-black tracking-tight">What changed while you were in court?</h2>
+        <p class="mt-4 text-lg leading-8 text-slate-300">The system tracked it. Ready, review, missing, stale — visible the moment you sign in.</p>
       </div>
 
       <div class="overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.08] shadow-2xl backdrop-blur">

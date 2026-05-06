@@ -125,6 +125,7 @@ export class LegalMatterFormComponent {
   readonly clientRoles = CLIENT_ROLE_OPTIONS;
 
   readonly form = signal<LegalMatterFormValue>(emptyForm());
+  readonly submitted = signal(false);
   readonly canSubmit = computed(() => {
     const value = this.form();
     return Boolean(value.title.trim() && value.court_name.trim() && value.client_name.trim());
@@ -134,6 +135,7 @@ export class LegalMatterFormComponent {
     effect(() => {
       const matter = this.matter();
       this.form.set(matter ? matterToForm(matter) : emptyForm());
+      this.submitted.set(false);
     }, { allowSignalWrites: true });
   }
 
@@ -142,6 +144,8 @@ export class LegalMatterFormComponent {
   }
 
   submitForm(): void {
+    this.submitted.set(true);
+
     if (!this.canSubmit() || this.isSaving()) {
       return;
     }
@@ -150,7 +154,12 @@ export class LegalMatterFormComponent {
   }
 
   cancelForm(): void {
+    this.submitted.set(false);
     this.cancel.emit();
+  }
+
+  isRequiredFieldMissing(field: 'title' | 'court_name' | 'client_name'): boolean {
+    return this.submitted() && !this.form()[field].trim();
   }
 
   private toPayload(value: LegalMatterFormValue, matter: LegalMatter | null): LegalMatterFormPayload {

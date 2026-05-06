@@ -218,12 +218,48 @@
           <h2 class="text-base font-extrabold text-red-800">Danger zone</h2>
           <p class="text-sm text-red-600">Irreversible account actions stay isolated from regular settings.</p>
         </div>
-        <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div>
-            <p class="font-bold text-slate-950">Delete account</p>
-            <p class="text-sm text-slate-500">Permanently delete your account and all workspace data.</p>
+        <div class="flex flex-col gap-4 p-4 sm:p-5">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p class="font-bold text-slate-950">Delete account</p>
+              <p class="text-sm text-slate-500">Delete your login and remove access to this workspace.</p>
+            </div>
+            <button
+              type="button"
+              class="btn-danger btn-sm"
+              [disabled]="isDeletingAccount()"
+              (click)="requestAccountDelete()"
+            >
+              Delete account
+            </button>
           </div>
-          <button type="button" class="btn-danger btn-sm">Delete account</button>
+
+          @if (isConfirmingAccountDelete()) {
+            <div class="rounded-2xl border border-red-200 bg-red-50 p-4">
+              <p class="font-bold text-red-900">Confirm account deletion</p>
+              <p class="mt-1 text-sm text-red-700">
+                Your account will be disabled, active sessions will be invalidated, and the linked workspace will be removed from active use.
+              </p>
+              <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  class="btn-secondary btn-sm"
+                  [disabled]="isDeletingAccount()"
+                  (click)="cancelAccountDelete()"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="btn-danger btn-sm"
+                  [disabled]="isDeletingAccount()"
+                  (click)="deleteAccount()"
+                >
+                  {{ isDeletingAccount() ? 'Deleting...' : 'Yes, delete my account' }}
+                </button>
+              </div>
+            </div>
+          }
         </div>
       </section>
     </main>

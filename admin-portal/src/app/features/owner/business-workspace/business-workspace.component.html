@@ -12,7 +12,7 @@
   </div>
 
   <!-- Sidebar -->
-  <aside class="workspace-sidebar" [class.collapsed]="sidebarCollapsed()" [class.mobile-open]="mobileSidebarOpen()" role="navigation" aria-label="Workspace navigation">
+  <aside #workspaceSidebar class="workspace-sidebar" [class.collapsed]="sidebarCollapsed()" [class.mobile-open]="mobileSidebarOpen()" role="navigation" aria-label="Workspace navigation">
     <!-- Business Identity -->
     <div class="sidebar-header">
       <div class="flex items-center gap-3 min-w-0">
@@ -36,17 +36,34 @@
     <nav class="sidebar-nav">
       @for (section of navSections(); track section.id) {
         <div class="nav-section">
-          @if (!sidebarCollapsed()) { <span class="nav-section-label">{{ section.label }}</span> }
-          @for (item of section.items; track item.id) {
-            <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
-              <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-                @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
+          @if (!sidebarCollapsed()) {
+            <button
+              type="button"
+              class="nav-section-toggle"
+              [attr.aria-expanded]="isSectionExpanded(section.id)"
+              [attr.aria-controls]="'workspace-nav-section-' + section.id"
+              (click)="toggleSection(section.id)"
+            >
+              <span>{{ section.label }}</span>
+              <svg class="nav-section-chevron" [class.collapsed]="!isSectionExpanded(section.id)" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>
               </svg>
-              @if (!sidebarCollapsed()) {
-                <span class="nav-label">{{ item.label }}</span>
-                @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
+            </button>
+          }
+          @if (sidebarCollapsed() || isSectionExpanded(section.id)) {
+            <div class="nav-section-items" [id]="'workspace-nav-section-' + section.id">
+              @for (item of section.items; track item.id) {
+                <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? item.label : null" (click)="onNavClick()">
+                  <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    @for (d of getIconPaths(item.icon); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
+                  </svg>
+                  @if (!sidebarCollapsed()) {
+                    <span class="nav-label">{{ item.label }}</span>
+                    @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
+                  }
+                </a>
               }
-            </a>
+            </div>
           }
         </div>
       }
@@ -54,6 +71,7 @@
 
     <!-- Footer -->
     <div class="sidebar-footer">
+      @if (!sidebarCollapsed()) { <span class="nav-section-label sidebar-footer-label">Account</span> }
       <a routerLink="/my/settings" class="nav-item" [class.collapsed]="sidebarCollapsed()" [attr.title]="sidebarCollapsed() ? 'Settings' : null" (click)="onNavClick()">
         <svg class="nav-icon w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
           @for (d of getIconPaths('settings'); track d) { <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="d"/> }
@@ -70,6 +88,19 @@
 
   <!-- Main Content -->
   <main class="workspace-content">
+    @if (workspaceLoadError()) {
+      <section
+        class="sticky top-0 z-[15] mx-4 mt-3 flex flex-col gap-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-orange-800 sm:flex-row sm:items-center sm:justify-between"
+        role="status"
+        aria-live="polite"
+      >
+        <div class="min-w-0">
+          <p class="m-0 text-[13px] font-bold text-orange-950">Workspace connection interrupted</p>
+          <p class="m-0 mt-0.5 text-xs leading-5 text-orange-800">{{ workspaceLoadError() }}</p>
+        </div>
+        <button type="button" class="min-h-11 rounded-lg bg-orange-800 px-4 text-sm font-bold text-white hover:bg-orange-900" (click)="retryWorkspaceLoad()">Retry</button>
+      </section>
+    }
     <router-outlet></router-outlet>
   </main>
 </div>

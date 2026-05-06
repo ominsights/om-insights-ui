@@ -96,6 +96,14 @@ export class LegalMatterListComponent implements OnInit {
       needsReview: this.needsReviewImportItems(preview),
     };
   });
+  readonly duplicateImportMatter = computed(() => {
+    const preview = this.importPreview();
+    const cnrNumber = preview?.matter.cnr_number?.trim().toUpperCase();
+    if (!cnrNumber) {
+      return null;
+    }
+    return this.matters().find(matter => matter.cnr_number?.trim().toUpperCase() === cnrNumber) ?? null;
+  });
   readonly prioritizedMatters = computed(() =>
     [...this.matters()].sort((first, second) => {
       const changeDelta = (second.unreviewed_change_signal_count ?? 0) - (first.unreviewed_change_signal_count ?? 0);
@@ -108,6 +116,7 @@ export class LegalMatterListComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.searchQuery.set(params.get('q') ?? '');
       const requestedStatus = params.get('status') as LegalMatterStatus | null;
       const status = requestedStatus && MATTER_STATUS_OPTIONS.some(option => option.value === requestedStatus)
         ? requestedStatus
@@ -124,6 +133,7 @@ export class LegalMatterListComponent implements OnInit {
 
       this.loadMatters();
     });
+    this.subscriptionService.loadPlans().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
     this.subscriptionService.loadSnapshot().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
   }
 
@@ -140,12 +150,29 @@ export class LegalMatterListComponent implements OnInit {
   clearFilters(): void {
     this.searchQuery.set('');
     this.statusFilter.set('');
-    this.loadMatters();
+    this.applyFilters();
   }
 
   updateStatusFilter(status: LegalMatterStatus | ''): void {
     this.statusFilter.set(status);
-    this.loadMatters();
+    this.applyFilters();
+  }
+
+  applyFilters(): void {
+    const query = this.searchQuery().trim();
+    const status = this.statusFilter();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: query || null,
+        status: status || null,
+      },
+      queryParamsHandling: 'merge',
+    }).then(changed => {
+      if (!changed) {
+        this.loadMatters();
+      }
+    });
   }
 
   openCreateForm(): void {
@@ -250,6 +277,13 @@ export class LegalMatterListComponent implements OnInit {
     if (!preview) {
       return;
     }
+    const duplicate = this.duplicateImportMatter();
+    if (duplicate) {
+      const message = 'A matter with this CNR already exists. Open the existing matter instead of importing it again.';
+      this.importError.set(message);
+      this.toast.warning({ title: 'Already imported', message });
+      return;
+    }
 
     this.store.confirmImportFromCnr({ snapshot_id: preview.snapshot_id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
@@ -257,8 +291,10 @@ export class LegalMatterListComponent implements OnInit {
         this.closeImportPanel();
         void this.router.navigate(['/my/business/vertical/legal/matters', result.matter_id]);
       },
-      error: () => {
-        this.toast.error({ title: 'Could not save import', message: 'Please review the imported matter and try again.' });
+      error: (error) => {
+        const message = this.importFailureMessage(error);
+        this.importError.set(message);
+        this.toast.error({ title: 'Could not save import', message });
       },
     });
   }
@@ -419,6 +455,9 @@ export class LegalMatterListComponent implements OnInit {
     }
     if (code === 'LEGAL_PROVIDER_NOT_CONFIGURED') {
       return 'Court data provider is not available right now. Try again.';
+    }
+    if (code === 'LEGAL_IMPORT_DUPLICATE_MATTER') {
+      return 'A matter with this CNR already exists. Open the existing matter instead of importing it again.';
     }
     if (code === 'VALIDATION_ERROR') {
       return 'Check the CNR format and try again.';

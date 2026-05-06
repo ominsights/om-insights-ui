@@ -20,6 +20,11 @@ export interface PlanConfig {
   rate_limits: Record<string, number>;
   action_keys: string[];
   cost_unit_weights: Record<string, number>;
+  usage_labels?: Record<string, string>;
+  usage_upgrade_labels?: Record<string, string>;
+  limit_labels?: Record<string, string>;
+  limit_display_keys?: string[];
+  plan_promise?: string | null;
   sort_order: number;
   is_active: boolean;
 }

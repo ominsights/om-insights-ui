@@ -162,6 +162,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   readonly isEditing = signal(false);
   readonly activeTab = signal<MatterDetailTab>('overview');
+  readonly detailLoadError = signal<string | null>(null);
   readonly showArchiveConfirm = signal(false);
   readonly showHearingCapture = signal(false);
   readonly showSourceSnapshot = signal(false);
@@ -255,16 +256,19 @@ export class LegalMatterDetailComponent implements OnInit {
         }
 
         this.resetRouteState();
+        this.detailLoadError.set(null);
         return this.store.loadMatter(matterId).pipe(
           tap(matter => {
+            this.detailLoadError.set(null);
             this.hydrateDocumentLinks(matter);
             this.store.loadMatterWorkflows(matter.matter_id);
             this.store.loadLatestReadinessPacket(matter.matter_id);
             this.prefetchSourceSnapshot(matter);
           }),
-          catchError(() => {
-            this.toast.error({ title: 'Matter not found', message: 'The legal matter could not be opened.' });
-            void this.router.navigate(['/my/business/vertical/legal/matters']);
+          catchError(error => {
+            const message = this.detailLoadErrorMessage(error);
+            this.detailLoadError.set(message);
+            this.toast.error({ title: 'Could not open matter', message });
             return EMPTY;
           }),
         );
@@ -302,6 +306,33 @@ export class LegalMatterDetailComponent implements OnInit {
         this.documentsLoading.set(false);
       },
     });
+  }
+
+  retryMatterLoad(): void {
+    const matterId = this.route.snapshot.paramMap.get('matterId');
+    if (!matterId) {
+      void this.router.navigate(['/my/business/vertical/legal/matters']);
+      return;
+    }
+
+    this.resetRouteState();
+    this.detailLoadError.set(null);
+    this.store.loadMatter(matterId).pipe(
+      tap(matter => {
+        this.detailLoadError.set(null);
+        this.hydrateDocumentLinks(matter);
+        this.store.loadMatterWorkflows(matter.matter_id);
+        this.store.loadLatestReadinessPacket(matter.matter_id);
+        this.prefetchSourceSnapshot(matter);
+      }),
+      catchError(error => {
+        const message = this.detailLoadErrorMessage(error);
+        this.detailLoadError.set(message);
+        this.toast.error({ title: 'Still cannot open matter', message });
+        return EMPTY;
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
   }
 
   focusDocumentSearchForOrder(order: CourtOrderRecord): void {
@@ -959,6 +990,20 @@ export class LegalMatterDetailComponent implements OnInit {
     return value
       .replace(/_/g, ' ')
       .replace(/\b\w/g, letter => letter.toUpperCase());
+  }
+
+  private detailLoadErrorMessage(error: unknown): string {
+    const status = error && typeof error === 'object' && 'status' in error
+      ? Number((error as { status?: unknown }).status)
+      : undefined;
+
+    if (status === 0) {
+      return 'Business Service is unreachable. Keep this tab open and retry after the connection is restored.';
+    }
+    if (status === 404) {
+      return 'This matter could not be found for the current workspace.';
+    }
+    return 'The matter could not be opened. Please retry in a moment.';
   }
 
   private hydrateDocumentLinks(matter: LegalMatter): void {

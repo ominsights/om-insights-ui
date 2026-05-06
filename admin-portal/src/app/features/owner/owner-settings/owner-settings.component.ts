@@ -43,6 +43,8 @@ export class OwnerSettingsComponent implements OnInit {
   isSaving = signal(false);
   isSavingBusiness = signal(false);
   isSavingPassword = signal(false);
+  isDeletingAccount = signal(false);
+  isConfirmingAccountDelete = signal(false);
   
   user = this.authService.currentUser();
   userInitials = this.user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
@@ -197,6 +199,28 @@ export class OwnerSettingsComponent implements OnInit {
         ? { ...notification, enabled: !notification.enabled }
         : notification
     ));
+  }
+
+  requestAccountDelete(): void {
+    this.isConfirmingAccountDelete.set(true);
+  }
+
+  cancelAccountDelete(): void {
+    if (this.isDeletingAccount()) return;
+    this.isConfirmingAccountDelete.set(false);
+  }
+
+  deleteAccount(): void {
+    if (this.isDeletingAccount()) return;
+
+    this.isDeletingAccount.set(true);
+    this.authService.deleteAccount().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      error: (err) => {
+        this.isDeletingAccount.set(false);
+        const errorMsg = err.error?.error?.message || err.error?.message || 'Failed to delete account';
+        this.toast.error({ title: 'Account deletion failed', message: errorMsg });
+      }
+    });
   }
 
   saveBusinessProfile(): void {

@@ -4,7 +4,8 @@
  * and a router-outlet for child views.
  */
 
-import { ChangeDetectionStrategy, Component, HostListener, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { BusinessService } from '@core/services/business.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
@@ -43,7 +44,6 @@ function getSidebarItems(verticalItems: WorkspaceSidebarItem[] = []): WorkspaceS
     { id: 'documents', path: '/my/business/documents', label: docLabel, icon: 'file-text', exact: false, section: 'documents' },
     { id: 'knowledge', path: '/my/business/knowledge', label: kbLabel, icon: 'book-open', exact: false, section: 'documents' },
     { id: 'subscription', path: '/my/business/subscription', label: 'Plan & Usage', icon: 'settings', exact: false, section: 'insights' },
-    { id: 'analytics', path: '/my/business/analytics', label: 'Analytics', icon: 'bar-chart-2', exact: false, section: 'insights' },
   ];
 
   return [
@@ -132,9 +132,6 @@ const ICON_PATHS: Record<string, string[]> = {
     'M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z',
     'M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z'
   ],
-  'bar-chart-2': [
-    'M18 20V10', 'M12 20V4', 'M6 20v-6'
-  ],
   'settings': [
     'M12 15a3 3 0 100-6 3 3 0 000 6z',
     'M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z'
@@ -149,12 +146,17 @@ const ICON_PATHS: Record<string, string[]> = {
   styleUrls: ['./business-workspace.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class BusinessWorkspaceComponent {
+export class BusinessWorkspaceComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly domainCatalog = inject(DomainCatalogService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  @ViewChild('workspaceSidebar') private workspaceSidebar?: ElementRef<HTMLElement>;
 
   readonly sidebarCollapsed = signal(false);
   readonly mobileSidebarOpen = signal(false);
+  readonly expandedSections = signal<Record<string, boolean>>({});
+  readonly workspaceLoadError = signal<string | null>(null);
 
   readonly business = this.businessService.currentBusiness;
 
@@ -189,13 +191,56 @@ export class BusinessWorkspaceComponent {
     return ICON_PATHS[icon] || [];
   }
 
+  ngOnInit(): void {
+    this.businessService.getMyBusiness().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.workspaceLoadError.set(null),
+      error: error => this.workspaceLoadError.set(this.workspaceLoadErrorMessage(error)),
+    });
+  }
+
   toggleSidebar(): void { this.sidebarCollapsed.update(v => !v); }
-  toggleMobileSidebar(): void { this.mobileSidebarOpen.update(v => !v); }
+  toggleMobileSidebar(): void {
+    const willOpen = !this.mobileSidebarOpen();
+    this.mobileSidebarOpen.set(willOpen);
+    if (willOpen) {
+      requestAnimationFrame(() => this.workspaceSidebar?.nativeElement.scrollTo({ top: 0 }));
+    }
+  }
   closeMobileSidebar(): void { this.mobileSidebarOpen.set(false); }
   onNavClick(): void { this.mobileSidebarOpen.set(false); }
+
+  retryWorkspaceLoad(): void {
+    this.workspaceLoadError.set(null);
+    this.businessService.getMyBusiness({ forceRefresh: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.workspaceLoadError.set(null),
+      error: error => this.workspaceLoadError.set(this.workspaceLoadErrorMessage(error)),
+    });
+  }
+
+  isSectionExpanded(sectionId: WorkspaceSidebarSectionId): boolean {
+    return this.expandedSections()[sectionId] !== false;
+  }
+
+  toggleSection(sectionId: WorkspaceSidebarSectionId): void {
+    this.expandedSections.update(current => ({
+      ...current,
+      [sectionId]: current[sectionId] === false,
+    }));
+  }
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     this.closeMobileSidebar();
+  }
+
+  private workspaceLoadErrorMessage(error: unknown): string {
+    const status = error && typeof error === 'object' && 'status' in error
+      ? Number((error as { status?: unknown }).status)
+      : undefined;
+
+    if (status === 0) {
+      return 'Business Service is unreachable. Keep this page open and retry once the connection is restored.';
+    }
+    return 'Workspace details could not be refreshed. Retry before making changes.';
   }
 }

@@ -13,17 +13,6 @@ interface MeterRow {
   tone: 'ok' | 'warn' | 'danger';
 }
 
-const DEFAULT_LABELS: Record<string, string> = {
-  active_matters: 'Active items',
-  ai_actions: 'AI actions',
-  hearing_packets: 'Prepared packets',
-  ai_exports: 'AI exports',
-  storage_bytes: 'Storage',
-  linked_documents: 'Documents',
-  kb_entries: 'Knowledge entries',
-  custom_tools: 'Custom tools',
-};
-
 @Component({
   selector: 'app-business-usage-meters',
   standalone: true,
@@ -45,7 +34,7 @@ export class BusinessUsageMetersComponent {
       const percent = this.percent(value);
       return {
         key,
-        label: labels[key] ?? DEFAULT_LABELS[key] ?? key.replaceAll('_', ' '),
+        label: labels[key] ?? this.fallbackLabel(key),
         value,
         display: this.displayValue(key, value),
         resetLabel: value.reset_label || this.resetLabel(value),
@@ -77,6 +66,10 @@ export class BusinessUsageMetersComponent {
 
   private upgradeText(key: string): string {
     return this.upgradeLabels()[key] ?? 'View plans to increase this limit';
+  }
+
+  private fallbackLabel(key: string): string {
+    return key.replaceAll('_', ' ').replace(/\b\w/g, char => char.toUpperCase());
   }
 
   private formatMetric(key: string, value: number): string {

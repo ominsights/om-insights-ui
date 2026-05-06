@@ -10,7 +10,7 @@
       </div>
       <p class="meter-reset">{{ row.resetLabel }}</p>
       @if (row.tone === 'danger') {
-        <a routerLink="/my/business/subscription" class="meter-link">{{ row.upgradeText }}</a>
+        <a routerLink="/my/business/subscription" fragment="plans" class="meter-link">{{ row.upgradeText }}</a>
       }
     </div>
   }

@@ -74,18 +74,18 @@ export class LandingComponent {
   heroStats = [
     {
       label: 'CNR to matter',
-      value: '<10 sec preview',
-      description: 'Court record first, lawyer review always.'
+      value: '< 10 seconds',
+      description: 'Court record, parties, timeline, and next date — imported and inspectable instantly.'
     },
     {
-      label: 'Trust state',
-      value: 'Reviewed / unreviewed',
-      description: 'No AI obligation is treated as final until checked.'
+      label: 'Obligation detection',
+      value: 'AI finds, lawyer decides',
+      description: 'Directions from orders are surfaced. Nothing is treated as final until you review it.'
     },
     {
       label: 'Hearing packet',
       value: 'Source-linked',
-      description: 'Timeline, open work, documents, and citations in one view.'
+      description: 'Timeline, open work, documents, and citations — one view before you walk into court.'
     }
   ];
 
@@ -117,37 +117,37 @@ export class LandingComponent {
     {
       icon: 'search-check',
       title: 'Source-Linked Matter Record',
-      description: 'Court data, uploaded pleadings, orders, notes, and Ask AI answers stay tied to inspectable sources.',
+      description: 'Court data, uploaded pleadings, orders, and AI answers stay tied to inspectable sources. No hallucinated citations.',
       iconClass: 'bg-emerald-50 text-emerald-700 border-emerald-100'
     },
     {
       icon: 'clipboard-check',
       title: 'Reviewed Obligation Ledger',
-      description: 'Extract likely directions from orders, then make the lawyer accept, edit, dismiss, or mark cannot determine.',
+      description: 'AI extracts likely directions from orders. You accept, edit, dismiss, or mark "cannot determine." Nothing slips through.',
       iconClass: 'bg-amber-50 text-amber-700 border-amber-100'
     },
     {
       icon: 'refresh-cw',
-      title: 'Change Signals',
-      description: 'Refresh a matter and show what changed: next date, new order, status shift, or stale readiness state.',
+      title: 'Change Signals on Refresh',
+      description: 'Refresh a matter and instantly see what changed: new date, new order, status shift, or stale readiness state.',
       iconClass: 'bg-sky-50 text-sky-700 border-sky-100'
     },
     {
       icon: 'folder-lock',
       title: 'Private Matter Memory',
-      description: 'Matter context compounds inside the workspace, scoped to the business and separated from other users.',
+      description: 'Your matter context compounds over time — scoped to your workspace, never shared, never used to train models.',
       iconClass: 'bg-slate-100 text-slate-800 border-slate-200'
     },
     {
       icon: 'file-check-2',
       title: 'Hearing Readiness Packet',
-      description: 'Generate a practical packet with facts, timeline, open work, linked documents, and AI sections clearly marked.',
+      description: 'One-click packet with facts, timeline, open work, linked documents, and AI sections clearly marked as unreviewed.',
       iconClass: 'bg-indigo-50 text-indigo-700 border-indigo-100'
     },
     {
       icon: 'shield-check',
       title: 'Trust Before Automation',
-      description: 'The product favors fewer, higher-confidence suggestions over noisy AI output that a lawyer cannot trust.',
+      description: 'Fewer, higher-confidence suggestions over noisy AI output. Built for professionals who cannot afford to be wrong.',
       iconClass: 'bg-rose-50 text-rose-700 border-rose-100'
     }
   ];
@@ -175,16 +175,16 @@ export class LandingComponent {
 
   trustPrinciples = [
     {
-      label: 'Every answer must show its work',
-      detail: 'Sources, linked documents, and court snapshots remain inspectable.'
+      label: 'Every answer shows its source',
+      detail: 'Court snapshots, linked documents, and AI citations remain inspectable. You never wonder where an answer came from.'
     },
     {
-      label: 'AI output is unreviewed by default',
-      detail: 'Lawyer sign-off is a product state, not an afterthought.'
+      label: 'AI output starts as unreviewed',
+      detail: 'Obligations, summaries, and inferences carry a trust state. Lawyer sign-off is a product feature, not an afterthought.'
     },
     {
-      label: 'Unknown is better than wrong',
-      detail: 'The system can say cannot determine instead of inventing confidence.'
+      label: '"Cannot determine" is an honest answer',
+      detail: 'The system will tell you when it does not have enough information rather than inventing confidence. That is what professionals need.'
     }
   ];
 

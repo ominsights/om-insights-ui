@@ -90,7 +90,7 @@
         >
           <lucide-icon name="list-checks" [size]="16"></lucide-icon>
           Obligations
-          <span>{{ openObligationCount() }}</span>
+          <span>{{ obligations().length }}</span>
         </button>
       </nav>
     </div>
@@ -589,7 +589,9 @@
             <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-5">
               <div>
                 <h2 class="text-lg font-bold text-gray-900">Order reviews</h2>
-                <p class="text-sm text-gray-500 mt-1">{{ unreviewedObligationCount() }} imported order record(s) need human review.</p>
+                <p class="text-sm text-gray-500 mt-1">
+                  {{ unreviewedObligationCount() }} need review · {{ obligations().length }} total shown.
+                </p>
               </div>
               <span class="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
                 <lucide-icon name="shield-alert" [size]="15"></lucide-icon>
@@ -963,8 +965,27 @@
       </div>
     }
   } @else {
-    <div class="flex items-center justify-center py-16">
-      <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-    </div>
+    @if (detailLoadError(); as errorMessage) {
+      <section class="mx-auto max-w-2xl rounded-lg border border-amber-200 bg-amber-50 p-5 sm:p-6 text-center">
+        <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+          <lucide-icon name="triangle-alert" [size]="22"></lucide-icon>
+        </div>
+        <h1 class="mt-4 text-xl font-extrabold text-amber-950">Matter could not be opened</h1>
+        <p class="mt-2 text-sm leading-6 text-amber-800">{{ errorMessage }}</p>
+        <div class="mt-5 flex flex-col sm:flex-row sm:justify-center gap-3">
+          <button class="btn-primary btn-md w-full sm:w-auto" type="button" (click)="retryMatterLoad()">
+            <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
+            Retry
+          </button>
+          <a class="btn-secondary btn-md w-full sm:w-auto" routerLink="/my/business/vertical/legal/matters">
+            Back to matters
+          </a>
+        </div>
+      </section>
+    } @else {
+      <div class="flex items-center justify-center py-16">
+        <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    }
   }
 </div>

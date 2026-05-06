@@ -247,6 +247,20 @@ export class AuthService {
       map(() => void 0)
     );
   }
+
+  /**
+   * Delete current account and clear local auth state.
+   */
+  deleteAccount(): Observable<void> {
+    return this.http.delete<ApiResponse<null>>(`${this.apiUrl}/auth/me`).pipe(
+      tap(() => {
+        this.clearLocalAuthState();
+        this.bumpAuthEpoch('account_deleted', true);
+        this.router.navigate(['/login']);
+      }),
+      map(() => void 0)
+    );
+  }
   
   /**
    * Get current auth token
@@ -417,7 +431,7 @@ export class AuthService {
       return;
     }
 
-    if (event.type === 'logout') {
+    if (event.type === 'logout' || event.type === 'account_deleted') {
       this.clearLocalAuthState();
       this.bumpAuthEpoch('external_logout', false);
       this.router.navigate(['/login']);

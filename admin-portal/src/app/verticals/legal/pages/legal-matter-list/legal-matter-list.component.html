@@ -218,9 +218,26 @@
             </div>
           }
 
+          @if (duplicateImportMatter(); as duplicate) {
+            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4" role="alert">
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div>
+                  <p class="text-sm font-bold text-amber-900">This CNR is already in your matters</p>
+                  <p class="text-sm text-amber-800 mt-1">
+                    Open the existing matter instead of creating a duplicate record.
+                  </p>
+                </div>
+                <a class="btn-secondary btn-sm border-amber-200 text-amber-900 hover:bg-amber-100"
+                   [routerLink]="['/my/business/vertical/legal/matters', duplicate.matter_id]">
+                  Open existing matter
+                </a>
+              </div>
+            </div>
+          }
+
           <div class="mt-4 flex flex-col sm:flex-row sm:justify-end gap-3">
             <button class="btn-secondary btn-md" type="button" (click)="clearImportPreview()">Clear preview</button>
-            <button class="btn-primary btn-md" type="button" [disabled]="isImporting()" (click)="confirmImport()">
+            <button class="btn-primary btn-md" type="button" [disabled]="isImporting() || duplicateImportMatter()" (click)="confirmImport()">
               @if (isImporting()) {
                 <lucide-icon name="loader-circle" [size]="18" class="animate-spin"></lucide-icon>
               } @else {
@@ -247,7 +264,7 @@
           placeholder="Search party, court, case number, CNR..."
           [ngModel]="searchQuery()"
           (ngModelChange)="searchQuery.set($event)"
-          (keyup.enter)="loadMatters()"
+          (keyup.enter)="applyFilters()"
         />
       </label>
       <label>
@@ -260,7 +277,7 @@
         </select>
       </label>
       <button class="btn-secondary btn-md" type="button" (click)="clearFilters()">Clear</button>
-      <button class="btn-primary btn-md" type="button" (click)="loadMatters()">Search</button>
+      <button class="btn-primary btn-md" type="button" (click)="applyFilters()">Search</button>
     </div>
   </div>
 

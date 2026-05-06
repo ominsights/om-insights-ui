@@ -89,8 +89,8 @@ export const OWNER_ROUTES: Routes = [
       },
       {
         path: 'analytics',
-        loadComponent: () => import('./owner-analytics/owner-analytics.component').then(m => m.OwnerAnalyticsComponent),
-        title: 'Analytics | OmInsights',
+        redirectTo: 'subscription',
+        pathMatch: 'full',
       },
       {
         path: 'subscription',
@@ -103,7 +103,7 @@ export const OWNER_ROUTES: Routes = [
   // Legacy redirects
   {
     path: 'analytics',
-    redirectTo: 'business/analytics',
+    redirectTo: 'business/subscription',
     pathMatch: 'full',
   },
   {
