@@ -2,8 +2,9 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, 
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { filter, switchMap, take, timeout, timer } from 'rxjs';
-import { PlanCode, PlanConfig } from '@core/models/subscription.model';
+import { filter, map, switchMap, take, timeout, timer } from 'rxjs';
+import { PlanCode, PlanConfig, PendingPlanChange } from '@core/models/subscription.model';
+import { EnterpriseInquiryRequest } from '@core/models/payment.model';
 import { PaymentService } from '@core/services/payment.service';
 import { RazorpayCheckoutService } from '@core/services/razorpay-checkout.service';
 import { SubscriptionService } from '@core/services/subscription.service';
@@ -19,6 +20,8 @@ import { BusinessUsageMetersComponent } from '@shared/components/data-display/us
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
+  private static readonly ACTIVATION_POLL_TIMEOUT_MS = 90_000;
+
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly paymentService = inject(PaymentService);
   private readonly razorpayCheckout = inject(RazorpayCheckoutService);
@@ -31,6 +34,19 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   readonly isLoading = this.subscriptionService.isLoading;
   readonly checkoutPlan = signal<PlanCode | null>(null);
   readonly activationPlan = signal<PlanCode | null>(null);
+  readonly downgradePlan = signal<PlanCode | null>(null);
+  readonly enterpriseContactVisible = signal(false);
+  readonly enterpriseInquirySubmitting = signal(false);
+  readonly enterpriseInquirySubmitted = signal(false);
+  readonly enterpriseInquiryError = signal<string | null>(null);
+  readonly enterpriseInquiry = signal<EnterpriseInquiryRequest>({
+    contact_name: '',
+    work_email: '',
+    phone: '',
+    firm_name: '',
+    expected_seats: null,
+    message: '',
+  });
   private readonly planRank: Record<PlanCode, number> = {
     free: 0,
     starter: 1,
@@ -45,6 +61,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   });
   readonly usageLabels = computed(() => this.currentPlan()?.usage_labels ?? {});
   readonly usageUpgradeLabels = computed(() => this.currentPlan()?.usage_upgrade_labels ?? {});
+  readonly pendingPlanChange = computed(() => this.snapshot()?.pending_plan_change ?? null);
 
   ngOnInit(): void {
     this.subscriptionService.loadPlans()
@@ -84,14 +101,20 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
     if (plan.price_monthly_inr === 0) {
       return 'Free';
     }
-    return `INR ${plan.price_monthly_inr.toLocaleString('en-IN')}/month`;
+    return `₹${plan.price_monthly_inr.toLocaleString('en-IN')}/month`;
   }
 
   annual(plan: PlanConfig): string {
-    if (!plan.price_annual_inr) {
-      return 'Annual by discussion';
+    if (plan.price_annual_inr === 0) {
+      return 'No annual billing';
     }
-    return `INR ${plan.price_annual_inr.toLocaleString('en-IN')}/year`;
+    if (plan.plan_code === 'enterprise') {
+      return 'Assisted annual contract';
+    }
+    if (plan.price_annual_inr === null || plan.price_annual_inr === undefined) {
+      return 'Annual details by discussion';
+    }
+    return `₹${plan.price_annual_inr.toLocaleString('en-IN')}/year`;
   }
 
   planPromise(plan: PlanConfig): string {
@@ -99,21 +122,66 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   }
 
   planAction(plan: PlanConfig): string {
-    if (plan.plan_code === this.snapshot()?.plan) return 'Current plan';
-    if (plan.plan_code === 'enterprise') return 'Contact us';
-    if (plan.plan_code === 'free') return 'Fallback plan';
-    if (!this.isUpgrade(plan)) return 'Managed by cancellation';
+    const snapshot = this.snapshot();
+    if (!snapshot) return 'Loading access...';
     if (this.checkoutPlan() === plan.plan_code) return 'Opening checkout...';
     if (this.activationPlan() === plan.plan_code) return 'Activating...';
+    if (this.downgradePlan() === plan.plan_code) return 'Recording request...';
+    if (plan.plan_code === snapshot.plan) return 'Current plan';
+    if (plan.plan_code === 'enterprise') return 'Email us';
+    if (this.isDowngrade(plan) && plan.plan_code === 'free') return 'Cancel paid renewal';
+    if (this.isDowngrade(plan)) return 'Request downgrade';
+    if (plan.plan_code === 'free') return 'No checkout needed';
+    if (!this.isUpgrade(plan)) return 'Unavailable';
     return `Buy annual ${plan.display_name}`;
   }
 
   canCheckout(plan: PlanConfig): boolean {
+    if (!this.snapshot()) return false;
     return this.isUpgrade(plan) &&
       plan.plan_code !== 'enterprise' &&
       !!plan.price_annual_inr &&
       !this.checkoutPlan() &&
-      !this.activationPlan();
+      !this.activationPlan() &&
+      !this.downgradePlan();
+  }
+
+  isPlanInProgress(plan: PlanConfig): boolean {
+    return this.checkoutPlan() === plan.plan_code ||
+      this.activationPlan() === plan.plan_code ||
+      this.downgradePlan() === plan.plan_code;
+  }
+
+  planNote(plan: PlanConfig): string {
+    const snapshot = this.snapshot();
+    if (!snapshot) {
+      return 'We are loading your current access before enabling checkout.';
+    }
+    if (this.checkoutPlan() === plan.plan_code) {
+      return 'Secure checkout is opening. Your current plan stays active until Business Service confirms payment.';
+    }
+    if (this.activationPlan() === plan.plan_code) {
+      return 'Payment received. We are confirming activation from the backend before changing access.';
+    }
+    if (this.downgradePlan() === plan.plan_code) {
+      return 'Recording the renewal change in Business Service. Your current access is not changing right now.';
+    }
+    if (plan.plan_code === 'enterprise') {
+      return 'Send a billing request from this page. OmInsights stores it and follows up by email.';
+    }
+    if (this.isUpgrade(plan)) {
+      return 'Secure annual checkout. First charge failures leave your current plan unchanged.';
+    }
+    if (this.isDowngrade(plan)) {
+      if (plan.plan_code === 'free') {
+        return 'Cancel paid renewal for the next cycle. Current paid access stays available until then and your data remains readable.';
+      }
+      return 'Request this plan for your next renewal. Current paid access stays available until then and your data remains readable.';
+    }
+    if (plan.plan_code === 'free') {
+      return 'Free access is the automatic fallback if paid access expires. Your data stays readable.';
+    }
+    return 'This plan is not available for self-serve checkout from your current access.';
   }
 
   scrollToPlans(): void {
@@ -123,14 +191,23 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   }
 
   isUpgrade(plan: PlanConfig): boolean {
-    const current = this.snapshot()?.plan ?? 'free';
+    const current = this.snapshot()?.plan;
+    if (!current) return false;
     return this.planRank[plan.plan_code] > this.planRank[current];
+  }
+
+  isDowngrade(plan: PlanConfig): boolean {
+    const current = this.snapshot()?.plan;
+    if (!current) return false;
+    return this.planRank[plan.plan_code] < this.planRank[current];
   }
 
   startCheckout(plan: PlanConfig): void {
     if (!this.canCheckout(plan)) {
       if (plan.plan_code === 'enterprise') {
-        this.toast.info({ title: 'Enterprise is sales-led', message: 'Enterprise checkout will stay assisted for now.' });
+        this.showEnterpriseContact();
+      } else if (this.isDowngrade(plan)) {
+        this.requestDowngrade(plan);
       }
       return;
     }
@@ -142,9 +219,9 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
         next: checkout => {
           void this.openCheckout(plan, checkout.checkout_options);
         },
-        error: () => {
+        error: error => {
           this.checkoutPlan.set(null);
-          this.toast.error({ title: 'Checkout unavailable', message: 'Could not create a secure checkout session.' });
+          this.toast.error({ title: 'Checkout unavailable', message: this.checkoutErrorMessage(error) });
         },
       });
   }
@@ -192,18 +269,166 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   private async openCheckout(plan: PlanConfig, checkoutOptions: Parameters<RazorpayCheckoutService['open']>[0]): Promise<void> {
     const result = await this.razorpayCheckout.open(checkoutOptions);
     this.checkoutPlan.set(null);
-    if (result === 'unavailable') {
+    if (result.status === 'unavailable') {
       this.toast.error({ title: 'Checkout could not open', message: 'Razorpay checkout script could not be loaded.' });
       return;
     }
-    if (result === 'closed') {
-      this.toast.info({ title: 'Checkout closed', message: 'Your plan is unchanged. You can try again anytime.' });
+    if (result.status === 'closed') {
+      this.toast.info({
+        title: 'Plan unchanged',
+        message: 'Checkout was not completed. You can reopen it anytime.',
+      });
       return;
     }
 
     this.activationPlan.set(plan.plan_code);
     this.toast.info({ title: 'Payment received', message: 'We are confirming activation from the payment provider.' });
-    this.pollForActivation(plan.plan_code);
+    this.paymentService.confirmCheckout(result.response)
+      .pipe(
+        switchMap(() => this.subscriptionService.loadSnapshot()),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: snapshot => {
+          if (snapshot?.plan === plan.plan_code && snapshot.status === 'active') {
+            this.activationPlan.set(null);
+            this.toast.success({ title: 'Plan activated', message: 'Your paid workspace access is ready.' });
+            return;
+          }
+          this.pollForActivation(plan.plan_code);
+        },
+        error: () => {
+          this.activationPlan.set(null);
+          this.toast.warning({
+            title: 'Payment needs review',
+            message: 'Your previous plan is preserved while Business Service verifies provider confirmation.',
+          });
+        },
+      });
+  }
+
+  private requestDowngrade(plan: PlanConfig): void {
+    if (this.downgradePlan()) {
+      return;
+    }
+    this.downgradePlan.set(plan.plan_code);
+    this.paymentService.requestDowngrade({ target_plan_code: plan.plan_code })
+      .pipe(
+        switchMap(request => this.subscriptionService.loadSnapshot().pipe(map(() => request))),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: request => {
+          this.downgradePlan.set(null);
+          const when = request.effective_at
+            ? ` on ${new Date(request.effective_at).toLocaleDateString('en-IN')}`
+            : ' at your next renewal';
+          const action = plan.plan_code === 'free' ? 'Paid renewal cancellation' : 'Downgrade request';
+          this.toast.success({
+            title: `${action} recorded`,
+            message: `${plan.display_name} is queued${when}. Your current access stays active until then.`,
+          });
+        },
+        error: () => {
+          this.downgradePlan.set(null);
+          this.toast.error({
+            title: 'Could not record downgrade',
+            message: 'Please try again. Your current plan and data are unchanged.',
+          });
+        },
+      });
+  }
+
+  openEnterpriseInquiry(): void {
+    this.enterpriseContactVisible.set(true);
+    this.enterpriseInquiryError.set(null);
+  }
+
+  updateEnterpriseInquiry(field: keyof EnterpriseInquiryRequest, event: Event): void {
+    const target = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const rawValue = target.value;
+    this.enterpriseInquiry.update(current => ({
+      ...current,
+      [field]: field === 'expected_seats'
+        ? (rawValue ? Number(rawValue) : null)
+        : rawValue,
+    }));
+  }
+
+  submitEnterpriseInquiry(event: Event): void {
+    event.preventDefault();
+    const inquiry = this.normalizedEnterpriseInquiry();
+    if (!inquiry) {
+      this.enterpriseInquiryError.set('Add your name and a valid work email so billing can respond.');
+      return;
+    }
+    this.enterpriseInquirySubmitting.set(true);
+    this.enterpriseInquiryError.set(null);
+    this.paymentService.createEnterpriseInquiry(inquiry)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.enterpriseInquirySubmitting.set(false);
+          this.enterpriseInquirySubmitted.set(true);
+          this.toast.success({
+            title: 'Enterprise request sent',
+            message: `Billing will follow up at ${inquiry.work_email}.`,
+          });
+        },
+        error: error => {
+          this.enterpriseInquirySubmitting.set(false);
+          this.enterpriseInquiryError.set(this.checkoutErrorMessage(error));
+          this.toast.error({
+            title: 'Could not send request',
+            message: 'Please check the form and try again.',
+          });
+        },
+      });
+  }
+
+  pendingPlanChangeText(change: PendingPlanChange): string {
+    const target = this.plans().find(plan => plan.plan_code === change.target_plan_code)?.display_name
+      ?? change.target_plan_code;
+    const when = change.effective_at
+      ? new Date(change.effective_at).toLocaleDateString('en-IN')
+      : 'your next renewal';
+    return `${target} is scheduled for ${when}. Current paid access stays active until then.`;
+  }
+
+  private showEnterpriseContact(): void {
+    this.openEnterpriseInquiry();
+  }
+
+  private normalizedEnterpriseInquiry(): EnterpriseInquiryRequest | null {
+    const current = this.enterpriseInquiry();
+    const contactName = current.contact_name.trim();
+    const workEmail = current.work_email.trim().toLowerCase();
+    if (contactName.length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(workEmail)) {
+      return null;
+    }
+    return {
+      contact_name: contactName,
+      work_email: workEmail,
+      phone: current.phone?.trim() || null,
+      firm_name: current.firm_name?.trim() || null,
+      expected_seats: current.expected_seats || null,
+      message: current.message?.trim() || null,
+    };
+  }
+
+  private checkoutErrorMessage(error: unknown): string {
+    const maybe = error as { error?: { detail?: { message?: string } | string; message?: string } };
+    const detail = maybe?.error?.detail;
+    if (typeof detail === 'object' && detail?.message) {
+      return detail.message;
+    }
+    if (typeof detail === 'string') {
+      return detail;
+    }
+    if (maybe?.error?.message) {
+      return maybe.error.message;
+    }
+    return 'Could not create a secure Razorpay checkout session.';
   }
 
   private pollForActivation(planCode: PlanCode): void {
@@ -212,7 +437,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
         switchMap(() => this.subscriptionService.loadSnapshot()),
         filter(snapshot => snapshot?.plan === planCode && snapshot.status === 'active'),
         take(1),
-        timeout({ first: 30000 }),
+        timeout({ first: WorkspaceSubscriptionComponent.ACTIVATION_POLL_TIMEOUT_MS }),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({

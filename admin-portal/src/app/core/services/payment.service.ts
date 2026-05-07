@@ -5,10 +5,16 @@ import { environment } from '@env';
 import { ApiEnvelope } from '@core/models/subscription.model';
 import {
   BillingProfile,
+  CheckoutConfirmation,
   CheckoutIntent,
+  ConfirmCheckoutRequest,
   CreateCheckoutRequest,
+  CreateDowngradeRequest,
+  EnterpriseInquiryRecord,
+  EnterpriseInquiryRequest,
   InvoiceRecord,
   PaymentRecord,
+  PlanChangeRequest,
 } from '@core/models/payment.model';
 import { IdentityScopeService } from './identity-scope.service';
 
@@ -25,6 +31,45 @@ export class PaymentService {
       .pipe(
         takeUntil(this.identityScope.cancelWhenChanged(scope)),
         map(response => response.data.checkout)
+      );
+  }
+
+  confirmCheckout(request: ConfirmCheckoutRequest): Observable<CheckoutConfirmation> {
+    const scope = this.identityScope.capture();
+    return this.http
+      .post<ApiEnvelope<CheckoutConfirmation>>(
+        `${this.apiUrl}/businesses/me/subscription/checkout/confirm`,
+        request
+      )
+      .pipe(
+        takeUntil(this.identityScope.cancelWhenChanged(scope)),
+        map(response => response.data)
+      );
+  }
+
+  requestDowngrade(request: CreateDowngradeRequest): Observable<PlanChangeRequest> {
+    const scope = this.identityScope.capture();
+    return this.http
+      .post<ApiEnvelope<{ plan_change_request: PlanChangeRequest }>>(
+        `${this.apiUrl}/businesses/me/subscription/downgrade-request`,
+        request
+      )
+      .pipe(
+        takeUntil(this.identityScope.cancelWhenChanged(scope)),
+        map(response => response.data.plan_change_request)
+      );
+  }
+
+  createEnterpriseInquiry(request: EnterpriseInquiryRequest): Observable<EnterpriseInquiryRecord> {
+    const scope = this.identityScope.capture();
+    return this.http
+      .post<ApiEnvelope<{ enterprise_inquiry: EnterpriseInquiryRecord }>>(
+        `${this.apiUrl}/businesses/me/subscription/enterprise-inquiry`,
+        request
+      )
+      .pipe(
+        takeUntil(this.identityScope.cancelWhenChanged(scope)),
+        map(response => response.data.enterprise_inquiry)
       );
   }
 

@@ -42,6 +42,62 @@ export interface CreateCheckoutRequest {
   billing_cycle: BillingCycle;
 }
 
+export interface RazorpayPaymentResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export interface ConfirmCheckoutRequest extends RazorpayPaymentResponse {}
+
+export interface CheckoutConfirmation {
+  status: string;
+  handled?: boolean;
+  business_id?: string;
+  plan_code?: PlanCode;
+}
+
+export type PlanChangeRequestStatus = 'pending' | 'applied' | 'cancelled' | 'superseded';
+
+export interface PlanChangeRequest {
+  plan_change_request_id: string;
+  business_id: string;
+  user_id?: string | null;
+  request_type: 'downgrade';
+  current_plan_code: PlanCode;
+  target_plan_code: PlanCode;
+  status: PlanChangeRequestStatus;
+  effective_at?: string | null;
+  requested_at: string;
+  handled_at?: string | null;
+  note?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateDowngradeRequest {
+  target_plan_code: PlanCode;
+}
+
+export interface EnterpriseInquiryRequest {
+  contact_name: string;
+  work_email: string;
+  phone?: string | null;
+  firm_name?: string | null;
+  expected_seats?: number | null;
+  message?: string | null;
+}
+
+export interface EnterpriseInquiryRecord extends EnterpriseInquiryRequest {
+  enterprise_inquiry_id: string;
+  business_id: string;
+  user_id?: string | null;
+  current_plan_code?: PlanCode | null;
+  status: 'received' | 'contacted' | 'closed';
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PaymentRecord {
   payment_id: string;
   plan_code?: PlanCode | null;

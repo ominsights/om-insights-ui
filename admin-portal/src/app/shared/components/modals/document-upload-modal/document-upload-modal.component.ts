@@ -8,9 +8,10 @@
  * - Multiple file support
  */
 
-import { Component, output, input, inject, signal, computed, ViewChild, ElementRef } from '@angular/core';
+import { Component, output, input, inject, signal, computed, ViewChild, ElementRef, DestroyRef } from '@angular/core';
 
 import { HttpClient, HttpEventType } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { environment } from '@env';
 import { ToastService } from '@core/services/toast.service';
 import { AuthService } from '@core/services/auth.service';
@@ -19,9 +20,20 @@ import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-ove
 interface UploadingFile {
   file: File;
   progress: number;
-  status: 'pending' | 'uploading' | 'success' | 'error';
+  status: 'pending' | 'uploading' | 'processing' | 'success' | 'error';
   error?: string;
+  message?: string;
   documentId?: string;
+}
+
+interface DocumentStatusResponse {
+  success: boolean;
+  data: {
+    document_id: string;
+    filename: string;
+    status: string;
+    processing_error?: string | null;
+  };
 }
 
 @Component({
@@ -34,23 +46,35 @@ interface UploadingFile {
       mode="auto"
       panelClass="md:max-w-lg"
       labelledBy="document-upload-title"
-      (closed)="close.emit()">
+      (closed)="closeModal()">
         <!-- ═══ COMPLETION STATE ═══ -->
         @if (uploadComplete()) {
           <div class="p-8 text-center">
             <!-- Success Icon -->
-            <div class="w-20 h-20 mx-auto mb-5 rounded-full bg-emerald-100 flex items-center justify-center">
-              <svg class="w-10 h-10 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-              </svg>
+            <div class="w-20 h-20 mx-auto mb-5 rounded-full flex items-center justify-center"
+                 [class]="errorCount() > 0 && successCount() === 0 && processingCount() === 0 ? 'bg-red-100' : processingCount() > 0 ? 'bg-amber-100' : 'bg-emerald-100'">
+              @if (errorCount() > 0 && successCount() === 0 && processingCount() === 0) {
+                <svg class="w-10 h-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              } @else if (processingCount() > 0) {
+                <svg class="w-10 h-10 text-amber-600 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+              } @else {
+                <svg class="w-10 h-10 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
+              }
             </div>
             
-            <h2 id="document-upload-title" class="text-2xl font-bold text-gray-900 mb-2">Upload Complete</h2>
+            <h2 id="document-upload-title" class="text-2xl font-bold text-gray-900 mb-2">{{ completionTitle() }}</h2>
             <p class="text-gray-500 mb-1">
-              {{ successCount() }} document{{ successCount() > 1 ? 's' : '' }} uploaded successfully.
+              {{ successCount() }} ready · {{ processingCount() }} processing · {{ errorCount() }} failed
             </p>
             <p class="text-sm text-gray-400 mb-6">
-              Processing will take a few moments. Your documents will be ready for AI search shortly.
+              {{ completionMessage() }}
             </p>
 
             @if (errorCount() > 0) {
@@ -76,7 +100,7 @@ interface UploadingFile {
             <h2 id="document-upload-title" class="text-xl font-bold text-gray-900">Upload Documents</h2>
             <p class="text-sm text-gray-500">Add files to enhance AI responses</p>
           </div>
-          <button (click)="close.emit()" class="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+          <button (click)="closeModal()" class="p-2 hover:bg-gray-100 rounded-lg transition-colors" [disabled]="isUploading()">
             <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
             </svg>
@@ -136,7 +160,7 @@ interface UploadingFile {
                 <div class="flex items-center gap-3 p-3 rounded-lg bg-gray-50">
                   <!-- File Icon -->
                   <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                       [class]="item.status === 'error' ? 'bg-red-100' : item.status === 'success' ? 'bg-green-100' : 'bg-blue-100'">
+                       [class]="item.status === 'error' ? 'bg-red-100' : item.status === 'success' ? 'bg-green-100' : item.status === 'processing' ? 'bg-amber-100' : 'bg-blue-100'">
                     @if (item.status === 'success') {
                       <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
@@ -144,6 +168,11 @@ interface UploadingFile {
                     } @else if (item.status === 'error') {
                       <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                      </svg>
+                    } @else if (item.status === 'processing') {
+                      <svg class="w-5 h-5 text-amber-600 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                       </svg>
                     } @else {
                       <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -162,6 +191,13 @@ interface UploadingFile {
                         <div class="bg-blue-600 h-1.5 rounded-full transition-all" [style.width.%]="item.progress"></div>
                       </div>
                     }
+
+                    @if (item.status !== 'pending') {
+                      <p class="text-xs mt-1"
+                         [class]="item.status === 'success' ? 'text-emerald-600' : item.status === 'processing' ? 'text-amber-600' : item.status === 'error' ? 'text-red-600' : 'text-blue-600'">
+                        {{ item.message || statusMessage(item) }}
+                      </p>
+                    }
                     
                     @if (item.status === 'error') {
                       <p class="text-xs text-red-600 mt-1">{{ item.error }}</p>
@@ -169,7 +205,7 @@ interface UploadingFile {
                   </div>
                   
                   <!-- Remove Button -->
-                  @if (item.status !== 'uploading') {
+                  @if (item.status !== 'uploading' && item.status !== 'processing') {
                     <button (click)="removeFile(item)" class="p-1 hover:bg-gray-200 rounded transition-colors">
                       <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -185,10 +221,10 @@ interface UploadingFile {
         <!-- Footer -->
         <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
           <p class="text-sm text-gray-500">
-            {{ successCount() }} of {{ files().length }} uploaded
+            {{ successCount() }} ready · {{ processingCount() }} processing · {{ errorCount() }} failed
           </p>
           <div class="flex items-center gap-3">
-            <button (click)="close.emit()" class="btn-secondary btn-sm">
+            <button (click)="closeModal()" class="btn-secondary btn-sm" [disabled]="isUploading()">
               Cancel
             </button>
             <button 
@@ -201,7 +237,7 @@ interface UploadingFile {
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                 </svg>
-                Uploading...
+                {{ processingCount() > 0 ? 'Processing...' : 'Uploading...' }}
               } @else {
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
@@ -225,6 +261,7 @@ export class DocumentUploadModalComponent {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   
   isDragging = signal(false);
   files = signal<UploadingFile[]>([]);
@@ -233,17 +270,41 @@ export class DocumentUploadModalComponent {
   
   pendingCount = computed(() => this.files().filter(f => f.status === 'pending').length);
   successCount = computed(() => this.files().filter(f => f.status === 'success').length);
+  processingCount = computed(() => this.files().filter(f => f.status === 'processing').length);
   errorCount = computed(() => this.files().filter(f => f.status === 'error').length);
+  completionTitle = computed(() => {
+    if (this.processingCount() > 0) return 'Processing Started';
+    if (this.errorCount() > 0 && this.successCount() === 0) return 'Upload Failed';
+    return 'Documents Ready';
+  });
+  completionMessage = computed(() => {
+    if (this.processingCount() > 0) {
+      return 'The upload is stored and File Processing is still indexing. You can close this and the document list will keep showing the current status.';
+    }
+    if (this.errorCount() > 0) {
+      return 'Some files need attention. Ready documents are already available for Ask AI.';
+    }
+    return 'The uploaded documents are indexed and ready for Ask AI search.';
+  });
   
   private uploadedDocs: {documentId: string; filename: string}[] = [];
+  private destroyed = false;
   
   private readonly MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+  private readonly PROCESSING_POLL_ATTEMPTS = 45;
+  private readonly PROCESSING_POLL_INTERVAL_MS = 1000;
   private readonly ALLOWED_TYPES = [
     'application/pdf',
     'application/msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'text/plain'
   ];
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+    });
+  }
   
   openFilePicker(): void {
     this.fileInputRef?.nativeElement?.click();
@@ -336,9 +397,9 @@ export class DocumentUploadModalComponent {
         
         const result = await this.uploadFile(item);
         
-        item.status = 'success';
         item.documentId = result.document_id;
         this.uploadedDocs.push({ documentId: result.document_id, filename: item.file.name });
+        await this.waitForProcessingResult(item);
         
       } catch (err: any) {
         item.status = 'error';
@@ -350,7 +411,9 @@ export class DocumentUploadModalComponent {
     
     this.isUploading.set(false);
     
-    // Show completion state — don't auto-close
+    // Show completion state — don't auto-close. The UI now waits for the
+    // document status endpoint so users see the async FP/Mongo state instead of
+    // treating HTTP upload completion as retrieval readiness.
     if (this.uploadedDocs.length > 0) {
       this.uploadComplete.set(true);
     }
@@ -365,6 +428,21 @@ export class DocumentUploadModalComponent {
     this.close.emit();
   }
 
+  closeModal(): void {
+    if (this.uploadComplete()) {
+      this.onDone();
+      return;
+    }
+    if (this.isUploading()) {
+      this.toast.info({
+        title: 'Upload in progress',
+        message: 'Please wait until the current file reaches a stable processing state.'
+      });
+      return;
+    }
+    this.close.emit();
+  }
+
   /**
    * Backdrop click — only close if not in completion state (let user see results)
    */
@@ -373,6 +451,21 @@ export class DocumentUploadModalComponent {
       this.onDone();
     } else if (!this.isUploading()) {
       this.close.emit();
+    }
+  }
+
+  statusMessage(item: UploadingFile): string {
+    switch (item.status) {
+      case 'uploading':
+        return 'Uploading to your workspace...';
+      case 'processing':
+        return 'Stored. File Processing is indexing it for Ask AI...';
+      case 'success':
+        return 'Ready for Ask AI search.';
+      case 'error':
+        return 'Needs attention.';
+      default:
+        return 'Waiting to upload.';
     }
   }
   
@@ -415,5 +508,70 @@ export class DocumentUploadModalComponent {
         }
       });
     });
+  }
+
+  private async waitForProcessingResult(item: UploadingFile): Promise<void> {
+    if (!item.documentId) return;
+
+    item.status = 'processing';
+    item.progress = 100;
+    item.message = 'Stored. Waiting for File Processing to index it...';
+    this.files.update(f => [...f]);
+
+    for (let attempt = 0; attempt < this.PROCESSING_POLL_ATTEMPTS && !this.destroyed; attempt += 1) {
+      try {
+        const result = await this.fetchDocumentStatus(item.documentId);
+        const status = this.normalizeStatus(result.data?.status);
+        if (this.isReadyStatus(status)) {
+          item.status = 'success';
+          item.message = 'Ready for Ask AI search.';
+          this.files.update(f => [...f]);
+          return;
+        }
+        if (this.isFailedStatus(status)) {
+          item.status = 'error';
+          item.error = result.data?.processing_error || 'File Processing failed';
+          item.message = 'Processing failed.';
+          this.files.update(f => [...f]);
+          return;
+        }
+        item.message = status === 'uploaded'
+          ? 'Stored. Queued for File Processing...'
+          : 'File Processing is indexing it for Ask AI...';
+      } catch {
+        item.message = 'Stored. Waiting for the status check...';
+      }
+      this.files.update(f => [...f]);
+      await this.sleep(this.PROCESSING_POLL_INTERVAL_MS);
+    }
+
+    if (item.status === 'processing') {
+      item.message = 'Still processing in the background. You can close this window.';
+      this.files.update(f => [...f]);
+    }
+  }
+
+  private fetchDocumentStatus(documentId: string): Promise<DocumentStatusResponse> {
+    const token = this.auth.getToken();
+    return firstValueFrom(this.http.get<DocumentStatusResponse>(
+      `${environment.apiUrl}/businesses/me/documents/${documentId}`,
+      { headers: { 'Authorization': `Bearer ${token}` } }
+    ));
+  }
+
+  private normalizeStatus(status: string | null | undefined): string {
+    return (status || '').toLowerCase().trim();
+  }
+
+  private isReadyStatus(status: string): boolean {
+    return ['ready', 'completed', 'processed'].includes(status);
+  }
+
+  private isFailedStatus(status: string): boolean {
+    return ['failed', 'error'].includes(status);
+  }
+
+  private sleep(milliseconds: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
   }
 }

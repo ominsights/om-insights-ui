@@ -10,11 +10,12 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
+import { ToastContainerComponent } from '@shared/components/feedback';
 
 @Component({
   selector: 'app-owner-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ToastContainerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './owner-layout.component.html',
   styleUrls: ['./owner-layout.component.scss']

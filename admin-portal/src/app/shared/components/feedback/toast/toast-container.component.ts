@@ -5,17 +5,34 @@
 
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
-import { LucideAngularModule } from 'lucide-angular';
+import {
+  CircleCheck,
+  CircleAlert,
+  CircleX,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  TriangleAlert,
+  X,
+} from 'lucide-angular';
 import { ToastService, Toast, ToastType } from '@core/services/toast.service';
 
 @Component({
   selector: 'app-toast-container',
   standalone: true,
   imports: [LucideAngularModule],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({ CircleAlert, CircleCheck, CircleX, TriangleAlert, X }),
+    },
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div 
-      class="fixed bottom-4 right-4 z-90 flex flex-col gap-2 max-w-sm w-full"
+      class="fixed left-4 right-4 z-90 flex flex-col gap-2 sm:left-auto sm:max-w-sm"
+      style="top: calc(var(--owner-top-nav-height, 0px) + 1rem + env(safe-area-inset-top));"
       aria-live="polite"
     >
       @for (toast of toastService.toasts(); track toast.id) {
@@ -79,10 +96,10 @@ export class ToastContainerComponent {
   
   getIcon(type: ToastType): string {
     const icons: Record<ToastType, string> = {
-      success: 'check-circle',
-      error: 'x-circle',
-      warning: 'alert-triangle',
-      info: 'info',
+      success: 'circle-check',
+      error: 'circle-x',
+      warning: 'triangle-alert',
+      info: 'circle-alert',
     };
     return icons[type];
   }

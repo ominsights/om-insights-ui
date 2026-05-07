@@ -146,6 +146,8 @@ export class WorkspaceDocumentsComponent implements OnInit {
       case 'completed':
       case 'processed':
         return 'Ready';
+      case 'uploaded':
+        return 'Queued';
       case 'processing':
       case 'queued':
       case 'pending':
@@ -162,7 +164,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
     if (this.isReadyStatus(status)) {
       return 'bg-emerald-50 text-emerald-700 border-emerald-100';
     }
-    if (['processing', 'queued', 'pending'].includes(status)) {
+    if (['uploaded', 'processing', 'queued', 'pending'].includes(status)) {
       return 'bg-amber-50 text-amber-700 border-amber-100';
     }
     return 'bg-red-50 text-red-700 border-red-100';
