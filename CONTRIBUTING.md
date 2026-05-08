@@ -4,6 +4,8 @@ The Admin Portal is the Angular frontend for OmInsights. It is a thin client: al
 
 ## Prerequisites
 
+Baseline OmInsights tools: Python 3.11, Node.js 20+ for current UI/CDK tooling, AWS CLI, and Docker. Install only the tools needed by this repo.
+
 - Node 20 or newer for the current Angular 21 package set
 - npm
 - Business Service running at `http://localhost:8005` for local API calls
