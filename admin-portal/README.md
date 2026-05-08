@@ -4,6 +4,8 @@
 > **Status:** Production Ready  
 > **Last Updated:** December 30, 2025
 
+For first-run setup and local commands, see `../CONTRIBUTING.md`.
+
 A modern Angular 18 admin portal for OmInsights - the AI-powered professional WorkBench for professionals (lawyers, CAs, consultants, etc.).
 
 ---
