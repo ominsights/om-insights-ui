@@ -9,7 +9,6 @@ import { RouterLink, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
-import { environment } from '@env';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 import {
   Check,
@@ -61,10 +60,6 @@ export class LoginComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
-  readonly showDemoLogin = environment.features.demoLogin && !!environment.demoCredentials;
-  readonly demoEmail = environment.demoCredentials?.email ?? '';
-  readonly demoPassword = environment.demoCredentials?.password ?? '';
-
   showPassword = signal(false);
   isLoading = signal(false);
   errorMessage = signal('');
@@ -84,14 +79,6 @@ export class LoginComponent {
   isFieldInvalid(field: string): boolean {
     const control = this.loginForm.get(field);
     return !!(control && control.invalid && control.touched);
-  }
-
-  useDemoCredentials(): void {
-    this.loginForm.patchValue({
-      email: this.demoEmail,
-      password: this.demoPassword,
-    });
-    this.errorMessage.set('');
   }
 
   onSubmit(): void {

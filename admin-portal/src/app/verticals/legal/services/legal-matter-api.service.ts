@@ -177,9 +177,9 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.packet));
   }
 
-  getLatestReadinessPacket(matterId: string): Observable<LegalReadinessPacket> {
+  getLatestReadinessPacket(matterId: string): Observable<LegalReadinessPacket | null> {
     return this.http
-      .get<ApiResponse<{ packet: LegalReadinessPacket }>>(`${this.apiUrl}/matters/${matterId}/readiness/latest`)
+      .get<ApiResponse<{ packet: LegalReadinessPacket | null }>>(`${this.apiUrl}/matters/${matterId}/readiness/latest`)
       .pipe(map(response => response.data.packet));
   }
 }

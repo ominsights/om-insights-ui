@@ -220,6 +220,19 @@ export class LegalMatterListComponent implements OnInit {
     });
   }
 
+  handleMatterCardClick(event: Event, matter: LegalMatter): void {
+    if (matter.status !== 'archived') {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.toast.info({
+      title: 'Matter archived',
+      message: 'Archived matters are kept for records and stay out of the active workspace.',
+    });
+  }
+
   upgradePromptTitle(denial: EntitlementDenial): string {
     switch (denial.action) {
       case 'create_legal_matter':
