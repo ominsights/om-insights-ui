@@ -102,6 +102,8 @@ export interface PaymentRecord {
   payment_id: string;
   plan_code?: PlanCode | null;
   billing_cycle?: BillingCycle | null;
+  provider_payment_id?: string | null;
+  provider_order_id?: string | null;
   amount_inr: number;
   currency: string;
   status: string;

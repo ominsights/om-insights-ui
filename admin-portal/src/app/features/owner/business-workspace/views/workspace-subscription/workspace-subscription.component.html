@@ -40,6 +40,50 @@
         [upgradeLabels]="usageUpgradeLabels()"
       />
     </section>
+
+    <section class="billing-history-section" aria-labelledby="billing-history-title">
+      <div class="section-head">
+        <div>
+          <h2 id="billing-history-title">Billing history</h2>
+          <p>Recent provider-confirmed payments and invoices for this workspace.</p>
+        </div>
+        <button class="quiet-link" type="button" (click)="loadBillingHistory()">Refresh</button>
+      </div>
+
+      @if (billingHistoryLoading()) {
+        <div class="empty-state is-inline">Loading billing history...</div>
+      } @else if (billingHistoryError()) {
+        <div class="history-alert" role="status">
+          <p>{{ billingHistoryError() }}</p>
+          <button type="button" (click)="loadBillingHistory()">Retry</button>
+        </div>
+      } @else if (paymentRows().length) {
+        <div class="billing-list">
+          @for (row of paymentRows(); track row.payment.payment_id) {
+            <article class="billing-row">
+              <div>
+                <p class="billing-title">{{ row.payment.plan_code || 'workspace' }} · {{ row.payment.billing_cycle || 'annual' }}</p>
+                <p class="billing-meta">
+                  {{ paymentReference(row.payment) }}
+                  @if (row.invoice) {
+                    <span> · Invoice {{ row.invoice.invoice_id }}</span>
+                  }
+                </p>
+              </div>
+              <div class="billing-side">
+                <span class="status-pill" [class.is-captured]="row.payment.status === 'captured'" [class.is-failed]="row.payment.status === 'failed'">
+                  {{ row.payment.status }}
+                </span>
+                <strong>{{ paymentAmount(row.payment) }}</strong>
+                <small>{{ (row.payment.captured_at || row.payment.created_at) | date: 'mediumDate' }}</small>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="empty-state is-inline">No payments have been recorded for this workspace yet.</div>
+      }
+    </section>
   } @else if (isLoading()) {
     <section class="empty-state">Loading subscription details...</section>
   } @else {

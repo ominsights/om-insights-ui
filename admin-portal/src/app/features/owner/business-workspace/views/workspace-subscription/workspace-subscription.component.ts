@@ -2,9 +2,9 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, 
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { filter, map, switchMap, take, timeout, timer } from 'rxjs';
+import { filter, forkJoin, map, switchMap, take, timeout, timer } from 'rxjs';
 import { PlanCode, PlanConfig, PendingPlanChange } from '@core/models/subscription.model';
-import { EnterpriseInquiryRequest } from '@core/models/payment.model';
+import { EnterpriseInquiryRequest, InvoiceRecord, PaymentRecord } from '@core/models/payment.model';
 import { PaymentService } from '@core/services/payment.service';
 import { RazorpayCheckoutService } from '@core/services/razorpay-checkout.service';
 import { SubscriptionService } from '@core/services/subscription.service';
@@ -39,6 +39,10 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   readonly enterpriseInquirySubmitting = signal(false);
   readonly enterpriseInquirySubmitted = signal(false);
   readonly enterpriseInquiryError = signal<string | null>(null);
+  readonly payments = signal<PaymentRecord[]>([]);
+  readonly invoices = signal<InvoiceRecord[]>([]);
+  readonly billingHistoryLoading = signal(false);
+  readonly billingHistoryError = signal<string | null>(null);
   readonly enterpriseInquiry = signal<EnterpriseInquiryRequest>({
     contact_name: '',
     work_email: '',
@@ -62,6 +66,13 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   readonly usageLabels = computed(() => this.currentPlan()?.usage_labels ?? {});
   readonly usageUpgradeLabels = computed(() => this.currentPlan()?.usage_upgrade_labels ?? {});
   readonly pendingPlanChange = computed(() => this.snapshot()?.pending_plan_change ?? null);
+  readonly paymentRows = computed(() => {
+    const invoicesByPayment = new Map(this.invoices().map(invoice => [invoice.payment_id, invoice]));
+    return this.payments().map(payment => ({
+      payment,
+      invoice: invoicesByPayment.get(payment.payment_id) ?? null,
+    }));
+  });
 
   ngOnInit(): void {
     this.subscriptionService.loadPlans()
@@ -79,6 +90,8 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
           this.toast.error({ title: 'Usage unavailable', message: 'Current usage details could not be loaded.' });
         },
       });
+
+    this.loadBillingHistory();
   }
 
   ngAfterViewInit(): void {
@@ -259,6 +272,35 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
     return `${Math.round(bytes / (1024 * 1024))} MB`;
   }
 
+  loadBillingHistory(): void {
+    this.billingHistoryLoading.set(true);
+    this.billingHistoryError.set(null);
+    forkJoin({
+      payments: this.paymentService.listPayments(10),
+      invoices: this.paymentService.listInvoices(10),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ payments, invoices }) => {
+          this.payments.set(payments);
+          this.invoices.set(invoices);
+          this.billingHistoryLoading.set(false);
+        },
+        error: () => {
+          this.billingHistoryLoading.set(false);
+          this.billingHistoryError.set('Billing history could not be loaded. Your current plan is unchanged.');
+        },
+      });
+  }
+
+  paymentAmount(payment: PaymentRecord): string {
+    return `${payment.currency || 'INR'} ${payment.amount_inr.toLocaleString('en-IN')}`;
+  }
+
+  paymentReference(payment: PaymentRecord): string {
+    return payment.provider_payment_id || payment.provider_order_id || payment.payment_id;
+  }
+
   grantText(): string | null {
     const grant = this.snapshot()?.active_grant;
     if (!grant) return null;
@@ -292,6 +334,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
         next: snapshot => {
           if (snapshot?.plan === plan.plan_code && snapshot.status === 'active') {
             this.activationPlan.set(null);
+            this.loadBillingHistory();
             this.toast.success({ title: 'Plan activated', message: 'Your paid workspace access is ready.' });
             return;
           }
@@ -443,6 +486,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
       .subscribe({
         next: () => {
           this.activationPlan.set(null);
+          this.loadBillingHistory();
           this.toast.success({ title: 'Plan activated', message: 'Your paid workspace access is ready.' });
         },
         error: () => {

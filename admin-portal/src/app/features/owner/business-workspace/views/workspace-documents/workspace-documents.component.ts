@@ -39,6 +39,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
   documents = signal<FlatDocument[]>([]);
   searchQuery = signal('');
   isLoading = signal(true);
+  loadError = signal<string | null>(null);
 
   showUploadModal = signal(false);
   showDocumentChat = signal(false);
@@ -60,8 +61,9 @@ export class WorkspaceDocumentsComponent implements OnInit {
     this.loadDocuments();
   }
 
-  private loadDocuments(): void {
+  loadDocuments(): void {
     this.isLoading.set(true);
+    this.loadError.set(null);
     const user = this.authService.currentUser();
     if (!user?.business_id) { this.isLoading.set(false); return; }
 
@@ -83,9 +85,14 @@ export class WorkspaceDocumentsComponent implements OnInit {
         }
         flat.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
         this.documents.set(flat);
+        this.loadError.set(null);
         this.isLoading.set(false);
       },
-      error: () => { this.isLoading.set(false); }
+      error: () => {
+        this.documents.set([]);
+        this.loadError.set('Documents could not be loaded. Check your connection and try again.');
+        this.isLoading.set(false);
+      }
     });
   }
 

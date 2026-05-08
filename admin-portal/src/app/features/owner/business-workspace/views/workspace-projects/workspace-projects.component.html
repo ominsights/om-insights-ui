@@ -29,7 +29,13 @@
   } @else {
     <!-- Projects List -->
     <div class="flex flex-col gap-4">
-      @if (filteredProjects().length === 0) {
+      @if (loadError()) {
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-10 text-center" role="alert">
+          <h4 class="text-base sm:text-lg font-bold text-rose-900 mb-1">Could not load projects</h4>
+          <p class="text-sm text-rose-700 mb-4">{{ loadError() }}</p>
+          <button (click)="loadProjects()" class="btn-secondary btn-sm border-rose-200 text-rose-800 hover:bg-rose-100">Retry</button>
+        </div>
+      } @else if (filteredProjects().length === 0) {
         <div class="text-center py-12 px-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50">
           <div class="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center mx-auto mb-4">
             <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
