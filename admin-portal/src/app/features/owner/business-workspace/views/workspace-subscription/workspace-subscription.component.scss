@@ -1,7 +1,7 @@
 .subscription-page {
   max-width: 80rem;
   margin: 0 auto;
-  padding: 1.5rem 1rem 2rem;
+  padding: 1.5rem 1rem calc(6rem + env(safe-area-inset-bottom));
 }
 
 .page-head,
@@ -14,16 +14,11 @@
   gap: 1rem;
 }
 
-.page-head {
-  margin-bottom: 1.5rem;
-}
-
 .eyebrow {
   margin: 0 0 0.35rem;
   color: #047857;
   font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0;
   text-transform: uppercase;
 }
 
@@ -92,6 +87,7 @@ h3 {
 
 .summary-band,
 .usage-section,
+.billing-history-section,
 .empty-state,
 .plans-section {
   border: 1px solid #e5e7eb;
@@ -101,7 +97,8 @@ h3 {
 }
 
 .summary-band,
-.usage-section {
+.usage-section,
+.billing-history-section {
   margin-bottom: 1rem;
 }
 
@@ -112,14 +109,22 @@ h3 {
   font-weight: 800;
 }
 
+.pending-change {
+  margin-top: 0.75rem;
+  color: #92400e;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
 .plans-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: 1fr;
   gap: 1rem;
   margin-top: 1rem;
 }
 
 .plan-tile {
+  min-width: 0;
   border: 1px solid #e5e7eb;
   border-radius: 0.5rem;
   padding: 1rem;
@@ -149,18 +154,12 @@ h3 {
   color: #111827;
   font-size: 1.15rem;
   font-weight: 900;
+  overflow-wrap: anywhere;
 }
 
 .plan-promise {
-  min-height: 2.5rem;
   color: #374151;
   font-weight: 750;
-}
-
-.rate-limit {
-  color: #047857;
-  font-size: 0.8125rem;
-  font-weight: 800;
 }
 
 dl {
@@ -175,11 +174,13 @@ dl div {
   gap: 0.75rem;
   border-top: 1px solid #f3f4f6;
   padding-top: 0.5rem;
+  min-width: 0;
 }
 
 dt,
 dd {
   font-size: 0.8125rem;
+  min-width: 0;
 }
 
 .plan-action {
@@ -210,6 +211,12 @@ dd {
   color: #6b7280;
 }
 
+.plan-action.is-secondary {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
 .plan-action:disabled {
   cursor: not-allowed;
   opacity: 0.72;
@@ -229,6 +236,133 @@ dd {
   text-align: center;
 }
 
+.contact-panel {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  padding: .75rem;
+}
+
+.contact-panel label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.contact-panel input,
+.contact-panel textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  font: inherit;
+  padding: 0.625rem;
+}
+
+.contact-panel textarea {
+  resize: vertical;
+}
+
+.form-error { color: #991b1b; }
+.form-success { color: #065f46; }
+
+.billing-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.billing-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  padding: 0.875rem;
+}
+
+.billing-title {
+  color: #111827;
+  font-weight: 850;
+  text-transform: capitalize;
+}
+
+.billing-meta {
+  margin-top: 0.25rem;
+  color: #6b7280;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.billing-side {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+  min-width: 8.5rem;
+  text-align: right;
+}
+
+.billing-side strong {
+  color: #111827;
+  font-size: 0.95rem;
+}
+
+.billing-side small {
+  color: #6b7280;
+  font-size: 0.75rem;
+}
+
+.status-pill {
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #374151;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 850;
+  text-transform: capitalize;
+}
+
+.status-pill.is-captured {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.status-pill.is-failed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.history-alert,
+.empty-state.is-inline {
+  margin-top: 1rem;
+}
+
+.history-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid #fed7aa;
+  border-radius: 0.5rem;
+  background: #fff7ed;
+  padding: 0.875rem;
+  color: #9a3412;
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+
+.history-alert button {
+  border: 1px solid #fdba74;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #9a3412;
+  padding: 0.5rem 0.75rem;
+  font-weight: 850;
+}
+
 dt {
   color: #6b7280;
 }
@@ -237,20 +371,37 @@ dd {
   margin: 0;
   color: #111827;
   font-weight: 800;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .subscription-page {
+    padding-bottom: 2rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  .plans-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 96rem) {
+  .plans-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {
   .subscription-page {
     padding-top: 1rem;
-  }
-
-  .page-head {
-    margin-bottom: 0.75rem;
-  }
-
-  h1 {
-    font-size: 1.75rem;
-    line-height: 2.05rem;
   }
 
   .page-head p,
@@ -259,15 +410,18 @@ dd {
     line-height: 1.35rem;
   }
 
-  .summary-band {
-    padding: 0.75rem;
-    gap: 0.75rem;
-  }
-
   .page-head,
   .summary-band,
-  .section-head {
+  .section-head,
+  .billing-row,
+  .history-alert {
     flex-direction: column;
+  }
+
+  .billing-side {
+    justify-items: start;
+    min-width: 0;
+    text-align: left;
   }
 
   .quiet-link,
@@ -276,8 +430,4 @@ dd {
     text-align: center;
   }
 
-  .summary-band .primary-action {
-    min-height: 2.25rem;
-    padding: 0.5rem 0.75rem;
-  }
 }

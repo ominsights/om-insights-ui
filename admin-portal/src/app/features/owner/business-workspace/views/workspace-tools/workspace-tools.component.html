@@ -4,17 +4,24 @@
       <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">AI Tools</h1>
       <p class="text-sm text-gray-500 mt-1">{{ availableCount() }} tools available for your workflows</p>
     </div>
-    <div>
+    <div class="flex flex-col items-stretch sm:items-end gap-2">
       @if (customToolAuthoringEnabled()) {
         <button
           (click)="openCreateDialog()"
           [disabled]="customToolLimitReached()"
+          [attr.title]="customToolLimitReached() ? 'Your current plan does not include another custom tool.' : null"
+          [attr.aria-describedby]="customToolLimitReached() ? 'custom-tool-limit-note' : null"
           class="min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm"
           [class.opacity-50]="customToolLimitReached()"
           [class.cursor-not-allowed]="customToolLimitReached()"
         >
           + Create Custom Tool
         </button>
+        @if (customToolLimitReached()) {
+          <p id="custom-tool-limit-note" class="max-w-xs rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+            Your current plan has no custom-tool slots left. Upgrade from Plan &amp; Usage to create one.
+          </p>
+        }
       } @else {
         <div class="max-w-xs rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
           Custom tool creation is paused during beta. Existing tools remain available.

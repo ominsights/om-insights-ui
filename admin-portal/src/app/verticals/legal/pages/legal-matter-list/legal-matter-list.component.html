@@ -313,9 +313,17 @@
       <div class="space-y-3">
         @for (matter of prioritizedMatters(); track matter.matter_id) {
           <a
-            class="block rounded-lg border bg-white p-4 sm:p-5 hover:border-emerald-300 hover:shadow-sm transition"
-            [ngClass]="matter.unreviewed_change_signal_count > 0 ? 'border-amber-300' : 'border-gray-200'"
-            [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
+            class="block rounded-lg border bg-white p-4 sm:p-5 transition"
+            [ngClass]="[
+              matter.unreviewed_change_signal_count > 0 ? 'border-amber-300' : 'border-gray-200',
+              matter.status === 'archived' ? 'cursor-default' : 'hover:border-emerald-300 hover:shadow-sm'
+            ]"
+            [routerLink]="matter.status === 'archived' ? null : ['/my/business/vertical/legal/matters', matter.matter_id]"
+            [attr.role]="matter.status === 'archived' ? 'button' : null"
+            [attr.tabindex]="matter.status === 'archived' ? '0' : null"
+            (click)="handleMatterCardClick($event, matter)"
+            (keydown.enter)="handleMatterCardClick($event, matter)"
+            (keydown.space)="handleMatterCardClick($event, matter)"
           >
             <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
               <div class="min-w-0">

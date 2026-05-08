@@ -46,7 +46,19 @@ export interface SubscriptionSnapshot {
   entitlements: Record<string, UsageLimit>;
   limits: Record<string, number | boolean>;
   active_grant?: AccessGrant | null;
+  pending_plan_change?: PendingPlanChange | null;
   recommended_upgrade?: PlanCode | null;
+}
+
+export interface PendingPlanChange {
+  plan_change_request_id: string;
+  request_type: 'downgrade';
+  current_plan_code: PlanCode;
+  target_plan_code: PlanCode;
+  status: 'pending' | 'applied' | 'cancelled' | 'superseded';
+  effective_at?: string | null;
+  requested_at: string;
+  note?: string | null;
 }
 
 export interface SubscriptionUsageSnapshot {

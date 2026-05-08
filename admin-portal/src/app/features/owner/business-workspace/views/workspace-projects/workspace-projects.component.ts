@@ -38,6 +38,7 @@ export class WorkspaceProjectsComponent implements OnInit {
   projects = signal<Project[]>([]);
   searchQuery = signal('');
   isLoading = signal(true);
+  loadError = signal<string | null>(null);
 
   // Modals
   showUploadModal = signal(false);
@@ -77,8 +78,9 @@ export class WorkspaceProjectsComponent implements OnInit {
     this.loadProjects();
   }
 
-  private loadProjects(): void {
+  loadProjects(): void {
     this.isLoading.set(true);
+    this.loadError.set(null);
     const user = this.authService.currentUser();
     if (!user?.business_id) {
       this.isLoading.set(false);
@@ -103,10 +105,12 @@ export class WorkspaceProjectsComponent implements OnInit {
         }));
         mapped.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
         this.projects.set(mapped);
+        this.loadError.set(null);
         this.isLoading.set(false);
       },
       error: () => {
         this.projects.set([]);
+        this.loadError.set('Projects could not be loaded. Check your connection and try again.');
         this.isLoading.set(false);
         this.toast.error({ title: 'Error', message: 'Failed to load projects' });
       }

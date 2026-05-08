@@ -39,6 +39,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
   documents = signal<FlatDocument[]>([]);
   searchQuery = signal('');
   isLoading = signal(true);
+  loadError = signal<string | null>(null);
 
   showUploadModal = signal(false);
   showDocumentChat = signal(false);
@@ -60,8 +61,9 @@ export class WorkspaceDocumentsComponent implements OnInit {
     this.loadDocuments();
   }
 
-  private loadDocuments(): void {
+  loadDocuments(): void {
     this.isLoading.set(true);
+    this.loadError.set(null);
     const user = this.authService.currentUser();
     if (!user?.business_id) { this.isLoading.set(false); return; }
 
@@ -83,9 +85,14 @@ export class WorkspaceDocumentsComponent implements OnInit {
         }
         flat.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
         this.documents.set(flat);
+        this.loadError.set(null);
         this.isLoading.set(false);
       },
-      error: () => { this.isLoading.set(false); }
+      error: () => {
+        this.documents.set([]);
+        this.loadError.set('Documents could not be loaded. Check your connection and try again.');
+        this.isLoading.set(false);
+      }
     });
   }
 
@@ -146,6 +153,8 @@ export class WorkspaceDocumentsComponent implements OnInit {
       case 'completed':
       case 'processed':
         return 'Ready';
+      case 'uploaded':
+        return 'Queued';
       case 'processing':
       case 'queued':
       case 'pending':
@@ -162,7 +171,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
     if (this.isReadyStatus(status)) {
       return 'bg-emerald-50 text-emerald-700 border-emerald-100';
     }
-    if (['processing', 'queued', 'pending'].includes(status)) {
+    if (['uploaded', 'processing', 'queued', 'pending'].includes(status)) {
       return 'bg-amber-50 text-amber-700 border-amber-100';
     }
     return 'bg-red-50 text-red-700 border-red-100';

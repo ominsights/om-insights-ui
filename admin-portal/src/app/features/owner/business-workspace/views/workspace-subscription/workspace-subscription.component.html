@@ -22,6 +22,9 @@
         @if (grantText(); as grant) {
           <p class="grant-line">{{ grant }}</p>
         }
+        @if (pendingPlanChange(); as change) {
+          <p class="pending-change">{{ pendingPlanChangeText(change) }}</p>
+        }
       </div>
       <button class="primary-action" type="button" (click)="scrollToPlans()">View plans</button>
     </section>
@@ -37,6 +40,50 @@
         [upgradeLabels]="usageUpgradeLabels()"
       />
     </section>
+
+    <section class="billing-history-section" aria-labelledby="billing-history-title">
+      <div class="section-head">
+        <div>
+          <h2 id="billing-history-title">Billing history</h2>
+          <p>Recent provider-confirmed payments and invoices for this workspace.</p>
+        </div>
+        <button class="quiet-link" type="button" (click)="loadBillingHistory()">Refresh</button>
+      </div>
+
+      @if (billingHistoryLoading()) {
+        <div class="empty-state is-inline">Loading billing history...</div>
+      } @else if (billingHistoryError()) {
+        <div class="history-alert" role="status">
+          <p>{{ billingHistoryError() }}</p>
+          <button type="button" (click)="loadBillingHistory()">Retry</button>
+        </div>
+      } @else if (paymentRows().length) {
+        <div class="billing-list">
+          @for (row of paymentRows(); track row.payment.payment_id) {
+            <article class="billing-row">
+              <div>
+                <p class="billing-title">{{ row.payment.plan_code || 'workspace' }} · {{ row.payment.billing_cycle || 'annual' }}</p>
+                <p class="billing-meta">
+                  {{ paymentReference(row.payment) }}
+                  @if (row.invoice) {
+                    <span> · Invoice {{ row.invoice.invoice_id }}</span>
+                  }
+                </p>
+              </div>
+              <div class="billing-side">
+                <span class="status-pill" [class.is-captured]="row.payment.status === 'captured'" [class.is-failed]="row.payment.status === 'failed'">
+                  {{ row.payment.status }}
+                </span>
+                <strong>{{ paymentAmount(row.payment) }}</strong>
+                <small>{{ (row.payment.captured_at || row.payment.created_at) | date: 'mediumDate' }}</small>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="empty-state is-inline">No payments have been recorded for this workspace yet.</div>
+      }
+    </section>
   } @else if (isLoading()) {
     <section class="empty-state">Loading subscription details...</section>
   } @else {
@@ -46,7 +93,7 @@
   <section id="plans" class="plans-section">
     <div class="section-head">
       <h2>Plans</h2>
-      <p>Annual checkout starts from this catalog. Access changes only after Business Service confirms the payment webhook.</p>
+      <p>Annual checkout starts from this catalog. Access changes after OmInsights receives confirmed payment.</p>
     </div>
 
     <div class="plans-grid">
@@ -70,8 +117,82 @@
           @if (plan.plan_code === snapshot()?.plan) {
             <span class="plan-action is-current" aria-current="true">{{ planAction(plan) }}</span>
           } @else if (plan.plan_code === 'enterprise') {
-            <button class="plan-action" type="button" (click)="startCheckout(plan)">{{ planAction(plan) }}</button>
-            <p class="checkout-note">Enterprise stays assisted while team seats and custom contracts are finalized.</p>
+            <button class="plan-action" type="button" (click)="openEnterpriseInquiry()">{{ planAction(plan) }}</button>
+            <p class="checkout-note">{{ planNote(plan) }}</p>
+            @if (enterpriseContactVisible()) {
+              <form class="contact-panel" aria-live="polite" (submit)="submitEnterpriseInquiry($event)">
+                <div>
+                  <span class="contact-label">Enterprise billing request</span>
+                  <p>Tell us who should receive the Enterprise quote and contract details.</p>
+                </div>
+                <label>
+                  <span>Name</span>
+                  <input
+                    type="text"
+                    autocomplete="name"
+                    [value]="enterpriseInquiry().contact_name"
+                    (input)="updateEnterpriseInquiry('contact_name', $event)"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Work email</span>
+                  <input
+                    type="email"
+                    autocomplete="email"
+                    [value]="enterpriseInquiry().work_email"
+                    (input)="updateEnterpriseInquiry('work_email', $event)"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Phone or WhatsApp</span>
+                  <input
+                    type="tel"
+                    autocomplete="tel"
+                    [value]="enterpriseInquiry().phone ?? ''"
+                    (input)="updateEnterpriseInquiry('phone', $event)"
+                  />
+                </label>
+                <label>
+                  <span>Firm or chamber</span>
+                  <input
+                    type="text"
+                    autocomplete="organization"
+                    [value]="enterpriseInquiry().firm_name ?? ''"
+                    (input)="updateEnterpriseInquiry('firm_name', $event)"
+                  />
+                </label>
+                <label>
+                  <span>Seats</span>
+                  <input
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    max="10000"
+                    [value]="enterpriseInquiry().expected_seats ?? ''"
+                    (input)="updateEnterpriseInquiry('expected_seats', $event)"
+                  />
+                </label>
+                <label>
+                  <span>What do you need?</span>
+                  <textarea
+                    rows="3"
+                    [value]="enterpriseInquiry().message ?? ''"
+                    (input)="updateEnterpriseInquiry('message', $event)"
+                  ></textarea>
+                </label>
+                @if (enterpriseInquiryError(); as error) {
+                  <p class="form-error">{{ error }}</p>
+                }
+                @if (enterpriseInquirySubmitted()) {
+                  <p class="form-success">Request sent. Billing will follow up by email.</p>
+                }
+                <button class="plan-action contact-submit" type="submit" [disabled]="enterpriseInquirySubmitting()">
+                  {{ enterpriseInquirySubmitting() ? 'Sending...' : 'Send request' }}
+                </button>
+              </form>
+            }
           } @else if (canCheckout(plan)) {
             <button
               class="plan-action"
@@ -81,16 +202,21 @@
             >
               {{ planAction(plan) }}
             </button>
-            <p class="checkout-note">Secure annual checkout. First charge failures leave your current plan unchanged.</p>
+            <p class="checkout-note">{{ planNote(plan) }}</p>
+          } @else if (isDowngrade(plan)) {
+            <button
+              class="plan-action is-secondary"
+              type="button"
+              [attr.aria-busy]="downgradePlan() === plan.plan_code"
+              [disabled]="!!downgradePlan()"
+              (click)="startCheckout(plan)"
+            >
+              {{ planAction(plan) }}
+            </button>
+            <p class="checkout-note">{{ planNote(plan) }}</p>
           } @else {
-            <span class="plan-action is-disabled" aria-disabled="true">{{ planAction(plan) }}</span>
-            <p class="checkout-note">
-              @if (plan.plan_code === 'free') {
-                Free access is preserved as the fallback if paid access expires.
-              } @else {
-                Lower-plan changes are handled through cancellation or renewal, not checkout.
-              }
-            </p>
+            <span class="plan-action is-disabled" [class.is-progress]="isPlanInProgress(plan)" aria-disabled="true">{{ planAction(plan) }}</span>
+            <p class="checkout-note">{{ planNote(plan) }}</p>
           }
         </article>
       }
