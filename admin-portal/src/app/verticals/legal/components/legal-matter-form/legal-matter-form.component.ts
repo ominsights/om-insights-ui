@@ -102,10 +102,12 @@ function tagsFromText(value: string): string[] {
   return tags;
 }
 
+import { LucideAngularModule } from 'lucide-angular';
+
 @Component({
   selector: 'app-legal-matter-form',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, LucideAngularModule],
   templateUrl: './legal-matter-form.component.html',
   styleUrls: ['./legal-matter-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

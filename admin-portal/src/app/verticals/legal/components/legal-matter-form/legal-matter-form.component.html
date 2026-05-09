@@ -135,6 +135,12 @@
     <label>
       <span class="form-label">Next date</span>
       <input class="input" type="date" [ngModel]="form().next_date" (ngModelChange)="updateField('next_date', $event)" name="next_date" />
+      @if (form().status === 'disposed' && form().next_date) {
+        <p class="text-xs text-amber-600 mt-1.5 font-medium flex items-center gap-1">
+          <lucide-icon name="alert-triangle" [size]="14"></lucide-icon>
+          Setting a next date on a disposed case
+        </p>
+      }
     </label>
     <label>
       <span class="form-label">Limitation date</span>

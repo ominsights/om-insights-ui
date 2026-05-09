@@ -178,9 +178,10 @@ export class LegalMatterDetailComponent implements OnInit {
     return Math.ceil((next - Date.now()) / 86_400_000);
   });
 
-  readonly nextDateUrgency = computed<'urgent' | 'soon' | 'normal' | 'disposed'>(() => {
+  readonly nextDateUrgency = computed<'urgent' | 'soon' | 'normal' | 'disposed' | 'stayed'>(() => {
     const matter = this.matter();
     if (matter?.status === 'disposed') return 'disposed';
+    if (matter?.status === 'stayed') return 'stayed';
     const days = this.daysUntilNextDate();
     if (days === null) return 'normal';
     if (days <= 3) return 'urgent';
@@ -188,11 +189,30 @@ export class LegalMatterDetailComponent implements OnInit {
     return 'normal';
   });
 
+  readonly heroBannerDateLabel = computed(() => {
+    const matter = this.matter();
+    if (matter?.status === 'disposed') return 'Status';
+    const days = this.daysUntilNextDate();
+    if (days !== null && days < 0) return 'Last hearing';
+    if (matter?.status === 'stayed' && days === null) return 'Status';
+    return 'Next hearing';
+  });
+
+  readonly heroBannerDateValue = computed(() => {
+    const matter = this.matter();
+    if (matter?.status === 'disposed') return 'Disposed';
+    if (matter?.status === 'stayed' && !matter.next_date) return 'Stayed';
+    return matter?.next_date ? this.formatDate(matter.next_date) : 'Pending';
+  });
+
   readonly nextDateLabel = computed(() => {
     const matter = this.matter();
     if (matter?.status === 'disposed') return 'Case disposed';
     const days = this.daysUntilNextDate();
-    if (days === null) return 'No hearing date set';
+    if (days === null) {
+      return matter?.status === 'stayed' ? 'Case stayed (no next date)' : 'No hearing date set';
+    }
+    if (matter?.status === 'stayed' && days < 0) return `Case stayed (last hearing ${Math.abs(days)} day(s) ago)`;
     if (days < 0) return `Hearing was ${Math.abs(days)} day(s) ago`;
     if (days === 0) return 'Hearing is TODAY';
     if (days === 1) return 'Hearing is TOMORROW';
