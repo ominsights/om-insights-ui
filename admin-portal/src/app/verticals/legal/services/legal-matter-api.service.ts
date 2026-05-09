@@ -16,7 +16,7 @@ import {
   LegalMatter,
   LegalMatterCheckUpdatesResult,
   LegalMatterImportConfirm,
-  LegalMatterImportPreview,
+  LegalMatterImportPreviewResult,
   LegalMatterListParams,
   LegalMatterListResponse,
   LegalReadinessPacket,
@@ -56,9 +56,9 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.matter));
   }
 
-  previewImportFromCnr(payload: ImportLegalMatterPreviewPayload): Observable<LegalMatterImportPreview> {
+  previewImportFromCnr(payload: ImportLegalMatterPreviewPayload): Observable<LegalMatterImportPreviewResult> {
     return this.http
-      .post<ApiResponse<LegalMatterImportPreview>>(`${this.apiUrl}/matters/import-cnr/preview`, payload)
+      .post<ApiResponse<LegalMatterImportPreviewResult>>(`${this.apiUrl}/matters/import-cnr/preview`, payload)
       .pipe(map(response => response.data));
   }
 

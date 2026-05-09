@@ -14,6 +14,7 @@ import {
   LegalMatterDocumentLink,
   LegalMatterImportConfirm,
   LegalMatterImportPreview,
+  LegalMatterImportPreviewResult,
   LegalMatterListParams,
   LegalMatterSourceSnapshot,
   LegalObligationReviewDecision,
@@ -22,6 +23,7 @@ import {
   LegalTimelineEvent,
   LogLegalHearingOutcomePayload,
   UpdateLegalMatterPayload,
+  isLegalMatterImportPreview,
 } from '../models/legal-matter.model';
 import { LegalMatterApiService } from '../services/legal-matter-api.service';
 
@@ -238,15 +240,15 @@ export class LegalMatterStore {
     this._changeSignals.set([]);
   }
 
-  previewImportFromCnr(payload: ImportLegalMatterPreviewPayload): Observable<LegalMatterImportPreview> {
+  previewImportFromCnr(payload: ImportLegalMatterPreviewPayload): Observable<LegalMatterImportPreviewResult> {
     this._isImporting.set(true);
     this._error.set(null);
     const scope = this.identityScope.capture();
 
     return this.api.previewImportFromCnr(payload).pipe(
-      tap(preview => {
+      tap(result => {
         if (this.identityScope.isCurrent(scope)) {
-          this._importPreview.set(preview);
+          this._importPreview.set(isLegalMatterImportPreview(result) ? result : null);
         }
       }),
       finalize(() => this._isImporting.set(false))

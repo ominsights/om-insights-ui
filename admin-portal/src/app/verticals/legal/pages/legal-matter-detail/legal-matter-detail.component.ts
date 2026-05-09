@@ -439,6 +439,13 @@ export class LegalMatterDetailComponent implements OnInit {
           });
           return;
         }
+        if (result.status === 'refresh_requested') {
+          this.toast.info({
+            title: 'Court refresh started',
+            message: result.message || 'Court record is being refreshed. Try again in 10-30 seconds.',
+          });
+          return;
+        }
         this.toast.success({
           title: result.changed ? 'Court updates found' : 'No new court activity',
           message: result.changed
@@ -694,6 +701,9 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   courtSyncLabel(matter: LegalMatter): string {
+    if (matter.sync_status === 'refresh_requested') {
+      return 'Refresh pending';
+    }
     if (this.hasSyncFailure(matter)) {
       return 'Last check failed';
     }
@@ -714,6 +724,9 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   courtSyncDetail(matter: LegalMatter): string {
+    if (matter.sync_status === 'refresh_requested') {
+      return 'Court data refresh is in progress. Check again in 10-30 seconds.';
+    }
     if (this.hasSyncFailure(matter)) {
       return 'Provider refresh did not complete. Try again before relying on readiness facts.';
     }
@@ -734,6 +747,9 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   courtSyncClass(matter: LegalMatter): string {
+    if (matter.sync_status === 'refresh_requested') {
+      return 'border-sky-200 bg-sky-50 text-sky-800';
+    }
     if (this.hasSyncFailure(matter)) {
       return 'border-rose-200 bg-rose-50 text-rose-800';
     }

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timer } from 'rxjs';
 import { EntitlementDenial } from '@core/models/subscription.model';
 import { SubscriptionService } from '@core/services/subscription.service';
 import { ToastService } from '@core/services/toast.service';
@@ -26,11 +27,13 @@ import {
   COURT_TYPE_OPTIONS,
   CreateLegalMatterPayload,
   LegalMatter,
+  LegalMatterImportRefreshStatus,
   LegalMatterImportPreview,
   LegalMatterStatus,
   MATTER_STATUS_OPTIONS,
   MATTER_TYPE_OPTIONS,
   labelForOption,
+  isLegalMatterImportPreview,
 } from '../../models/legal-matter.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 
@@ -74,8 +77,11 @@ export class LegalMatterListComponent implements OnInit {
   readonly showImportPanel = signal(false);
   readonly cnrInput = signal('');
   readonly importError = signal<string | null>(null);
+  readonly importRefreshStatus = signal<LegalMatterImportRefreshStatus | null>(null);
   readonly upgradePrompt = signal<EntitlementDenial | null>(null);
   readonly statusOptions = MATTER_STATUS_OPTIONS;
+  readonly importRefreshMaxPolls = 3;
+  private importPollToken = 0;
 
   readonly hasActiveFilters = computed(() => Boolean(this.searchQuery().trim() || this.statusFilter()));
   readonly activeMatterUsage = computed(() => this.subscriptionSnapshot()?.entitlements['active_matters'] ?? null);
@@ -192,11 +198,13 @@ export class LegalMatterListComponent implements OnInit {
     this.showImportPanel.set(false);
     this.cnrInput.set('');
     this.importError.set(null);
+    this.cancelImportPolling();
     this.store.clearImportPreview();
   }
 
   clearImportPreview(): void {
     this.importError.set(null);
+    this.cancelImportPolling();
     this.store.clearImportPreview();
   }
 
@@ -263,26 +271,47 @@ export class LegalMatterListComponent implements OnInit {
     }
   }
 
-  previewImport(): void {
+  previewImport(refreshIfMissing = true, pollCount = 0, pollToken?: number): void {
     const cnrNumber = this.cnrInput().trim().toUpperCase();
     this.importError.set(null);
     if (!cnrNumber) {
       this.toast.error({ title: 'CNR required', message: 'Enter a CNR number to import a matter.' });
       return;
     }
+    if (refreshIfMissing) {
+      this.cancelImportPolling();
+    }
+    const activePollToken = pollToken ?? this.importPollToken;
 
-    this.store.previewImportFromCnr({ cnr_number: cnrNumber }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: preview => {
-        this.cnrInput.set(preview.matter.cnr_number ?? cnrNumber);
+    this.store.previewImportFromCnr({ cnr_number: cnrNumber, refresh_if_missing: refreshIfMissing }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        if (!isLegalMatterImportPreview(result)) {
+          this.handleImportRefreshStatus(result, cnrNumber, pollCount, activePollToken);
+          return;
+        }
+        this.importRefreshStatus.set(null);
+        this.cnrInput.set(result.matter.cnr_number ?? cnrNumber);
         this.importError.set(null);
-        this.toast.success({ title: 'Court record found', message: 'Review the imported matter before saving.' });
+        this.toast.success({
+          title: pollCount > 0 ? 'Court record found after refresh' : 'Court record found',
+          message: 'Review the imported matter before saving.',
+        });
       },
       error: (error) => {
+        this.importRefreshStatus.set(null);
         const message = this.importFailureMessage(error);
         this.importError.set(message);
         this.toast.error({ title: 'Import failed', message });
       },
     });
+  }
+
+  checkImportNow(): void {
+    if (!this.cnrInput().trim()) {
+      return;
+    }
+    this.importPollToken += 1;
+    this.previewImport(false, 1, this.importPollToken);
   }
 
   confirmImport(): void {
@@ -455,6 +484,56 @@ export class LegalMatterListComponent implements OnInit {
     return needsReview;
   }
 
+  private handleImportRefreshStatus(
+    refreshStatus: LegalMatterImportRefreshStatus,
+    cnrNumber: string,
+    pollCount: number,
+    pollToken: number
+  ): void {
+    this.store.clearImportPreview();
+    this.importRefreshStatus.set(refreshStatus);
+    this.importError.set(null);
+    this.cnrInput.set(refreshStatus.cnr_number || cnrNumber);
+
+    if (pollCount === 0 && refreshStatus.status === 'refresh_requested') {
+      this.toast.info({
+        title: 'Court record refresh started',
+        message: refreshStatus.message || 'We will check again shortly.',
+      });
+    }
+
+    if (pollCount >= this.importRefreshMaxPolls) {
+      const message = 'We are still waiting for court data. Try again in a minute.';
+      this.importRefreshStatus.set(null);
+      this.importError.set(message);
+      this.toast.warning({ title: 'Court data still refreshing', message });
+      return;
+    }
+
+    this.scheduleImportPoll(
+      refreshStatus.cnr_number || cnrNumber,
+      refreshStatus.retry_after_seconds || 10,
+      pollCount + 1,
+      pollToken
+    );
+  }
+
+  private scheduleImportPoll(cnrNumber: string, retryAfterSeconds: number, pollCount: number, pollToken: number): void {
+    const delayMs = Math.min(Math.max(retryAfterSeconds, 1), 30) * 1000;
+    timer(delayMs).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (pollToken !== this.importPollToken || !this.showImportPanel()) {
+        return;
+      }
+      this.cnrInput.set(cnrNumber);
+      this.previewImport(false, pollCount, pollToken);
+    });
+  }
+
+  private cancelImportPolling(): void {
+    this.importPollToken += 1;
+    this.importRefreshStatus.set(null);
+  }
+
   private importFailureMessage(error: unknown): string {
     const code = this.errorCode(error);
     if (code === 'LEGAL_PROVIDER_NOT_FOUND') {
@@ -463,7 +542,7 @@ export class LegalMatterListComponent implements OnInit {
     if (code === 'LEGAL_PROVIDER_TIMEOUT') {
       return 'Could not reach court data. Try again.';
     }
-    if (code === 'LEGAL_PROVIDER_RATE_LIMIT') {
+    if (code === 'LEGAL_PROVIDER_RATE_LIMITED') {
       return 'Court data is busy right now. Please retry in a minute.';
     }
     if (code === 'LEGAL_PROVIDER_NOT_CONFIGURED') {
@@ -501,6 +580,13 @@ export class LegalMatterListComponent implements OnInit {
     const top = response.error?.[key];
     if (typeof top === 'string' && top.trim()) {
       return top;
+    }
+    const detail = response.error?.['detail'];
+    if (detail && typeof detail === 'object') {
+      const detailValue = (detail as Record<string, unknown>)[key];
+      if (typeof detailValue === 'string' && detailValue.trim()) {
+        return detailValue;
+      }
     }
     const direct = response[key];
     if (typeof direct === 'string' && direct.trim()) {

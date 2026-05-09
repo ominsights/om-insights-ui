@@ -32,7 +32,12 @@ export type LegalTrustState =
   | 'manual';
 export type LegalObligationReviewDecision = 'accept' | 'dismiss' | 'verified' | 'dismissed' | 'edited' | 'cannot_determine';
 export type LegalMatterDocumentRole = 'pleading' | 'order' | 'evidence' | 'correspondence' | 'note' | 'other';
-export type LegalMatterCheckUpdatesStatus = 'changes_found' | 'no_changes' | 'no_cnr' | 'provider_unavailable';
+export type LegalMatterCheckUpdatesStatus =
+  | 'changes_found'
+  | 'no_changes'
+  | 'no_cnr'
+  | 'provider_unavailable'
+  | 'refresh_requested';
 export type LegalReadinessSourceType =
   | 'matter_field'
   | 'court_order'
@@ -227,6 +232,7 @@ export interface LegalChangeSignal {
 }
 
 export interface LegalMatterImportPreview {
+  status: 'ready';
   snapshot_id: string;
   snapshot_expires_at: string;
   provider: string;
@@ -237,6 +243,20 @@ export interface LegalMatterImportPreview {
   change_signals: LegalChangeSignal[];
   warnings: LegalProviderWarning[];
 }
+
+export interface LegalMatterImportRefreshStatus {
+  status: 'refresh_requested' | 'refresh_pending' | 'not_found_after_refresh';
+  cnr_number: string;
+  provider: string;
+  message: string;
+  checked_at: string;
+  retry_after_seconds: number;
+  max_wait_seconds: number;
+  snapshot_id?: string | null;
+  warnings: LegalProviderWarning[];
+}
+
+export type LegalMatterImportPreviewResult = LegalMatterImportPreview | LegalMatterImportRefreshStatus;
 
 export interface LegalMatterImportConfirm {
   matter_id: string;
@@ -356,6 +376,7 @@ export type UpdateLegalMatterPayload = Partial<LegalMatterFormPayload>;
 
 export interface ImportLegalMatterPreviewPayload {
   cnr_number: string;
+  refresh_if_missing?: boolean;
 }
 
 export interface ConfirmLegalMatterImportPayload {
@@ -445,4 +466,10 @@ export const CLIENT_ROLE_OPTIONS: readonly SelectOption<LegalClientRole>[] = [
 
 export function labelForOption<T extends string>(options: readonly SelectOption<T>[], value: T | string | null | undefined): string {
   return options.find(option => option.value === value)?.label ?? '';
+}
+
+export function isLegalMatterImportPreview(
+  result: LegalMatterImportPreviewResult
+): result is LegalMatterImportPreview {
+  return result.status === 'ready' || ('snapshot_id' in result && 'matter' in result);
 }
