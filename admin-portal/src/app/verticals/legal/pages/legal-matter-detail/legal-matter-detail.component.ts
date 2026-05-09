@@ -25,7 +25,7 @@ import {
   ScanSearch,
   Search,
   ShieldAlert,
-  TriangleAlert,
+  TriangleAlert, ChevronDown, MoreHorizontal,
   X,
 } from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
@@ -35,6 +35,7 @@ import {
   DOCUMENT_ROLE_OPTIONS,
   LegalChangeSignal,
   LegalCourtOrderDraft,
+  LegalMatterCheckUpdatesResult,
   LegalMatter,
   LegalMatterDocumentLink,
   LegalMatterDocumentRole,
@@ -128,7 +129,7 @@ interface CourtOrderRecord {
         ScanSearch,
         Search,
         ShieldAlert,
-        TriangleAlert,
+        TriangleAlert, ChevronDown, MoreHorizontal,
         X,
       }),
     },
@@ -166,6 +167,53 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly showArchiveConfirm = signal(false);
   readonly showHearingCapture = signal(false);
   readonly showSourceSnapshot = signal(false);
+  readonly showActionsMenu = signal(false);
+  readonly showCaseDetails = signal(false);
+
+  readonly daysUntilNextDate = computed(() => {
+    const matter = this.matter();
+    if (!matter?.next_date) return null;
+    const next = new Date(`${matter.next_date}T00:00:00`).getTime();
+    if (Number.isNaN(next)) return null;
+    return Math.ceil((next - Date.now()) / 86_400_000);
+  });
+
+  readonly nextDateUrgency = computed<'urgent' | 'soon' | 'normal' | 'disposed'>(() => {
+    const matter = this.matter();
+    if (matter?.status === 'disposed') return 'disposed';
+    const days = this.daysUntilNextDate();
+    if (days === null) return 'normal';
+    if (days <= 3) return 'urgent';
+    if (days <= 7) return 'soon';
+    return 'normal';
+  });
+
+  readonly nextDateLabel = computed(() => {
+    const matter = this.matter();
+    if (matter?.status === 'disposed') return 'Case disposed';
+    const days = this.daysUntilNextDate();
+    if (days === null) return 'No hearing date set';
+    if (days < 0) return `Hearing was ${Math.abs(days)} day(s) ago`;
+    if (days === 0) return 'Hearing is TODAY';
+    if (days === 1) return 'Hearing is TOMORROW';
+    return `Hearing in ${days} days`;
+  });
+
+  readonly courtSyncShort = computed(() => {
+    const matter = this.matter();
+    if (!matter?.last_synced_at) return 'Never synced';
+    const age = this.syncAgeDays(matter);
+    if (age === 0) return 'Synced today';
+    if (age === 1) return 'Synced yesterday';
+    if (age < 7) return `Synced ${age}d ago`;
+    return `Synced ${age}d ago · Stale`;
+  });
+
+  readonly isSyncFresh = computed(() => {
+    const matter = this.matter();
+    if (!matter) return false;
+    return this.syncAgeDays(matter) < 3;
+  });
   readonly documents = signal<MatterDocument[]>([]);
   readonly linkedDocumentIds = signal<Set<string>>(new Set<string>());
   readonly documentRoles = signal<Record<string, LegalMatterDocumentRole>>({});
@@ -449,7 +497,7 @@ export class LegalMatterDetailComponent implements OnInit {
         this.toast.success({
           title: result.changed ? 'Court updates found' : 'No new court activity',
           message: result.changed
-            ? `${result.created_change_signal_count} signal(s), ${result.created_timeline_count} timeline event(s), and ${result.created_obligation_count} order review(s) were added.`
+            ? this.courtUpdateSummary(result)
             : 'Matter checked against the provider record.',
         });
       },
@@ -919,7 +967,33 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   changeSignalLabel(changeSignal: LegalChangeSignal): string {
-    return this.titleCase(changeSignal.change_kind);
+    const labels: Record<string, string> = {
+      next_date_changed: 'Hearing date updated',
+      status_changed: 'Case status changed',
+      new_timeline_events: 'New hearing history',
+      new_order_records: 'New court orders',
+      provider_warnings: 'Provider warnings',
+      new_order_pdf_available: 'Order PDF now available',
+    };
+    return labels[changeSignal.change_kind] ?? this.titleCase(changeSignal.change_kind);
+  }
+
+  private courtUpdateSummary(result: LegalMatterCheckUpdatesResult): string {
+    const parts = [
+      this.countLabel(result.created_change_signal_count, 'reviewable update'),
+      this.countLabel(result.created_timeline_count, 'timeline event'),
+      this.countLabel(result.created_obligation_count, 'order review'),
+    ].filter(Boolean);
+    return parts.length
+      ? `${parts.join(', ')} added after comparing the latest court data.`
+      : 'Court data changed; refresh the matter to review the latest details.';
+  }
+
+  private countLabel(count: number, label: string): string | null {
+    if (!count) {
+      return null;
+    }
+    return `${count} ${label}${count === 1 ? '' : 's'}`;
   }
 
   obligationStatusLabel(obligation: LegalObligation): string {
