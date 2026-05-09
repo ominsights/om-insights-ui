@@ -2,7 +2,7 @@
 
 Angular 21 thin-client UI for OmInsights owner/admin workflows. The UI calls the Business Service API only; auth truth, business rules, document lifecycle, billing, and AI orchestration stay in backend services.
 
-For the full repo-local onboarding flow, see `../CONTRIBUTING.md`.
+For local development, use the workspace-root `start_all.sh` which sources `../../.env.local`. The repo-level `../.env.example` is a reference template for standalone/CI use.
 
 ## Prerequisites
 
