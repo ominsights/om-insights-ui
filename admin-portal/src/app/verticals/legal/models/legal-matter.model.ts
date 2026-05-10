@@ -1,5 +1,5 @@
 export type LegalMatterType = 'litigation' | 'advisory' | 'transactional' | 'arbitration';
-export type LegalMatterStatus = 'active' | 'disposed' | 'archived' | 'stayed' | 'inactive_over_limit';
+export type LegalMatterStatus = 'active' | 'disposed' | 'stayed' | 'inactive_over_limit';
 export type LegalCourtType =
   | 'supreme_court'
   | 'high_court'
@@ -140,9 +140,12 @@ export interface LegalTimelineEvent {
   event_date?: string | null;
   title: string;
   description?: string | null;
+  next_hearing_date?: string | null;
   source_type: string;
   source_ref?: string | null;
   source_snapshot_id?: string | null;
+  source_order_id?: string | null;
+  linked_document_id?: string | null;
   confidence?: number | null;
   review_status: string;
   trust_state: LegalTrustState;
@@ -405,6 +408,11 @@ export interface LinkLegalMatterDocumentsPayload {
   linked_documents?: LegalMatterDocumentLink[];
 }
 
+export interface LinkLegalTimelineDocumentPayload {
+  document_id: string;
+  role?: LegalMatterDocumentRole;
+}
+
 export interface LinkLegalObligationProofDocumentsPayload {
   proof_document_ids: string[];
 }
@@ -442,7 +450,6 @@ export const MATTER_STATUS_OPTIONS: readonly SelectOption<LegalMatterStatus>[] =
   { value: 'active', label: 'Active' },
   { value: 'stayed', label: 'Stayed' },
   { value: 'disposed', label: 'Disposed' },
-  { value: 'archived', label: 'Archived' },
 ];
 
 export const COURT_TYPE_OPTIONS: readonly SelectOption<LegalCourtType>[] = [

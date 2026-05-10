@@ -11,6 +11,7 @@ import {
   LegalChangeSignal,
   LegalHearingOutcomeResult,
   LinkLegalMatterDocumentsPayload,
+  LinkLegalTimelineDocumentPayload,
   LinkLegalObligationProofDocumentsPayload,
   LogLegalHearingOutcomePayload,
   LegalMatter,
@@ -90,6 +91,16 @@ export class LegalMatterApiService {
     return this.http
       .post<ApiResponse<{ matter: LegalMatter }>>(`${this.apiUrl}/matters/${matterId}/documents/link`, payload)
       .pipe(map(response => response.data.matter));
+  }
+
+  linkTimelineDocument(
+    matterId: string,
+    eventId: string,
+    payload: LinkLegalTimelineDocumentPayload
+  ): Observable<LegalTimelineEvent> {
+    return this.http
+      .post<ApiResponse<{ timeline_event: LegalTimelineEvent }>>(`${this.apiUrl}/matters/${matterId}/timeline/${eventId}/document`, payload)
+      .pipe(map(response => response.data.timeline_event));
   }
 
   checkForUpdates(matterId: string): Observable<LegalMatterCheckUpdatesResult> {

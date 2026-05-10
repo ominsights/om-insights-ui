@@ -1,5 +1,5 @@
-import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { NgClass, SlicePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -8,7 +8,6 @@ import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/oper
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
 import {
-  Archive,
   ArrowLeft,
   Check,
   Clock3,
@@ -21,10 +20,14 @@ import {
   LucideIconProvider,
   LUCIDE_ICONS,
   Pencil,
+  Printer,
   RefreshCw,
   ScanSearch,
   Search,
   ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
   TriangleAlert, ChevronDown, MoreHorizontal,
   X,
 } from 'lucide-angular';
@@ -111,13 +114,12 @@ interface CourtOrderRecord {
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent],
+  imports: [FormsModule, RouterLink, NgClass, SlicePipe, LucideAngularModule, LegalMatterFormComponent],
   providers: [
     {
       provide: LUCIDE_ICONS,
       multi: true,
       useValue: new LucideIconProvider({
-        Archive,
         ArrowLeft,
         Check,
         Clock3,
@@ -127,10 +129,14 @@ interface CourtOrderRecord {
         LoaderCircle,
         NotebookPen,
         Pencil,
+        Printer,
         RefreshCw,
         ScanSearch,
         Search,
         ShieldAlert,
+        ShieldCheck,
+        Sparkles,
+        Trash2,
         TriangleAlert, ChevronDown, MoreHorizontal,
         X,
       }),
@@ -147,6 +153,7 @@ export class LegalMatterDetailComponent implements OnInit {
   private readonly businessService = inject(BusinessService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly elementRef = inject(ElementRef);
 
   readonly matter = this.store.selectedMatter;
   readonly isLoading = this.store.isLoading;
@@ -166,7 +173,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly isEditing = signal(false);
   readonly activeTab = signal<MatterDetailTab>('overview');
   readonly detailLoadError = signal<string | null>(null);
-  readonly showArchiveConfirm = signal(false);
+  readonly showDeleteConfirm = signal(false);
   readonly showHearingCapture = signal(false);
   readonly showSourceSnapshot = signal(false);
   readonly showActionsMenu = signal(false);
@@ -269,6 +276,67 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly unreviewedObligationCount = computed(() =>
     this.obligations().filter(obligation => this.canReviewObligation(obligation)).length
   );
+  readonly actionSentence = computed(() => {
+    const matter = this.matter();
+    if (!matter) return '';
+    const unreviewedCount = this.unreviewedObligationCount();
+    const days = this.daysUntilNextDate();
+    const syncAge = this.syncAgeDays(matter);
+
+    if (unreviewedCount > 0) {
+      return `${unreviewedCount} new court direction(s) found. Review them before your hearing.`;
+    }
+    if (days !== null && days <= 7 && days >= 0) {
+      const obligationsWithoutProof = this.obligations().filter(
+        o => this.canReviewObligation(o) === false &&
+          (o.review_status === 'accepted' || o.review_status === 'verified') &&
+          (!o.proof_document_ids || o.proof_document_ids.length === 0)
+      );
+      if (obligationsWithoutProof.length > 0) {
+        return `Reply filing due in ${days} day(s). No proof linked.`;
+      }
+    }
+    if (days !== null && days <= 1 && days >= 0 && !this.readinessPacket()) {
+      return 'Your hearing is tomorrow. Generate a readiness packet now.';
+    }
+    if (syncAge > 7) {
+      return `Court data last checked ${syncAge} days ago. Sync before relying on this.`;
+    }
+    return 'Matter is up to date.';
+  });
+  readonly packetFreshnessLabel = computed(() => {
+    const packet = this.readinessPacket();
+    if (!packet?.generated_at) return null;
+    const generatedMs = new Date(packet.generated_at).getTime();
+    if (Number.isNaN(generatedMs)) return null;
+    const ageDays = Math.floor((Date.now() - generatedMs) / 86_400_000);
+    return ageDays === 0 ? 'Generated today.' : `Generated ${ageDays} day(s) ago.`;
+  });
+  readonly packetNeedsRegeneration = computed(() => {
+    const packet = this.readinessPacket();
+    if (!packet?.generated_at) return false;
+    const generatedMs = new Date(packet.generated_at).getTime();
+    if (Number.isNaN(generatedMs)) return false;
+    const timeline = this.timeline();
+    const obligations = this.obligations();
+    const hasNewerTimeline = timeline.some(e => {
+      const eventMs = new Date(e.created_at || e.event_date || '').getTime();
+      return !Number.isNaN(eventMs) && eventMs > generatedMs;
+    });
+    const hasNewerObligations = obligations.some(o => {
+      const createdMs = new Date(o.created_at || '').getTime();
+      return !Number.isNaN(createdMs) && createdMs > generatedMs;
+    });
+    return hasNewerTimeline || hasNewerObligations;
+  });
+  readonly readinessUrgencyBanner = computed(() => {
+    const days = this.daysUntilNextDate();
+    if (days === null || days > 3 || days < 0) return null;
+    const packet = this.readinessPacket();
+    if (packet && !this.packetNeedsRegeneration()) return null;
+    return `⚠ Your hearing is in ${days} day(s). ${packet ? 'Readiness packet is stale.' : 'No readiness packet generated.'}`;
+  });
+  readonly hearingOutcomePresets = ['Adjourned', 'Arguments', 'Order passed', 'Final hearing', 'Ex-parte', 'Other'];
   readonly newChangeSignalCount = computed(() =>
     this.changeSignals().filter(changeSignal => changeSignal.is_new_since_last_review).length
   );
@@ -330,8 +398,21 @@ export class LegalMatterDetailComponent implements OnInit {
     ];
   });
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.showActionsMenu()) {
+      const target = event.target as HTMLElement;
+      const actionsMenu = this.elementRef.nativeElement.querySelector('.actions-menu');
+      const actionsButton = this.elementRef.nativeElement.querySelector('[class*="btn-secondary"][class*="px-2"]');
+      if (actionsMenu && !actionsMenu.contains(target) && actionsButton && !actionsButton.contains(target)) {
+        this.showActionsMenu.set(false);
+      }
+    }
+  }
+
   ngOnInit(): void {
     this.loadDocuments();
+    this.applyTabFromQueryParam();
     this.route.paramMap.pipe(
       map(params => params.get('matterId')),
       distinctUntilChanged(),
@@ -342,6 +423,7 @@ export class LegalMatterDetailComponent implements OnInit {
         }
 
         this.resetRouteState();
+        this.applyTabFromQueryParam();
         this.detailLoadError.set(null);
         return this.store.loadMatter(matterId).pipe(
           tap(matter => {
@@ -584,10 +666,137 @@ export class LegalMatterDetailComponent implements OnInit {
     this.store.clearSourceSnapshot();
   }
 
+  printReadinessPacket(): void {
+    window.print();
+  }
+
+  prefillHearingOutcome(preset: string): void {
+    this.hearingOutcome.set(preset);
+  }
+
+  openAllOrderPdfs(): void {
+    const orders = this.courtOrderRecords();
+    const openable = orders.filter(o => o.orderUrl);
+    const storedOnly = orders.filter(o => !o.orderUrl && o.linkedDocumentId && o.pdfStatus === 'downloaded');
+
+    for (const order of openable) {
+      window.open(order.orderUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    if (openable.length === 0 && storedOnly.length === 0) {
+      this.toast.info({ title: 'No PDFs available', message: 'No downloadable order PDFs found for this matter.' });
+    } else if (openable.length === 0 && storedOnly.length > 0) {
+      this.scrollToLinkedDocuments();
+      this.toast.info({
+        title: 'PDFs stored in project',
+        message: `${storedOnly.length} order PDF(s) are stored in the matter project. I moved you to the documents section.`,
+      });
+    } else if (storedOnly.length > 0) {
+      this.scrollToLinkedDocuments();
+      this.toast.success({
+        title: `Opening ${openable.length} PDF(s)`,
+        message: `${storedOnly.length} additional PDF(s) are stored in the project documents section.`,
+      });
+    } else {
+      this.toast.success({ title: `Opening ${openable.length} PDF(s)`, message: 'Order PDFs opened in new tabs.' });
+    }
+  }
+
+  onTimelineDocumentSelect(event: LegalTimelineEvent, rawEvent: Event): void {
+    const select = rawEvent.target as HTMLSelectElement | null;
+    const documentId = select?.value || '';
+    if (!documentId) {
+      return;
+    }
+    const matter = this.matter();
+    if (!matter || !event.event_id) {
+      this.toast.error({ title: 'Could not link file', message: 'This timeline event is not ready for file linking.' });
+      if (select) select.value = '';
+      return;
+    }
+    this.store.linkTimelineDocument(matter.matter_id, event.event_id, {
+      document_id: documentId,
+      role: this.documentRole(documentId) || 'other',
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.toast.success({
+          title: 'File linked to hearing',
+          message: `${this.documentName(documentId)} is now part of this hearing audit trail.`,
+        });
+        if (select) select.value = '';
+      },
+      error: () => {
+        this.toast.error({ title: 'Could not link file', message: 'Please try again.' });
+        if (select) select.value = '';
+      },
+    });
+  }
+
+  pdfAvailableCount(): number {
+    return this.courtOrderRecords().filter(o => o.orderUrl || (o.pdfStatus === 'downloaded' && o.linkedDocumentId)).length;
+  }
+
+  formatReviewStatus(status: string): string {
+    const normalized = (status || '').toLowerCase();
+    if (['', 'needs_review', 'unreviewed'].includes(normalized)) {
+      return '⚠ Awaiting your review';
+    }
+    if (['accepted', 'verified', 'approved', 'reviewed', 'edited'].includes(normalized)) {
+      return '✓ Confirmed direction';
+    }
+    if (['dismissed', 'rejected', 'ignored'].includes(normalized)) {
+      return 'Marked not applicable';
+    }
+    if (normalized === 'cannot_determine') {
+      return '⚠ Needs careful review';
+    }
+    if (normalized === 'done') {
+      return '✓ Completed';
+    }
+    return status;
+  }
+
+  obligationUrgencyClass(obligation: LegalObligation): string {
+    if (!this.canReviewObligation(obligation)) {
+      if (obligation.status === 'dismissed' || obligation.review_status === 'dismissed') {
+        return 'dismissed';
+      }
+      return 'reviewed';
+    }
+    const dueDate = obligation.due_date;
+    if (!dueDate) return 'unreviewed-no-urgency';
+    const today = this.todayIso();
+    if (dueDate < today) return 'unreviewed-overdue';
+    const target = new Date(`${dueDate}T00:00:00`).getTime();
+    const todayMs = new Date(`${today}T00:00:00`).getTime();
+    const days = Math.round((target - todayMs) / 86_400_000);
+    if (days <= 7) return 'unreviewed-soon';
+    return 'unreviewed-no-urgency';
+  }
+
+  timelineMonthGroup(events: LegalTimelineEvent[]): { month: string; events: LegalTimelineEvent[] }[] {
+    const groups: { month: string; events: LegalTimelineEvent[] }[] = [];
+    const monthMap = new Map<string, LegalTimelineEvent[]>();
+    for (const event of events) {
+      const date = event.event_date ? new Date(`${event.event_date}T00:00:00`) : null;
+      const key = date && !Number.isNaN(date.getTime())
+        ? date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+        : 'Unknown';
+      if (!monthMap.has(key)) {
+        monthMap.set(key, []);
+      }
+      monthMap.get(key)!.push(event);
+    }
+    for (const [month, monthEvents] of monthMap) {
+      groups.push({ month, events: monthEvents });
+    }
+    return groups;
+  }
+
   private resetRouteState(): void {
     this.isEditing.set(false);
     this.activeTab.set('overview');
-    this.showArchiveConfirm.set(false);
+    this.showDeleteConfirm.set(false);
     this.showHearingCapture.set(false);
     this.showSourceSnapshot.set(false);
     this.documentSearch.set('');
@@ -597,19 +806,19 @@ export class LegalMatterDetailComponent implements OnInit {
     this.store.clearMatterDetail();
   }
 
-  requestArchive(): void {
+  requestDelete(): void {
     const matter = this.matter();
     if (!matter) {
       return;
     }
-    this.showArchiveConfirm.set(true);
+    this.showDeleteConfirm.set(true);
   }
 
-  cancelArchive(): void {
-    this.showArchiveConfirm.set(false);
+  cancelDelete(): void {
+    this.showDeleteConfirm.set(false);
   }
 
-  confirmArchive(): void {
+  confirmDelete(): void {
     const matter = this.matter();
     if (!matter) {
       return;
@@ -617,12 +826,12 @@ export class LegalMatterDetailComponent implements OnInit {
 
     this.store.deleteMatter(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.showArchiveConfirm.set(false);
-        this.toast.success({ title: 'Matter archived', message: 'The matter was removed from the active list.' });
+        this.showDeleteConfirm.set(false);
+        this.toast.success({ title: 'Matter deleted', message: 'The matter and linked project data were removed.' });
         void this.router.navigate(['/my/business/vertical/legal/matters']);
       },
       error: () => {
-        this.toast.error({ title: 'Could not archive matter', message: 'Please try again.' });
+        this.toast.error({ title: 'Could not delete matter', message: 'Please try again.' });
       },
     });
   }
@@ -648,11 +857,12 @@ export class LegalMatterDetailComponent implements OnInit {
 
     this.store.reviewObligation(matter.matter_id, obligation.action_id, decision).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        const remaining = this.unreviewedObligationCount() - 1;
         this.toast.success({
-          title: decision === 'accept' ? 'Review accepted' : 'Review dismissed',
+          title: decision === 'accept' ? 'Direction confirmed' : 'Marked not applicable',
           message: decision === 'accept'
-            ? 'The imported order review is now part of the action ledger.'
-            : 'The imported order review was dismissed.',
+            ? `Direction confirmed. ${remaining > 0 ? remaining + ' remaining to review.' : 'All reviewed.'}`
+            : 'Marked not applicable.',
         });
       },
       error: () => {
@@ -756,6 +966,7 @@ export class LegalMatterDetailComponent implements OnInit {
     }
     try {
       return new Date(`${dateValue}T00:00:00`).toLocaleDateString('en-IN', {
+        weekday: 'short',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -763,6 +974,36 @@ export class LegalMatterDetailComponent implements OnInit {
     } catch {
       return dateValue;
     }
+  }
+
+  relativeDateLabel(dateValue: string | null | undefined): string {
+    if (!dateValue) {
+      return 'No date';
+    }
+    const today = new Date();
+    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
+    const target = new Date(`${dateValue}T00:00:00`).getTime();
+    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
+    if (Number.isNaN(target)) {
+      return dateValue;
+    }
+    const days = Math.round((target - todayMs) / 86_400_000);
+    if (days < -1) {
+      return `${Math.abs(days)} days overdue`;
+    }
+    if (days === -1) {
+      return 'Yesterday';
+    }
+    if (days === 0) {
+      return 'Today';
+    }
+    if (days === 1) {
+      return 'Tomorrow';
+    }
+    if (days <= 7) {
+      return `In ${days} days`;
+    }
+    return this.formatDate(dateValue);
   }
 
   matterDateLabel(matter: LegalMatter): string {
@@ -1011,6 +1252,19 @@ export class LegalMatterDetailComponent implements OnInit {
     }
   }
 
+  obligationSourceLabel(obligation: LegalObligation): string {
+    if (obligation.source_order_id) {
+      return `Source: court order ${obligation.source_order_id}`;
+    }
+    if (obligation.source_document_id || obligation.source_order_document_id) {
+      return 'Source: linked court document';
+    }
+    if ((obligation.source_ref || '').startsWith('post_hearing:')) {
+      return 'Source: hearing note';
+    }
+    return obligation.source_ref ? 'Source: imported court record' : '';
+  }
+
   private toCourtOrderRecordFromObligation(obligation: LegalObligation, index: number): CourtOrderRecord | null {
     const sourceRef = obligation.source_order_id || obligation.source_ref || obligation.action_id || String(index);
     const title = obligation.source_order_id
@@ -1040,8 +1294,102 @@ export class LegalMatterDetailComponent implements OnInit {
     this.activeTab.set(tab);
   }
 
+  private applyTabFromQueryParam(): void {
+    const tabParam = this.route.snapshot.queryParamMap.get('tab');
+    if (tabParam === 'obligations' || tabParam === 'timeline' || tabParam === 'overview') {
+      this.activeTab.set(tabParam);
+    } else if (this.unreviewedObligationCount() > 0 && this.newChangeSignalCount() === 0) {
+      this.activeTab.set('obligations');
+    }
+  }
+
   timelineEventLabel(event: LegalTimelineEvent): string {
     return this.titleCase(event.event_type);
+  }
+
+  // --- Enhancement 1: Obligation source URL resolution ---
+  obligationSourceUrl(obligation: LegalObligation): string | null {
+    if (!obligation.source_order_id) return null;
+    const orderRecord = this.courtOrderRecords().find(
+      record => record.id.startsWith(obligation.source_order_id!) ||
+                record.searchText.includes(obligation.source_order_id!)
+    );
+    return orderRecord?.orderUrl || null;
+  }
+
+  // --- Enhancement 3: Timeline enrichment helpers ---
+  timelineDotClass(event: LegalTimelineEvent): string {
+    if (event.event_type === 'order_passed' || event.event_type === 'judgment') return 'has-order';
+    if (event.event_type === 'post_hearing_note' || event.event_type === 'hearing_outcome') return 'has-note';
+    if (event.linked_document_id) return 'has-order';
+    return '';
+  }
+
+  timelineLinkedDocName(event: LegalTimelineEvent): string {
+    if (!event.linked_document_id) return '';
+    const doc = this.documents().find(d => d.id === event.linked_document_id);
+    return doc?.name || 'Linked document';
+  }
+
+  documentName(documentId: string): string {
+    return this.documents().find(document => document.id === documentId)?.name || 'Selected file';
+  }
+
+  timelineObligations(event: LegalTimelineEvent): LegalObligation[] {
+    const orderId = event.source_order_id;
+    if (!orderId) return [];
+    return this.obligations().filter(o => o.source_order_id === orderId).slice(0, 3);
+  }
+
+  isPassedDate(dateStr: string | null | undefined): boolean {
+    if (!dateStr) return false;
+    return dateStr < this.todayIso();
+  }
+
+  isHighValueHearing(event: LegalTimelineEvent): boolean {
+    // Hearings where directions are likely given and lawyer notes are critical for AI accuracy
+    const title = (event.title || '').toUpperCase();
+    const description = (event.description || '').toLowerCase();
+    const highValuePurposes = [
+      'HEARING', 'FOR ARGUMENTS', 'ARGUMENTS', 'FOR STEPS',
+      'EVIDENCE', 'CROSS EXAMINATION', 'JUDGMENT', 'ORDER',
+      'COMPLIANCE', 'FINAL HEARING', 'DISPOSED',
+    ];
+    if (highValuePurposes.some(p => title.includes(p))) return true;
+    // Also flag if the business text mentions directions, costs, or deadlines
+    const urgentMarkers = ['directed', 'costs', 'peremptory', 'last opportunity', 'positively', 'finally'];
+    if (urgentMarkers.some(m => description.includes(m))) return true;
+    return false;
+  }
+
+  hasRichDescription(event: LegalTimelineEvent): boolean {
+    // Only show description if it contains actual business text beyond just "Before: Judge Name"
+    const desc = (event.description || '').trim();
+    if (!desc || desc === event.title) return false;
+    // If description is ONLY "Before: {judge}" with nothing else, it's not rich
+    if (/^Before:\s*[^·]+$/.test(desc) && !desc.includes('·')) return false;
+    // If it contains a separator (·) check if there's content after the judge
+    if (desc.includes('·')) {
+      const parts = desc.split('·').map(p => p.trim());
+      // If only one part after "Before:" and it's empty, not rich
+      return parts.some((part, i) => i > 0 && part.length > 0);
+    }
+    return true;
+  }
+
+  isDisposalEvent(event: LegalTimelineEvent): boolean {
+    const title = (event.title || '').toLowerCase();
+    return title.includes('disposed') || title.includes('dismissed') || title.includes('judgment') || title.includes('decree');
+  }
+
+  promptTimelineNote(event: LegalTimelineEvent): void {
+    this.hearingDate.set(event.event_date || this.todayIso());
+    this.showHearingCapture.set(true);
+    this.activeTab.set('timeline');
+    this.toast.info({
+      title: 'Add hearing note',
+      message: `Record what happened on ${this.formatDate(event.event_date)} for better readiness tracking.`,
+    });
   }
 
   changeSignalLabel(changeSignal: LegalChangeSignal): string {
@@ -1075,6 +1423,19 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   obligationStatusLabel(obligation: LegalObligation): string {
+    const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
+    if (['', 'needs_review', 'unreviewed'].includes(reviewStatus)) {
+      return '⚠ Awaiting your review';
+    }
+    if (['accepted', 'approved', 'verified', 'reviewed', 'edited'].includes(reviewStatus)) {
+      return '✓ Confirmed direction';
+    }
+    if (reviewStatus === 'dismissed' || reviewStatus === 'rejected' || reviewStatus === 'ignored') {
+      return 'Marked not applicable';
+    }
+    if (reviewStatus === 'done') {
+      return '✓ Completed';
+    }
     return this.titleCase(obligation.status ?? obligation.review_status);
   }
 
@@ -1172,6 +1533,14 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'This matter could not be found for the current workspace.';
     }
     return 'The matter could not be opened. Please retry in a moment.';
+  }
+
+  private scrollToLinkedDocuments(): void {
+    this.activeTab.set('overview');
+    setTimeout(() => {
+      const element = document.getElementById('linked-documents');
+      element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   private hydrateDocumentLinks(matter: LegalMatter): void {

@@ -199,7 +199,7 @@ export class LegalDashboardComponent implements OnInit {
       route: '/my/business/vertical/legal/matters',
     },
     {
-      label: 'Evidence',
+      label: 'Case Files',
       value: this.linkedDocumentCount(),
       helper: this.linkedDocumentCount() > 0 ? 'Linked docs' : 'Add documents',
       icon: 'file-text',
@@ -276,6 +276,16 @@ export class LegalDashboardComponent implements OnInit {
       tone: 'emerald',
     };
   });
+  readonly priorityMatterSyncWarning = computed<string | null>(() => {
+    const priority = this.nextPriority();
+    const matter = priority.matter;
+    if (!matter?.last_synced_at) return null;
+    const checkedAt = new Date(matter.last_synced_at).getTime();
+    if (Number.isNaN(checkedAt)) return null;
+    const ageDays = Math.max(0, Math.floor((Date.now() - checkedAt) / 86_400_000));
+    if (ageDays <= 7) return null;
+    return `⚠ Court data last checked ${ageDays} days ago. Sync before relying on this.`;
+  });
 
   constructor() {
     effect(() => {
@@ -310,6 +320,7 @@ export class LegalDashboardComponent implements OnInit {
 
     try {
       return new Date(`${dateValue}T00:00:00`).toLocaleDateString('en-IN', {
+        weekday: 'short',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -317,6 +328,20 @@ export class LegalDashboardComponent implements OnInit {
     } catch {
       return dateValue;
     }
+  }
+
+  attentionItemUrgency(item: LegalAttentionItem): string {
+    if (!item.matter?.next_date) return '';
+    const today = todayIso();
+    const nextDate = item.matter.next_date;
+    if (nextDate < today) {
+      const days = Math.round((new Date(`${today}T00:00:00`).getTime() - new Date(`${nextDate}T00:00:00`).getTime()) / 86_400_000);
+      return `${days} days overdue`;
+    }
+    if (nextDate === today) return 'Due TODAY';
+    const tomorrow = addDaysIso(1);
+    if (nextDate === tomorrow) return 'Due TOMORROW';
+    return '';
   }
 
   statusLabel(matter: LegalMatter): string {
@@ -382,8 +407,7 @@ export class LegalDashboardComponent implements OnInit {
       Boolean(matter.next_date) &&
       matter.next_date! >= today &&
       matter.next_date! <= sevenDaysOut &&
-      matter.status !== 'disposed' &&
-      matter.status !== 'archived'
+      matter.status !== 'disposed'
     );
   }
 
@@ -392,8 +416,7 @@ export class LegalDashboardComponent implements OnInit {
     return this.matters().filter(matter =>
       Boolean(matter.next_date) &&
       matter.next_date! < today &&
-      matter.status !== 'disposed' &&
-      matter.status !== 'archived'
+      matter.status !== 'disposed'
     );
   }
 

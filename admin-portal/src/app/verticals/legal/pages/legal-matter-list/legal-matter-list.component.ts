@@ -228,19 +228,6 @@ export class LegalMatterListComponent implements OnInit {
     });
   }
 
-  handleMatterCardClick(event: Event, matter: LegalMatter): void {
-    if (matter.status !== 'archived') {
-      return;
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-    this.toast.info({
-      title: 'Matter archived',
-      message: 'Archived matters are kept for records and stay out of the active workspace.',
-    });
-  }
-
   upgradePromptTitle(denial: EntitlementDenial): string {
     switch (denial.action) {
       case 'create_legal_matter':
@@ -402,6 +389,7 @@ export class LegalMatterListComponent implements OnInit {
     }
     try {
       return new Date(`${dateValue}T00:00:00`).toLocaleDateString('en-IN', {
+        weekday: 'short',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -409,6 +397,75 @@ export class LegalMatterListComponent implements OnInit {
     } catch {
       return dateValue;
     }
+  }
+
+  relativeDateLabel(dateValue: string | null | undefined): string {
+    if (!dateValue) {
+      return 'No date';
+    }
+    const today = new Date();
+    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
+    const target = new Date(`${dateValue}T00:00:00`).getTime();
+    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
+    if (Number.isNaN(target)) {
+      return dateValue;
+    }
+    const days = Math.round((target - todayMs) / 86_400_000);
+    if (days < -1) {
+      return `${Math.abs(days)} days overdue`;
+    }
+    if (days === -1) {
+      return 'Yesterday';
+    }
+    if (days === 0) {
+      return 'TODAY';
+    }
+    if (days === 1) {
+      return 'Tomorrow';
+    }
+    if (days <= 7) {
+      return `In ${days} days`;
+    }
+    if (days <= 30) {
+      return `In ${days} days`;
+    }
+    return this.formatDate(dateValue);
+  }
+
+  relativeDateColorClass(dateValue: string | null | undefined): string {
+    if (!dateValue) return 'text-gray-500';
+    const today = new Date();
+    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
+    const target = new Date(`${dateValue}T00:00:00`).getTime();
+    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
+    if (Number.isNaN(target)) return 'text-gray-500';
+    const days = Math.round((target - todayMs) / 86_400_000);
+    if (days < 0) return 'text-rose-700 font-bold';
+    if (days === 0) return 'text-rose-700 font-bold';
+    if (days === 1) return 'text-amber-700';
+    if (days <= 7) return 'text-amber-700';
+    if (days <= 30) return 'text-emerald-700';
+    return 'text-gray-600';
+  }
+
+  syncFreshnessLabel(matter: LegalMatter): string | null {
+    if (!matter.last_synced_at) return null;
+    const checkedAt = new Date(matter.last_synced_at).getTime();
+    if (Number.isNaN(checkedAt)) return null;
+    const ageDays = Math.max(0, Math.floor((Date.now() - checkedAt) / 86_400_000));
+    if (ageDays <= 7) return null;
+    return `Synced ${ageDays}d ago`;
+  }
+
+  importNaturalLanguageSummary(): string | null {
+    const preview = this.importPreview();
+    if (!preview) return null;
+    const title = preview.matter.title || preview.matter.cnr_number || 'case';
+    const court = preview.matter.court_name || 'court';
+    const timelineCount = preview.timeline_events.length;
+    const orderCount = preview.orders.length;
+    const nextDate = preview.matter.next_date ? this.formatDate(preview.matter.next_date) : 'not available';
+    return `Found case "${title}" at "${court}". Imported ${timelineCount} hearing dates, ${orderCount} court orders. Next hearing: ${nextDate}.`;
   }
 
   matterDateLabel(matter: LegalMatter): string {

@@ -190,6 +190,9 @@
           </div>
 
           @if (importPreviewReadiness(); as readiness) {
+            @if (importNaturalLanguageSummary(); as nlSummary) {
+              <p class="mt-4 text-sm font-semibold text-gray-800 leading-relaxed">{{ nlSummary }}</p>
+            }
             <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
               <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
                 <p class="text-sm font-bold text-emerald-900">Found</p>
@@ -340,14 +343,9 @@
             class="block rounded-lg border bg-white p-4 sm:p-5 transition"
             [ngClass]="[
               matter.unreviewed_change_signal_count > 0 ? 'border-amber-300' : 'border-gray-200',
-              matter.status === 'archived' ? 'cursor-default' : 'hover:border-emerald-300 hover:shadow-sm'
+              'hover:border-emerald-300 hover:shadow-sm'
             ]"
-            [routerLink]="matter.status === 'archived' ? null : ['/my/business/vertical/legal/matters', matter.matter_id]"
-            [attr.role]="matter.status === 'archived' ? 'button' : null"
-            [attr.tabindex]="matter.status === 'archived' ? '0' : null"
-            (click)="handleMatterCardClick($event, matter)"
-            (keydown.enter)="handleMatterCardClick($event, matter)"
-            (keydown.space)="handleMatterCardClick($event, matter)"
+            [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
           >
             <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
               <div class="min-w-0">
@@ -379,12 +377,19 @@
               </div>
 
               <div class="flex flex-col sm:flex-row lg:flex-col gap-2 lg:items-end shrink-0">
-                <span class="inline-flex items-center justify-center rounded-full border px-3 py-1.5 text-xs font-bold" [ngClass]="dateChipClass(matter.next_date)">
-                  {{ matterDateLabel(matter) }}: {{ formatDate(matter.next_date) }}
+                <span class="inline-flex items-center justify-center rounded-full border px-3 py-1.5 text-xs font-bold" [ngClass]="dateChipClass(matter.next_date)" [title]="formatDate(matter.next_date)">
+                  <span [ngClass]="relativeDateColorClass(matter.next_date)">{{ matterDateLabel(matter) }}: {{ relativeDateLabel(matter.next_date) }}</span>
                 </span>
-                <span class="inline-flex items-center justify-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-600">
-                  {{ matter.linked_document_ids.length }} docs
-                </span>
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center justify-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-600">
+                    {{ matter.linked_document_ids.length }} docs
+                  </span>
+                  @if (syncFreshnessLabel(matter); as syncLabel) {
+                    <span class="inline-flex items-center justify-center rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">
+                      {{ syncLabel }}
+                    </span>
+                  }
+                </div>
               </div>
             </div>
           </a>
@@ -392,4 +397,14 @@
       </div>
     }
   }
+
+  <!-- Mobile FAB for Import CNR -->
+  <button
+    class="fixed bottom-20 right-4 z-40 md:hidden flex items-center justify-center w-14 h-14 rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-700 transition"
+    type="button"
+    aria-label="Import CNR"
+    (click)="openImportPanel()"
+  >
+    <lucide-icon name="download" [size]="22"></lucide-icon>
+  </button>
 </div>

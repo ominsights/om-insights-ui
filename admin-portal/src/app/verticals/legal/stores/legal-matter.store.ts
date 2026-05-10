@@ -21,6 +21,7 @@ import {
   LegalObligation,
   LegalReadinessPacket,
   LegalTimelineEvent,
+  LinkLegalTimelineDocumentPayload,
   LogLegalHearingOutcomePayload,
   UpdateLegalMatterPayload,
   isLegalMatterImportPreview,
@@ -187,6 +188,27 @@ export class LegalMatterStore {
         this._selectedMatter.set(matter);
         this._readinessPacket.set(null);
         this._matters.update(matters => matters.map(item => item.matter_id === matter.matter_id ? matter : item));
+      }),
+      finalize(() => this._isSaving.set(false))
+    );
+  }
+
+  linkTimelineDocument(
+    matterId: string,
+    eventId: string,
+    payload: LinkLegalTimelineDocumentPayload
+  ): Observable<LegalTimelineEvent> {
+    this._isSaving.set(true);
+    this._error.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.linkTimelineDocument(matterId, eventId, payload).pipe(
+      tap(event => {
+        if (!this.isCurrentMatter(scope, matterId)) {
+          return;
+        }
+        this._timeline.update(timeline => timeline.map(item => item.event_id === event.event_id ? event : item));
+        this._readinessPacket.set(null);
       }),
       finalize(() => this._isSaving.set(false))
     );

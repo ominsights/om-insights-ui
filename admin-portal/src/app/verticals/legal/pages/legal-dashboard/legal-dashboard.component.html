@@ -104,11 +104,11 @@
             }
             <a routerLink="/my/business/documents" class="btn-secondary btn-md sm:w-auto justify-center">
               <lucide-icon name="file-text" [size]="18"></lucide-icon>
-              Evidence
+              Case Files
             </a>
             <a routerLink="/my/chat" class="btn-secondary btn-md sm:w-auto justify-center">
               <lucide-icon name="message-square-text" [size]="18"></lucide-icon>
-              Ask AI
+              Legal Research
             </a>
           </div>
         </div>
@@ -129,7 +129,7 @@
               Documents
             </a>
             <a routerLink="/my/chat" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 hover:bg-white hover:border-gray-300 transition">
-              Ask AI
+              Legal Research
             </a>
             <button type="button" (click)="importFromCnr()" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-left text-sm font-bold text-emerald-900 hover:bg-emerald-100 transition">
               Import CNR
@@ -155,6 +155,17 @@
         </div>
       </div>
     </section>
+
+    @if (priorityMatterSyncWarning(); as syncWarning) {
+      <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p class="text-sm font-bold text-amber-900">{{ syncWarning }}</p>
+        @if (nextPriority().matter; as syncMatter) {
+          <a [routerLink]="['/my/business/vertical/legal/matters', syncMatter.matter_id]" class="btn-secondary btn-sm border-amber-200 text-amber-900 hover:bg-amber-100">
+            Sync now
+          </a>
+        }
+      </div>
+    }
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
       @for (signal of readinessSignals(); track signal.label) {
@@ -219,6 +230,9 @@
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="text-xs font-bold uppercase tracking-wide text-gray-600">{{ item.label }}</span>
                         <span class="text-xs font-semibold text-gray-500">{{ item.meta }}</span>
+                        @if (attentionItemUrgency(item); as urgency) {
+                          <span class="text-xs font-bold" [ngClass]="item.tone === 'rose' ? 'text-rose-700' : 'text-amber-700'">{{ urgency }}</span>
+                        }
                       </div>
                       <p class="text-base font-extrabold text-gray-950 mt-2 leading-snug line-clamp-2 break-words" [title]="item.title">{{ item.title }}</p>
                       <p class="text-sm text-gray-700 mt-1 line-clamp-2">{{ item.detail }}</p>
