@@ -104,6 +104,8 @@ interface CourtOrderRecord {
   markdownAvailable: boolean;
   warningCount: number;
   searchText: string;
+  pdfStatus: string;
+  linkedDocumentId: string;
 }
 
 @Component({
@@ -286,9 +288,25 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly readinessSourcesPreview = computed(() => (this.readinessPacket()?.source_list ?? []).slice(0, 6));
   readonly courtOrderRecords = computed(() => {
     const snapshot = this.sourceSnapshot();
+    const obligations = this.obligations()
+      .filter(obligation => obligation.action_type === 'imported_order_review' || Boolean(obligation.source_order_id));
+
+    // Build a lookup of live obligation status by source_order_id
+    const liveStatusByOrderId = new Map<string, { pdfStatus: string; documentId: string }>();
+    for (const obligation of obligations) {
+      const orderId = obligation.source_order_id;
+      if (orderId) {
+        liveStatusByOrderId.set(orderId, {
+          pdfStatus: obligation.source_order_pdf_status || '',
+          documentId: obligation.source_order_document_id || '',
+        });
+      }
+    }
+
+    // Prefer snapshot orders (richer metadata) but merge live status from obligations
     const snapshotOrders = snapshot
       ? this.asArray(snapshot.normalized_payload['orders'])
-        .map((order, index) => this.toCourtOrderRecord(order, index))
+        .map((order, index) => this.toCourtOrderRecord(order, index, liveStatusByOrderId))
         .filter((order): order is CourtOrderRecord => Boolean(order))
       : [];
 
@@ -296,8 +314,8 @@ export class LegalMatterDetailComponent implements OnInit {
       return snapshotOrders;
     }
 
-    return this.obligations()
-      .filter(obligation => obligation.action_type === 'imported_order_review' || Boolean(obligation.source_order_id))
+    // Fallback: use obligations directly when no snapshot is available
+    return obligations
       .map((obligation, index) => this.toCourtOrderRecordFromObligation(obligation, index))
       .filter((order): order is CourtOrderRecord => Boolean(order));
   });
@@ -406,8 +424,8 @@ export class LegalMatterDetailComponent implements OnInit {
   focusDocumentSearchForOrder(order: CourtOrderRecord): void {
     this.documentSearch.set(order.searchText);
     this.toast.info({
-      title: 'Find uploaded order',
-      message: 'Select the matching PDF below and set its role to Order.',
+      title: 'Link order document',
+      message: `Search filtered for "${order.searchText}". Select the PDF and set its role to Order to enable AI analysis.`,
     });
   }
 
@@ -927,32 +945,70 @@ export class LegalMatterDetailComponent implements OnInit {
     ).subscribe();
   }
 
-  private toCourtOrderRecord(order: unknown, index: number): CourtOrderRecord | null {
-    const record = this.asRecord(order) as Partial<LegalCourtOrderDraft>;
-    const title = this.asString(record.title) ||
-      this.asString(record.filename) ||
-      this.asString(record.order_id) ||
-      `Court order ${index + 1}`;
+  private toCourtOrderRecord(
+    order: unknown,
+    index: number,
+    liveStatusByOrderId?: Map<string, { pdfStatus: string; documentId: string }>
+  ): CourtOrderRecord | null {
+    const record = this.asRecord(order) as Partial<LegalCourtOrderDraft> & Record<string, unknown>;
     const orderDate = this.asString(record.order_date);
     const filename = this.asString(record.filename);
     const orderId = this.asString(record.order_id);
-    const subtitle = [orderDate ? this.formatDate(orderDate) : '', filename || orderId]
+    const rawTitle = this.asString(record.title);
+
+    // Build the display filename the same way the backend does:
+    // date-prefixed provider filename, e.g. "2023-05-04_order-1.pdf"
+    const displayFilename = filename
+      ? (orderDate && !filename.startsWith(orderDate) ? `${orderDate.slice(0, 10)}_${filename}` : filename)
+      : null;
+
+    // Title: prefer readable title, then display filename, then generic
+    const title = rawTitle || displayFilename || `Court order ${index + 1}`;
+    // Subtitle: date + display filename for consistency with project documents
+    const subtitle = [orderDate ? this.formatDate(orderDate) : '', displayFilename || filename]
       .filter(Boolean)
       .join(' · ') || 'Order metadata from court data';
-    const searchText = filename || title || orderId;
+    // Search text: use display filename since that's what appears in the project documents
+    const searchText = displayFilename || filename || '';
 
     const recordId = orderId || filename || String(index);
+
+    // Merge live status from obligations (current truth) over snapshot metadata (stale)
+    const liveStatus = orderId ? liveStatusByOrderId?.get(orderId) : undefined;
+    const pdfStatus = liveStatus?.pdfStatus
+      || this.asString(record.pdf_status)
+      || this.asString(record['source_order_pdf_status'] as string)
+      || '';
+    const linkedDocumentId = liveStatus?.documentId
+      || this.asString(record.document_id)
+      || this.asString(record['source_order_document_id'] as string)
+      || '';
 
     return {
       id: `${recordId}-${index}`,
       title,
       subtitle,
-      orderUrl: this.asString(record.order_url),
+      orderUrl: this.openableOrderUrl(this.asString(record.order_url)),
       textAvailable: Boolean(record.text_available),
       markdownAvailable: Boolean(record.markdown_available),
       warningCount: Array.isArray(record.source_warnings) ? record.source_warnings.length : 0,
       searchText,
+      pdfStatus,
+      linkedDocumentId,
     };
+  }
+
+  private openableOrderUrl(value: string): string {
+    if (!value) {
+      return '';
+    }
+    try {
+      const url = new URL(value);
+      const isEcourtsApiPdfUrl = url.hostname === 'webapi.ecourtsindia.com' && url.pathname.endsWith('.pdf');
+      return isEcourtsApiPdfUrl ? '' : value;
+    } catch {
+      return '';
+    }
   }
 
   private toCourtOrderRecordFromObligation(obligation: LegalObligation, index: number): CourtOrderRecord | null {
@@ -971,6 +1027,8 @@ export class LegalMatterDetailComponent implements OnInit {
       markdownAvailable: false,
       warningCount: 0,
       searchText: '',
+      pdfStatus: obligation.source_order_pdf_status || '',
+      linkedDocumentId: obligation.source_order_document_id || '',
     };
   }
 

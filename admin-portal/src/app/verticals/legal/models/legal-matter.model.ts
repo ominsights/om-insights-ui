@@ -171,6 +171,8 @@ export interface LegalCourtOrderDraft {
   title?: string | null;
   filename?: string | null;
   order_url?: string | null;
+  pdf_status?: string | null;
+  document_id?: string | null;
   text_available: boolean;
   text_excerpt?: string | null;
   markdown_available: boolean;
@@ -193,6 +195,8 @@ export interface LegalObligation {
   source_event_id?: string | null;
   source_order_id?: string | null;
   source_document_id?: string | null;
+  source_order_pdf_status?: string | null;
+  source_order_document_id?: string | null;
   source_snapshot_id?: string | null;
   source_ref?: string | null;
   proof_required?: string | null;

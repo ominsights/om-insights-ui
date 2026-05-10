@@ -16,6 +16,7 @@ export class ProjectCardComponent {
   readonly deleteDoc = output<string>();
   readonly chatProject = output<string>();
   readonly uploadDoc = output<string>();
+  readonly deleteProject = output<string>();
 
   isExpanded = signal(false);
 
@@ -46,5 +47,10 @@ export class ProjectCardComponent {
   onUploadDoc(event: Event) {
     event.stopPropagation();
     this.uploadDoc.emit(this.project().id);
+  }
+
+  onDeleteProject(event: Event) {
+    event.stopPropagation();
+    this.deleteProject.emit(this.project().id);
   }
 }

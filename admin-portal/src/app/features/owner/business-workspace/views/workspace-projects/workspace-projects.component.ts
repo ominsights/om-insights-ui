@@ -173,6 +173,14 @@ export class WorkspaceProjectsComponent implements OnInit {
     });
   }
 
+  deleteProject(projectId: string): void {
+    if (!window.confirm('Are you sure you want to delete this project? All associated documents will also be deleted.')) return;
+    this.businessService.deleteProject(projectId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.loadProjects(); this.toast.success({ title: 'Deleted', message: 'Project deleted' }); },
+      error: () => this.toast.error({ title: 'Error', message: 'Failed to delete project' })
+    });
+  }
+
   openDocumentChat(evt: { id: string; name: string }): void {
     this.chatDocumentId.set(evt.id);
     this.chatDocumentName.set(evt.name);
