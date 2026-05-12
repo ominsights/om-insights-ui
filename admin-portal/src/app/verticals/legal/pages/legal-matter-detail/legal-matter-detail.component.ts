@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   Check,
   Clock3,
+  Copy,
   FileText,
   Link2,
   ListChecks,
@@ -47,7 +48,9 @@ import {
   LegalMatterSourceSnapshot,
   LegalObligation,
   LegalReadinessPacket,
+  LegalReadinessSection,
   LegalReadinessSource,
+  LegalReadinessSourceType,
   LegalTimelineEvent,
   MATTER_STATUS_OPTIONS,
   MATTER_TYPE_OPTIONS,
@@ -120,6 +123,19 @@ interface CourtOrderRecord {
   linkedDocumentId: string;
 }
 
+interface PreparationBrief {
+  checkedLine: string;
+  lastOrder: string;
+  hasLastOrder: boolean;
+  actions: string[];
+  missing: string[];
+  warnings: string[];
+  sourceLine: string;
+  isCurrent: boolean;
+  needsOrderPdf: boolean;
+  aiUnavailable: boolean;
+}
+
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
@@ -132,6 +148,7 @@ interface CourtOrderRecord {
         ArrowLeft,
         Check,
         Clock3,
+        Copy,
         FileText,
         Link2,
         ListChecks,
@@ -191,6 +208,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly showSourceSnapshot = signal(false);
   readonly showActionsMenu = signal(false);
   readonly showCaseDetails = signal(false);
+  readonly showReadinessDetail = signal(false);
   readonly editingObligationId = signal<string | null>(null);
   readonly obligationEditDescription = signal('');
 
@@ -385,7 +403,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly packetFreshnessLabel = computed(() => {
     const packet = this.readinessPacket();
     if (!packet?.generated_at) return null;
-    const generatedMs = new Date(packet.generated_at).getTime();
+    const generatedMs = this.parseBackendDateTimeMs(packet.generated_at);
     if (Number.isNaN(generatedMs)) return null;
     const ageDays = Math.floor((Date.now() - generatedMs) / 86_400_000);
     return ageDays === 0 ? 'Generated today.' : `Generated ${ageDays} day(s) ago.`;
@@ -393,19 +411,28 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly packetNeedsRegeneration = computed(() => {
     const packet = this.readinessPacket();
     if (!packet?.generated_at) return false;
-    const generatedMs = new Date(packet.generated_at).getTime();
+    const generatedMs = this.parseBackendDateTimeMs(packet.generated_at);
     if (Number.isNaN(generatedMs)) return false;
+    const matter = this.matter();
+    const matterTimestamps = [
+      matter?.updated_at,
+      matter?.last_synced_at,
+    ];
+    const hasNewerMatterFacts = matterTimestamps.some(timestamp => {
+      const timestampMs = this.parseBackendDateTimeMs(timestamp);
+      return !Number.isNaN(timestampMs) && timestampMs > generatedMs;
+    });
     const timeline = this.timeline();
     const obligations = this.obligations();
     const hasNewerTimeline = timeline.some(e => {
-      const eventMs = new Date(e.created_at || e.event_date || '').getTime();
+      const eventMs = this.parseBackendDateTimeMs(e.created_at || e.event_date);
       return !Number.isNaN(eventMs) && eventMs > generatedMs;
     });
     const hasNewerObligations = obligations.some(o => {
-      const createdMs = new Date(o.created_at || '').getTime();
+      const createdMs = this.parseBackendDateTimeMs(o.created_at);
       return !Number.isNaN(createdMs) && createdMs > generatedMs;
     });
-    return hasNewerTimeline || hasNewerObligations;
+    return hasNewerMatterFacts || hasNewerTimeline || hasNewerObligations;
   });
   readonly readinessUrgencyBanner = computed(() => {
     const days = this.daysUntilNextDate();
@@ -431,10 +458,49 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly readinessSections = computed(() =>
     (this.readinessPacket()?.sections ?? []).filter(section => section.section_key !== 'source_list')
   );
+  readonly fullReadinessDetailSections = computed(() =>
+    this.readinessSections()
+  );
+  readonly aiReadinessSections = computed(() => {
+    const sections = this.readinessPacket()?.sections ?? [];
+    return {
+      lastOrder: sections.find(section => section.section_key === 'last_order_summary') ?? null,
+      nextHearing: sections.find(section => section.section_key === 'next_hearing_preparation') ?? null,
+      missingInputs: sections.find(section => section.section_key === 'missing_untrusted_inputs') ?? null,
+    };
+  });
   readonly readinessFeedbackPrompt = computed(() =>
     String(this.readinessPacket()?.missed_important_feedback?.['prompt'] || 'Did we miss anything important?')
   );
-  readonly readinessSourcesPreview = computed(() => (this.readinessPacket()?.source_list ?? []).slice(0, 6));
+  readonly readinessSourcesPreview = computed(() => {
+    const seen = new Set<string>();
+    const sources: LegalReadinessSource[] = [];
+    const priority: Record<LegalReadinessSourceType, number> = {
+      court_order: 0,
+      uploaded_document: 1,
+      obligation: 2,
+      timeline_event: 3,
+      change_signal: 4,
+      matter_field: 5,
+      authority: 6,
+    };
+    const orderedSources = [...(this.readinessPacket()?.source_list ?? [])].sort((left, right) =>
+      (priority[left.source_type] ?? 99) - (priority[right.source_type] ?? 99)
+    );
+    for (const source of orderedSources) {
+      const readableSource = this.humanSourceRef(source.source_ref);
+      const key = `${source.source_type}:${source.provider}:${readableSource}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      sources.push(source);
+      if (sources.length >= 6) {
+        break;
+      }
+    }
+    return sources;
+  });
   readonly courtOrderRecords = computed(() => {
     const snapshot = this.sourceSnapshot();
     const obligations = this.obligations()
@@ -473,10 +539,47 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!packet) {
       return [];
     }
-    return [
-      ...packet.staleness_warnings.map(warning => `Staleness: ${warning}`),
-      ...packet.warnings,
-    ];
+    return this.uniqueStrings([
+      ...packet.staleness_warnings.map(warning => this.humanReadinessWarning(`staleness:${warning}`)),
+      ...packet.warnings.map(warning => this.humanReadinessWarning(warning)),
+    ].filter(Boolean));
+  });
+  readonly preparationBrief = computed<PreparationBrief | null>(() => {
+    const packet = this.readinessPacket();
+    const matter = this.matter();
+    if (!packet || !matter) {
+      return null;
+    }
+    const sections = this.aiReadinessSections();
+    const actionableWarnings = this.actionablePreparationWarnings(packet);
+    const missing = this.briefMissingItems(sections.missingInputs, actionableWarnings).slice(0, 3);
+    const visibleWarnings = actionableWarnings
+      .filter(warning => !missing.some(item => item.toLowerCase() === this.toShortSentence(warning).toLowerCase()))
+      .slice(0, Math.max(0, 3 - missing.length));
+    const actions = this.briefActionItems(sections.nextHearing, missing, visibleWarnings).slice(0, 4);
+    const checkedLine = [
+      `Checked ${this.formatDateTime(packet.generated_at)}`,
+      this.orderCountLabel(this.readyOrderDocumentCount()),
+      `${this.timeline().length} court events`,
+    ].filter(Boolean).join(' · ');
+    const lastOrder = this.briefSectionText(sections.lastOrder, '');
+
+    return {
+      checkedLine,
+      lastOrder,
+      hasLastOrder: Boolean(lastOrder),
+      actions,
+      missing,
+      warnings: visibleWarnings,
+      sourceLine: this.preparationSourceLine(packet),
+      isCurrent: !this.packetNeedsRegeneration() && missing.length === 0 && visibleWarnings.length === 0,
+      needsOrderPdf: this.linkedOrderDocumentCount() === 0,
+      aiUnavailable: packet.ai_sections_included === false || packet.degradation_level === 'full',
+    };
+  });
+  readonly preparationAlertCount = computed(() => {
+    const brief = this.preparationBrief();
+    return brief ? brief.missing.length + brief.warnings.length : this.readinessWarnings().slice(0, 3).length;
   });
 
   @HostListener('document:click', ['$event'])
@@ -794,6 +897,28 @@ export class LegalMatterDetailComponent implements OnInit {
     window.print();
   }
 
+  toggleReadinessDetail(): void {
+    this.showReadinessDetail.update(value => !value);
+  }
+
+  copyPreparationBrief(): void {
+    const text = this.preparationBriefText();
+    if (!text) {
+      this.toast.info({ title: 'Nothing to copy', message: 'Prepare the hearing brief first.' });
+      return;
+    }
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => this.toast.success({ title: 'Brief copied', message: 'Plain text is ready to paste into WhatsApp or SMS.' }),
+        () => this.copyPreparationBriefFallback(text),
+      );
+      return;
+    }
+
+    this.copyPreparationBriefFallback(text);
+  }
+
   prefillHearingOutcome(preset: string): void {
     this.hearingOutcome.set(preset);
   }
@@ -953,6 +1078,7 @@ export class LegalMatterDetailComponent implements OnInit {
     this.showDeleteConfirm.set(false);
     this.showHearingCapture.set(false);
     this.showSourceSnapshot.set(false);
+    this.showReadinessDetail.set(false);
     this.documentSearch.set('');
     this.linkedDocumentIds.set(new Set<string>());
     this.documentRoles.set({});
@@ -1307,7 +1433,11 @@ export class LegalMatterDetailComponent implements OnInit {
       return '-';
     }
     try {
-      return new Date(dateValue).toLocaleString('en-IN', {
+      const dateMs = this.parseBackendDateTimeMs(dateValue);
+      if (Number.isNaN(dateMs)) {
+        return dateValue;
+      }
+      return new Date(dateMs).toLocaleString('en-IN', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -1386,7 +1516,11 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   readinessGeneratedLabel(packet: LegalReadinessPacket): string {
-    return `${this.formatDateTime(packet.generated_at)} · ${packet.sections.length} sections · ${packet.source_list.length} sources`;
+    return [
+      this.formatDateTime(packet.generated_at),
+      this.orderCountLabel(this.readyOrderDocumentCount()),
+      `${this.timeline().length} court events`,
+    ].filter(Boolean).join(' · ');
   }
 
   readinessItemRows(item: Record<string, unknown>): { label: string; value: string }[] {
@@ -1420,7 +1554,118 @@ export class LegalMatterDetailComponent implements OnInit {
         return (leftIndex === -1 ? priority.length : leftIndex) - (rightIndex === -1 ? priority.length : rightIndex);
       })
       .slice(0, 6)
-      .map(([key, value]) => ({ label: this.titleCase(key), value: this.formatReadinessValue(value) }));
+      .map(([key, value]) => ({
+        label: this.titleCase(key),
+        value: key === 'source_ref' ? this.humanSourceRef(this.asString(value)) : this.formatReadinessValue(value),
+      }));
+  }
+
+  readinessAuditItemTitle(item: Record<string, unknown>): string {
+    const record = this.asRecord(item);
+    const label = this.asString(record['label']);
+    const value = this.asString(record['value']);
+    if (label && value) {
+      return `${label}: ${this.formatReadinessValue(value)}`;
+    }
+
+    const titleKeys = [
+      'title',
+      'description',
+      'message',
+      'hearing_note',
+      'filename',
+      'event',
+      'sync_status',
+      'role_label',
+      'status',
+    ];
+    for (const key of titleKeys) {
+      const text = this.asString(record[key]);
+      if (text) {
+        return key === 'status' ? this.titleCase(text) : text;
+      }
+    }
+
+    const firstDisplayRow = this.readinessAuditItemRows(item)[0];
+    return firstDisplayRow?.value || 'Detail';
+  }
+
+  isReadableReadinessAuditItem(item: Record<string, unknown>): boolean {
+    return this.readinessAuditItemTitle(item) !== 'Detail' || this.readinessAuditItemRows(item).length > 0;
+  }
+
+  readinessAuditItemRows(item: Record<string, unknown>): { label: string; value: string }[] {
+    const record = this.asRecord(item);
+    const hiddenKeys = new Set([
+      '_id',
+      'id',
+      'event_id',
+      'matter_id',
+      'business_id',
+      'obligation_id',
+      'action_id',
+      'document_id',
+      'project_id',
+      'source_snapshot_id',
+      'last_refresh_snapshot_id',
+      'extraction_run_id',
+      'tool_slug',
+      'source_model',
+      'prompt_version',
+      'trust_state',
+      'created_at',
+      'updated_at',
+      'is_active',
+      'field',
+      'has_proof',
+      'role_label',
+    ]);
+    const primaryKeys = new Set([
+      'label',
+      'value',
+      'title',
+      'description',
+      'message',
+      'hearing_note',
+      'filename',
+    ]);
+    const priority = [
+      'event_date',
+      'date',
+      'due_date',
+      'last_checked_at',
+      'sync_status',
+      'status',
+      'role',
+      'role_label',
+      'party',
+      'review_status',
+      'lifecycle_status',
+      'parsed_available',
+      'has_proof',
+      'proof_document_ids',
+      'note_directions',
+      'note_document_ids',
+      'linked_document_ids',
+      'source_document_ids',
+      'source_ref',
+      'source_refs',
+      'field',
+      'count',
+    ];
+
+    return Object.entries(record)
+      .filter(([key, value]) => this.isReadableReadinessAuditValue(key, value, hiddenKeys, primaryKeys))
+      .sort(([left], [right]) => {
+        const leftIndex = priority.indexOf(left);
+        const rightIndex = priority.indexOf(right);
+        return (leftIndex === -1 ? priority.length : leftIndex) - (rightIndex === -1 ? priority.length : rightIndex);
+      })
+      .slice(0, 5)
+      .map(([key, value]) => ({
+        label: this.readinessAuditLabel(key),
+        value: this.readinessAuditValue(key, value),
+      }));
   }
 
   formatReadinessValue(value: unknown): string {
@@ -1439,8 +1684,353 @@ export class LegalMatterDetailComponent implements OnInit {
     return String(value);
   }
 
+  lawyerTrustStateLabel(trustState: string | null | undefined): string {
+    if (trustState === 'provider_verified' || trustState === 'verified') {
+      return 'Verified from court record';
+    }
+    if (trustState === 'user_verified' || trustState === 'manual') {
+      return 'Your verified input';
+    }
+    if (trustState === 'ai_inferred' || trustState === 'unreviewed' || trustState === 'ai_extracted_needs_review') {
+      return 'AI analysis - verify before relying';
+    }
+    if (trustState === 'cannot_determine') {
+      return 'Not found in linked sources';
+    }
+    if (trustState === 'conflicting_sources') {
+      return 'Conflicting sources';
+    }
+    if (trustState === 'stale') {
+      return 'Needs refresh';
+    }
+    return 'Needs your review';
+  }
+
   sourceTypeLabel(source: LegalReadinessSource): string {
     return this.titleCase(source.source_type);
+  }
+
+  sourceProviderLabel(provider: string | null | undefined): string {
+    const normalized = String(provider || '').toLowerCase();
+    if (normalized === 'ecourts_india') {
+      return 'eCourts India';
+    }
+    return this.titleCase(provider);
+  }
+
+  private readinessAuditLabel(key: string): string {
+    const labels: Record<string, string> = {
+      event_date: 'Date',
+      due_date: 'Due date',
+      last_checked_at: 'Last checked',
+      sync_status: 'Court sync',
+      review_status: 'Review',
+      lifecycle_status: 'Progress',
+      parsed_available: 'Analyzed',
+      has_proof: 'Proof',
+      proof_document_ids: 'Proof',
+      note_directions: 'Direction note',
+      note_document_ids: 'Note files',
+      linked_document_ids: 'Linked files',
+      source_document_ids: 'Source files',
+      source_ref: 'Source',
+      source_refs: 'Source',
+      role_label: 'Role',
+    };
+    return labels[key] ?? this.titleCase(key);
+  }
+
+  private humanReadinessWarning(warning: string): string {
+    const raw = String(warning || '').trim();
+    const lower = raw.toLowerCase();
+    if (!raw) {
+      return '';
+    }
+    if (lower.startsWith('staleness:')) {
+      return `Review freshness: ${raw.replace(/^staleness:/i, '').trim()}`;
+    }
+    if (lower.includes('candidate lacks enough certainty') || lower.includes('source evidence')) {
+      return 'One AI preparation item needs your review before relying on it.';
+    }
+    const aiReviewMatch = raw.match(/(\d+)\s+rejected\s+and\s+(\d+)\s+downgraded/i);
+    if (aiReviewMatch) {
+      const rejected = Number(aiReviewMatch[1]);
+      const downgraded = Number(aiReviewMatch[2]);
+      if (rejected || downgraded) {
+        const reviewCopy = `${downgraded} AI preparation item${downgraded === 1 ? '' : 's'} ${downgraded === 1 ? 'needs' : 'need'} review`;
+        return `${reviewCopy}; ${rejected} could not be used.`;
+      }
+    }
+    return this.toShortSentence(raw);
+  }
+
+  private readinessAuditValue(key: string, value: unknown): string {
+    if (key === 'source_ref') {
+      return this.humanSourceRef(this.asString(value));
+    }
+    if (key === 'source_refs' && Array.isArray(value)) {
+      const sources = value
+        .map(source => this.humanSourceRef(this.asString(source)))
+        .filter(Boolean);
+      return sources.length ? this.uniqueStrings(sources).join(', ') : 'Linked source';
+    }
+    if (['event_date', 'date', 'due_date'].includes(key)) {
+      return this.formatAuditDate(this.asString(value));
+    }
+    if (key === 'last_checked_at') {
+      return this.formatDateTime(this.asString(value));
+    }
+    if (key === 'proof_document_ids') {
+      return Array.isArray(value) && value.length ? 'Proof linked' : 'No proof linked';
+    }
+    if (['note_document_ids', 'linked_document_ids', 'source_document_ids'].includes(key)) {
+      const count = Array.isArray(value) ? value.length : 0;
+      return count ? `${count} file${count === 1 ? '' : 's'}` : '-';
+    }
+    if (['sync_status', 'review_status', 'lifecycle_status', 'role', 'status', 'field'].includes(key)) {
+      return this.titleCase(this.formatReadinessValue(value));
+    }
+    return this.formatReadinessValue(value);
+  }
+
+  private isReadableReadinessAuditValue(
+    key: string,
+    value: unknown,
+    hiddenKeys: Set<string>,
+    primaryKeys: Set<string>
+  ): boolean {
+    if (hiddenKeys.has(key) || primaryKeys.has(key)) {
+      return false;
+    }
+    if (value === null || value === undefined || value === '') {
+      return false;
+    }
+    if (Array.isArray(value) && value.length === 0) {
+      return false;
+    }
+    if (['event_date', 'date', 'due_date'].includes(key)) {
+      const raw = this.asString(value).trim();
+      return Boolean(raw && raw !== '-' && this.formatAuditDate(raw) !== '-');
+    }
+    return true;
+  }
+
+  private formatAuditDate(value: string): string {
+    const raw = String(value || '').trim();
+    if (!raw || raw === '-') {
+      return '-';
+    }
+    const date = new Date(`${raw}T00:00:00`);
+    if (Number.isNaN(date.getTime())) {
+      return raw;
+    }
+    return this.formatDate(raw);
+  }
+
+  humanSourceRef(sourceRef: string | null | undefined): string {
+    const raw = String(sourceRef || '').trim();
+    if (!raw) {
+      return 'Linked source';
+    }
+    const pageMatch = raw.match(/page\s*(\d+)/i);
+    if (raw.startsWith('doc_') || raw.toLowerCase().includes('order paragraph')) {
+      return pageMatch ? `Order PDF, page ${pageMatch[1]}` : 'Order PDF';
+    }
+    const timelineMatch = raw.match(/business_on_date:(\d{4}-\d{2}-\d{2})/);
+    if (timelineMatch) {
+      return `Court timeline, ${this.formatDate(timelineMatch[1])}`;
+    }
+    if (raw.startsWith('orders[')) {
+      return 'Imported order record';
+    }
+    if (raw.startsWith('document:')) {
+      return 'Uploaded document';
+    }
+    if (raw.startsWith('matter:')) {
+      return 'Matter record';
+    }
+    if (raw.startsWith('refresh:')) {
+      return 'Court sync record';
+    }
+    return raw.length > 54 ? `${raw.slice(0, 51)}...` : raw;
+  }
+
+  private briefSectionText(section: LegalReadinessSection | null, fallback: string): string {
+    const content = String(section?.content || '').trim();
+    if (content) {
+      return content;
+    }
+    const firstItem = section?.items?.map(item => this.briefItemValue(item)).find(Boolean);
+    return firstItem || fallback;
+  }
+
+  private briefItemValue(item: Record<string, unknown>): string {
+    const record = this.asRecord(item);
+    const value = this.asString(record['value'])
+      || this.asString(record['description'])
+      || this.asString(record['message'])
+      || this.asString(record['hearing_note'])
+      || this.asString(record['title'])
+      || '';
+    return value.trim();
+  }
+
+  private briefMissingItems(section: LegalReadinessSection | null, warnings: string[]): string[] {
+    const fromSection = (section?.items ?? [])
+      .map(item => this.briefItemValue(item))
+      .filter(Boolean)
+      .map(item => this.toShortSentence(item));
+    const fromWarnings = warnings
+      .filter(warning => /missing|not found|no next|not linked|not uploaded|not checked|processing/i.test(warning))
+      .map(warning => this.toShortSentence(warning));
+    return this.uniqueStrings([...fromSection, ...fromWarnings]);
+  }
+
+  private briefActionItems(section: LegalReadinessSection | null, missing: string[], warnings: string[]): string[] {
+    const text = `${section?.content || ''} ${missing.join(' ')} ${warnings.join(' ')}`.toLowerCase();
+    const actions: string[] = [];
+    const hasMissingOrderPdfWarning = warnings.some(warning => /no court order pdf|order pdf.*not linked|order pdf.*not uploaded/i.test(warning));
+    if (/no next|next hearing|next listing|not scheduled/.test(text)) {
+      actions.push('Confirm whether any next listing was obtained.');
+    }
+    if (/restoration|recall|dismissed for default|default/.test(text)) {
+      actions.push('Verify whether restoration or recall steps exist.');
+    }
+    if (/proof|filing|compliance|not linked/.test(text)) {
+      actions.push('Link proof document if steps were taken.');
+    }
+    if (hasMissingOrderPdfWarning) {
+      actions.push('Upload or link the latest court order PDF.');
+    }
+    if (/stale|not checked|court data/.test(text)) {
+      actions.push('Sync eCourts before relying on this brief.');
+    }
+    return this.uniqueStrings(actions);
+  }
+
+  private actionablePreparationWarnings(packet: LegalReadinessPacket): string[] {
+    const matter = this.matter();
+    const warnings: string[] = [];
+    if (this.packetNeedsRegeneration()) {
+      warnings.push('New matter activity exists. Regenerate before relying.');
+    }
+    if (!matter?.next_date) {
+      warnings.push('No next hearing date found in court record.');
+    }
+    if (matter && this.syncAgeDays(matter) >= 7) {
+      warnings.push(`Court data has not been checked in ${this.syncAgeDays(matter)} days.`);
+    }
+    if (this.linkedOrderDocumentCount() === 0) {
+      warnings.push('No court order PDF is linked for AI preparation.');
+    } else if (this.readyOrderDocumentCount() < this.linkedOrderDocumentCount()) {
+      warnings.push('Some linked order PDFs are still processing.');
+    }
+
+    const upcomingProofGap = this.obligations().find(obligation => {
+      if (!obligation.due_date || obligation.proof_document_ids?.length) {
+        return false;
+      }
+      const dueMs = new Date(`${obligation.due_date}T00:00:00`).getTime();
+      if (Number.isNaN(dueMs)) {
+        return false;
+      }
+      const days = Math.ceil((dueMs - Date.now()) / 86_400_000);
+      return days >= 0 && days <= 14;
+    });
+    if (upcomingProofGap) {
+      warnings.push(`Proof not linked for: ${this.toShortSentence(upcomingProofGap.description)}`);
+    }
+
+    if (packet.degradation_level === 'full') {
+      warnings.push('AI analysis unavailable for this preparation.');
+    }
+    return this.uniqueStrings(warnings);
+  }
+
+  private preparationSourceLine(packet: LegalReadinessPacket): string {
+    const sources: string[] = [];
+    if (this.readyOrderDocumentCount() > 0) {
+      sources.push(`${this.readyOrderDocumentCount()} order PDF${this.readyOrderDocumentCount() === 1 ? '' : 's'}`);
+    }
+    if (this.timeline().length > 0) {
+      sources.push(`${this.timeline().length} court events`);
+    }
+    if (!sources.length && packet.source_list.length) {
+      sources.push(`${packet.source_list.length} packet sources`);
+    }
+    return sources.length ? `Verified from: ${sources.join(', ')}.` : 'Verified from linked matter record.';
+  }
+
+  private preparationBriefText(): string {
+    const matter = this.matter();
+    const brief = this.preparationBrief();
+    if (!matter || !brief) {
+      return '';
+    }
+    const lines = [
+      `${matter.cnr_number || 'Matter'} · ${matter.title}`,
+      matter.court_name,
+    ];
+    if (brief.hasLastOrder) {
+      lines.push('', `Last order: ${brief.lastOrder}`);
+    }
+    if (brief.actions.length) {
+      lines.push('', 'Action needed:', ...brief.actions.map(action => `• ${action}`));
+    } else {
+      lines.push('', 'Action needed:', '• No pending actions found in the linked sources checked.');
+    }
+    if (brief.missing.length) {
+      lines.push('', 'Missing:', ...brief.missing.map(item => `• ${item}`));
+    }
+    lines.push('', brief.sourceLine, `— OmInsights, checked ${this.formatDateTime(this.readinessPacket()?.generated_at || '')}`);
+    return lines.filter(line => line !== undefined).join('\n').trim();
+  }
+
+  private orderCountLabel(count: number): string {
+    if (count <= 0) {
+      return '';
+    }
+    return `${count} order${count === 1 ? '' : 's'} analyzed`;
+  }
+
+  private copyPreparationBriefFallback(text: string): void {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', 'true');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (copied) {
+      this.toast.success({ title: 'Brief copied', message: 'Plain text is ready to paste into WhatsApp or SMS.' });
+      return;
+    }
+    this.toast.error({ title: 'Copy failed', message: 'Select the brief text manually and copy it.' });
+  }
+
+  private toShortSentence(value: string): string {
+    const normalized = value.replace(/\s+/g, ' ').trim();
+    if (normalized.length <= 120) {
+      return normalized;
+    }
+    return `${normalized.slice(0, 117).trim()}...`;
+  }
+
+  private uniqueStrings(values: string[]): string[] {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const value of values) {
+      const normalized = value.trim();
+      const key = normalized.toLowerCase();
+      if (!normalized || seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      result.push(normalized);
+    }
+    return result;
   }
 
   sourceSnapshotSummary(snapshot: LegalMatterSourceSnapshot): SourceSnapshotSummary {
@@ -1929,11 +2519,23 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!matter.last_synced_at) {
       return Number.POSITIVE_INFINITY;
     }
-    const checkedAt = new Date(matter.last_synced_at).getTime();
+    const checkedAt = this.parseBackendDateTimeMs(matter.last_synced_at);
     if (Number.isNaN(checkedAt)) {
       return Number.POSITIVE_INFINITY;
     }
     return Math.max(0, Math.floor((Date.now() - checkedAt) / 86_400_000));
+  }
+
+  private parseBackendDateTimeMs(value: string | null | undefined): number {
+    const raw = String(value || '').trim();
+    if (!raw) {
+      return Number.NaN;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      return new Date(`${raw}T00:00:00`).getTime();
+    }
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    return new Date(hasTimezone ? raw : `${raw}Z`).getTime();
   }
 
   private titleCase(value: string | null | undefined): string {
