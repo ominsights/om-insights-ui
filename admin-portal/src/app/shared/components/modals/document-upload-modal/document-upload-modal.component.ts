@@ -115,7 +115,7 @@ interface DocumentStatusResponse {
             type="file" 
             style="display: none;" 
             multiple 
-            accept=".pdf,.doc,.docx,.txt"
+            accept=".pdf,.docx,.txt"
             (change)="onFileSelect($event)"
           >
 
@@ -147,7 +147,7 @@ interface DocumentStatusResponse {
             }
             
             <p class="text-xs text-gray-400">
-              Supported: PDF, DOC, DOCX, TXT (max 10MB each)
+              Supported: PDF, DOCX, TXT (max 10MB each)
             </p>
           </div>
           
@@ -295,7 +295,6 @@ export class DocumentUploadModalComponent {
   private readonly PROCESSING_POLL_INTERVAL_MS = 1000;
   private readonly ALLOWED_TYPES = [
     'application/pdf',
-    'application/msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'text/plain'
   ];
@@ -352,7 +351,7 @@ export class DocumentUploadModalComponent {
       }
       
       // Validate type
-      if (!this.ALLOWED_TYPES.includes(file.type) && !file.name.match(/\.(pdf|doc|docx|txt)$/i)) {
+      if (!this.ALLOWED_TYPES.includes(file.type) && !file.name.match(/\.(pdf|docx|txt)$/i)) {
         this.toast.error({ title: 'Invalid type', message: `${file.name} is not a supported file type` });
         continue;
       }

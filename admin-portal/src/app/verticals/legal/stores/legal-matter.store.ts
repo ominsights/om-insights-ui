@@ -1,12 +1,13 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
-import { finalize, tap } from 'rxjs/operators';
+import { finalize, map, switchMap, tap } from 'rxjs/operators';
 import { IdentityScopeService, type IdentityScopeSnapshot } from '@core/services/identity-scope.service';
 import {
   ConfirmLegalMatterImportPayload,
   CreateLegalMatterPayload,
   ImportLegalMatterPreviewPayload,
+  ExtractLegalObligationsPayload,
   LegalChangeSignal,
   LegalHearingOutcomeResult,
   LegalMatter,
@@ -19,6 +20,7 @@ import {
   LegalMatterSourceSnapshot,
   LegalObligationReviewDecision,
   LegalObligation,
+  LegalObligationExtractionRun,
   LegalReadinessPacket,
   LegalTimelineEvent,
   LinkLegalTimelineDocumentPayload,
@@ -47,12 +49,15 @@ export class LegalMatterStore {
   private readonly _isPreparingReadiness = signal(false);
   private readonly _isCheckingUpdates = signal(false);
   private readonly _isLoggingHearing = signal(false);
+  private readonly _isExtractingObligations = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _importPreview = signal<LegalMatterImportPreview | null>(null);
   private readonly _sourceSnapshot = signal<LegalMatterSourceSnapshot | null>(null);
   private readonly _readinessPacket = signal<LegalReadinessPacket | null>(null);
   private readonly _timeline = signal<LegalTimelineEvent[]>([]);
   private readonly _obligations = signal<LegalObligation[]>([]);
+  private readonly _dismissedObligations = signal<LegalObligation[]>([]);
+  private readonly _lastExtractionRun = signal<LegalObligationExtractionRun | null>(null);
   private readonly _changeSignals = signal<LegalChangeSignal[]>([]);
 
   readonly matters = this._matters.asReadonly();
@@ -68,12 +73,15 @@ export class LegalMatterStore {
   readonly isPreparingReadiness = this._isPreparingReadiness.asReadonly();
   readonly isCheckingUpdates = this._isCheckingUpdates.asReadonly();
   readonly isLoggingHearing = this._isLoggingHearing.asReadonly();
+  readonly isExtractingObligations = this._isExtractingObligations.asReadonly();
   readonly error = this._error.asReadonly();
   readonly importPreview = this._importPreview.asReadonly();
   readonly sourceSnapshot = this._sourceSnapshot.asReadonly();
   readonly readinessPacket = this._readinessPacket.asReadonly();
   readonly timeline = this._timeline.asReadonly();
   readonly obligations = this._obligations.asReadonly();
+  readonly dismissedObligations = this._dismissedObligations.asReadonly();
+  readonly lastExtractionRun = this._lastExtractionRun.asReadonly();
   readonly changeSignals = this._changeSignals.asReadonly();
 
   loadMatters(params: LegalMatterListParams = {}): void {
@@ -276,6 +284,7 @@ export class LegalMatterStore {
     this._readinessPacket.set(null);
     this._timeline.set([]);
     this._obligations.set([]);
+    this._dismissedObligations.set([]);
     this._changeSignals.set([]);
   }
 
@@ -330,15 +339,16 @@ export class LegalMatterStore {
         }
       },
     });
-    this.api.listObligations(matterId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.listObligations(matterId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: obligations => {
         if (this.isCurrentMatter(scope, matterId)) {
-          this._obligations.set(obligations);
+          this.setObligationLists(obligations);
         }
       },
       error: () => {
         if (this.isCurrentMatter(scope, matterId)) {
           this._obligations.set([]);
+          this._dismissedObligations.set([]);
         }
       },
     });
@@ -395,22 +405,68 @@ export class LegalMatterStore {
   reviewObligation(
     matterId: string,
     actionId: string,
-    decision: LegalObligationReviewDecision
+    decision: LegalObligationReviewDecision,
+    extra: { description?: string; review_note?: string } = {}
   ): Observable<LegalObligation> {
     this._isSaving.set(true);
     this._error.set(null);
     const scope = this.identityScope.capture();
 
-    return this.api.reviewObligation(matterId, actionId, { decision }).pipe(
+    return this.api.reviewObligation(matterId, actionId, { decision, ...extra }).pipe(
       tap(updatedObligation => {
         if (!this.identityScope.isCurrent(scope)) {
           return;
         }
-        this._obligations.update(obligations =>
-          obligations.map(obligation =>
-            obligation.action_id === updatedObligation.action_id ? updatedObligation : obligation
-          )
+        this.upsertReviewedObligation(updatedObligation);
+        this._readinessPacket.set(null);
+      }),
+      finalize(() => this._isSaving.set(false))
+    );
+  }
+
+  extractObligations(
+    matterId: string,
+    payload: ExtractLegalObligationsPayload
+  ): Observable<LegalObligationExtractionRun> {
+    this._isExtractingObligations.set(true);
+    this._error.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.extractObligations(matterId, payload).pipe(
+      tap(run => {
+        if (this.isCurrentMatter(scope, matterId)) {
+          this._lastExtractionRun.set(run);
+        }
+      }),
+      switchMap(run =>
+        this.api.listObligations(matterId, true).pipe(
+          tap(obligations => {
+            if (this.isCurrentMatter(scope, matterId)) {
+              this.setObligationLists(obligations);
+              this._readinessPacket.set(null);
+            }
+          }),
+          map(() => run)
+        )
+      ),
+      finalize(() => this._isExtractingObligations.set(false))
+    );
+  }
+
+  restoreObligation(matterId: string, actionId: string): Observable<LegalObligation> {
+    this._isSaving.set(true);
+    this._error.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.restoreObligation(matterId, actionId).pipe(
+      tap(restoredObligation => {
+        if (!this.isCurrentMatter(scope, matterId)) {
+          return;
+        }
+        this._dismissedObligations.update(obligations =>
+          obligations.filter(obligation => obligation.action_id !== restoredObligation.action_id)
         );
+        this._obligations.update(obligations => this.upsertObligation(obligations, restoredObligation));
         this._readinessPacket.set(null);
       }),
       finalize(() => this._isSaving.set(false))
@@ -504,5 +560,42 @@ export class LegalMatterStore {
 
   private isCurrentMatter(scope: IdentityScopeSnapshot, matterId: string): boolean {
     return this.identityScope.isCurrent(scope) && this._selectedMatter()?.matter_id === matterId;
+  }
+
+  private setObligationLists(obligations: LegalObligation[]): void {
+    this._obligations.set(obligations.filter(obligation => !this.isDismissedObligation(obligation)));
+    this._dismissedObligations.set(obligations.filter(obligation => this.isDismissedObligation(obligation)));
+  }
+
+  private upsertReviewedObligation(updatedObligation: LegalObligation): void {
+    if (this.isDismissedObligation(updatedObligation)) {
+      this._obligations.update(obligations =>
+        obligations.filter(obligation => obligation.action_id !== updatedObligation.action_id)
+      );
+      this._dismissedObligations.update(obligations => this.upsertObligation(obligations, updatedObligation));
+      return;
+    }
+    this._dismissedObligations.update(obligations =>
+      obligations.filter(obligation => obligation.action_id !== updatedObligation.action_id)
+    );
+    this._obligations.update(obligations => this.upsertObligation(obligations, updatedObligation));
+  }
+
+  private upsertObligation(obligations: LegalObligation[], updatedObligation: LegalObligation): LegalObligation[] {
+    if (!updatedObligation.action_id) {
+      return obligations;
+    }
+    const exists = obligations.some(obligation => obligation.action_id === updatedObligation.action_id);
+    if (!exists) {
+      return [...obligations, updatedObligation];
+    }
+    return obligations.map(obligation =>
+      obligation.action_id === updatedObligation.action_id ? updatedObligation : obligation
+    );
+  }
+
+  private isDismissedObligation(obligation: LegalObligation): boolean {
+    const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
+    return ['dismissed', 'rejected', 'ignored'].includes(reviewStatus);
   }
 }

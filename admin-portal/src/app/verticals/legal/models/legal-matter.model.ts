@@ -215,6 +215,14 @@ export interface LegalObligation {
   proof_required?: string | null;
   proof_document_ids?: string[];
   confidence?: number | null;
+  confidence_label?: 'candidate' | 'needs_careful_review' | 'cannot_determine' | string | null;
+  source_coverage?: Record<string, unknown> | null;
+  condition?: string | null;
+  reasoning_summary?: string | null;
+  relevance?: string | null;
+  lifecycle_status?: string | null;
+  proof_status?: string | null;
+  provenance?: Record<string, unknown> | null;
   review_status: string;
   trust_state: LegalTrustState;
   client_safe_summary?: string | null;
@@ -224,6 +232,28 @@ export interface LegalObligation {
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface ExtractLegalObligationsPayload {
+  document_ids?: string[];
+  idempotency_key?: string;
+  force_rerun?: boolean;
+}
+
+export interface LegalObligationExtractionRun {
+  run_id: string;
+  status: 'pending' | 'completed' | 'partial' | 'failed' | 'superseded' | string;
+  message: string;
+  document_ids: string[];
+  candidates_produced: number;
+  candidates_accepted: number;
+  candidates_dismissed?: number;
+  candidates_downgraded?: number;
+  candidates_rejected?: number;
+  degradation_level: 'none' | 'partial' | 'full' | string;
+  degraded_reason?: string | null;
+  skipped_document_ids?: string[];
+  source_coverage?: Record<string, unknown> | null;
 }
 
 export interface LegalChangeSignal {
@@ -344,6 +374,9 @@ export interface LegalReadinessPacket {
   change_signal_ids: string[];
   ai_sections: 'pending_phase_3';
   model_metadata: Record<string, unknown>;
+  coverage_summary?: string | null;
+  source_coverage?: Record<string, unknown>;
+  missed_important_feedback?: Record<string, unknown>;
   latency_ms: number;
   created_at: string;
 }

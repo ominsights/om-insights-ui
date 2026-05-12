@@ -7,6 +7,7 @@ import { environment } from '@env';
 import {
   ConfirmLegalMatterImportPayload,
   CreateLegalMatterPayload,
+  ExtractLegalObligationsPayload,
   ImportLegalMatterPreviewPayload,
   LegalChangeSignal,
   LegalHearingOutcomeResult,
@@ -22,6 +23,7 @@ import {
   LegalMatterListResponse,
   LegalReadinessPacket,
   LegalObligation,
+  LegalObligationExtractionRun,
   LegalMatterSourceSnapshot,
   ReviewLegalChangeSignalPayload,
   ReviewLegalObligationPayload,
@@ -127,10 +129,20 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.timeline_events));
   }
 
-  listObligations(matterId: string): Observable<LegalObligation[]> {
+  listObligations(matterId: string, includeDismissed = false): Observable<LegalObligation[]> {
+    const params = includeDismissed ? new HttpParams().set('include_dismissed', 'true') : undefined;
     return this.http
-      .get<ApiResponse<{ obligations: LegalObligation[] }>>(`${this.apiUrl}/matters/${matterId}/obligations`)
+      .get<ApiResponse<{ obligations: LegalObligation[] }>>(`${this.apiUrl}/matters/${matterId}/obligations`, { params })
       .pipe(map(response => response.data.obligations));
+  }
+
+  extractObligations(
+    matterId: string,
+    payload: ExtractLegalObligationsPayload
+  ): Observable<LegalObligationExtractionRun> {
+    return this.http
+      .post<ApiResponse<LegalObligationExtractionRun>>(`${this.apiUrl}/matters/${matterId}/obligations/extract`, payload)
+      .pipe(map(response => response.data));
   }
 
   reviewObligation(
@@ -140,6 +152,12 @@ export class LegalMatterApiService {
   ): Observable<LegalObligation> {
     return this.http
       .post<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/review`, payload)
+      .pipe(map(response => response.data.obligation));
+  }
+
+  restoreObligation(matterId: string, actionId: string): Observable<LegalObligation> {
+    return this.http
+      .post<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/restore`, {})
       .pipe(map(response => response.data.obligation));
   }
 

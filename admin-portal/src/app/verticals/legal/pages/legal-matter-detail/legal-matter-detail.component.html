@@ -324,6 +324,13 @@
                     </div>
                   </div>
                 }
+
+                <div class="mt-5 rounded-lg border border-dashed border-amber-200 bg-amber-50/70 p-4">
+                  <p class="text-sm font-extrabold text-amber-950">{{ readinessFeedbackPrompt() }}</p>
+                  <p class="mt-1 text-xs font-semibold text-amber-800">
+                    Beta check: compare this packet with your file and add a hearing note or obligation if something important is missing.
+                  </p>
+                </div>
               } @else {
                 <div class="mt-5 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/60 p-5">
                   <p class="text-sm font-bold text-emerald-950">No readiness packet yet</p>
@@ -708,18 +715,45 @@
                 <h2 class="text-lg font-bold text-gray-900">Court directions &amp; obligations</h2>
                 <p class="text-sm text-gray-500 mt-1">
                   {{ unreviewedObligationCount() }} pending review · {{ obligations().length }} total
+                  @if (unreviewedObligationCount() > 0) {
                   <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
                     <lucide-icon name="sparkles" [size]="10"></lucide-icon>
-                    AI suggested
+                    AI-suggested: review before relying
                   </span>
+                  }
                 </p>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <button
+                  class="btn-primary btn-md w-full sm:w-auto"
+                  type="button"
+                  [disabled]="!canExtractObligations()"
+                  (click)="extractDirectionsFromOrders(false)"
+                  title="Extract source-linked obligation candidates from linked order PDFs"
+                >
+                  @if (isExtractingObligations()) {
+                    <lucide-icon class="animate-spin" name="loader-circle" [size]="17"></lucide-icon>
+                  } @else {
+                    <lucide-icon name="scan-search" [size]="17"></lucide-icon>
+                  }
+                  Extract directions from orders
+                </button>
               </div>
             </div>
 
             @if (obligations().length === 0) {
               <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
                 <p class="text-sm font-semibold text-gray-800">No obligations found</p>
-                <p class="text-sm text-gray-500 mt-1">Obligations will be extracted from court orders and hearing notes.</p>
+                <p class="text-sm text-gray-500 mt-1">Link processed court order PDFs, then extract directions for lawyer review.</p>
+                <button
+                  class="btn-secondary btn-md mt-4 mx-auto"
+                  type="button"
+                  [disabled]="!canExtractObligations()"
+                  (click)="extractDirectionsFromOrders(false)"
+                >
+                  <lucide-icon name="scan-search" [size]="17"></lucide-icon>
+                  Extract directions
+                </button>
               </div>
             } @else {
               <div class="space-y-3">
@@ -731,11 +765,24 @@
                           <span class="rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="obligationStatusClass(obligation)">
                             {{ obligationStatusLabel(obligation) }}
                           </span>
+                          @if (obligationConfidenceLabel(obligation); as confidenceLabel) {
+                            <span class="rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="obligationConfidenceClass(obligation)">
+                              {{ confidenceLabel }}
+                            </span>
+                          }
                           @if (obligation.due_date) {
                             <span class="text-xs font-semibold" [ngClass]="canReviewObligation(obligation) && relativeDateLabel(obligation.due_date).includes('overdue') ? 'text-rose-700' : 'text-gray-500'">Due {{ relativeDateLabel(obligation.due_date) }}</span>
                           }
                         </div>
                         <h3 class="text-sm font-extrabold text-gray-900">{{ obligation.description }}</h3>
+                        @if (obligation.reasoning_summary) {
+                          <p class="mt-2 text-xs text-gray-600">{{ obligation.reasoning_summary }}</p>
+                        }
+                        @if (obligation.condition) {
+                          <p class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
+                            Conditional: {{ obligation.condition }}
+                          </p>
+                        }
                         @if (obligationSourceLabel(obligation); as sourceLabel) {
                           <p class="text-xs font-semibold text-gray-500 mt-2">{{ sourceLabel }}</p>
                         }
@@ -759,6 +806,27 @@
                       </div>
                     </div>
                     @if (canReviewObligation(obligation)) {
+                      @if (editingObligationId() === obligation.action_id) {
+                        <div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 p-3">
+                          <label class="text-xs font-bold uppercase text-sky-800" [attr.for]="'obligation-edit-' + obligation.action_id">Correct direction before confirming</label>
+                          <textarea
+                            class="mt-2 w-full rounded-md border border-sky-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                            rows="3"
+                            [id]="'obligation-edit-' + obligation.action_id"
+                            [ngModel]="obligationEditDescription()"
+                            (ngModelChange)="obligationEditDescription.set($event)"
+                          ></textarea>
+                          <div class="mt-3 flex flex-col sm:flex-row gap-2">
+                            <button class="btn-primary btn-md w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="saveEditedObligation(obligation)">
+                              <lucide-icon name="check" [size]="17"></lucide-icon>
+                              Save corrected direction
+                            </button>
+                            <button class="btn-secondary btn-md w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="cancelEditObligation()">
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      }
                       <div class="mt-4 flex flex-col sm:flex-row gap-2">
                         <button
                           class="btn-primary btn-md w-full sm:w-auto"
@@ -767,7 +835,16 @@
                           (click)="acceptObligation(obligation)"
                         >
                           <lucide-icon name="check" [size]="17"></lucide-icon>
-                          ✓ Confirm as court direction
+                          Confirm as court direction
+                        </button>
+                        <button
+                          class="btn-secondary btn-md w-full sm:w-auto"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="startEditObligation(obligation)"
+                        >
+                          <lucide-icon name="pencil" [size]="17"></lucide-icon>
+                          Edit and confirm
                         </button>
                         <button
                           class="btn-secondary btn-md w-full sm:w-auto"
@@ -776,7 +853,7 @@
                           (click)="dismissObligation(obligation)"
                         >
                           <lucide-icon name="x" [size]="17"></lucide-icon>
-                          ✗ Not applicable
+                          Not applicable
                         </button>
                       </div>
                     } @else if (obligation.reviewed_at) {
@@ -817,6 +894,48 @@
                     </div>
                   </article>
                 }
+              </div>
+            }
+
+            @if (dismissedObligationCount() > 0) {
+              <div class="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p class="text-sm font-extrabold text-gray-900">Dismissed candidates</p>
+                    <p class="text-xs font-semibold text-gray-500">
+                      Hidden from the active ledger. Restore one if it applies after review.
+                    </p>
+                  </div>
+                  <span class="rounded-full border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-gray-600">
+                    {{ dismissedObligationCount() }}
+                  </span>
+                </div>
+                <div class="mt-3 space-y-2">
+                  @for (obligation of dismissedObligations(); track obligation.action_id || $index) {
+                    <article class="rounded-md border border-gray-200 bg-white p-3">
+                      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                          <p class="text-sm font-bold text-gray-800">{{ obligation.description }}</p>
+                          @if (obligationSourceLabel(obligation); as sourceLabel) {
+                            <p class="mt-1 text-xs font-semibold text-gray-500">{{ sourceLabel }}</p>
+                          }
+                          @if (obligation.reviewed_at) {
+                            <p class="mt-1 text-xs text-gray-500">Dismissed {{ formatDateTime(obligation.reviewed_at) }}</p>
+                          }
+                        </div>
+                        <button
+                          class="btn-secondary btn-sm w-full sm:w-auto"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="restoreObligation(obligation)"
+                        >
+                          <lucide-icon name="refresh-cw" [size]="15"></lucide-icon>
+                          Restore
+                        </button>
+                      </div>
+                    </article>
+                  }
+                </div>
               </div>
             }
           </section>
