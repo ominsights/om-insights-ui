@@ -1,5 +1,21 @@
 export type LegalMatterType = 'litigation' | 'advisory' | 'transactional' | 'arbitration';
 export type LegalMatterStatus = 'active' | 'disposed' | 'stayed' | 'inactive_over_limit';
+export type LegalCaseLifecycleState = 'active' | 'disposed' | 'stayed' | 'abated' | 'transferred' | 'unknown';
+export type LegalDispositionKind =
+  | 'default_dismissal'
+  | 'merits_dismissal'
+  | 'decreed'
+  | 'allowed'
+  | 'withdrawn'
+  | 'compromised'
+  | 'abated'
+  | 'transferred'
+  | 'rejected'
+  | 'infructuous'
+  | 'acquitted'
+  | 'convicted'
+  | 'discharged'
+  | 'other';
 export type LegalCourtType =
   | 'supreme_court'
   | 'high_court'
@@ -91,9 +107,22 @@ export interface LegalMatter {
   trust_state?: LegalTrustState | null;
   unreviewed_change_signal_count: number;
   latest_change_signal_at?: string | null;
+  case_lifecycle?: LegalCaseLifecycleSignal | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface LegalCaseLifecycleSignal {
+  state: LegalCaseLifecycleState;
+  disposition_kind?: LegalDispositionKind | null;
+  event_date?: string | null;
+  deadline_date?: string | null;
+  deadline_status?: 'upcoming' | 'expired' | 'unknown' | null;
+  next_action: string;
+  urgency: 'normal' | 'watch' | 'critical';
+  confidence: 'high' | 'medium' | 'cannot_determine';
+  source_refs: string[];
 }
 
 export interface LegalMatterDocumentLink {
@@ -200,6 +229,8 @@ export interface LegalObligation {
   business_id?: string;
   action_type?: string;
   description: string;
+  lawyer_action?: string | null;
+  obligation_kind?: string | null;
   responsible_party?: string | null;
   owner_user_id?: string | null;
   due_date?: string | null;
@@ -219,6 +250,11 @@ export interface LegalObligation {
   source_coverage?: Record<string, unknown> | null;
   condition?: string | null;
   reasoning_summary?: string | null;
+  urgency_reason?: string | null;
+  non_compliance_risk?: string | null;
+  appears_repeated?: boolean | null;
+  likely_already_addressed?: boolean | null;
+  is_obligation?: boolean | null;
   relevance?: string | null;
   lifecycle_status?: string | null;
   proof_status?: string | null;

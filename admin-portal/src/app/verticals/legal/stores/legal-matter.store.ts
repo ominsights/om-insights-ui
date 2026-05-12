@@ -123,7 +123,7 @@ export class LegalMatterStore {
     return this.api.getMatter(matterId).pipe(
       tap(matter => {
         if (this.identityScope.isCurrent(scope)) {
-          this._selectedMatter.set(matter);
+          this.setSelectedMatter(matter);
         }
       }),
       finalize(() => this._isLoading.set(false))
@@ -140,8 +140,7 @@ export class LegalMatterStore {
         if (!this.identityScope.isCurrent(scope)) {
           return;
         }
-        this._selectedMatter.set(matter);
-        this._matters.update(matters => [matter, ...matters]);
+        this.setSelectedMatter(matter, { upsertList: true });
       }),
       finalize(() => this._isSaving.set(false))
     );
@@ -157,9 +156,8 @@ export class LegalMatterStore {
         if (!this.identityScope.isCurrent(scope)) {
           return;
         }
-        this._selectedMatter.set(matter);
+        this.setSelectedMatter(matter);
         this._readinessPacket.set(null);
-        this._matters.update(matters => matters.map(item => item.matter_id === matter.matter_id ? matter : item));
       }),
       finalize(() => this._isSaving.set(false))
     );
@@ -195,9 +193,8 @@ export class LegalMatterStore {
         if (!this.identityScope.isCurrent(scope)) {
           return;
         }
-        this._selectedMatter.set(matter);
+        this.setSelectedMatter(matter);
         this._readinessPacket.set(null);
-        this._matters.update(matters => matters.map(item => item.matter_id === matter.matter_id ? matter : item));
       }),
       finalize(() => this._isSaving.set(false))
     );
@@ -251,11 +248,8 @@ export class LegalMatterStore {
         if (!this.isCurrentMatter(scope, matterId)) {
           return;
         }
-        this._selectedMatter.set(result.matter);
+        this.setSelectedMatter(result.matter);
         this._readinessPacket.set(null);
-        this._matters.update(matters =>
-          matters.map(item => item.matter_id === result.matter.matter_id ? result.matter : item)
-        );
       }),
       finalize(() => this._isCheckingUpdates.set(false))
     );
@@ -315,8 +309,7 @@ export class LegalMatterStore {
         if (!this.identityScope.isCurrent(scope)) {
           return;
         }
-        this._selectedMatter.set(result.matter);
-        this._matters.update(matters => [result.matter, ...matters.filter(item => item.matter_id !== result.matter_id)]);
+        this.setSelectedMatter(result.matter, { upsertList: true });
         this._importPreview.set(null);
       }),
       finalize(() => this._isImporting.set(false))
@@ -431,7 +424,7 @@ export class LegalMatterStore {
 
     return this.api.reviewObligation(matterId, actionId, { decision, ...extra }).pipe(
       tap(updatedObligation => {
-        if (!this.identityScope.isCurrent(scope)) {
+        if (!this.isCurrentMatter(scope, matterId)) {
           return;
         }
         this.upsertReviewedObligation(updatedObligation);
@@ -525,7 +518,7 @@ export class LegalMatterStore {
         if (!this.isCurrentMatter(scope, matterId)) {
           return;
         }
-        this._selectedMatter.set(result.matter);
+        this.setSelectedMatter(result.matter);
         this._timeline.update(timeline => {
           const eventId = result.timeline_event.event_id;
           if (!eventId || !timeline.some(event => event.event_id === eventId)) {
@@ -561,7 +554,7 @@ export class LegalMatterStore {
 
     return this.api.reviewChangeSignal(matterId, changeId, { reviewed }).pipe(
       tap(updatedSignal => {
-        if (!this.identityScope.isCurrent(scope)) {
+        if (!this.isCurrentMatter(scope, matterId)) {
           return;
         }
         this._changeSignals.update(changeSignals =>
@@ -569,6 +562,7 @@ export class LegalMatterStore {
             changeSignal.change_id === updatedSignal.change_id ? updatedSignal : changeSignal
           )
         );
+        this.refreshSelectedMatterChangeSignalSummary();
         this._readinessPacket.set(null);
       }),
       finalize(() => this._isSaving.set(false))
@@ -577,6 +571,36 @@ export class LegalMatterStore {
 
   private isCurrentMatter(scope: IdentityScopeSnapshot, matterId: string): boolean {
     return this.identityScope.isCurrent(scope) && this._selectedMatter()?.matter_id === matterId;
+  }
+
+  private setSelectedMatter(matter: LegalMatter, options: { upsertList?: boolean } = {}): void {
+    this._selectedMatter.set(matter);
+    this._matters.update(matters => {
+      const exists = matters.some(item => item.matter_id === matter.matter_id);
+      if (exists) {
+        return matters.map(item => item.matter_id === matter.matter_id ? matter : item);
+      }
+      return options.upsertList ? [matter, ...matters] : matters;
+    });
+  }
+
+  private refreshSelectedMatterChangeSignalSummary(): void {
+    const matter = this._selectedMatter();
+    if (!matter) {
+      return;
+    }
+    const unreviewedSignals = this._changeSignals()
+      .filter(signal => signal.is_new_since_last_review === true);
+    const latestChangeSignalAt = unreviewedSignals
+      .map(signal => signal.detected_at)
+      .filter((value): value is string => Boolean(value))
+      .sort()
+      .at(-1) ?? null;
+    this.setSelectedMatter({
+      ...matter,
+      unreviewed_change_signal_count: unreviewedSignals.length,
+      latest_change_signal_at: latestChangeSignalAt,
+    });
   }
 
   private setObligationLists(obligations: LegalObligation[]): void {

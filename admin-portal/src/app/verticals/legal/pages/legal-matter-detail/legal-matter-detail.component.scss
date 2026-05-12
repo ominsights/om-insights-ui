@@ -245,6 +245,11 @@
   opacity: 0.6;
 }
 
+.obligation-card.opponent-side {
+  background: #f9fafb;
+  border-left-color: #9ca3af;
+}
+
 .obligation-card.unreviewed-overdue {
   border-left-color: #f43f5e;
   background: rgb(254 242 242 / 0.4);

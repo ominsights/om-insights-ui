@@ -79,10 +79,10 @@
         <div>
           <p class="text-xs font-bold uppercase tracking-wide opacity-70">
             {{ heroBannerDateLabel() }}
-            @if (currentMatter.cnr_number) {
+            @if (heroDateSourceLabel(); as sourceLabel) {
               <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 normal-case tracking-normal">
-                <lucide-icon name="shield-check" [size]="10"></lucide-icon>
-                eCourts
+                <lucide-icon [name]="sourceLabel === 'from eCourts' ? 'shield-check' : 'pencil'" [size]="10"></lucide-icon>
+                {{ sourceLabel }}
               </span>
             }
           </p>
@@ -219,7 +219,7 @@
               </div>
               <div class="detail-field">
                 <span>Limitation</span>
-                <strong>{{ formatDate(currentMatter.limitation_date) }}</strong>
+                <strong>{{ matterLimitationLabel(currentMatter) }}</strong>
               </div>
               <div class="detail-field">
                 <span>Filing date</span>
@@ -514,7 +514,7 @@
                         </div>
                       }
                       <div>
-                        <p class="text-xs font-extrabold uppercase tracking-wide text-gray-500">What to do before hearing</p>
+                        <p class="text-xs font-extrabold uppercase tracking-wide text-gray-500">{{ preparationActionHeading() }}</p>
                         @if (brief.actions.length) {
                           <ul class="mt-2 space-y-2">
                             @for (action of brief.actions; track action) {
@@ -941,11 +941,32 @@
                               {{ confidenceLabel }}
                             </span>
                           }
+                          @if (obligationRelevanceLabel(obligation); as relevanceLabel) {
+                            <span class="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-bold text-gray-600">
+                              {{ relevanceLabel }}
+                            </span>
+                          }
+                          @if (obligationKindLabel(obligation); as kindLabel) {
+                            <span class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700">
+                              {{ kindLabel }}
+                            </span>
+                          }
+                          @if (obligation.appears_repeated) {
+                            <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                              Previously directed
+                            </span>
+                          }
                           @if (obligation.due_date) {
-                            <span class="text-xs font-semibold" [ngClass]="canReviewObligation(obligation) && relativeDateLabel(obligation.due_date).includes('overdue') ? 'text-rose-700' : 'text-gray-500'">Due {{ relativeDateLabel(obligation.due_date) }}</span>
+                            <span class="text-xs font-semibold" [ngClass]="relativeDateLabel(obligation.due_date).includes('overdue') ? 'text-rose-700' : 'text-gray-500'">Due {{ relativeDateLabel(obligation.due_date) }}</span>
                           }
                         </div>
-                        <h3 class="text-sm font-extrabold text-gray-900">{{ obligation.description }}</h3>
+                        <h3 class="text-base font-extrabold leading-snug text-gray-900">{{ obligationHeadline(obligation) }}</h3>
+                        @if (obligationAdvisoryLine(obligation); as advisoryLine) {
+                          <p class="mt-2 flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">
+                            <lucide-icon class="mt-0.5 shrink-0" name="triangle-alert" [size]="14"></lucide-icon>
+                            <span>{{ advisoryLine }}</span>
+                          </p>
+                        }
                         @if (obligation.reasoning_summary) {
                           <p class="mt-2 text-xs text-gray-600">{{ obligation.reasoning_summary }}</p>
                         }
@@ -953,6 +974,12 @@
                           <p class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
                             Conditional: {{ obligation.condition }}
                           </p>
+                        }
+                        @if (hasSeparateCourtWording(obligation)) {
+                          <details class="mt-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5">
+                            <summary class="cursor-pointer text-xs font-bold text-gray-600">Court wording</summary>
+                            <p class="mt-1 text-xs leading-relaxed text-gray-700">{{ obligation.description }}</p>
+                          </details>
                         }
                         @if (obligationSourceLabel(obligation); as sourceLabel) {
                           <p class="text-xs font-semibold text-gray-500 mt-2">{{ sourceLabel }}</p>

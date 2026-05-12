@@ -136,6 +136,11 @@ interface PreparationBrief {
   aiUnavailable: boolean;
 }
 
+interface PreparationWarning {
+  message: string;
+  priority: number;
+}
+
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
@@ -185,7 +190,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly isLoading = this.store.isLoading;
   readonly isSaving = this.store.isSaving;
   readonly timeline = this.store.timeline;
-  readonly obligations = this.store.obligations;
+  readonly obligations = computed(() => this.sortedObligations(this.store.obligations()));
   readonly dismissedObligations = this.store.dismissedObligations;
   readonly changeSignals = this.store.changeSignals;
   readonly sourceSnapshot = this.store.sourceSnapshot;
@@ -220,10 +225,17 @@ export class LegalMatterDetailComponent implements OnInit {
     return Math.ceil((next - Date.now()) / 86_400_000);
   });
 
+  readonly caseLifecycle = computed(() => this.matter()?.case_lifecycle ?? null);
+  readonly hasTerminalLifecycle = computed(() => {
+    const state = this.caseLifecycle()?.state;
+    return state === 'disposed' || state === 'abated' || state === 'transferred';
+  });
+
   readonly nextDateUrgency = computed<'urgent' | 'soon' | 'normal' | 'disposed' | 'stayed'>(() => {
     const matter = this.matter();
-    if (matter?.status === 'disposed') return 'disposed';
-    if (matter?.status === 'stayed') return 'stayed';
+    const lifecycle = this.caseLifecycle();
+    if (this.hasTerminalLifecycle()) return 'disposed';
+    if (lifecycle?.state === 'stayed' || matter?.status === 'stayed') return 'stayed';
     const days = this.daysUntilNextDate();
     if (days === null) return 'normal';
     if (days <= 3) return 'urgent';
@@ -233,28 +245,51 @@ export class LegalMatterDetailComponent implements OnInit {
 
   readonly heroBannerDateLabel = computed(() => {
     const matter = this.matter();
-    if (matter?.status === 'disposed') return 'Status';
+    const lifecycle = this.caseLifecycle();
+    if (this.hasTerminalLifecycle() || lifecycle?.state === 'stayed' || matter?.status === 'disposed') return 'Case status';
     const days = this.daysUntilNextDate();
     if (days !== null && days < 0) return 'Last hearing';
     if (matter?.status === 'stayed' && days === null) return 'Status';
     return 'Next hearing';
   });
+  readonly heroDateSourceLabel = computed(() => {
+    const matter = this.matter();
+    if (!matter || this.hasTerminalLifecycle()) {
+      return '';
+    }
+    return this.nextDateSourceLabel(matter.next_date_source || (matter.next_date ? 'ecourts_india' : ''));
+  });
 
   readonly heroBannerDateValue = computed(() => {
     const matter = this.matter();
-    if (matter?.status === 'disposed') return 'Disposed';
-    if (matter?.status === 'stayed' && !matter.next_date) return 'Stayed';
-    return matter?.next_date ? this.formatDate(matter.next_date) : 'Pending';
+    const lifecycle = this.caseLifecycle();
+    if (this.hasTerminalLifecycle()) return this.lifecycleHeadline(lifecycle);
+    if (lifecycle?.state === 'stayed' || (matter?.status === 'stayed' && !matter.next_date)) return 'Stayed';
+    if (!matter?.next_date) return 'Pending';
+    const purpose = this.heroHearingPurpose();
+    return purpose ? `${this.formatDate(matter.next_date)} (${purpose})` : this.formatDate(matter.next_date);
+  });
+
+  readonly heroHearingPurpose = computed(() => {
+    const matter = this.matter();
+    if (!matter?.next_date || this.hasTerminalLifecycle()) return null;
+    return this.latestMeaningfulHearingPurpose(matter.next_date);
   });
 
   readonly nextDateLabel = computed(() => {
     const matter = this.matter();
-    if (matter?.status === 'disposed') return 'Case disposed';
+    const lifecycle = this.caseLifecycle();
+    if (this.hasTerminalLifecycle()) {
+      return this.lifecycleDetail(lifecycle);
+    }
     const days = this.daysUntilNextDate();
     if (days === null) {
-      return matter?.status === 'stayed' ? 'Case stayed (no next date)' : 'No hearing date set';
+      return lifecycle?.state === 'stayed' || matter?.status === 'stayed'
+        ? 'Case stayed. Monitor for stay vacation or fresh listing.'
+        : 'Awaiting next listing';
     }
-    if (matter?.status === 'stayed' && days < 0) return `Case stayed (last hearing ${Math.abs(days)} day(s) ago)`;
+    if ((lifecycle?.state === 'stayed' || matter?.status === 'stayed') && days < 0) return `Case stayed (last listed ${Math.abs(days)} day(s) ago)`;
+    if (days < -180) return 'Last known hearing was over 6 months ago. Court record may be stale or disposed.';
     if (days < 0) return `Hearing was ${Math.abs(days)} day(s) ago`;
     if (days === 0) return 'Hearing is TODAY';
     if (days === 1) return 'Hearing is TOMORROW';
@@ -263,12 +298,14 @@ export class LegalMatterDetailComponent implements OnInit {
 
   readonly courtSyncShort = computed(() => {
     const matter = this.matter();
+    if (matter?.sync_status === 'refresh_requested') return 'Refresh pending';
+    if (matter && this.hasSyncFailure(matter)) return 'Check failed';
     if (!matter?.last_synced_at) return 'Never synced';
     const age = this.syncAgeDays(matter);
-    if (age === 0) return 'Synced today';
-    if (age === 1) return 'Synced yesterday';
-    if (age < 7) return `Synced ${age}d ago`;
-    return `Synced ${age}d ago · Stale`;
+    if (age === 0) return 'Checked today';
+    if (age === 1) return 'Checked yesterday';
+    if (age < 7) return `Checked ${age}d ago`;
+    return `Checked ${age}d ago · Stale`;
   });
 
   readonly isSyncFresh = computed(() => {
@@ -379,8 +416,17 @@ export class LegalMatterDetailComponent implements OnInit {
     const days = this.daysUntilNextDate();
     const syncAge = this.syncAgeDays(matter);
 
+    if (this.hasTerminalLifecycle()) {
+      return this.caseLifecycle()?.next_action || 'Case is disposed. Review post-disposal steps before closing.';
+    }
+    if (this.hasSyncFailure(matter)) {
+      return 'Last eCourts check failed. Retry before relying on court freshness.';
+    }
     if (unreviewedCount > 0) {
       return `${unreviewedCount} new court direction(s) found. Review them before your hearing.`;
+    }
+    if (days !== null && days < -180) {
+      return 'Last known hearing is over 6 months old. Sync eCourts or check if the matter was disposed.';
     }
     if (days !== null && days <= 7 && days >= 0) {
       const obligationsWithoutProof = this.obligations().filter(
@@ -395,11 +441,17 @@ export class LegalMatterDetailComponent implements OnInit {
     if (days !== null && days <= 1 && days >= 0 && !this.readinessPacket()) {
       return 'Your hearing is tomorrow. Generate a readiness packet now.';
     }
+    if (days === null) {
+      return 'No next hearing date is in the court record. Sync eCourts or verify listing before relying.';
+    }
     if (syncAge > 7) {
       return `Court data last checked ${syncAge} days ago. Sync before relying on this.`;
     }
     return 'Matter is up to date.';
   });
+  readonly preparationActionHeading = computed(() =>
+    this.hasTerminalLifecycle() ? 'What to verify next' : 'What to do before hearing'
+  );
   readonly packetFreshnessLabel = computed(() => {
     const packet = this.readinessPacket();
     if (!packet?.generated_at) return null;
@@ -1036,6 +1088,12 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   obligationUrgencyClass(obligation: LegalObligation): string {
+    if (this.isOpponentObligation(obligation)) {
+      return 'opponent-side';
+    }
+    if (this.isOverdueOpenObligation(obligation)) {
+      return 'unreviewed-overdue';
+    }
     if (!this.canReviewObligation(obligation)) {
       if (obligation.status === 'dismissed' || obligation.review_status === 'dismissed') {
         return 'dismissed';
@@ -1051,6 +1109,109 @@ export class LegalMatterDetailComponent implements OnInit {
     const days = Math.round((target - todayMs) / 86_400_000);
     if (days <= 7) return 'unreviewed-soon';
     return 'unreviewed-no-urgency';
+  }
+
+  obligationHeadline(obligation: LegalObligation): string {
+    const action = (obligation.lawyer_action || '').trim();
+    const fallback = (obligation.description || '').trim();
+    const headline = action || fallback;
+    const clipped = headline.length > 120 ? `${headline.slice(0, 117).trim()}...` : headline;
+    return this.isOpponentObligation(obligation) ? `Track: ${clipped}` : clipped;
+  }
+
+  hasSeparateCourtWording(obligation: LegalObligation): boolean {
+    const action = (obligation.lawyer_action || '').trim().toLowerCase();
+    const description = (obligation.description || '').trim().toLowerCase();
+    return Boolean(action && description && action !== description);
+  }
+
+  obligationAdvisoryLine(obligation: LegalObligation): string {
+    return [obligation.urgency_reason, obligation.non_compliance_risk]
+      .map(value => (value || '').trim())
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  obligationKindLabel(obligation: LegalObligation): string | null {
+    const kind = (obligation.obligation_kind || '').toLowerCase();
+    if (kind === 'costs_payment') return '₹ Costs';
+    if (kind === 'filing') return 'Filing';
+    if (kind === 'appearance') return 'Appearance';
+    if (kind === 'production') return 'Produce';
+    if (kind === 'deposit') return 'Deposit';
+    if (kind === 'payment') return 'Payment';
+    if (kind === 'compliance') return 'Compliance';
+    return null;
+  }
+
+  obligationRelevanceLabel(obligation: LegalObligation): string | null {
+    const relevance = (obligation.relevance || '').toLowerCase();
+    if (relevance === 'our_side') return 'Your side';
+    if (relevance === 'opponent_side') return "Opponent's direction";
+    if (relevance === 'both') return 'Both sides';
+    return null;
+  }
+
+  isOpponentObligation(obligation: LegalObligation): boolean {
+    return (obligation.relevance || '').toLowerCase() === 'opponent_side';
+  }
+
+  private sortedObligations(obligations: LegalObligation[]): LegalObligation[] {
+    return [...obligations].sort((left, right) => {
+      const leftScore = this.obligationSortScore(left);
+      const rightScore = this.obligationSortScore(right);
+      if (leftScore !== rightScore) return leftScore - rightScore;
+      const leftDue = left.due_date || '9999-12-31';
+      const rightDue = right.due_date || '9999-12-31';
+      if (leftDue !== rightDue) return leftDue.localeCompare(rightDue);
+      return (left.updated_at || '').localeCompare(right.updated_at || '');
+    });
+  }
+
+  private obligationSortScore(obligation: LegalObligation): number {
+    if (this.isCompletedOrSupersededObligation(obligation)) return 90;
+    if (this.isOpponentObligation(obligation)) return 80;
+    if (this.isOverdueOpenObligation(obligation)) return 10;
+    if (this.isDueWithinDays(obligation, 7) && this.isOpenVerifiedObligation(obligation)) return 20;
+    if (this.canReviewObligation(obligation) && obligation.is_obligation !== false) return 30;
+    if (this.isOpenVerifiedObligation(obligation) && obligation.due_date) return 40;
+    if (this.isOpenVerifiedObligation(obligation)) return 50;
+    return 60;
+  }
+
+  private isCompletedOrSupersededObligation(obligation: LegalObligation): boolean {
+    const lifecycle = (obligation.lifecycle_status || obligation.status || '').toLowerCase();
+    return ['completed', 'done', 'superseded'].includes(lifecycle);
+  }
+
+  private isDueWithinDays(obligation: LegalObligation, days: number): boolean {
+    if (!obligation.due_date) return false;
+    const today = this.todayIso();
+    const target = new Date(`${obligation.due_date}T00:00:00`).getTime();
+    const todayMs = new Date(`${today}T00:00:00`).getTime();
+    if (Number.isNaN(target) || Number.isNaN(todayMs)) return false;
+    const delta = Math.round((target - todayMs) / 86_400_000);
+    return delta >= 0 && delta <= days;
+  }
+
+  private latestMeaningfulHearingPurpose(nextDate: string): string | null {
+    const events = [...this.timeline()].reverse();
+    const matchedEvent = events.find(event => event.next_hearing_date === nextDate) ?? events[0];
+    if (!matchedEvent) return null;
+    return this.meaningfulPurpose(matchedEvent.title) || this.meaningfulPurpose(matchedEvent.description);
+  }
+
+  private meaningfulPurpose(value: string | null | undefined): string | null {
+    const text = (value || '').trim();
+    if (!text) return null;
+    const normalized = text.toLowerCase();
+    if (!['hearing', 'court hearing', 'notice', 'order', 'orders'].includes(normalized) && text.length <= 40) {
+      return this.titleCase(text);
+    }
+    const match = normalized.match(/\bfor\s+(arguments?|evidence|orders?|steps|compliance|filing|reply|counter|written statement|ws|cross[-\s]?examination|chief[-\s]?examination)\b/);
+    if (!match?.[1]) return null;
+    const label = match[1].replace(/\s+/g, ' ');
+    return label === 'ws' ? 'Written statement' : this.titleCase(label);
   }
 
   timelineMonthGroup(events: LegalTimelineEvent[]): { month: string; events: LegalTimelineEvent[] }[] {
@@ -1260,6 +1421,20 @@ export class LegalMatterDetailComponent implements OnInit {
     return ['', 'needs_review', 'unreviewed', 'cannot_determine'].includes(reviewStatus);
   }
 
+  private isOpenVerifiedObligation(obligation: LegalObligation): boolean {
+    const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
+    const lifecycleStatus = (obligation.lifecycle_status || 'open').toLowerCase();
+    return ['verified', 'edited', 'accepted'].includes(reviewStatus)
+      && ['open', 'in_progress'].includes(lifecycleStatus);
+  }
+
+  private isOverdueOpenObligation(obligation: LegalObligation): boolean {
+    if (!this.isOpenVerifiedObligation(obligation) || !obligation.due_date) {
+      return false;
+    }
+    return obligation.due_date < this.todayIso();
+  }
+
   private reviewObligation(
     obligation: LegalObligation,
     decision: 'accept' | 'dismiss' | 'edited',
@@ -1367,7 +1542,50 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   statusLabel(matter: LegalMatter): string {
+    const lifecycle = matter.case_lifecycle;
+    if (lifecycle?.state && lifecycle.state !== 'active') return this.lifecycleHeadline(lifecycle);
     return labelForOption(MATTER_STATUS_OPTIONS, matter.status);
+  }
+
+  lifecycleHeadline(lifecycle: LegalMatter['case_lifecycle']): string {
+    if (!lifecycle) return 'Disposed';
+    const labels: Record<string, string> = {
+      default_dismissal: 'Dismissed for default',
+      merits_dismissal: 'Dismissed',
+      decreed: 'Decree passed',
+      allowed: 'Allowed',
+      withdrawn: 'Withdrawn',
+      compromised: 'Compromised',
+      abated: 'Abated',
+      transferred: 'Transferred',
+      rejected: 'Rejected',
+      infructuous: 'Infructuous',
+      acquitted: 'Acquitted',
+      convicted: 'Convicted',
+      discharged: 'Discharged',
+      other: 'Disposed',
+    };
+    if (lifecycle.disposition_kind) {
+      return labels[lifecycle.disposition_kind] || 'Disposed';
+    }
+    if (lifecycle.state === 'abated') return 'Abated';
+    if (lifecycle.state === 'transferred') return 'Transferred';
+    return lifecycle.state === 'disposed' ? 'Disposed' : this.titleCase(lifecycle.state);
+  }
+
+  lifecycleDetail(lifecycle: LegalMatter['case_lifecycle']): string {
+    if (!lifecycle) return 'Review post-disposal steps before closing.';
+    const parts = [];
+    if (lifecycle.event_date) {
+      parts.push(`Disposed on ${this.formatDate(lifecycle.event_date)}`);
+    }
+    if (lifecycle.deadline_status === 'expired' && lifecycle.deadline_date) {
+      parts.push(`Restoration window passed on ${this.formatDate(lifecycle.deadline_date)}`);
+    } else if (lifecycle.deadline_status === 'upcoming' && lifecycle.deadline_date) {
+      parts.push(`Restoration check by ${this.formatDate(lifecycle.deadline_date)}`);
+    }
+    parts.push(lifecycle.next_action);
+    return parts.join('. ');
   }
 
   courtTypeLabel(matter: LegalMatter): string {
@@ -1425,7 +1643,31 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   matterDateLabel(matter: LegalMatter): string {
-    return matter.status === 'disposed' ? 'Listed' : 'Next';
+    if (matter.case_lifecycle?.state && matter.case_lifecycle.state !== 'active') {
+      return 'Status';
+    }
+    return matter.status === 'disposed' ? 'Status' : 'Next';
+  }
+
+  matterLimitationLabel(matter: LegalMatter): string {
+    return matter.limitation_date ? this.formatDate(matter.limitation_date) : 'Not set';
+  }
+
+  nextDateSourceLabel(source: string | null | undefined): string {
+    const normalized = (source || '').toLowerCase();
+    if (!normalized) {
+      return '';
+    }
+    if (normalized.includes('post_hearing') || normalized.includes('hearing_note')) {
+      return 'from hearing note';
+    }
+    if (normalized.includes('manual') || normalized.includes('user')) {
+      return 'your entry';
+    }
+    if (normalized.includes('ecourts') || normalized.includes('provider')) {
+      return 'from eCourts';
+    }
+    return 'source recorded';
   }
 
   formatDateTime(dateValue: string | null | undefined): string {
@@ -1890,7 +2132,12 @@ export class LegalMatterDetailComponent implements OnInit {
     const text = `${section?.content || ''} ${missing.join(' ')} ${warnings.join(' ')}`.toLowerCase();
     const actions: string[] = [];
     const hasMissingOrderPdfWarning = warnings.some(warning => /no court order pdf|order pdf.*not linked|order pdf.*not uploaded/i.test(warning));
-    if (/no next|next hearing|next listing|not scheduled/.test(text)) {
+    if (this.hasTerminalLifecycle()) {
+      const nextAction = this.caseLifecycle()?.next_action;
+      if (nextAction) {
+        actions.push(nextAction);
+      }
+    } else if (/no next|next hearing|next listing|not scheduled/.test(text)) {
       actions.push('Confirm whether any next listing was obtained.');
     }
     if (/restoration|recall|dismissed for default|default/.test(text)) {
@@ -1910,20 +2157,34 @@ export class LegalMatterDetailComponent implements OnInit {
 
   private actionablePreparationWarnings(packet: LegalReadinessPacket): string[] {
     const matter = this.matter();
-    const warnings: string[] = [];
+    const warnings: PreparationWarning[] = [];
+    const addWarning = (message: string, priority: number): void => {
+      warnings.push({ message, priority });
+    };
     if (this.packetNeedsRegeneration()) {
-      warnings.push('New matter activity exists. Regenerate before relying.');
+      addWarning('New matter activity exists. Regenerate before relying.', 0);
     }
-    if (!matter?.next_date) {
-      warnings.push('No next hearing date found in court record.');
+    const overdueObligation = this.obligations().find(obligation => this.isOverdueOpenObligation(obligation));
+    if (overdueObligation) {
+      addWarning(`Overdue verified obligation: ${this.toShortSentence(overdueObligation.description)}`, 1);
     }
-    if (matter && this.syncAgeDays(matter) >= 7) {
-      warnings.push(`Court data has not been checked in ${this.syncAgeDays(matter)} days.`);
+    if (matter && this.hasSyncFailure(matter)) {
+      addWarning('Last eCourts check failed. Retry before relying on court freshness.', 2);
+    }
+    const days = this.daysUntilNextDate();
+    if (!this.hasTerminalLifecycle() && days !== null && days < -180) {
+      addWarning('Last known hearing was over 6 months ago. Court record may be stale or disposed.', 2);
+    }
+    if (!this.hasTerminalLifecycle() && !matter?.next_date) {
+      addWarning('No next hearing date found in court record.', 4);
+    }
+    if (matter && !this.hasSyncFailure(matter) && this.syncAgeDays(matter) >= 7) {
+      addWarning(`Court data has not been checked in ${this.syncAgeDays(matter)} days.`, 5);
     }
     if (this.linkedOrderDocumentCount() === 0) {
-      warnings.push('No court order PDF is linked for AI preparation.');
+      addWarning('No court order PDF is linked for AI preparation.', 6);
     } else if (this.readyOrderDocumentCount() < this.linkedOrderDocumentCount()) {
-      warnings.push('Some linked order PDFs are still processing.');
+      addWarning('Some linked order PDFs are still processing.', 4);
     }
 
     const upcomingProofGap = this.obligations().find(obligation => {
@@ -1938,13 +2199,17 @@ export class LegalMatterDetailComponent implements OnInit {
       return days >= 0 && days <= 14;
     });
     if (upcomingProofGap) {
-      warnings.push(`Proof not linked for: ${this.toShortSentence(upcomingProofGap.description)}`);
+      addWarning(`Proof not linked for: ${this.toShortSentence(upcomingProofGap.description)}`, 3);
     }
 
     if (packet.degradation_level === 'full') {
-      warnings.push('AI analysis unavailable for this preparation.');
+      addWarning('AI analysis unavailable for this preparation.', 7);
     }
-    return this.uniqueStrings(warnings);
+    return this.uniqueStrings(
+      warnings
+        .sort((left, right) => left.priority - right.priority)
+        .map(warning => warning.message)
+    );
   }
 
   private preparationSourceLine(packet: LegalReadinessPacket): string {
@@ -1975,9 +2240,9 @@ export class LegalMatterDetailComponent implements OnInit {
       lines.push('', `Last order: ${brief.lastOrder}`);
     }
     if (brief.actions.length) {
-      lines.push('', 'Action needed:', ...brief.actions.map(action => `• ${action}`));
+      lines.push('', `${this.preparationActionHeading()}:`, ...brief.actions.map(action => `• ${action}`));
     } else {
-      lines.push('', 'Action needed:', '• No pending actions found in the linked sources checked.');
+      lines.push('', `${this.preparationActionHeading()}:`, '• No pending actions found in the linked sources checked.');
     }
     if (brief.missing.length) {
       lines.push('', 'Missing:', ...brief.missing.map(item => `• ${item}`));
@@ -2139,17 +2404,17 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   obligationSourceLabel(obligation: LegalObligation): string {
+    if ((obligation.source_ref || '').startsWith('post_hearing:')) {
+      return 'Source: hearing note';
+    }
     if (obligation.source_ref) {
-      return `Source: ${obligation.source_ref}`;
+      return `Source: ${this.humanSourceRef(obligation.source_ref)}`;
     }
     if (obligation.source_order_id) {
       return `Source: court order ${obligation.source_order_id}`;
     }
     if (obligation.source_document_id || obligation.source_order_document_id) {
       return 'Source: linked court document';
-    }
-    if ((obligation.source_ref || '').startsWith('post_hearing:')) {
-      return 'Source: hearing note';
     }
     return obligation.source_ref ? 'Source: imported court record' : '';
   }
@@ -2645,6 +2910,12 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   statusChipClass(matter: LegalMatter): string {
+    if (matter.case_lifecycle?.state === 'disposed' || matter.case_lifecycle?.state === 'abated' || matter.case_lifecycle?.state === 'transferred') {
+      return 'bg-sky-50 text-sky-700 border-sky-200';
+    }
+    if (matter.case_lifecycle?.state === 'stayed') {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
     if (matter.status === 'active') {
       return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     }
