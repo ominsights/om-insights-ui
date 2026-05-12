@@ -212,6 +212,14 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.packet));
   }
 
+  augmentReadinessPacket(matterId: string, basePacketId?: string | null): Observable<LegalReadinessPacket> {
+    return this.http
+      .post<ApiResponse<{ packet: LegalReadinessPacket }>>(`${this.apiUrl}/matters/${matterId}/readiness/augment`, {
+        base_packet_id: basePacketId ?? null,
+      })
+      .pipe(map(response => response.data.packet));
+  }
+
   getLatestReadinessPacket(matterId: string): Observable<LegalReadinessPacket | null> {
     return this.http
       .get<ApiResponse<{ packet: LegalReadinessPacket | null }>>(`${this.apiUrl}/matters/${matterId}/readiness/latest`)

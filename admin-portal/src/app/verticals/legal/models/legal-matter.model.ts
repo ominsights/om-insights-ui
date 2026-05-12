@@ -353,6 +353,8 @@ export interface LegalReadinessSection {
   items: Record<string, unknown>[];
   source_refs: string[];
   trust_state: LegalTrustState;
+  review_state?: 'ai_suggested' | 'confirmed' | 'user_modified' | 'dismissed';
+  provenance?: Record<string, unknown> | null;
   warnings: string[];
 }
 
@@ -372,7 +374,12 @@ export interface LegalReadinessPacket {
   timeline_event_ids: string[];
   obligation_ids: string[];
   change_signal_ids: string[];
-  ai_sections: 'pending_phase_3';
+  ai_sections: 'pending_phase_3' | 'included' | 'degraded';
+  step_trace?: Record<string, unknown>[];
+  degradation_level?: 'none' | 'partial' | 'full';
+  degraded_sections?: string[];
+  degraded_reason?: string | null;
+  ai_sections_included?: boolean;
   model_metadata: Record<string, unknown>;
   coverage_summary?: string | null;
   source_coverage?: Record<string, unknown>;
