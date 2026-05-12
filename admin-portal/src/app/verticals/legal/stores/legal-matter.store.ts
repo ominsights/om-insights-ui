@@ -47,6 +47,7 @@ export class LegalMatterStore {
   private readonly _isSourceSnapshotLoading = signal(false);
   private readonly _isReadinessLoading = signal(false);
   private readonly _isPreparingReadiness = signal(false);
+  private readonly _isAugmentingReadiness = signal(false);
   private readonly _isCheckingUpdates = signal(false);
   private readonly _isLoggingHearing = signal(false);
   private readonly _isExtractingObligations = signal(false);
@@ -71,6 +72,7 @@ export class LegalMatterStore {
   readonly isSourceSnapshotLoading = this._isSourceSnapshotLoading.asReadonly();
   readonly isReadinessLoading = this._isReadinessLoading.asReadonly();
   readonly isPreparingReadiness = this._isPreparingReadiness.asReadonly();
+  readonly isAugmentingReadiness = this._isAugmentingReadiness.asReadonly();
   readonly isCheckingUpdates = this._isCheckingUpdates.asReadonly();
   readonly isLoggingHearing = this._isLoggingHearing.asReadonly();
   readonly isExtractingObligations = this._isExtractingObligations.asReadonly();
@@ -399,6 +401,21 @@ export class LegalMatterStore {
         }
       }),
       finalize(() => this._isPreparingReadiness.set(false))
+    );
+  }
+
+  augmentReadinessPacket(matterId: string, basePacketId?: string | null): Observable<LegalReadinessPacket> {
+    this._isAugmentingReadiness.set(true);
+    this._error.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.augmentReadinessPacket(matterId, basePacketId).pipe(
+      tap(packet => {
+        if (this.isCurrentMatter(scope, matterId)) {
+          this._readinessPacket.set(packet);
+        }
+      }),
+      finalize(() => this._isAugmentingReadiness.set(false))
     );
   }
 

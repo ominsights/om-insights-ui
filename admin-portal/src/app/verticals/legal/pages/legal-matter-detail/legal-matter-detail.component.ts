@@ -175,6 +175,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly readinessPacket = this.store.readinessPacket;
   readonly isReadinessLoading = this.store.isReadinessLoading;
   readonly isPreparingReadiness = this.store.isPreparingReadiness;
+  readonly isAugmentingReadiness = this.store.isAugmentingReadiness;
   readonly isCheckingUpdates = this.store.isCheckingUpdates;
   readonly isLoggingHearing = this.store.isLoggingHearing;
   readonly isExtractingObligations = this.store.isExtractingObligations;
@@ -708,7 +709,28 @@ export class LegalMatterDetailComponent implements OnInit {
       next: packet => {
         this.toast.success({
           title: 'Readiness packet ready',
-          message: `${packet.sections.length} sections prepared for the next hearing.`,
+          message: 'Core checklist is ready. AI is checking linked orders now.',
+        });
+        this.store.augmentReadinessPacket(matter.matter_id, packet.packet_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: augmented => {
+            if (augmented.ai_sections_included) {
+              this.toast.success({
+                title: 'AI readiness added',
+                message: 'Sourced augmentation sections were added for review.',
+              });
+              return;
+            }
+            this.toast.info({
+              title: 'AI check completed',
+              message: augmented.degraded_reason || 'No sourced AI sections were added.',
+            });
+          },
+          error: () => {
+            this.toast.info({
+              title: 'AI check unavailable',
+              message: 'The source-checkable packet is still ready to use.',
+            });
+          },
         });
       },
       error: () => {

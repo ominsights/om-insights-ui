@@ -212,12 +212,15 @@
               <button
                 class="btn-primary btn-md w-full lg:w-auto"
                 type="button"
-                [disabled]="isPreparingReadiness() || isReadinessLoading()"
+                [disabled]="isPreparingReadiness() || isReadinessLoading() || isAugmentingReadiness()"
                 (click)="prepareReadinessPacket()"
               >
                 @if (isPreparingReadiness()) {
                   <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
                   Preparing...
+                } @else if (isAugmentingReadiness()) {
+                  <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
+                  AI checking...
                 } @else {
                   <lucide-icon name="list-checks" [size]="17"></lucide-icon>
                   Prepare for next hearing
@@ -260,6 +263,16 @@
                       <span class="text-amber-700 ml-1">New data available — regenerate for latest readiness.</span>
                     }
                   </p>
+                }
+
+                @if (isAugmentingReadiness()) {
+                  <div class="mt-5 flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+                    <lucide-icon name="loader-circle" [size]="17" class="mt-0.5 animate-spin text-sky-700"></lucide-icon>
+                    <div>
+                      <p class="font-extrabold">AI is checking linked orders</p>
+                      <p class="mt-1 font-semibold text-sky-800">The source-checkable checklist is ready. AI sections will appear here when every statement is sourced or marked uncertain.</p>
+                    </div>
+                  </div>
                 }
 
                 @if (readinessWarnings().length) {
