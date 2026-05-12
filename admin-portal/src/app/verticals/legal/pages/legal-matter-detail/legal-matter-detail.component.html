@@ -498,7 +498,7 @@
             <div class="flex flex-col gap-1 mb-5">
               <h2 class="text-lg font-bold text-gray-900">Project documents</h2>
               <p class="text-sm text-gray-500">
-                In the 1:1 workspace model, all uploaded documents for this project are automatically available.
+                Project files are available to link to this matter or a specific hearing. Readiness and AI use the explicit links you save.
               </p>
             </div>
 
@@ -506,14 +506,14 @@
               <div class="flex items-center justify-center py-10">
                 <div class="w-7 h-7 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
               </div>
-            } @else if (documents().length === 0) {
+            } @else if (matterProjectDocuments().length === 0) {
               <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
                 <p class="text-sm font-semibold text-gray-800">No documents found</p>
-                <p class="text-sm text-gray-500 mt-1">Upload documents from the workspace documents area first.</p>
+                <p class="text-sm text-gray-500 mt-1">Upload documents to this matter's project from the workspace documents area first.</p>
               </div>
             } @else {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
-                @for (document of documents(); track document.id) {
+                @for (document of matterProjectDocuments(); track document.id) {
                   <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
                     <div class="flex items-start justify-between gap-3">
                       <div class="min-w-0">
@@ -538,85 +538,17 @@
               </div>
               <div class="flex shrink-0 flex-col items-end gap-2">
                 <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-600">
-                  {{ timeline().length }} events
+                  {{ timeline().length }} events · latest first
                 </span>
-                <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture.set(!showHearingCapture())">
+                <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture() ? closeHearingCapture() : openStandaloneHearingCapture()">
                   <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
-                  {{ showHearingCapture() ? 'Close note' : 'Log hearing' }}
+                  {{ showHearingCapture() ? 'Close note' : 'Manual hearing entry' }}
                 </button>
               </div>
             </div>
 
-            @if (showHearingCapture()) {
-              <div class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
-                <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <label class="block">
-                    <span class="text-xs font-bold uppercase text-emerald-800">Hearing date</span>
-                    <input class="input mt-1" type="date" [ngModel]="hearingDate()" (ngModelChange)="hearingDate.set($event)" />
-                  </label>
-                  <label class="block">
-                    <span class="text-xs font-bold uppercase text-emerald-800">Next date, if known</span>
-                    <input class="input mt-1" type="date" [ngModel]="hearingNextDate()" (ngModelChange)="hearingNextDate.set($event)" />
-                    @if (currentMatter.status === 'disposed' && hearingNextDate()) {
-                      <p class="text-xs text-amber-600 mt-1.5 font-medium flex items-center gap-1">
-                        <lucide-icon name="alert-triangle" [size]="14"></lucide-icon>
-                        Adding next date to disposed case
-                      </p>
-                    }
-                  </label>
-                </div>
-                <label class="mt-3 block">
-                  <span class="text-xs font-bold uppercase text-emerald-800">What happened</span>
-                  <div class="mt-2 flex flex-wrap gap-2 mb-2">
-                    @for (preset of hearingOutcomePresets; track preset) {
-                      <button
-                        class="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-50 transition"
-                        type="button"
-                        (click)="prefillHearingOutcome(preset)"
-                      >{{ preset }}</button>
-                    }
-                  </div>
-                  <textarea
-                    class="input mt-1 min-h-24"
-                    placeholder="Capture the court outcome while it is fresh..."
-                    [attr.maxlength]="hearingOutcomeMaxLength"
-                    [ngModel]="hearingOutcome()"
-                    (ngModelChange)="hearingOutcome.set($event)"
-                  ></textarea>
-                  <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingOutcomeCharacters() > hearingOutcomeMaxLength" [class.text-emerald-800]="hearingOutcomeCharacters() <= hearingOutcomeMaxLength">
-                    {{ hearingOutcomeCharacters() }}/{{ hearingOutcomeMaxLength }}
-                  </span>
-                </label>
-                <label class="mt-3 block">
-                  <span class="text-xs font-bold uppercase text-emerald-800">Possible directions</span>
-                  <textarea
-                    class="input mt-1 min-h-20"
-                    placeholder="One direction per line"
-                    [ngModel]="hearingDirections()"
-                    (ngModelChange)="hearingDirections.set($event)"
-                  ></textarea>
-                  <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingDirectionCount() > hearingDirectionsMaxCount" [class.text-emerald-800]="hearingDirectionCount() <= hearingDirectionsMaxCount">
-                    {{ hearingDirectionCount() }}/{{ hearingDirectionsMaxCount }} directions
-                  </span>
-                </label>
-                <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                  <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture.set(false)">Cancel</button>
-                  <button
-                    class="btn-primary btn-sm"
-                    type="button"
-                    [disabled]="!canSaveHearingOutcome() || isLoggingHearing()"
-                    (click)="submitHearingOutcome()"
-                  >
-                    @if (isLoggingHearing()) {
-                      <lucide-icon name="loader-circle" [size]="16" class="animate-spin"></lucide-icon>
-                      Saving...
-                    } @else {
-                      <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
-                      Save hearing note
-                    }
-                  </button>
-                </div>
-              </div>
+            @if (showHearingCapture() && !activeTimelineEventId()) {
+              <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: false }"></ng-container>
             }
 
             @if (timeline().length === 0) {
@@ -626,7 +558,7 @@
               </div>
             } @else {
               <div class="space-y-6">
-                @for (group of timelineMonthGroup(timeline()); track group.month; let groupIdx = $index) {
+                @for (group of timelineMonthGroup(timelineForDisplay()); track group.month; let groupIdx = $index) {
                   <div>
                     <p class="sticky top-0 z-10 bg-white py-2 text-xs font-extrabold uppercase tracking-wide text-gray-500 border-b border-gray-100 mb-3">{{ group.month }}</p>
                     <div class="space-y-0">
@@ -656,10 +588,26 @@
                               }
 
                               <!-- Linked order document -->
-                              @if (event.linked_document_id) {
-                                <div class="mt-2 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1">
-                                  <lucide-icon name="file-text" [size]="13" class="text-emerald-700"></lucide-icon>
-                                  <span class="text-xs font-bold text-emerald-800">{{ timelineLinkedDocName(event) }}</span>
+                              @if (timelineLinkedDocuments(event).length) {
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                  @for (document of timelineLinkedDocuments(event); track document.id) {
+                                    <div class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1">
+                                      <lucide-icon name="file-text" [size]="13" class="text-emerald-700"></lucide-icon>
+                                      <span class="text-xs font-bold text-emerald-800">{{ document.name }}</span>
+                                      @if (document.noteLinked) {
+                                        <span class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">note</span>
+                                      }
+                                      <button
+                                        class="rounded-full p-0.5 text-emerald-700 hover:bg-white hover:text-rose-600"
+                                        type="button"
+                                        (click)="unlinkTimelineDocument(event, document.id)"
+                                        [disabled]="isSaving()"
+                                        title="Remove file from this hearing"
+                                      >
+                                        <lucide-icon name="x" [size]="12"></lucide-icon>
+                                      </button>
+                                    </div>
+                                  }
                                 </div>
                               }
 
@@ -678,34 +626,45 @@
                                 </div>
                               }
 
-                              <!-- Prompt to add note if no order and no note for past hearings -->
-                              @if (!event.linked_document_id && event.source_type !== 'user_manual' && event.event_type !== 'post_hearing_note' && event.event_type !== 'hearing_outcome' && isPassedDate(event.event_date) && !isDisposalEvent(event)) {
-                                @if (isHighValueHearing(event)) {
-                                  <div class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 inline-flex items-center gap-1.5">
-                                    <lucide-icon name="triangle-alert" [size]="13" class="text-amber-700"></lucide-icon>
-                                    <button
-                                      class="text-xs font-bold text-amber-800 hover:text-amber-950 transition"
-                                      type="button"
-                                      (click)="promptTimelineNote(event)"
-                                    >
-                                      Important hearing — add what happened for accurate directions
-                                    </button>
+                              @if (event.hearing_note) {
+                                <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                                  <div class="flex flex-wrap items-center gap-2">
+                                    <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800">Lawyer note</span>
+                                    @if (event.note_updated_at) {
+                                      <span class="text-[11px] font-bold text-emerald-700">{{ formatDateTime(event.note_updated_at) }}</span>
+                                    }
                                   </div>
-                                } @else {
+                                  <p class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-gray-800">{{ event.hearing_note }}</p>
+                                  @if (event.note_directions?.length) {
+                                    <div class="mt-2 flex flex-wrap gap-1.5">
+                                      @for (direction of event.note_directions; track direction) {
+                                        <span class="rounded-md border border-amber-200 bg-white px-2 py-1 text-xs font-bold text-amber-800">{{ direction }}</span>
+                                      }
+                                    </div>
+                                  }
+                                </div>
+                              }
+
+                              @if (timelineContextLabel(event) && event.source_type !== 'user_manual' && event.event_type !== 'post_hearing_note' && event.event_type !== 'hearing_outcome') {
+                                <div class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-md border px-2.5 py-1.5" [ngClass]="timelineContextClass(event)">
+                                  <lucide-icon name="triangle-alert" [size]="13"></lucide-icon>
                                   <button
-                                    class="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-emerald-700 transition"
+                                    class="text-xs font-bold hover:underline"
                                     type="button"
                                     (click)="promptTimelineNote(event)"
+                                    [title]="timelineContextReasons(event)"
                                   >
-                                    <lucide-icon name="notebook-pen" [size]="13"></lucide-icon>
-                                    Add what happened for better readiness
+                                    {{ timelineContextLabel(event) }}
                                   </button>
-                                }
+                                </div>
+                              }
+                              @if (showHearingCapture() && activeTimelineEventId() === event.event_id) {
+                                <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: true }"></ng-container>
                               }
                             </div>
                             <!-- Right side: quick actions for this timeline row -->
                             <div class="flex flex-col items-end gap-1.5 shrink-0 sm:min-w-44">
-                              @if (!event.linked_document_id && documents().length) {
+                              @if (matterProjectDocuments().length) {
                                 <label class="sr-only" [attr.for]="'timeline-doc-' + (event.event_id || eventIdx)">Link document to hearing</label>
                                 <select
                                   class="w-full max-w-48 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 hover:border-emerald-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
@@ -714,12 +673,14 @@
                                   (change)="onTimelineDocumentSelect(event, $event)"
                                 >
                                   <option value="">Link file</option>
-                                  @for (document of documents(); track document.id) {
-                                    <option [value]="document.id">{{ document.name }}</option>
+                                  @for (document of matterProjectDocuments(); track document.id) {
+                                    <option [value]="document.id" [disabled]="isTimelineDocumentLinked(event, document.id)">
+                                      {{ isTimelineDocumentLinked(event, document.id) ? '✓ ' : '' }}{{ document.name }}
+                                    </option>
                                   }
                                 </select>
                               }
-                              @if (!event.linked_document_id && isPassedDate(event.event_date) && !isDisposalEvent(event)) {
+                              @if (isPassedDate(event.event_date) && !isDisposalEvent(event)) {
                                 <button
                                   class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-emerald-300 hover:text-emerald-700 transition"
                                   type="button"
@@ -727,7 +688,7 @@
                                   title="Add hearing note"
                                 >
                                   <lucide-icon name="notebook-pen" [size]="12"></lucide-icon>
-                                  Add note
+                                  {{ event.hearing_note ? 'Edit note' : 'Add note' }}
                                 </button>
                               }
                             </div>
@@ -863,15 +824,128 @@
       </main>
     </div>
 
+
+    <ng-template #hearingCaptureForm let-currentMatter="currentMatter" let-inline="inline">
+      <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4" [ngClass]="inline ? 'mt-3' : 'mb-5'">
+        <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <p class="text-sm font-extrabold text-emerald-950">
+              @if (inline) {
+                Update note
+              } @else {
+                @if (activeTimelineEvent(); as activeEvent) {
+                  Update {{ formatDate(activeEvent.event_date) }} · {{ activeEvent.title || timelineEventLabel(activeEvent) }}
+                } @else {
+                  Log a hearing note
+                }
+              }
+            </p>
+            @if (!inline) {
+              <p class="text-xs font-semibold text-emerald-800">
+                Notes, linked files, and directions saved here feed readiness and future AI extraction.
+              </p>
+            }
+          </div>
+          <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800">Esc closes</span>
+        </div>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label class="block">
+            <span class="text-xs font-bold uppercase text-emerald-800">Hearing date</span>
+            <input class="input mt-1" type="date" [ngModel]="hearingDate()" (ngModelChange)="hearingDate.set($event)" />
+          </label>
+          <label class="block">
+            <span class="text-xs font-bold uppercase text-emerald-800">Next date, if known</span>
+            <input class="input mt-1" type="date" [ngModel]="hearingNextDate()" (ngModelChange)="hearingNextDate.set($event)" />
+            @if (currentMatter.status === 'disposed' && hearingNextDate()) {
+              <p class="text-xs text-amber-600 mt-1.5 font-medium flex items-center gap-1">
+                <lucide-icon name="alert-triangle" [size]="14"></lucide-icon>
+                Adding next date to disposed case
+              </p>
+            }
+          </label>
+        </div>
+        <label class="mt-3 block">
+          <span class="text-xs font-bold uppercase text-emerald-800">What happened</span>
+          <div class="mt-2 flex flex-wrap gap-2 mb-2">
+            @for (preset of hearingOutcomePresets; track preset) {
+              <button
+                class="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-50 transition"
+                type="button"
+                (click)="prefillHearingOutcome(preset)"
+              >{{ preset }}</button>
+            }
+          </div>
+          <textarea
+            class="input mt-1 min-h-24"
+            placeholder="Capture the court outcome while it is fresh..."
+            [attr.maxlength]="hearingOutcomeMaxLength"
+            [ngModel]="hearingOutcome()"
+            (ngModelChange)="hearingOutcome.set($event)"
+          ></textarea>
+          <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingOutcomeCharacters() > hearingOutcomeMaxLength" [class.text-emerald-800]="hearingOutcomeCharacters() <= hearingOutcomeMaxLength">
+            {{ hearingOutcomeCharacters() }}/{{ hearingOutcomeMaxLength }}
+          </span>
+        </label>
+        <label class="mt-3 block">
+          <span class="text-xs font-bold uppercase text-emerald-800">Possible directions</span>
+          <textarea
+            class="input mt-1 min-h-20"
+            placeholder="One direction per line"
+            [ngModel]="hearingDirections()"
+            (ngModelChange)="hearingDirections.set($event)"
+          ></textarea>
+          <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingDirectionCount() > hearingDirectionsMaxCount" [class.text-emerald-800]="hearingDirectionCount() <= hearingDirectionsMaxCount">
+            {{ hearingDirectionCount() }}/{{ hearingDirectionsMaxCount }} directions
+          </span>
+        </label>
+        @if (matterProjectDocuments().length) {
+          <div class="mt-3">
+            <span class="text-xs font-bold uppercase text-emerald-800">Files for this hearing</span>
+            <div class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              @for (document of matterProjectDocuments(); track document.id) {
+                <label class="flex min-h-11 items-center gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                    [checked]="isHearingDocumentSelected(document.id)"
+                    (change)="onHearingDocumentToggle(document.id, $event)"
+                  />
+                  <span class="min-w-0 flex-1 truncate" [title]="document.name">{{ document.name }}</span>
+                  <span class="shrink-0 rounded-full border border-gray-200 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">{{ documentRoleLabel(documentRole(document.id)) }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <button class="btn-secondary btn-sm" type="button" (click)="closeHearingCapture()">Cancel</button>
+          <button
+            class="btn-primary btn-sm"
+            type="button"
+            [disabled]="!canSaveHearingOutcome() || isLoggingHearing()"
+            (click)="submitHearingOutcome()"
+          >
+            @if (isLoggingHearing()) {
+              <lucide-icon name="loader-circle" [size]="16" class="animate-spin"></lucide-icon>
+              Saving...
+            } @else {
+              <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
+              Save hearing note
+            }
+          </button>
+        </div>
+      </div>
+    </ng-template>
+
     @if (showDeleteConfirm()) {
-      <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 px-4" role="dialog" aria-modal="true">
-        <div class="w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 p-5">
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 px-4" role="dialog" aria-modal="true" aria-labelledby="delete-matter-title" (click)="cancelDelete()">
+        <div class="w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 p-5" (click)="$event.stopPropagation()">
           <div class="flex items-start gap-3">
             <div class="h-10 w-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
               <lucide-icon name="trash-2" [size]="20"></lucide-icon>
             </div>
             <div>
-              <h2 class="text-lg font-extrabold text-gray-900">Delete matter?</h2>
+              <h2 id="delete-matter-title" class="text-lg font-extrabold text-gray-900">Delete matter?</h2>
               <p class="text-sm text-gray-600 mt-2">This permanently deletes "{{ currentMatter.title }}" and all its data. You can re-import from CNR if needed.</p>
             </div>
           </div>
@@ -886,11 +960,11 @@
     }
 
     @if (showSourceSnapshot()) {
-      <div class="fixed inset-0 z-50 flex justify-end bg-gray-950/40" role="dialog" aria-modal="true">
-        <div class="h-full w-full max-w-3xl bg-white shadow-xl border-l border-gray-200 overflow-y-auto">
+      <div class="fixed inset-0 z-50 flex justify-end bg-gray-950/40" role="dialog" aria-modal="true" aria-labelledby="source-snapshot-title" (click)="closeSourceSnapshot()">
+        <div class="h-full w-full max-w-3xl bg-white shadow-xl border-l border-gray-200 overflow-y-auto" (click)="$event.stopPropagation()">
           <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-200 bg-white p-5">
             <div>
-              <h2 class="text-lg font-extrabold text-gray-900">Import evidence</h2>
+              <h2 id="source-snapshot-title" class="text-lg font-extrabold text-gray-900">Import evidence</h2>
               <p class="text-sm text-gray-500 mt-1">Court data saved for this matter, with technical evidence available below.</p>
             </div>
             <button class="icon-btn" type="button" aria-label="Close source inspection" (click)="closeSourceSnapshot()">

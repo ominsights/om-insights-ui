@@ -1,4 +1,4 @@
-import { NgClass, SlicePipe } from '@angular/common';
+import { NgClass, NgTemplateOutlet, SlicePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -60,9 +60,16 @@ type MatterDetailTab = 'overview' | 'timeline' | 'obligations';
 interface MatterDocument {
   id: string;
   name: string;
+  projectId: string;
   projectName: string;
   status: string;
   uploadedAt: string;
+}
+
+interface TimelineLinkedDocument {
+  id: string;
+  name: string;
+  noteLinked: boolean;
 }
 
 interface RawProjectDocument {
@@ -77,6 +84,7 @@ interface RawProjectDocument {
 
 interface RawProject {
   id: string;
+  project_id?: string;
   name: string;
   documents?: RawProjectDocument[];
 }
@@ -114,7 +122,7 @@ interface CourtOrderRecord {
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, SlicePipe, LucideAngularModule, LegalMatterFormComponent],
+  imports: [FormsModule, RouterLink, NgClass, NgTemplateOutlet, SlicePipe, LucideAngularModule, LegalMatterFormComponent],
   providers: [
     {
       provide: LUCIDE_ICONS,
@@ -252,10 +260,31 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly hearingOutcome = signal('');
   readonly hearingNextDate = signal('');
   readonly hearingDirections = signal('');
+  readonly activeTimelineEventId = signal<string | null>(null);
+  readonly hearingDocumentIds = signal<Set<string>>(new Set<string>());
+  readonly initialHearingCaptureState = signal<string>('');
   readonly hearingOutcomeMaxLength = 500;
   readonly hearingDirectionsMaxCount = 10;
 
   readonly linkedDocuments = computed(() => this.documents().filter(document => this.linkedDocumentIds().has(document.id)));
+  readonly matterProjectDocuments = computed(() => {
+    const projectId = this.matter()?.linked_project_id;
+    const linkedDocumentIds = this.linkedDocumentIds();
+    if (!projectId) {
+      return this.linkedDocuments();
+    }
+    return this.documents().filter(document =>
+      document.projectId === projectId || linkedDocumentIds.has(document.id)
+    );
+  });
+  readonly timelineForDisplay = computed(() =>
+    [...this.timeline()].sort((left, right) => {
+      const rightDate = right.event_date || '';
+      const leftDate = left.event_date || '';
+      if (rightDate !== leftDate) return rightDate.localeCompare(leftDate);
+      return (right.created_at || '').localeCompare(left.created_at || '');
+    })
+  );
   readonly linkedDocumentLinks = computed<LegalMatterDocumentLink[]>(() =>
     Array.from(this.linkedDocumentIds()).map(documentId => ({
       document_id: documentId,
@@ -264,6 +293,9 @@ export class LegalMatterDetailComponent implements OnInit {
   );
   readonly hearingOutcomeCharacters = computed(() => this.hearingOutcome().trim().length);
   readonly hearingDirectionCount = computed(() => this.directionLines().length);
+  readonly activeTimelineEvent = computed(() =>
+    this.timeline().find(event => event.event_id === this.activeTimelineEventId()) ?? null
+  );
   readonly canSaveHearingOutcome = computed(() =>
     this.hearingDate().trim().length > 0 &&
     this.hearingOutcomeCharacters() > 0 &&
@@ -343,9 +375,9 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly filteredDocuments = computed(() => {
     const query = this.documentSearch().trim().toLowerCase();
     if (!query) {
-      return this.documents();
+      return this.matterProjectDocuments();
     }
-    return this.documents().filter(document =>
+    return this.matterProjectDocuments().filter(document =>
       document.name.toLowerCase().includes(query) ||
       document.projectName.toLowerCase().includes(query)
     );
@@ -410,6 +442,25 @@ export class LegalMatterDetailComponent implements OnInit {
     }
   }
 
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showSourceSnapshot()) {
+      this.closeSourceSnapshot();
+      return;
+    }
+    if (this.showDeleteConfirm()) {
+      this.cancelDelete();
+      return;
+    }
+    if (this.showHearingCapture()) {
+      this.closeHearingCapture();
+      return;
+    }
+    if (this.showActionsMenu()) {
+      this.showActionsMenu.set(false);
+    }
+  }
+
   ngOnInit(): void {
     this.loadDocuments();
     this.applyTabFromQueryParam();
@@ -451,15 +502,17 @@ export class LegalMatterDetailComponent implements OnInit {
       next: projects => {
         const documents: MatterDocument[] = [];
         for (const project of projects as unknown as RawProject[]) {
+          const projectId = project.project_id ?? project.id;
           for (const document of project.documents ?? []) {
             const id = document.document_id ?? document.id;
             const name = document.filename ?? document.name;
-            if (!id || !name) {
+            if (!id || !name || !projectId) {
               continue;
             }
             documents.push({
               id,
               name,
+              projectId,
               projectName: project.name,
               status: document.status ?? 'ready',
               uploadedAt: document.created_at ?? document.uploadedAt ?? '',
@@ -674,6 +727,13 @@ export class LegalMatterDetailComponent implements OnInit {
     this.hearingOutcome.set(preset);
   }
 
+  openStandaloneHearingCapture(): void {
+    this.resetHearingCapture();
+    this.activeTimelineEventId.set(null);
+    this.showHearingCapture.set(true);
+    this.captureInitialHearingState();
+  }
+
   openAllOrderPdfs(): void {
     const orders = this.courtOrderRecords();
     const openable = orders.filter(o => o.orderUrl);
@@ -714,6 +774,11 @@ export class LegalMatterDetailComponent implements OnInit {
       if (select) select.value = '';
       return;
     }
+    if (this.isTimelineDocumentLinked(event, documentId)) {
+      this.toast.info({ title: 'File already linked', message: `${this.documentName(documentId)} is already on this hearing.` });
+      if (select) select.value = '';
+      return;
+    }
     this.store.linkTimelineDocument(matter.matter_id, event.event_id, {
       document_id: documentId,
       role: this.documentRole(documentId) || 'other',
@@ -730,6 +795,24 @@ export class LegalMatterDetailComponent implements OnInit {
         if (select) select.value = '';
       },
     });
+  }
+
+  unlinkTimelineDocument(event: LegalTimelineEvent, documentId: string): void {
+    const matter = this.matter();
+    if (!matter || !event.event_id) {
+      this.toast.error({ title: 'Could not remove file', message: 'This timeline event is not ready for file changes.' });
+      return;
+    }
+    this.store.unlinkTimelineDocument(matter.matter_id, event.event_id, documentId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.toast.success({ title: 'File removed from hearing', message: `${this.documentName(documentId)} was removed from this hearing.` });
+        },
+        error: () => {
+          this.toast.error({ title: 'Could not remove file', message: 'Please try again.' });
+        },
+      });
   }
 
   pdfAvailableCount(): number {
@@ -910,19 +993,21 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!matter || !this.canSaveHearingOutcome()) {
       return;
     }
+    const isAnnotatingExistingEvent = Boolean(this.activeTimelineEventId());
     this.store.logHearingOutcome(matter.matter_id, {
+      event_id: this.activeTimelineEventId(),
       hearing_date: this.hearingDate(),
       outcome: this.hearingOutcome().trim(),
       next_date: this.hearingNextDate().trim() || null,
       directions: this.directionLines(),
+      document_ids: Array.from(this.hearingDocumentIds()),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.hydrateDocumentLinks(result.matter);
-        this.resetHearingCapture();
-        this.showHearingCapture.set(false);
+        this.closeHearingCapture(true);
         this.activeTab.set('timeline');
         this.toast.success({
-          title: 'Hearing captured',
+          title: isAnnotatingExistingEvent ? 'Hearing note updated' : 'Hearing captured',
           message: `${result.obligation_candidates.length} follow-up direction(s) added for review.`,
         });
       },
@@ -1102,8 +1187,12 @@ export class LegalMatterDetailComponent implements OnInit {
       'label',
       'value',
       'date',
+      'event_date',
       'status',
       'days_until',
+      'hearing_note',
+      'note_directions',
+      'note_document_ids',
       'description',
       'title',
       'filename',
@@ -1123,7 +1212,7 @@ export class LegalMatterDetailComponent implements OnInit {
         const rightIndex = priority.indexOf(right);
         return (leftIndex === -1 ? priority.length : leftIndex) - (rightIndex === -1 ? priority.length : rightIndex);
       })
-      .slice(0, 4)
+      .slice(0, 6)
       .map(([key, value]) => ({ label: this.titleCase(key), value: this.formatReadinessValue(value) }));
   }
 
@@ -1320,15 +1409,44 @@ export class LegalMatterDetailComponent implements OnInit {
   // --- Enhancement 3: Timeline enrichment helpers ---
   timelineDotClass(event: LegalTimelineEvent): string {
     if (event.event_type === 'order_passed' || event.event_type === 'judgment') return 'has-order';
-    if (event.event_type === 'post_hearing_note' || event.event_type === 'hearing_outcome') return 'has-note';
+    if (event.hearing_note || event.event_type === 'post_hearing_note' || event.event_type === 'hearing_outcome') return 'has-note';
     if (event.linked_document_id) return 'has-order';
     return '';
   }
 
   timelineLinkedDocName(event: LegalTimelineEvent): string {
-    if (!event.linked_document_id) return '';
-    const doc = this.documents().find(d => d.id === event.linked_document_id);
-    return doc?.name || 'Linked document';
+    const names = this.timelineLinkedDocumentNames(event);
+    return names[0] || '';
+  }
+
+  timelineLinkedDocumentNames(event: LegalTimelineEvent): string[] {
+    return this.timelineLinkedDocuments(event).map(document => document.name);
+  }
+
+  timelineLinkedDocuments(event: LegalTimelineEvent): TimelineLinkedDocument[] {
+    const ids = this.timelineLinkedDocumentIds(event);
+    const noteIds = new Set(event.note_document_ids ?? []);
+    return ids.map(id => ({
+      id,
+      name: this.documentName(id),
+      noteLinked: noteIds.has(id),
+    }));
+  }
+
+  isTimelineDocumentLinked(event: LegalTimelineEvent, documentId: string): boolean {
+    return this.timelineLinkedDocumentIds(event).includes(documentId);
+  }
+
+  private timelineLinkedDocumentIds(event: LegalTimelineEvent): string[] {
+    return event.linked_document_ids?.length
+      ? event.linked_document_ids
+      : event.linked_document_id
+        ? [event.linked_document_id]
+        : [];
+  }
+
+  timelineNoteDocumentNames(event: LegalTimelineEvent): string[] {
+    return (event.note_document_ids ?? []).map(id => this.documentName(id));
   }
 
   documentName(documentId: string): string {
@@ -1336,9 +1454,15 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelineObligations(event: LegalTimelineEvent): LegalObligation[] {
-    const orderId = event.source_order_id;
-    if (!orderId) return [];
-    return this.obligations().filter(o => o.source_order_id === orderId).slice(0, 3);
+    const orderIds = event.source_order_ids?.length
+      ? event.source_order_ids
+      : event.source_order_id
+        ? [event.source_order_id]
+        : [];
+    return this.obligations().filter(obligation =>
+      (event.event_id && obligation.source_event_id === event.event_id) ||
+      (obligation.source_order_id && orderIds.includes(obligation.source_order_id))
+    ).slice(0, 3);
   }
 
   isPassedDate(dateStr: string | null | undefined): boolean {
@@ -1347,19 +1471,37 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   isHighValueHearing(event: LegalTimelineEvent): boolean {
-    // Hearings where directions are likely given and lawyer notes are critical for AI accuracy
-    const title = (event.title || '').toUpperCase();
-    const description = (event.description || '').toLowerCase();
-    const highValuePurposes = [
-      'HEARING', 'FOR ARGUMENTS', 'ARGUMENTS', 'FOR STEPS',
-      'EVIDENCE', 'CROSS EXAMINATION', 'JUDGMENT', 'ORDER',
-      'COMPLIANCE', 'FINAL HEARING', 'DISPOSED',
-    ];
-    if (highValuePurposes.some(p => title.includes(p))) return true;
-    // Also flag if the business text mentions directions, costs, or deadlines
-    const urgentMarkers = ['directed', 'costs', 'peremptory', 'last opportunity', 'positively', 'finally'];
-    if (urgentMarkers.some(m => description.includes(m))) return true;
-    return false;
+    return event.importance === 'important' || event.importance === 'critical';
+  }
+
+  timelineContextLabel(event: LegalTimelineEvent): string {
+    if (event.hearing_note) {
+      return '';
+    }
+    if (event.importance === 'critical') {
+      return 'Needs hearing context';
+    }
+    if (event.importance === 'important') {
+      return 'Useful for readiness';
+    }
+    return '';
+  }
+
+  timelineContextReasons(event: LegalTimelineEvent): string {
+    return (event.context_reasons ?? []).map(reason => this.titleCase(reason)).join(', ');
+  }
+
+  timelineContextClass(event: LegalTimelineEvent): string {
+    if (event.hearing_note) {
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    }
+    if (event.importance === 'critical') {
+      return 'border-rose-200 bg-rose-50 text-rose-800';
+    }
+    if (event.importance === 'important') {
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+    }
+    return 'border-gray-200 bg-gray-50 text-gray-600';
   }
 
   hasRichDescription(event: LegalTimelineEvent): boolean {
@@ -1383,13 +1525,44 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   promptTimelineNote(event: LegalTimelineEvent): void {
+    this.activeTimelineEventId.set(event.event_id ?? null);
     this.hearingDate.set(event.event_date || this.todayIso());
+    this.hearingOutcome.set(event.hearing_note || '');
+    this.hearingDirections.set((event.note_directions ?? []).join('\n'));
+    this.hearingDocumentIds.set(new Set(event.note_document_ids ?? []));
     this.showHearingCapture.set(true);
     this.activeTab.set('timeline');
-    this.toast.info({
-      title: 'Add hearing note',
-      message: `Record what happened on ${this.formatDate(event.event_date)} for better readiness tracking.`,
+    this.captureInitialHearingState();
+  }
+
+  closeHearingCapture(force = false): void {
+    if (!force && this.hasUnsavedHearingCaptureChanges()) {
+      const shouldClose = window.confirm('Discard the unsaved hearing note changes?');
+      if (!shouldClose) {
+        return;
+      }
+    }
+    this.showHearingCapture.set(false);
+    this.activeTimelineEventId.set(null);
+    this.resetHearingCapture();
+  }
+
+  onHearingDocumentToggle(documentId: string, event: Event): void {
+    const target = event.target instanceof HTMLInputElement ? event.target : null;
+    const checked = target?.checked ?? false;
+    this.hearingDocumentIds.update(current => {
+      const next = new Set(current);
+      if (checked) {
+        next.add(documentId);
+      } else {
+        next.delete(documentId);
+      }
+      return next;
     });
+  }
+
+  isHearingDocumentSelected(documentId: string): boolean {
+    return this.hearingDocumentIds().has(documentId);
   }
 
   changeSignalLabel(changeSignal: LegalChangeSignal): string {
@@ -1566,6 +1739,27 @@ export class LegalMatterDetailComponent implements OnInit {
     this.hearingOutcome.set('');
     this.hearingNextDate.set('');
     this.hearingDirections.set('');
+    this.hearingDocumentIds.set(new Set<string>());
+    this.initialHearingCaptureState.set('');
+  }
+
+  private captureInitialHearingState(): void {
+    this.initialHearingCaptureState.set(this.currentHearingCaptureState());
+  }
+
+  private hasUnsavedHearingCaptureChanges(): boolean {
+    return this.showHearingCapture() && this.initialHearingCaptureState() !== this.currentHearingCaptureState();
+  }
+
+  private currentHearingCaptureState(): string {
+    return JSON.stringify({
+      event_id: this.activeTimelineEventId(),
+      hearing_date: this.hearingDate(),
+      outcome: this.hearingOutcome(),
+      next_date: this.hearingNextDate(),
+      directions: this.hearingDirections(),
+      document_ids: Array.from(this.hearingDocumentIds()).sort(),
+    });
   }
 
   private todayIso(): string {

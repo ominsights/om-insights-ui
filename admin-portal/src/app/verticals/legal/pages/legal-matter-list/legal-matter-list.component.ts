@@ -25,7 +25,9 @@ import { LegalMatterFormComponent } from '../../components/legal-matter-form/leg
 import { BusinessUpgradePromptComponent } from '@shared/components/feedback/upgrade-prompt/upgrade-prompt.component';
 import {
   COURT_TYPE_OPTIONS,
+  CLIENT_ROLE_OPTIONS,
   CreateLegalMatterPayload,
+  LegalClientRole,
   LegalMatter,
   LegalMatterImportRefreshStatus,
   LegalMatterImportPreview,
@@ -38,6 +40,7 @@ import {
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 
 type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
+type DateFilter = 'all' | 'today' | 'week';
 
 @Component({
   selector: 'app-legal-matter-list',
@@ -73,17 +76,22 @@ export class LegalMatterListComponent implements OnInit {
 
   readonly searchQuery = signal('');
   readonly statusFilter = signal<LegalMatterStatus | ''>('');
+  readonly dateFilter = signal<DateFilter>('all');
   readonly showCreateForm = signal(false);
   readonly showImportPanel = signal(false);
   readonly cnrInput = signal('');
+  readonly importClientRole = signal<LegalClientRole>('petitioner');
   readonly importError = signal<string | null>(null);
   readonly importRefreshStatus = signal<LegalMatterImportRefreshStatus | null>(null);
   readonly upgradePrompt = signal<EntitlementDenial | null>(null);
   readonly statusOptions = MATTER_STATUS_OPTIONS;
+  readonly clientRoleOptions = CLIENT_ROLE_OPTIONS;
   readonly importRefreshMaxPolls = 3;
   private importPollToken = 0;
 
-  readonly hasActiveFilters = computed(() => Boolean(this.searchQuery().trim() || this.statusFilter()));
+  readonly hasActiveFilters = computed(() => Boolean(
+    this.searchQuery().trim() || this.statusFilter() || this.dateFilter() !== 'all'
+  ));
   readonly activeMatterUsage = computed(() => this.subscriptionSnapshot()?.entitlements['active_matters'] ?? null);
   readonly activeCount = computed(() => this.matters().filter(matter => matter.status === 'active').length);
   readonly upcomingCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'upcoming' || this.dateTone(matter.next_date) === 'today').length);
@@ -111,7 +119,7 @@ export class LegalMatterListComponent implements OnInit {
     return this.matters().find(matter => matter.cnr_number?.trim().toUpperCase() === cnrNumber) ?? null;
   });
   readonly prioritizedMatters = computed(() =>
-    [...this.matters()].sort((first, second) => {
+    this.matters().filter(matter => this.matchesDateFilter(matter)).sort((first, second) => {
       const changeDelta = (second.unreviewed_change_signal_count ?? 0) - (first.unreviewed_change_signal_count ?? 0);
       if (changeDelta !== 0) {
         return changeDelta;
@@ -128,6 +136,8 @@ export class LegalMatterListComponent implements OnInit {
         ? requestedStatus
         : '';
       this.statusFilter.set(status);
+      const requestedDateFilter = params.get('date') as DateFilter | null;
+      this.dateFilter.set(requestedDateFilter && ['today', 'week'].includes(requestedDateFilter) ? requestedDateFilter : 'all');
 
       if (params.get('import') === 'cnr') {
         this.openImportPanel();
@@ -156,12 +166,22 @@ export class LegalMatterListComponent implements OnInit {
   clearFilters(): void {
     this.searchQuery.set('');
     this.statusFilter.set('');
+    this.dateFilter.set('all');
     this.applyFilters();
   }
 
   updateStatusFilter(status: LegalMatterStatus | ''): void {
     this.statusFilter.set(status);
     this.applyFilters();
+  }
+
+  updateDateFilter(filter: DateFilter): void {
+    this.dateFilter.set(filter);
+    this.applyFilters();
+  }
+
+  updateImportClientRole(role: LegalClientRole | string): void {
+    this.importClientRole.set(role as LegalClientRole);
   }
 
   applyFilters(): void {
@@ -172,6 +192,7 @@ export class LegalMatterListComponent implements OnInit {
       queryParams: {
         q: query || null,
         status: status || null,
+        date: this.dateFilter() === 'all' ? null : this.dateFilter(),
       },
       queryParamsHandling: 'merge',
     }).then(changed => {
@@ -197,12 +218,14 @@ export class LegalMatterListComponent implements OnInit {
   closeImportPanel(): void {
     this.showImportPanel.set(false);
     this.cnrInput.set('');
+    this.importClientRole.set('petitioner');
     this.importError.set(null);
     this.cancelImportPolling();
     this.store.clearImportPreview();
   }
 
   clearImportPreview(): void {
+    this.importClientRole.set('petitioner');
     this.importError.set(null);
     this.cancelImportPolling();
     this.store.clearImportPreview();
@@ -314,7 +337,10 @@ export class LegalMatterListComponent implements OnInit {
       return;
     }
 
-    this.store.confirmImportFromCnr({ snapshot_id: preview.snapshot_id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.store.confirmImportFromCnr({
+      snapshot_id: preview.snapshot_id,
+      client_role: this.importClientRole(),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.toast.success({ title: 'Matter imported', message: 'The imported matter is ready for review.' });
         this.closeImportPanel();
@@ -446,6 +472,30 @@ export class LegalMatterListComponent implements OnInit {
     if (days <= 7) return 'text-amber-700';
     if (days <= 30) return 'text-emerald-700';
     return 'text-gray-600';
+  }
+
+  dateFilterClass(filter: DateFilter): string {
+    return this.dateFilter() === filter
+      ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+      : 'border-gray-200 bg-white text-gray-600 hover:border-emerald-300 hover:text-emerald-700';
+  }
+
+  private matchesDateFilter(matter: LegalMatter): boolean {
+    if (this.dateFilter() === 'all') {
+      return true;
+    }
+    if (!matter.next_date) {
+      return false;
+    }
+    const today = new Date();
+    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
+    const target = new Date(`${matter.next_date}T00:00:00`).getTime();
+    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
+    if (Number.isNaN(target)) {
+      return false;
+    }
+    const days = Math.round((target - todayMs) / 86_400_000);
+    return this.dateFilter() === 'today' ? days === 0 : days >= 0 && days <= 7;
   }
 
   syncFreshnessLabel(matter: LegalMatter): string | null {
@@ -609,7 +659,7 @@ export class LegalMatterListComponent implements OnInit {
       return 'A matter with this CNR already exists. Open the existing matter instead of importing it again.';
     }
     if (code === 'VALIDATION_ERROR') {
-      return 'Check the CNR format and try again.';
+      return 'Check the import details and try again.';
     }
     return this.errorMessage(error, 'The court record could not be imported. Try again.');
   }

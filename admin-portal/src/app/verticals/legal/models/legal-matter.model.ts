@@ -38,6 +38,7 @@ export type LegalMatterCheckUpdatesStatus =
   | 'no_cnr'
   | 'provider_unavailable'
   | 'refresh_requested';
+export type LegalTimelineImportance = 'normal' | 'important' | 'critical';
 export type LegalReadinessSourceType =
   | 'matter_field'
   | 'court_order'
@@ -145,7 +146,16 @@ export interface LegalTimelineEvent {
   source_ref?: string | null;
   source_snapshot_id?: string | null;
   source_order_id?: string | null;
+  source_order_ids?: string[];
   linked_document_id?: string | null;
+  linked_document_ids?: string[];
+  importance?: LegalTimelineImportance;
+  context_reasons?: string[];
+  hearing_note?: string | null;
+  note_document_ids?: string[];
+  note_directions?: string[];
+  note_updated_at?: string | null;
+  note_updated_by?: string | null;
   confidence?: number | null;
   review_status: string;
   trust_state: LegalTrustState;
@@ -389,6 +399,7 @@ export interface ImportLegalMatterPreviewPayload {
 export interface ConfirmLegalMatterImportPayload {
   snapshot_id: string;
   matter?: CreateLegalMatterPayload;
+  client_role?: LegalClientRole;
 }
 
 export interface ReviewLegalObligationPayload {
@@ -418,10 +429,12 @@ export interface LinkLegalObligationProofDocumentsPayload {
 }
 
 export interface LogLegalHearingOutcomePayload {
+  event_id?: string | null;
   hearing_date: string;
   outcome: string;
   next_date?: string | null;
   directions: string[];
+  document_ids?: string[];
 }
 
 export interface LegalHearingOutcomeResult {

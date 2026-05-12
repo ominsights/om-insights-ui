@@ -103,6 +103,12 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.timeline_event));
   }
 
+  unlinkTimelineDocument(matterId: string, eventId: string, documentId: string): Observable<LegalTimelineEvent> {
+    return this.http
+      .delete<ApiResponse<{ timeline_event: LegalTimelineEvent }>>(`${this.apiUrl}/matters/${matterId}/timeline/${eventId}/documents/${documentId}`)
+      .pipe(map(response => response.data.timeline_event));
+  }
+
   checkForUpdates(matterId: string): Observable<LegalMatterCheckUpdatesResult> {
     return this.http
       .post<ApiResponse<LegalMatterCheckUpdatesResult>>(`${this.apiUrl}/matters/${matterId}/check-updates`, {})

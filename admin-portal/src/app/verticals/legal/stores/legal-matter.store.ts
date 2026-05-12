@@ -214,6 +214,23 @@ export class LegalMatterStore {
     );
   }
 
+  unlinkTimelineDocument(matterId: string, eventId: string, documentId: string): Observable<LegalTimelineEvent> {
+    this._isSaving.set(true);
+    this._error.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.unlinkTimelineDocument(matterId, eventId, documentId).pipe(
+      tap(event => {
+        if (!this.isCurrentMatter(scope, matterId)) {
+          return;
+        }
+        this._timeline.update(timeline => timeline.map(item => item.event_id === event.event_id ? event : item));
+        this._readinessPacket.set(null);
+      }),
+      finalize(() => this._isSaving.set(false))
+    );
+  }
+
   checkForUpdates(matterId: string): Observable<LegalMatterCheckUpdatesResult> {
     this._isCheckingUpdates.set(true);
     this._error.set(null);
@@ -436,8 +453,28 @@ export class LegalMatterStore {
           return;
         }
         this._selectedMatter.set(result.matter);
-        this._timeline.update(timeline => [...timeline, result.timeline_event]);
-        this._obligations.update(obligations => [...obligations, ...result.obligation_candidates]);
+        this._timeline.update(timeline => {
+          const eventId = result.timeline_event.event_id;
+          if (!eventId || !timeline.some(event => event.event_id === eventId)) {
+            return [...timeline, result.timeline_event];
+          }
+          return timeline.map(event => event.event_id === eventId ? result.timeline_event : event);
+        });
+        this._obligations.update(obligations => {
+          const sourceEventId = result.timeline_event.event_id;
+          const incomingIds = new Set(
+            result.obligation_candidates
+              .map(candidate => candidate.action_id)
+              .filter((candidateId): candidateId is string => Boolean(candidateId))
+          );
+          const retained = obligations.filter(obligation => {
+            if (obligation.action_id && incomingIds.has(obligation.action_id)) {
+              return false;
+            }
+            return !(sourceEventId && obligation.source_event_id === sourceEventId && obligation.action_type === 'post_hearing_direction');
+          });
+          return [...retained, ...result.obligation_candidates];
+        });
         this._readinessPacket.set(null);
       }),
       finalize(() => this._isLoggingHearing.set(false))
