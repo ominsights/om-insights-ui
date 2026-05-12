@@ -1,4 +1,5 @@
 import { NgClass, NgTemplateOutlet, SlicePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -55,7 +56,7 @@ import {
 } from '../../models/legal-matter.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 
-type MatterDetailTab = 'overview' | 'timeline' | 'obligations';
+type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
 
 interface MatterDocument {
   id: string;
@@ -303,9 +304,38 @@ export class LegalMatterDetailComponent implements OnInit {
       .map(link => link.document_id)
       .filter(Boolean)
   );
+  readonly readyOrderDocumentIds = computed(() => {
+    if (this.documentsLoading()) {
+      return [];
+    }
+    const documentsById = new Map(this.documents().map(document => [document.id, document]));
+    return this.linkedOrderDocumentIds().filter(documentId => {
+      const document = documentsById.get(documentId);
+      return Boolean(document && this.isProcessedDocumentStatus(document.status));
+    });
+  });
+  readonly linkedOrderDocumentCount = computed(() => this.linkedOrderDocumentIds().length);
+  readonly readyOrderDocumentCount = computed(() => this.readyOrderDocumentIds().length);
   readonly canExtractObligations = computed(() =>
-    this.linkedOrderDocumentIds().length > 0 && !this.isExtractingObligations()
+    !this.documentsLoading() && this.readyOrderDocumentIds().length > 0 && !this.isExtractingObligations()
   );
+  readonly extractionReadinessMessage = computed(() => {
+    if (this.documentsLoading()) {
+      return 'Checking linked order PDFs before extraction.';
+    }
+    if (this.linkedOrderDocumentCount() === 0) {
+      return 'Link at least one court order PDF to this matter before extraction.';
+    }
+    if (this.readyOrderDocumentCount() > 0) {
+      return `${this.readyOrderDocumentCount()} processed order PDF(s) ready. Review original orders for completeness after extraction.`;
+    }
+    const documentsById = new Map(this.documents().map(document => [document.id, document]));
+    const missing = this.linkedOrderDocumentIds().filter(documentId => !documentsById.has(documentId)).length;
+    if (missing) {
+      return `${missing} linked order PDF(s) are not visible in the loaded document set. Refresh documents or relink before extraction.`;
+    }
+    return 'Linked order PDF(s) are still processing. Try again after File Processing marks them processed.';
+  });
   readonly hearingOutcomeCharacters = computed(() => this.hearingOutcome().trim().length);
   readonly hearingDirectionCount = computed(() => this.directionLines().length);
   readonly activeTimelineEvent = computed(() =>
@@ -533,7 +563,7 @@ export class LegalMatterDetailComponent implements OnInit {
               name,
               projectId,
               projectName: project.name,
-              status: document.status ?? 'ready',
+              status: document.status ?? '',
               uploadedAt: document.created_at ?? document.uploadedAt ?? '',
             });
           }
@@ -705,6 +735,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return;
     }
 
+    this.activeTab.set('readiness');
     this.store.prepareReadinessPacket(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: packet => {
         this.toast.success({
@@ -987,14 +1018,22 @@ export class LegalMatterDetailComponent implements OnInit {
 
   extractDirectionsFromOrders(forceRerun = false): void {
     const matter = this.matter();
-    const documentIds = this.linkedOrderDocumentIds();
+    const linkedDocumentIds = this.linkedOrderDocumentIds();
+    const documentIds = this.readyOrderDocumentIds();
     if (!matter) {
+      return;
+    }
+    if (!linkedDocumentIds.length) {
+      this.toast.info({
+        title: 'Link an order PDF first',
+        message: 'Upload or link at least one court order PDF before extracting directions.',
+      });
       return;
     }
     if (!documentIds.length) {
       this.toast.info({
-        title: 'Link an order PDF first',
-        message: 'Upload or link at least one court order PDF before extracting directions.',
+        title: 'Order PDFs still processing',
+        message: 'Extraction starts only after File Processing marks the linked order PDFs as processed.',
       });
       return;
     }
@@ -1020,13 +1059,35 @@ export class LegalMatterDetailComponent implements OnInit {
             : `No party directions found in the analyzed source. ${coverage} Review the original order for completeness.`,
         });
       },
-      error: () => {
+      error: error => {
         this.toast.error({
           title: 'Could not extract directions',
-          message: 'Check that the order PDFs finished processing, then try again.',
+          message: this.apiErrorMessage(error, 'Check that the order PDFs finished processing, then try again.'),
         });
       },
     });
+  }
+
+  private apiErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse) {
+      return this.errorBodyMessage(error.error) || error.statusText || fallback;
+    }
+    return fallback;
+  }
+
+  private errorBodyMessage(body: unknown): string | null {
+    if (typeof body === 'string') {
+      return body;
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return null;
+    }
+    const record = body as Record<string, unknown>;
+    const direct = this.asString(record['message']);
+    if (direct) {
+      return direct;
+    }
+    return this.errorBodyMessage(record['detail']) || this.errorBodyMessage(record['error']);
   }
 
   private extractionCoverageLabel(run: { source_coverage?: Record<string, unknown> | null }): string {
@@ -1559,7 +1620,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   private applyTabFromQueryParam(): void {
     const tabParam = this.route.snapshot.queryParamMap.get('tab');
-    if (tabParam === 'obligations' || tabParam === 'timeline' || tabParam === 'overview') {
+    if (tabParam === 'obligations' || tabParam === 'timeline' || tabParam === 'overview' || tabParam === 'readiness') {
       this.activeTab.set(tabParam);
     } else if (this.unreviewedObligationCount() > 0 && this.newChangeSignalCount() === 0) {
       this.activeTab.set('obligations');
@@ -1625,6 +1686,22 @@ export class LegalMatterDetailComponent implements OnInit {
 
   documentName(documentId: string): string {
     return this.documents().find(document => document.id === documentId)?.name || 'Selected file';
+  }
+
+  obligationProofStatusHint(obligation: LegalObligation): string {
+    const proofIds = obligation.proof_document_ids ?? [];
+    if (!proofIds.length) {
+      return 'No proof linked yet.';
+    }
+    const documentsById = new Map(this.documents().map(document => [document.id, document]));
+    const allAnalyzed = proofIds.every(documentId => {
+      const document = documentsById.get(documentId);
+      return document && this.isProcessedDocumentStatus(document.status);
+    });
+    if (!allAnalyzed) {
+      return 'Proof linked. Document not yet analyzed.';
+    }
+    return `${proofIds.length} linked as proof.`;
   }
 
   timelineObligations(event: LegalTimelineEvent): LegalObligation[] {
@@ -1954,6 +2031,11 @@ export class LegalMatterDetailComponent implements OnInit {
 
   private asString(value: unknown): string {
     return typeof value === 'string' ? value : '';
+  }
+
+  private isProcessedDocumentStatus(status: string | null | undefined): boolean {
+    const normalized = String(status || '').trim().toLowerCase();
+    return normalized === 'processed' || normalized === 'completed';
   }
 
   private asStringArray(value: unknown): string[] {
