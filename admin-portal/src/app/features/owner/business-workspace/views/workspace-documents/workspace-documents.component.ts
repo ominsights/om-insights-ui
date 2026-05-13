@@ -11,6 +11,7 @@ import { AuthService } from '@core/services/auth.service';
 import { ToastService } from '@core/services/toast.service';
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 interface FlatDocument {
   id: string;
@@ -25,7 +26,7 @@ interface FlatDocument {
 @Component({
   selector: 'app-workspace-documents',
   standalone: true,
-  imports: [FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent],
+  imports: [FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ConfirmDialogComponent],
   templateUrl: './workspace-documents.component.html',
   styleUrls: ['./workspace-documents.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -45,6 +46,10 @@ export class WorkspaceDocumentsComponent implements OnInit {
   showDocumentChat = signal(false);
   chatDocumentId = signal('');
   chatDocumentName = signal('');
+
+  showDeleteDocumentConfirm = signal(false);
+  pendingDeleteDocumentId = signal('');
+  pendingDeleteDocumentName = signal('');
 
   filteredDocuments = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
@@ -129,11 +134,36 @@ export class WorkspaceDocumentsComponent implements OnInit {
   }
 
   deleteDocument(doc: FlatDocument): void {
-    if (!window.confirm(`Delete "${doc.name}"?`)) return;
-    this.businessService.deleteDocument(doc.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.pendingDeleteDocumentId.set(doc.id);
+    this.pendingDeleteDocumentName.set(doc.name);
+    this.showDeleteDocumentConfirm.set(true);
+  }
+
+  cancelDeleteDocument(): void {
+    this.showDeleteDocumentConfirm.set(false);
+    this.pendingDeleteDocumentId.set('');
+    this.pendingDeleteDocumentName.set('');
+  }
+
+  confirmDeleteDocument(): void {
+    const docId = this.pendingDeleteDocumentId();
+    if (!docId) {
+      this.showDeleteDocumentConfirm.set(false);
+      return;
+    }
+
+    this.businessService.deleteDocument(docId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.loadDocuments(); this.toast.success({ title: 'Deleted', message: 'Document removed' }); },
       error: () => this.toast.error({ title: 'Error', message: 'Failed to delete' })
     });
+
+    this.showDeleteDocumentConfirm.set(false);
+    this.pendingDeleteDocumentId.set('');
+    this.pendingDeleteDocumentName.set('');
+  }
+
+  deleteDocumentConfirmMessage(): string {
+    return `Delete "${this.pendingDeleteDocumentName()}"? This action cannot be undone.`;
   }
 
   getFileIcon(name: string): string {

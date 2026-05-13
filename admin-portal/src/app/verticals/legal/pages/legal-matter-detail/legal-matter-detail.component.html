@@ -712,10 +712,16 @@
                 <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-600">
                   {{ timeline().length }} events · latest first
                 </span>
-                <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture() ? closeHearingCapture() : openStandaloneHearingCapture()">
-                  <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
-                  {{ showHearingCapture() ? 'Close note' : 'Manual hearing entry' }}
-                </button>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button class="btn-secondary btn-sm" type="button" (click)="copyTimelineSummary()">
+                    <lucide-icon name="copy" [size]="16"></lucide-icon>
+                    Copy case history
+                  </button>
+                  <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture() ? closeHearingCapture() : openStandaloneHearingCapture()">
+                    <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
+                    {{ showHearingCapture() ? 'Close note' : 'Manual hearing entry' }}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -723,154 +729,229 @@
               <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: false }"></ng-container>
             }
 
+            <ng-template #timelineEventTemplate let-event let-eventIdx="eventIdx" let-isLatest="isLatest">
+              <article class="timeline-line timeline-event pb-5 last:pb-0" [ngClass]="timelineEventClasses(event)">
+                <span class="timeline-dot" [ngClass]="timelineDotClass(event)"></span>
+
+                @if (timelineDisplayTier(event) === 'compact' && !isTimelineEventExpanded(event)) {
+                  <button
+                    class="timeline-compact-row"
+                    type="button"
+                    (click)="toggleTimelineEvent(event)"
+                    [attr.aria-expanded]="false"
+                  >
+                    <span class="timeline-compact-main">
+                      <span class="timeline-compact-date">{{ formatDate(event.event_date) }}</span>
+                      <span class="timeline-compact-title">{{ event.title || timelineEventLabel(event) }}</span>
+                      @if (isLatest) {
+                        <span class="timeline-latest-chip">Latest</span>
+                      }
+                      <span class="timeline-compact-text">{{ timelineCompactSummary(event) }}</span>
+                    </span>
+                    <span class="timeline-compact-action">Details</span>
+                  </button>
+                } @else {
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span class="text-xs font-bold text-gray-500 uppercase">{{ formatDate(event.event_date) }}</span>
+                        <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
+                          {{ event.title || timelineEventLabel(event) }}
+                        </span>
+                        @if (timelineDisplayTier(event) === 'highlighted') {
+                          <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">Key event</span>
+                        }
+                        @if (isLatest) {
+                          <span class="timeline-latest-chip">Latest</span>
+                        }
+                      </div>
+
+                      @if (hasRichDescription(event)) {
+                        <p class="mt-1 whitespace-pre-line text-sm leading-6 text-gray-700">{{ event.description }}</p>
+                      } @else if (timelineDisplayTier(event) === 'compact') {
+                        <p class="mt-1 text-sm leading-6 text-gray-700">{{ timelineCompactSummary(event) }}</p>
+                      }
+
+                      @if (event.next_hearing_date) {
+                        <p class="mt-1 text-xs font-semibold text-gray-500">Next: {{ formatDate(event.next_hearing_date) }}</p>
+                      }
+
+                      @if (timelineLinkedDocuments(event).length) {
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                          @for (document of timelineLinkedDocuments(event); track document.id) {
+                            <div class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1">
+                              <lucide-icon name="file-text" [size]="13" class="text-emerald-700"></lucide-icon>
+                              <span class="text-xs font-bold text-emerald-800">{{ document.name }}</span>
+                              @if (document.noteLinked) {
+                                <span class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">note</span>
+                              }
+                              <button
+                                class="rounded-full p-0.5 text-emerald-700 hover:bg-white hover:text-rose-600"
+                                type="button"
+                                (click)="unlinkTimelineDocument(event, document.id)"
+                                [disabled]="isSaving()"
+                                title="Remove file from this hearing"
+                              >
+                                <lucide-icon name="x" [size]="12"></lucide-icon>
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      @if (timelineObligations(event).length) {
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                          @for (obl of timelineObligations(event); track obl.action_id || $index) {
+                            <div class="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1">
+                              <lucide-icon name="list-checks" [size]="13" class="text-amber-700"></lucide-icon>
+                              <span class="text-xs font-bold text-amber-800 line-clamp-1">{{ (obl.lawyer_action || obl.description) | slice:0:60 }}</span>
+                              <span class="text-[10px] font-bold" [ngClass]="obl.review_status === 'verified' || obl.review_status === 'accepted' ? 'text-emerald-700' : 'text-amber-600'">
+                                {{ obl.review_status === 'verified' || obl.review_status === 'accepted' ? '✓' : '!' }}
+                              </span>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      @if (event.hearing_note) {
+                        <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800">Lawyer note</span>
+                            @if (event.note_updated_at) {
+                              <span class="text-[11px] font-bold text-emerald-700">{{ formatDateTime(event.note_updated_at) }}</span>
+                            }
+                          </div>
+                          <p class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-gray-800">{{ event.hearing_note }}</p>
+                          @if (event.note_directions?.length) {
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                              @for (direction of event.note_directions; track direction) {
+                                <span class="rounded-md border border-amber-200 bg-white px-2 py-1 text-xs font-bold text-amber-800">{{ direction }}</span>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      @if (shouldShowTimelineNudge(event)) {
+                        <button
+                          class="timeline-note-nudge"
+                          type="button"
+                          (click)="promptTimelineNote(event)"
+                          [title]="timelineContextReasons(event) || 'Add a short hearing note'"
+                        >
+                          <lucide-icon name="notebook-pen" [size]="13"></lucide-icon>
+                          What happened here?
+                        </button>
+                      }
+
+                      @if (showHearingCapture() && activeTimelineEventId() === event.event_id) {
+                        <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: true }"></ng-container>
+                      }
+                    </div>
+
+                    <div class="timeline-actions flex flex-col items-end gap-1.5 shrink-0 sm:min-w-44" [ngClass]="{ 'timeline-actions--subtle': timelineDisplayTier(event) === 'normal' }">
+                      @if (matterProjectDocuments().length) {
+                        <label class="sr-only" [attr.for]="'timeline-doc-' + (event.event_id || eventIdx)">Link document to hearing</label>
+                        <select
+                          class="w-full max-w-48 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 hover:border-emerald-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                          [id]="'timeline-doc-' + (event.event_id || eventIdx)"
+                          [disabled]="isSaving() || !event.event_id"
+                          (change)="onTimelineDocumentSelect(event, $event)"
+                        >
+                          <option value="">Link file</option>
+                          @for (document of matterProjectDocuments(); track document.id) {
+                            <option [value]="document.id" [disabled]="isTimelineDocumentLinked(event, document.id)">
+                              {{ isTimelineDocumentLinked(event, document.id) ? '✓ ' : '' }}{{ document.name }}
+                            </option>
+                          }
+                        </select>
+                      }
+                      @if (isPassedDate(event.event_date) && !isDisposalEvent(event)) {
+                        <button
+                          class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-emerald-300 hover:text-emerald-700 transition"
+                          type="button"
+                          (click)="promptTimelineNote(event)"
+                          title="Add hearing note"
+                        >
+                          <lucide-icon name="notebook-pen" [size]="12"></lucide-icon>
+                          {{ event.hearing_note ? 'Edit note' : 'Add note' }}
+                        </button>
+                      }
+                      @if (timelineDisplayTier(event) === 'compact') {
+                        <button
+                          class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-gray-300 hover:text-gray-900 transition"
+                          type="button"
+                          (click)="toggleTimelineEvent(event)"
+                        >
+                          Hide details
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </article>
+            </ng-template>
+
             @if (timeline().length === 0) {
               <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
                 <p class="text-sm font-semibold text-gray-800">No timeline events yet</p>
                 <p class="text-sm text-gray-500 mt-1">Import a CNR record to seed the case timeline.</p>
               </div>
             } @else {
-              <div class="space-y-6">
-                @for (group of timelineMonthGroup(timelineForDisplay()); track group.month; let groupIdx = $index) {
-                  <div>
-                    <p class="sticky top-0 z-10 bg-white py-2 text-xs font-extrabold uppercase tracking-wide text-gray-500 border-b border-gray-100 mb-3">{{ group.month }}</p>
-                    <div class="space-y-0">
-                      @for (event of group.events; track event.event_id || $index; let eventIdx = $index) {
-                        <article class="timeline-line pb-5 last:pb-0">
-                          <span class="timeline-dot" [ngClass]="timelineDotClass(event)"></span>
-                          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                            <div class="min-w-0 flex-1">
-                              <div class="flex flex-wrap items-center gap-2 mb-1">
-                                <span class="text-xs font-bold text-gray-500 uppercase">{{ formatDate(event.event_date) }}</span>
-                                <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
-                                  {{ event.title || timelineEventLabel(event) }}
-                                </span>
-                                @if (groupIdx === 0 && eventIdx === 0) {
-                                  <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">Latest</span>
+              @if (shouldGroupTimelineByYear()) {
+                <div class="space-y-3">
+                  @for (yearGroup of timelineYearGroups(); track yearGroup.year; let yearIdx = $index) {
+                    <section class="timeline-year-group">
+                      <button
+                        class="timeline-year-toggle"
+                        type="button"
+                        (click)="toggleTimelineYear(yearGroup.year, yearIdx)"
+                        [attr.aria-expanded]="isTimelineYearExpanded(yearGroup, yearIdx)"
+                      >
+                        <span>{{ yearGroup.year }} · {{ yearGroup.count }} event{{ yearGroup.count === 1 ? '' : 's' }}</span>
+                        @if (yearIdx === 0) {
+                          <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">latest year</span>
+                        }
+                        <lucide-icon name="chevron-down" [size]="16" [ngClass]="{ '-rotate-90': !isTimelineYearExpanded(yearGroup, yearIdx) }"></lucide-icon>
+                      </button>
+
+                      @if (isTimelineYearExpanded(yearGroup, yearIdx)) {
+                        <div class="mt-4 space-y-6">
+                          @for (group of yearGroup.months; track group.month) {
+                            <div>
+                              <p class="sticky top-0 z-10 mb-3 border-b border-gray-100 bg-white py-2 text-xs font-extrabold uppercase tracking-wide text-gray-500">{{ group.month }}</p>
+                              <div class="space-y-0">
+                                @for (event of group.events; track event.event_id || $index; let eventIdx = $index) {
+                                  <ng-container
+                                    [ngTemplateOutlet]="timelineEventTemplate"
+                                    [ngTemplateOutletContext]="{ $implicit: event, eventIdx: eventIdx, isLatest: latestTimelineEventKeys().has(timelineEventKey(event)) }"
+                                  ></ng-container>
                                 }
                               </div>
-
-                              <!-- Description / hearing purpose detail — only show if it has real content beyond just judge name -->
-                              @if (hasRichDescription(event)) {
-                                <p class="text-sm text-gray-700 leading-6 mt-1 whitespace-pre-line">{{ event.description }}</p>
-                              }
-
-                              <!-- Next date given at this hearing -->
-                              @if (event.next_hearing_date) {
-                                <p class="mt-1 text-xs font-semibold text-gray-500">→ Next: {{ formatDate(event.next_hearing_date) }}</p>
-                              }
-
-                              <!-- Linked order document -->
-                              @if (timelineLinkedDocuments(event).length) {
-                                <div class="mt-2 flex flex-wrap gap-1.5">
-                                  @for (document of timelineLinkedDocuments(event); track document.id) {
-                                    <div class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1">
-                                      <lucide-icon name="file-text" [size]="13" class="text-emerald-700"></lucide-icon>
-                                      <span class="text-xs font-bold text-emerald-800">{{ document.name }}</span>
-                                      @if (document.noteLinked) {
-                                        <span class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">note</span>
-                                      }
-                                      <button
-                                        class="rounded-full p-0.5 text-emerald-700 hover:bg-white hover:text-rose-600"
-                                        type="button"
-                                        (click)="unlinkTimelineDocument(event, document.id)"
-                                        [disabled]="isSaving()"
-                                        title="Remove file from this hearing"
-                                      >
-                                        <lucide-icon name="x" [size]="12"></lucide-icon>
-                                      </button>
-                                    </div>
-                                  }
-                                </div>
-                              }
-
-                              <!-- Linked obligations from this hearing's order -->
-                              @if (timelineObligations(event).length) {
-                                <div class="mt-2 flex flex-wrap gap-1.5">
-                                  @for (obl of timelineObligations(event); track obl.action_id || $index) {
-                                    <div class="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1">
-                                      <lucide-icon name="list-checks" [size]="13" class="text-amber-700"></lucide-icon>
-                                      <span class="text-xs font-bold text-amber-800 line-clamp-1">{{ obl.description | slice:0:60 }}</span>
-                                      <span class="text-[10px] font-bold" [ngClass]="obl.review_status === 'verified' || obl.review_status === 'accepted' ? 'text-emerald-700' : 'text-amber-600'">
-                                        {{ obl.review_status === 'verified' || obl.review_status === 'accepted' ? '✓' : '⚠' }}
-                                      </span>
-                                    </div>
-                                  }
-                                </div>
-                              }
-
-                              @if (event.hearing_note) {
-                                <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
-                                  <div class="flex flex-wrap items-center gap-2">
-                                    <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800">Lawyer note</span>
-                                    @if (event.note_updated_at) {
-                                      <span class="text-[11px] font-bold text-emerald-700">{{ formatDateTime(event.note_updated_at) }}</span>
-                                    }
-                                  </div>
-                                  <p class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-gray-800">{{ event.hearing_note }}</p>
-                                  @if (event.note_directions?.length) {
-                                    <div class="mt-2 flex flex-wrap gap-1.5">
-                                      @for (direction of event.note_directions; track direction) {
-                                        <span class="rounded-md border border-amber-200 bg-white px-2 py-1 text-xs font-bold text-amber-800">{{ direction }}</span>
-                                      }
-                                    </div>
-                                  }
-                                </div>
-                              }
-
-                              @if (timelineContextLabel(event) && event.source_type !== 'user_manual' && event.event_type !== 'post_hearing_note' && event.event_type !== 'hearing_outcome') {
-                                <div class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-md border px-2.5 py-1.5" [ngClass]="timelineContextClass(event)">
-                                  <lucide-icon name="triangle-alert" [size]="13"></lucide-icon>
-                                  <button
-                                    class="text-xs font-bold hover:underline"
-                                    type="button"
-                                    (click)="promptTimelineNote(event)"
-                                    [title]="timelineContextReasons(event)"
-                                  >
-                                    {{ timelineContextLabel(event) }}
-                                  </button>
-                                </div>
-                              }
-                              @if (showHearingCapture() && activeTimelineEventId() === event.event_id) {
-                                <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: true }"></ng-container>
-                              }
                             </div>
-                            <!-- Right side: quick actions for this timeline row -->
-                            <div class="flex flex-col items-end gap-1.5 shrink-0 sm:min-w-44">
-                              @if (matterProjectDocuments().length) {
-                                <label class="sr-only" [attr.for]="'timeline-doc-' + (event.event_id || eventIdx)">Link document to hearing</label>
-                                <select
-                                  class="w-full max-w-48 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 hover:border-emerald-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
-                                  [id]="'timeline-doc-' + (event.event_id || eventIdx)"
-                                  [disabled]="isSaving() || !event.event_id"
-                                  (change)="onTimelineDocumentSelect(event, $event)"
-                                >
-                                  <option value="">Link file</option>
-                                  @for (document of matterProjectDocuments(); track document.id) {
-                                    <option [value]="document.id" [disabled]="isTimelineDocumentLinked(event, document.id)">
-                                      {{ isTimelineDocumentLinked(event, document.id) ? '✓ ' : '' }}{{ document.name }}
-                                    </option>
-                                  }
-                                </select>
-                              }
-                              @if (isPassedDate(event.event_date) && !isDisposalEvent(event)) {
-                                <button
-                                  class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-emerald-300 hover:text-emerald-700 transition"
-                                  type="button"
-                                  (click)="promptTimelineNote(event)"
-                                  title="Add hearing note"
-                                >
-                                  <lucide-icon name="notebook-pen" [size]="12"></lucide-icon>
-                                  {{ event.hearing_note ? 'Edit note' : 'Add note' }}
-                                </button>
-                              }
-                            </div>
-                          </div>
-                        </article>
+                          }
+                        </div>
                       }
+                    </section>
+                  }
+                </div>
+              } @else {
+                <div class="space-y-6">
+                  @for (group of timelineMonthGroup(timelineForDisplay()); track group.month) {
+                    <div>
+                      <p class="sticky top-0 z-10 mb-3 border-b border-gray-100 bg-white py-2 text-xs font-extrabold uppercase tracking-wide text-gray-500">{{ group.month }}</p>
+                      <div class="space-y-0">
+                        @for (event of group.events; track event.event_id || $index; let eventIdx = $index) {
+                          <ng-container
+                            [ngTemplateOutlet]="timelineEventTemplate"
+                            [ngTemplateOutletContext]="{ $implicit: event, eventIdx: eventIdx, isLatest: latestTimelineEventKeys().has(timelineEventKey(event)) }"
+                          ></ng-container>
+                        }
+                      </div>
                     </div>
-                  </div>
-                }
-              </div>
+                  }
+                </div>
+              }
             }
           </section>
         } @else {
@@ -1058,36 +1139,106 @@
                       <p class="mt-3 text-xs font-semibold text-gray-500">Reviewed {{ formatDateTime(obligation.reviewed_at) }}</p>
                     }
 
-                    <div class="mt-4 rounded-lg border border-gray-200 bg-white p-3">
-                      <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <p class="text-xs font-bold uppercase text-gray-500">Proof documents</p>
-                          <p class="text-sm text-gray-600">{{ obligationProofStatusHint(obligation) }}</p>
-                        </div>
-                        <lucide-icon name="link-2" [size]="16" class="text-gray-400"></lucide-icon>
-                      </div>
-                      @if (linkedDocuments().length) {
-                        <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
-                          @for (document of linkedDocuments(); track document.id) {
-                            <label class="flex items-start gap-2 rounded-md border border-gray-100 bg-gray-50 p-2">
-                              <input
-                                class="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                                type="checkbox"
-                                [checked]="isProofLinked(obligation, document.id)"
-                                [disabled]="isSaving()"
-                                (change)="onObligationProofToggle(obligation, document.id, $event)"
-                              />
-                              <span class="min-w-0">
-                                <span class="block truncate text-xs font-bold text-gray-800" [title]="document.name">{{ document.name }}</span>
-                                <span class="mt-0.5 block text-[11px] font-semibold text-gray-500">{{ documentRoleLabel(documentRole(document.id)) }}</span>
+                    <div class="proof-link-panel mt-4">
+                      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                          <p class="text-xs font-bold uppercase text-gray-500">Proof</p>
+                          <div class="mt-1 flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-sm font-bold text-gray-800">
+                              <lucide-icon name="link-2" [size]="14" class="text-gray-500"></lucide-icon>
+                              {{ proofStatusLine(obligation) }}
+                            </span>
+                            @for (document of proofLinkedDocuments(obligation); track document.id) {
+                              <span class="inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">
+                                <lucide-icon name="file-text" [size]="13"></lucide-icon>
+                                <span class="truncate" [title]="document.name">{{ document.name }}</span>
                               </span>
-                            </label>
-                          }
+                            }
+                          </div>
+                          <p class="mt-1 text-xs font-semibold text-gray-500">{{ proofSubline(obligation) }}</p>
                         </div>
-                      } @else {
-                        <p class="mt-3 rounded-md border border-dashed border-gray-200 bg-gray-50 p-3 text-sm text-gray-500">
-                          Link matter documents in Overview before attaching proof.
-                        </p>
+                        <button
+                          class="btn-secondary btn-sm shrink-0"
+                          type="button"
+                          (click)="toggleProofPicker(obligation)"
+                          [attr.aria-expanded]="isProofPickerOpen(obligation)"
+                        >
+                          <lucide-icon name="link-2" [size]="15"></lucide-icon>
+                          {{ isProofPickerOpen(obligation) ? 'Close proof' : proofActionLabel(obligation) }}
+                        </button>
+                      </div>
+
+                      @if (isProofPickerOpen(obligation)) {
+                        <div class="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-3">
+                          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <p class="text-sm font-extrabold text-sky-950">Select proof documents</p>
+                              <p class="text-xs font-semibold text-sky-700">Multiple files are allowed. Select all proof first, then save.</p>
+                            </div>
+                            <label class="relative block w-full sm:max-w-xs">
+                              <span class="sr-only">Search proof documents</span>
+                              <lucide-icon name="search" [size]="18" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></lucide-icon>
+                              <input
+                                class="w-full rounded-md border border-sky-200 bg-white py-2 pl-11 pr-3 text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                                type="search"
+                                placeholder="Search linked documents"
+                                [ngModel]="proofDocumentSearch()"
+                                (ngModelChange)="proofDocumentSearch.set($event)"
+                              />
+                            </label>
+                          </div>
+
+                          @if (filteredProofDocuments(obligation).length) {
+                            <div class="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+                              @for (document of filteredProofDocuments(obligation); track document.id) {
+                                <label class="proof-document-option" [ngClass]="{ 'proof-document-option--linked': isProofLinked(obligation, document.id) }">
+                                  <input
+                                    class="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                                    type="checkbox"
+                                    [checked]="isProofLinked(obligation, document.id)"
+                                    [disabled]="isSaving()"
+                                    (change)="onObligationProofToggle(obligation, document.id, $event)"
+                                  />
+                                  <span class="min-w-0 flex-1">
+                                    <span class="block truncate text-sm font-bold text-gray-900" [title]="document.name">{{ document.name }}</span>
+                                    <span class="mt-0.5 block text-xs font-semibold text-gray-500">{{ documentRoleLabel(documentRole(document.id)) }}</span>
+                                  </span>
+                                  @if (isProofLinked(obligation, document.id)) {
+                                    <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-700">linked</span>
+                                  }
+                                </label>
+                              }
+                            </div>
+                          } @else {
+                            <p class="mt-3 rounded-md border border-dashed border-sky-200 bg-white p-3 text-sm font-semibold text-sky-800">
+                              {{ proofPickerEmptyMessage() }}
+                            </p>
+                          }
+
+                          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+                            <button
+                              class="btn-secondary btn-md w-full sm:w-auto"
+                              type="button"
+                              [disabled]="isSaving()"
+                              (click)="closeProofPicker()"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              class="btn-primary btn-md w-full sm:w-auto"
+                              type="button"
+                              [disabled]="isSaving() || !proofHasUnsavedChanges(obligation)"
+                              (click)="saveObligationProofDocuments(obligation)"
+                            >
+                              @if (isSaving()) {
+                                <lucide-icon class="animate-spin" name="loader-circle" [size]="16"></lucide-icon>
+                              } @else {
+                                <lucide-icon name="check" [size]="16"></lucide-icon>
+                              }
+                              Save proof links
+                            </button>
+                          </div>
+                        </div>
                       }
                     </div>
                   </article>
@@ -1255,25 +1406,27 @@
     </ng-template>
 
     @if (showDeleteConfirm()) {
-      <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 px-4" role="dialog" aria-modal="true" aria-labelledby="delete-matter-title" (click)="cancelDelete()">
-        <div class="w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 p-5" (click)="$event.stopPropagation()">
-          <div class="flex items-start gap-3">
-            <div class="h-10 w-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
-              <lucide-icon name="trash-2" [size]="20"></lucide-icon>
-            </div>
-            <div>
-              <h2 id="delete-matter-title" class="text-lg font-extrabold text-gray-900">Delete matter?</h2>
-              <p class="text-sm text-gray-600 mt-2">This permanently deletes "{{ currentMatter.title }}" and all its data. You can re-import from CNR if needed.</p>
-            </div>
-          </div>
-          <div class="mt-5 flex flex-col sm:flex-row sm:justify-end gap-3">
-            <button class="btn-secondary btn-md" type="button" (click)="cancelDelete()">Cancel</button>
-            <button class="btn-secondary btn-md danger" type="button" [disabled]="isSaving()" (click)="confirmDelete()">
-              Delete permanently
-            </button>
-          </div>
-        </div>
-      </div>
+      <app-confirm-dialog
+        [open]="true"
+        title="Delete matter"
+        [message]="deleteMatterConfirmMessage()"
+        confirmText="Delete permanently"
+        tone="danger"
+        (confirmed)="confirmDelete()"
+        (canceled)="cancelDelete()"
+      />
+    }
+
+    @if (showCloseHearingCaptureConfirm()) {
+      <app-confirm-dialog
+        [open]="true"
+        title="Discard hearing note?"
+        [message]="closeHearingCaptureConfirmMessage()"
+        confirmText="Discard"
+        tone="danger"
+        (confirmed)="confirmCloseHearingCapture()"
+        (canceled)="cancelCloseHearingCapture()"
+      />
     }
 
     @if (showSourceSnapshot()) {

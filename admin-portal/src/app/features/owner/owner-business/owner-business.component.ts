@@ -20,6 +20,7 @@ import { DomainCatalogService } from '@core/services/domain-catalog.service';
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 import { AuthService } from '@core/services/auth.service';
 import { 
   Business, 
@@ -32,7 +33,7 @@ import { ProjectCardComponent } from '@shared/components/data-display/project-ca
 @Component({
   selector: 'app-owner-business',
   standalone: true,
-  imports: [RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ProjectCardComponent, ResponsiveOverlayComponent],
+  imports: [RouterLink, FormsModule, DocumentUploadModalComponent, DocumentChatModalComponent, ProjectCardComponent, ResponsiveOverlayComponent, ConfirmDialogComponent],
   templateUrl: './owner-business.component.html',
   styleUrls: ['./owner-business.component.scss']
 })
@@ -57,6 +58,10 @@ export class OwnerBusinessComponent implements OnInit {
   newProjectName = signal('');
   newProjectDesc = signal('');
   isCreatingProject = signal(false);
+
+  showDeleteDocumentConfirm = signal(false);
+  pendingDeleteDocumentId = signal('');
+  pendingDeleteDocumentName = signal('');
   
   projects = signal<Project[]>([]);
   searchQuery = signal('');
@@ -231,7 +236,25 @@ export class OwnerBusinessComponent implements OnInit {
   }
   
   deleteDocument(docId: string): void {
-    if (!window.confirm('Are you sure you want to delete this document?')) {
+    const documentName = this.projects()
+      .flatMap(project => project.documents)
+      .find(doc => doc.id === docId)?.name ?? 'this document';
+
+    this.pendingDeleteDocumentId.set(docId);
+    this.pendingDeleteDocumentName.set(documentName);
+    this.showDeleteDocumentConfirm.set(true);
+  }
+
+  cancelDeleteDocument(): void {
+    this.showDeleteDocumentConfirm.set(false);
+    this.pendingDeleteDocumentId.set('');
+    this.pendingDeleteDocumentName.set('');
+  }
+
+  confirmDeleteDocument(): void {
+    const docId = this.pendingDeleteDocumentId();
+    if (!docId) {
+      this.showDeleteDocumentConfirm.set(false);
       return;
     }
 
@@ -244,6 +267,14 @@ export class OwnerBusinessComponent implements OnInit {
         this.toast.error({ title: 'Error', message: 'Failed to delete document' });
       }
     });
+
+    this.showDeleteDocumentConfirm.set(false);
+    this.pendingDeleteDocumentId.set('');
+    this.pendingDeleteDocumentName.set('');
+  }
+
+  deleteDocumentConfirmMessage(): string {
+    return `Delete "${this.pendingDeleteDocumentName()}"? This action cannot be undone.`;
   }
 
   openDocumentChat(evt: {id: string, name: string}): void {

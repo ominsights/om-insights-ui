@@ -104,3 +104,15 @@
     (close)="showDocumentChat.set(false)"
   />
 }
+
+@if (showDeleteDocumentConfirm()) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete document"
+    [message]="deleteDocumentConfirmMessage()"
+    confirmText="Delete"
+    tone="danger"
+    (confirmed)="confirmDeleteDocument()"
+    (canceled)="cancelDeleteDocument()"
+  />
+}

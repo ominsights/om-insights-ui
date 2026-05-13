@@ -4,54 +4,6 @@
  * Existing admin/legacy screens may consume these until migrated.
  */
 
-export interface NavItem {
-  label: string;
-  icon: string;
-  route: string;
-  roles?: ('admin' | 'business_owner')[];
-  children?: NavItem[];
-  badge?: string;
-}
-
-export const MAIN_NAV_ITEMS: NavItem[] = [
-  {
-    label: 'Dashboard',
-    icon: 'layout-dashboard',
-    route: '/dashboard',
-  },
-  {
-    label: 'Businesses',
-    icon: 'building-2',
-    route: '/businesses',
-    roles: ['admin'],
-    children: [
-      { label: 'All Businesses', icon: 'list', route: '/businesses' },
-      { label: 'Pending Approval', icon: 'clock', route: '/businesses/pending', badge: 'new' },
-    ]
-  },
-  {
-    label: 'My Business',
-    icon: 'store',
-    route: '/my-business',
-    roles: ['business_owner'],
-  },
-  {
-    label: 'Tools',
-    icon: 'wrench',
-    route: '/tools',
-  },
-  {
-    label: 'Analytics',
-    icon: 'chart-bar',
-    route: '/analytics',
-  },
-  {
-    label: 'Settings',
-    icon: 'settings',
-    route: '/settings',
-  },
-];
-
 export const INDIAN_CITIES = [
   'Mumbai',
   'Delhi',
@@ -121,5 +73,3 @@ export const BUSINESS_CATEGORIES = [
   { value: 'electronics', label: 'Electronics Store', domain: 'retail' },
   { value: 'grocery', label: 'Grocery Store', domain: 'retail' },
 ];
-
-export const PHONE_REGEX = /^\+91[6-9]\d{9}$/;

@@ -149,3 +149,27 @@
     </div>
   </app-responsive-overlay>
 }
+
+@if (showDeleteProjectConfirm()) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete project"
+    [message]="deleteProjectConfirmMessage()"
+    confirmText="Delete project"
+    tone="danger"
+    (confirmed)="confirmDeleteProject()"
+    (canceled)="cancelDeleteProject()"
+  />
+}
+
+@if (showDeleteDocumentConfirm()) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete document"
+    [message]="deleteDocumentConfirmMessage()"
+    confirmText="Delete"
+    tone="danger"
+    (confirmed)="confirmDeleteDocument()"
+    (canceled)="cancelDeleteDocument()"
+  />
+}

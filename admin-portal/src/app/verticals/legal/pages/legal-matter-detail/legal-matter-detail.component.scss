@@ -201,6 +201,170 @@
   position: relative;
 }
 
+.timeline-event {
+  border-radius: 0.5rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.timeline-event--highlighted {
+  background: #fff;
+  border-left-color: #38bdf8;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+  margin-bottom: 0.75rem;
+  padding: 0.875rem 1rem 1.125rem 1.5rem;
+}
+
+.timeline-event--normal {
+  background: #fff;
+  padding-top: 0.25rem;
+}
+
+.timeline-event--compact {
+  border-left-color: #e5e7eb;
+  padding-bottom: 0.625rem;
+}
+
+.timeline-event--accent-critical {
+  border-left-color: #fb7185;
+}
+
+.timeline-event--accent-note {
+  border-left-color: #10b981;
+}
+
+.timeline-event--accent-order {
+  border-left-color: #0ea5e9;
+}
+
+.timeline-event--accent-document {
+  border-left-color: #14b8a6;
+}
+
+.timeline-event--accent-note {
+  border-left-color: #10b981;
+}
+
+.timeline-event--accent-critical {
+  border-left-color: #fb7185;
+}
+
+.timeline-compact-row,
+.timeline-year-toggle {
+  align-items: center;
+  border-radius: 0.5rem;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  text-align: left;
+  width: 100%;
+}
+
+.timeline-compact-row {
+  color: #334155;
+  padding: 0.5rem 0.625rem;
+}
+
+.timeline-compact-row:hover {
+  background: #f8fafc;
+}
+
+.timeline-compact-main {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.timeline-compact-date {
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.timeline-compact-title {
+  border: 1px solid #e5e7eb;
+  border-radius: 9999px;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+}
+
+.timeline-compact-text {
+  flex: 1 1 15rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-width: 10rem;
+}
+
+.timeline-compact-action {
+  color: #0284c7;
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.timeline-latest-chip {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 9999px;
+  color: #047857;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+}
+
+.timeline-note-nudge {
+  align-items: center;
+  border: 1px solid #bae6fd;
+  border-radius: 0.5rem;
+  color: #0369a1;
+  display: inline-flex;
+  font-size: 0.78rem;
+  font-weight: 800;
+  gap: 0.35rem;
+  margin-top: 0.625rem;
+  padding: 0.35rem 0.55rem;
+}
+
+.timeline-note-nudge:hover {
+  background: #f0f9ff;
+}
+
+.timeline-year-group {
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.timeline-year-toggle {
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 900;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.25rem;
+}
+
+.timeline-year-toggle lucide-icon {
+  transition: transform 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .timeline-actions--subtle {
+    opacity: 0.45;
+    transition: opacity 0.15s ease;
+  }
+
+  .timeline-event:hover .timeline-actions--subtle,
+  .timeline-actions--subtle:focus-within {
+    opacity: 1;
+  }
+}
+
 .timeline-dot {
   background: #059669;
   border: 3px solid #d1fae5;
@@ -222,6 +386,32 @@
   border-color: #ede9fe;
 }
 
+.timeline-dot.has-critical {
+  background: #e11d48;
+  border-color: #ffe4e6;
+}
+
+@media (max-width: 640px) {
+  .timeline-event--highlighted {
+    margin-left: -0.25rem;
+    padding: 0.75rem 0.75rem 1rem 1.25rem;
+  }
+
+  .timeline-compact-action {
+    padding-left: 0.25rem;
+  }
+
+  .timeline-actions {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .timeline-actions select,
+  .timeline-actions button {
+    max-width: none;
+  }
+}
+
 // --- Obligation card ---
 .obligation-card {
   border: 1px solid #e5e7eb;
@@ -238,6 +428,32 @@
 .obligation-card.reviewed {
   border-left-color: #10b981;
   opacity: 0.75;
+}
+
+.proof-link-panel {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  padding: 0.85rem;
+}
+
+.proof-document-option {
+  align-items: flex-start;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.7rem;
+}
+
+.proof-document-option:hover {
+  border-color: #bae6fd;
+}
+
+.proof-document-option--linked {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
 }
 
 .obligation-card.dismissed {

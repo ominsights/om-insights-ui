@@ -17,11 +17,12 @@ import { ProjectCardComponent } from '@shared/components/data-display/project-ca
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 @Component({
   selector: 'app-workspace-projects',
   standalone: true,
-  imports: [FormsModule, ProjectCardComponent, DocumentUploadModalComponent, DocumentChatModalComponent, ResponsiveOverlayComponent],
+  imports: [FormsModule, ProjectCardComponent, DocumentUploadModalComponent, DocumentChatModalComponent, ResponsiveOverlayComponent, ConfirmDialogComponent],
   templateUrl: './workspace-projects.component.html',
   styleUrls: ['./workspace-projects.component.scss']
 })
@@ -58,6 +59,14 @@ export class WorkspaceProjectsComponent implements OnInit {
   showDocumentChat = signal(false);
   chatDocumentId = signal('');
   chatDocumentName = signal('');
+
+  showDeleteDocumentConfirm = signal(false);
+  pendingDeleteDocumentId = signal('');
+  pendingDeleteDocumentName = signal('');
+
+  showDeleteProjectConfirm = signal(false);
+  pendingDeleteProjectId = signal('');
+  pendingDeleteProjectName = signal('');
 
   filteredProjects = computed(() => {
     const query = this.searchQuery().toLowerCase().trim();
@@ -166,19 +175,77 @@ export class WorkspaceProjectsComponent implements OnInit {
   }
 
   deleteDocument(docId: string): void {
-    if (!window.confirm('Are you sure you want to delete this document?')) return;
+    const documentName = this.projects()
+      .flatMap(project => project.documents)
+      .find(doc => doc.id === docId)?.name ?? 'this document';
+    this.pendingDeleteDocumentId.set(docId);
+    this.pendingDeleteDocumentName.set(documentName);
+    this.showDeleteDocumentConfirm.set(true);
+  }
+
+  confirmDeleteDocument(): void {
+    const docId = this.pendingDeleteDocumentId();
+    if (!docId) {
+      this.showDeleteDocumentConfirm.set(false);
+      return;
+    }
+
     this.businessService.deleteDocument(docId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.loadProjects(); this.toast.success({ title: 'Deleted', message: 'Document deleted' }); },
       error: () => this.toast.error({ title: 'Error', message: 'Failed to delete document' })
     });
+
+    this.showDeleteDocumentConfirm.set(false);
+    this.pendingDeleteDocumentId.set('');
+    this.pendingDeleteDocumentName.set('');
+  }
+
+  cancelDeleteDocument(): void {
+    this.showDeleteDocumentConfirm.set(false);
+    this.pendingDeleteDocumentId.set('');
+    this.pendingDeleteDocumentName.set('');
   }
 
   deleteProject(projectId: string): void {
-    if (!window.confirm('Are you sure you want to delete this project? All associated documents will also be deleted.')) return;
+    const project = this.projects().find(p => p.id === projectId);
+    if (!project) {
+      return;
+    }
+
+    this.pendingDeleteProjectId.set(project.id);
+    this.pendingDeleteProjectName.set(project.name);
+    this.showDeleteProjectConfirm.set(true);
+  }
+
+  confirmDeleteProject(): void {
+    const projectId = this.pendingDeleteProjectId();
+    if (!projectId) {
+      this.showDeleteProjectConfirm.set(false);
+      return;
+    }
+
     this.businessService.deleteProject(projectId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.loadProjects(); this.toast.success({ title: 'Deleted', message: 'Project deleted' }); },
       error: () => this.toast.error({ title: 'Error', message: 'Failed to delete project' })
     });
+
+    this.showDeleteProjectConfirm.set(false);
+    this.pendingDeleteProjectId.set('');
+    this.pendingDeleteProjectName.set('');
+  }
+
+  cancelDeleteProject(): void {
+    this.showDeleteProjectConfirm.set(false);
+    this.pendingDeleteProjectId.set('');
+    this.pendingDeleteProjectName.set('');
+  }
+
+  deleteDocumentConfirmMessage(): string {
+    return `Delete "${this.pendingDeleteDocumentName()}"? This action cannot be undone.`;
+  }
+
+  deleteProjectConfirmMessage(): string {
+    return `Delete "${this.pendingDeleteProjectName()}"? All associated documents will also be deleted.`;
   }
 
   openDocumentChat(evt: { id: string; name: string }): void {

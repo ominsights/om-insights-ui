@@ -12,11 +12,12 @@ import { ToastService } from '@core/services';
 import { BusinessStatus, STATUS_CONFIGS, canTransitionTo } from '@core/models';
 import { BUSINESS_CATEGORIES } from '@core/config/legacy.config';
 import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent } from '@shared/components';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 @Component({
   selector: 'app-business-detail',
   standalone: true,
-  imports: [RouterModule, LucideAngularModule, CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent, TitleCasePipe],
+  imports: [RouterModule, LucideAngularModule, CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent, TitleCasePipe, ConfirmDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-container">
@@ -241,12 +242,24 @@ import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent,
                 <h3 class="font-bold text-red-600">Danger Zone</h3>
               </div>
               <p class="text-sm text-gray-500 mb-4">Permanently delete this business and all associated data. This action cannot be undone.</p>
-              <button [disabled]="store.isSaving()" (click)="onDelete()" class="btn-danger btn-sm w-full">
+              <button [disabled]="store.isSaving()" (click)="requestDelete()" class="btn-danger btn-sm w-full">
                 <lucide-icon name="trash-2" [size]="16"></lucide-icon> Delete Business
               </button>
             </div>
           </div>
         </div>
+      }
+      @if (showDeleteConfirm()) {
+        <app-confirm-dialog
+          [open]="true"
+          title="Delete Business"
+          [message]="deleteBusinessConfirmMessage()"
+          confirmText="Delete"
+          cancelText="Cancel"
+          tone="danger"
+          (confirmed)="confirmDelete()"
+          (canceled)="cancelDelete()">
+        </app-confirm-dialog>
       }
     </div>
   `,
@@ -257,6 +270,8 @@ export class BusinessDetailComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
   readonly store = inject(BusinessStore);
   readonly showDeleteConfirm = signal(false);
+  readonly pendingDeleteBusinessId = signal('');
+  readonly pendingDeleteBusinessName = signal('');
   
   ngOnInit(): void {
     const businessId = this.route.snapshot.paramMap.get('id');
@@ -304,11 +319,40 @@ export class BusinessDetailComponent implements OnInit, OnDestroy {
     if (business) this.store.changeStatus(business.business_id, { new_status: status, reason: `Status changed to ${status} from admin portal` });
   }
   
-  onDelete(): void {
+  requestDelete(): void {
     const business = this.store.selectedBusiness();
-    if (business && confirm(`Are you sure you want to delete "${business.business_name}"? This action cannot be undone.`)) {
-      this.store.deleteBusiness(business.business_id);
-      this.router.navigate(['/businesses']);
+    if (!business) {
+      return;
     }
+    this.pendingDeleteBusinessId.set(business.business_id);
+    this.pendingDeleteBusinessName.set(business.business_name);
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDelete(): void {
+    const businessId = this.pendingDeleteBusinessId() || this.store.selectedBusiness()?.business_id;
+    if (!businessId) {
+      this.showDeleteConfirm.set(false);
+      this.pendingDeleteBusinessId.set('');
+      this.pendingDeleteBusinessName.set('');
+      return;
+    }
+
+    this.store.deleteBusiness(businessId);
+    this.router.navigate(['/businesses']);
+    this.showDeleteConfirm.set(false);
+    this.pendingDeleteBusinessId.set('');
+    this.pendingDeleteBusinessName.set('');
+  }
+
+  cancelDelete(): void {
+    this.showDeleteConfirm.set(false);
+    this.pendingDeleteBusinessId.set('');
+    this.pendingDeleteBusinessName.set('');
+  }
+
+  deleteBusinessConfirmMessage(): string {
+    const name = this.pendingDeleteBusinessName() || this.store.selectedBusiness()?.business_name || 'this business';
+    return `Delete "${name}"? This action cannot be undone.`;
   }
 }

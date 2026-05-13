@@ -24,11 +24,14 @@ import {
   ElementRef,
   viewChild,
   AfterViewChecked,
-  OnInit
+  OnInit,
+  DestroyRef
 } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs/operators';
 import { marked } from 'marked';
 import { QueryService } from '@core/services/query.service';
 import { SourceRef } from '@core/models/tool.model';
@@ -58,6 +61,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   private readonly authService = inject(AuthService);
   private readonly sessionService = inject(SessionService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Markdown cache — capped to prevent unbounded memory growth
   private markdownCache = new Map<string, SafeHtml>();
@@ -128,7 +132,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   private loadChatHistory(): void {
     this.isLoadingHistory.set(true);
 
-    this.sessionService.getSession(this.sessionId).subscribe({
+    this.sessionService.getSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (session) => {
         if (session && session.messages.length > 0) {
           const restored: DocChatMessage[] = session.messages.map(m => ({
@@ -168,7 +172,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     };
 
     // Fire-and-forget save — don't block on it
-    this.sessionService.saveSession(session).subscribe();
+    this.sessionService.saveSession(session).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   onSubmit(): void {
@@ -201,11 +205,17 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     // (message_builder.py detects document_id in filters and adds doc-chat instructions)
     // No need to hack system context into the user query anymore
 
+    this.isQuerying.set(true);
     this.queryService.executeQuery(this.businessId, userMessage, {
       document_id: this.documentId(),
       session_id: this.sessionId,
       tools: ['document_search'] // Force tool selection to save 1.5s latency
-    }).subscribe({
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.isQuerying.set(false);
+      })
+    ).subscribe({
       next: (response) => {
         const normalized = this.queryService.normalizeResponse(response, {
           query: userMessage,
@@ -233,7 +243,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
             } : m
           )
         );
-        this.isQuerying.set(false);
         this.shouldScrollToBottom = true;
 
         // Persist after each successful response
@@ -242,7 +251,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       error: (err) => {
         this.messages.update(msgs => msgs.filter(m => !m.isLoading));
         this.error.set(this.queryService.normalizeError(err).message);
-        this.isQuerying.set(false);
       }
     });
   }
@@ -259,11 +267,19 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     this.markdownCache.clear();
 
     // Delete from MongoDB
-    this.sessionService.deleteSession(this.sessionId).subscribe();
+    this.sessionService.deleteSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   onKeydown(event: Event): void {
     const keyEvent = event as KeyboardEvent;
+    if (keyEvent.isComposing) {
+      return;
+    }
+    if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter') {
+      event.preventDefault();
+      this.onSubmit();
+      return;
+    }
     if (keyEvent.key === 'Enter' && !keyEvent.shiftKey) {
       event.preventDefault();
       this.onSubmit();

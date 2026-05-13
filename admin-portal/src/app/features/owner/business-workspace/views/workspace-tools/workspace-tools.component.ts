@@ -12,11 +12,12 @@ import { IdentityScopeService } from '@core/services/identity-scope.service';
 import { Tool, getTierBadgeClass } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { ToolWizardComponent } from './tool-wizard/tool-wizard.component';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 @Component({
   selector: 'app-workspace-tools',
   standalone: true,
-  imports: [FormsModule, ToolWizardComponent],
+  imports: [FormsModule, ToolWizardComponent, ConfirmDialogComponent],
   templateUrl: './workspace-tools.component.html',
   styleUrls: ['./workspace-tools.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -70,6 +71,11 @@ export class WorkspaceToolsComponent implements OnInit {
     return remaining !== null && remaining <= 0;
   });
 
+  readonly showToolDeleteConfirm = signal(false);
+  readonly pendingDeleteToolId = signal('');
+  readonly pendingDeleteToolName = signal('');
+  readonly showCustomToolLimitMessage = signal(false);
+
   readonly getTierBadgeClass = getTierBadgeClass;
   readonly getToolIcon = getToolIcon;
 
@@ -95,7 +101,7 @@ export class WorkspaceToolsComponent implements OnInit {
       return;
     }
     if (this.customToolLimitReached()) {
-      alert('You have reached your custom tool limit for the current plan. Delete an existing tool or upgrade to create another.');
+      this.showCustomToolLimitMessage.set(true);
       return;
     }
     this.editingTool.set(null);
@@ -121,9 +127,47 @@ export class WorkspaceToolsComponent implements OnInit {
     if (!this.customToolAuthoringEnabled()) {
       return;
     }
-    if (confirm(`Are you sure you want to delete "${tool.name}"? This action cannot be undone.`)) {
-      this.toolService.deleteCustomTool(tool.tool_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.pendingDeleteToolId.set(tool.tool_id);
+    this.pendingDeleteToolName.set(tool.name);
+    this.showToolDeleteConfirm.set(true);
+  }
+
+  cancelToolDelete(): void {
+    this.showToolDeleteConfirm.set(false);
+    this.pendingDeleteToolId.set('');
+    this.pendingDeleteToolName.set('');
+  }
+
+  confirmToolDelete(): void {
+    const toolId = this.pendingDeleteToolId();
+    if (!toolId) {
+      this.showToolDeleteConfirm.set(false);
+      return;
     }
+
+    this.toolService.deleteCustomTool(toolId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.showToolDeleteConfirm.set(false);
+        this.refreshCustomTools();
+      },
+      error: () => {
+        this.showToolDeleteConfirm.set(false);
+      },
+    });
+    this.pendingDeleteToolId.set('');
+    this.pendingDeleteToolName.set('');
+  }
+
+  closeToolLimitDialog(): void {
+    this.showCustomToolLimitMessage.set(false);
+  }
+
+  customToolLimitMessage(): string {
+    return 'You have reached your custom-tool limit for this plan. Delete an existing custom tool or upgrade in plan settings.';
+  }
+
+  toolDeleteConfirmMessage(): string {
+    return `Delete "${this.pendingDeleteToolName()}"? This action cannot be undone.`;
   }
 
   refreshCustomTools(): void {

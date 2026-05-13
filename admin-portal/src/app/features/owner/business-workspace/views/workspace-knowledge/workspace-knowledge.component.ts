@@ -10,6 +10,7 @@ import { BusinessService } from '@core/services/business.service';
 import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { ToastService } from '@core/services/toast.service';
 import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest, StyleExtractionEntry } from '@core/models';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 // --- Type Guidance Map ---
 interface TypeGuidance {
@@ -89,7 +90,7 @@ export function checkTypePattern(content: string, entryType: string): boolean {
 @Component({
   selector: 'app-workspace-knowledge',
   standalone: true,
-  imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe],
+  imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe, ConfirmDialogComponent],
   template: `
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <!-- Header -->
@@ -328,9 +329,9 @@ export function checkTypePattern(content: string, entryType: string): boolean {
                 </span>
               </div>
               
-              <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button (click)="editEntry(entry)" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium px-2 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors">Edit</button>
-                <button (click)="deleteEntry(entry)" class="text-red-500 hover:text-red-700 text-sm font-medium px-2 py-1 bg-red-50 hover:bg-red-100 rounded-md transition-colors">Delete</button>
+              <div class="flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                <button (click)="editEntry(entry)" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium px-2 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors" aria-label="Edit knowledge base entry">Edit</button>
+                <button (click)="deleteEntry(entry)" class="text-red-500 hover:text-red-700 text-sm font-medium px-2 py-1 bg-red-50 hover:bg-red-100 rounded-md transition-colors" aria-label="Delete knowledge base entry">Delete</button>
               </div>
             </div>
           </div>
@@ -354,6 +355,18 @@ export function checkTypePattern(content: string, entryType: string): boolean {
         </div>
       </div>
     </div>
+
+    @if (showDeleteEntryConfirm()) {
+      <app-confirm-dialog
+        [open]="true"
+        title="Delete knowledge entry"
+        [message]="deleteEntryConfirmMessage()"
+        confirmText="Delete"
+        tone="danger"
+        (confirmed)="confirmDeleteEntry()"
+        (canceled)="cancelDeleteEntry()"
+      />
+    }
   `
 })
 
@@ -391,6 +404,9 @@ export class WorkspaceKnowledgeComponent implements OnInit {
   extractText = '';
   isExtracting = signal(false);
   extractionResults = signal<StyleExtractionEntry[]>([]);
+  readonly showDeleteEntryConfirm = signal(false);
+  readonly pendingDeleteEntryId = signal('');
+  readonly pendingDeleteEntryTitle = signal('');
 
   // Computed: Type-specific guidance (Task 4.1)
   get currentGuidance(): TypeGuidance {
@@ -511,15 +527,41 @@ export class WorkspaceKnowledgeComponent implements OnInit {
   }
 
   deleteEntry(entry: KBEntry) {
-    if (!confirm(`Are you sure you want to delete "${entry.title}"?`)) return;
+    this.pendingDeleteEntryId.set(entry.entry_id);
+    this.pendingDeleteEntryTitle.set(entry.title);
+    this.showDeleteEntryConfirm.set(true);
+  }
 
-    this.kbService.deleteEntry(entry.entry_id).subscribe({
+  cancelDeleteEntry(): void {
+    this.showDeleteEntryConfirm.set(false);
+    this.pendingDeleteEntryId.set('');
+    this.pendingDeleteEntryTitle.set('');
+  }
+
+  confirmDeleteEntry(): void {
+    const entryId = this.pendingDeleteEntryId();
+    if (!entryId) {
+      this.showDeleteEntryConfirm.set(false);
+      return;
+    }
+
+    this.kbService.deleteEntry(entryId).subscribe({
       next: () => {
+        this.showDeleteEntryConfirm.set(false);
         this.toast.success('Entry deleted');
         this.loadEntries();
       },
-      error: () => this.toast.error('Failed to delete entry')
+      error: () => {
+        this.showDeleteEntryConfirm.set(false);
+        this.toast.error('Failed to delete entry');
+      },
     });
+    this.pendingDeleteEntryId.set('');
+    this.pendingDeleteEntryTitle.set('');
+  }
+
+  deleteEntryConfirmMessage(): string {
+    return `Delete "${this.pendingDeleteEntryTitle()}"? This action cannot be undone.`;
   }
 
   toggleActive(entry: KBEntry) {
