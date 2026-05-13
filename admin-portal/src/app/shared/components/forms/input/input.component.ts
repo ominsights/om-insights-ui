@@ -51,7 +51,11 @@ import { LucideAngularModule } from 'lucide-angular';
         }
         
         @if (showClearButton() && value()) {
-          <button type="button" class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors" (click)="clearValue()">
+          <button
+            type="button"
+            class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
+            (click)="clearValue()"
+            [attr.aria-label]="label() ? ('Clear ' + label()) : 'Clear input'">
             <lucide-icon name="x" [size]="18"></lucide-icon>
           </button>
         }

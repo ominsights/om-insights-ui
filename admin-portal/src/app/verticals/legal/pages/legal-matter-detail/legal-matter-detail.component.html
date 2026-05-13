@@ -51,7 +51,11 @@
             }
           </button>
           <div class="relative">
-            <button class="btn-secondary btn-md px-2" type="button" (click)="showActionsMenu.set(!showActionsMenu())">
+            <button
+              class="btn-secondary btn-md px-2"
+              type="button"
+              (click)="showActionsMenu.set(!showActionsMenu())"
+              aria-label="Matter actions">
               <lucide-icon name="more-horizontal" [size]="18"></lucide-icon>
             </button>
             @if (showActionsMenu()) {
@@ -791,7 +795,7 @@
                                 (click)="unlinkTimelineDocument(event, document.id)"
                                 [disabled]="isSaving()"
                                 title="Remove file from this hearing"
-                              >
+                                [attr.aria-label]="'Remove linked document ' + document.name">
                                 <lucide-icon name="x" [size]="12"></lucide-icon>
                               </button>
                             </div>

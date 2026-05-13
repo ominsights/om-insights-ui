@@ -120,7 +120,10 @@ export function checkTypePattern(content: string, entryType: string): boolean {
             <h2 class="text-lg font-semibold text-gray-800">Extract Style from Document</h2>
             <p class="text-sm text-gray-500 mt-0.5">Paste a document and we'll extract style rules, terminology, and patterns as KB entries.</p>
           </div>
-          <button (click)="toggleExtractStyle()" class="text-gray-400 hover:text-gray-600 transition-colors">
+          <button
+            (click)="toggleExtractStyle()"
+            class="text-gray-400 hover:text-gray-600 transition-colors"
+            aria-label="Close style extraction panel">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
@@ -154,7 +157,11 @@ export function checkTypePattern(content: string, entryType: string): boolean {
               <span [ngClass]="getBadgeColor(result.entry_type)" class="px-2.5 py-1 text-xs font-semibold rounded-md border">
                 {{ formatType(result.entry_type) }}
               </span>
-              <button (click)="discardExtractionResult(i)" class="text-gray-400 hover:text-red-500 transition-colors" title="Discard">
+              <button
+                (click)="discardExtractionResult(i)"
+                class="text-gray-400 hover:text-red-500 transition-colors"
+                title="Discard"
+                [attr.aria-label]="'Discard suggested entry ' + (result.title || formatType(result.entry_type))">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
             </div>
@@ -188,7 +195,10 @@ export function checkTypePattern(content: string, entryType: string): boolean {
       <div *ngIf="showEditor() && !isLoading()" class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-300">
         <div class="border-b border-gray-100 bg-gray-50/50 px-6 py-4 flex justify-between items-center">
           <h2 class="text-lg font-semibold text-gray-800">{{ editingEntry() ? 'Edit Knowledge Entry' : 'Create Knowledge Entry' }}</h2>
-          <button (click)="closeEditor()" class="text-gray-400 hover:text-gray-600 transition-colors">
+          <button
+            (click)="closeEditor()"
+            class="text-gray-400 hover:text-gray-600 transition-colors"
+            aria-label="Close knowledge entry editor">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>

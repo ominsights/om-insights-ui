@@ -49,6 +49,7 @@ import { SourceRef, Tool, getToolCategoryIcon } from '@core/models/tool.model';
               name="query"
               rows="2"
               class="w-full px-4 py-3 pr-12 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+              aria-label="Ask business question"
               placeholder="Ask anything about your business... e.g., 'What are my best selling items?' or 'Show me today's orders'"
               [disabled]="isQuerying()"
             ></textarea>
@@ -56,6 +57,7 @@ import { SourceRef, Tool, getToolCategoryIcon } from '@core/models/tool.model';
               type="submit"
               [disabled]="!queryText.trim() || isQuerying()"
               class="absolute right-3 bottom-3 p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              [attr.aria-label]="isQuerying() ? 'Cancel query' : 'Send query'"
             >
               @if (isQuerying()) {
                 <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
