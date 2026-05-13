@@ -7,10 +7,12 @@ import { environment } from '@env';
 import {
   ConfirmLegalMatterImportPayload,
   CreateLegalMatterPayload,
+  ExtractLegalObligationsPayload,
   ImportLegalMatterPreviewPayload,
   LegalChangeSignal,
   LegalHearingOutcomeResult,
   LinkLegalMatterDocumentsPayload,
+  LinkLegalTimelineDocumentPayload,
   LinkLegalObligationProofDocumentsPayload,
   LogLegalHearingOutcomePayload,
   LegalMatter,
@@ -21,6 +23,7 @@ import {
   LegalMatterListResponse,
   LegalReadinessPacket,
   LegalObligation,
+  LegalObligationExtractionRun,
   LegalMatterSourceSnapshot,
   ReviewLegalChangeSignalPayload,
   ReviewLegalObligationPayload,
@@ -92,6 +95,22 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.matter));
   }
 
+  linkTimelineDocument(
+    matterId: string,
+    eventId: string,
+    payload: LinkLegalTimelineDocumentPayload
+  ): Observable<LegalTimelineEvent> {
+    return this.http
+      .post<ApiResponse<{ timeline_event: LegalTimelineEvent }>>(`${this.apiUrl}/matters/${matterId}/timeline/${eventId}/document`, payload)
+      .pipe(map(response => response.data.timeline_event));
+  }
+
+  unlinkTimelineDocument(matterId: string, eventId: string, documentId: string): Observable<LegalTimelineEvent> {
+    return this.http
+      .delete<ApiResponse<{ timeline_event: LegalTimelineEvent }>>(`${this.apiUrl}/matters/${matterId}/timeline/${eventId}/documents/${documentId}`)
+      .pipe(map(response => response.data.timeline_event));
+  }
+
   checkForUpdates(matterId: string): Observable<LegalMatterCheckUpdatesResult> {
     return this.http
       .post<ApiResponse<LegalMatterCheckUpdatesResult>>(`${this.apiUrl}/matters/${matterId}/check-updates`, {})
@@ -110,10 +129,20 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data.timeline_events));
   }
 
-  listObligations(matterId: string): Observable<LegalObligation[]> {
+  listObligations(matterId: string, includeDismissed = false): Observable<LegalObligation[]> {
+    const params = includeDismissed ? new HttpParams().set('include_dismissed', 'true') : undefined;
     return this.http
-      .get<ApiResponse<{ obligations: LegalObligation[] }>>(`${this.apiUrl}/matters/${matterId}/obligations`)
+      .get<ApiResponse<{ obligations: LegalObligation[] }>>(`${this.apiUrl}/matters/${matterId}/obligations`, { params })
       .pipe(map(response => response.data.obligations));
+  }
+
+  extractObligations(
+    matterId: string,
+    payload: ExtractLegalObligationsPayload
+  ): Observable<LegalObligationExtractionRun> {
+    return this.http
+      .post<ApiResponse<LegalObligationExtractionRun>>(`${this.apiUrl}/matters/${matterId}/obligations/extract`, payload)
+      .pipe(map(response => response.data));
   }
 
   reviewObligation(
@@ -123,6 +152,12 @@ export class LegalMatterApiService {
   ): Observable<LegalObligation> {
     return this.http
       .post<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/review`, payload)
+      .pipe(map(response => response.data.obligation));
+  }
+
+  restoreObligation(matterId: string, actionId: string): Observable<LegalObligation> {
+    return this.http
+      .post<ApiResponse<{ obligation: LegalObligation }>>(`${this.apiUrl}/matters/${matterId}/obligations/${actionId}/restore`, {})
       .pipe(map(response => response.data.obligation));
   }
 
@@ -174,6 +209,14 @@ export class LegalMatterApiService {
   prepareReadinessPacket(matterId: string): Observable<LegalReadinessPacket> {
     return this.http
       .post<ApiResponse<{ packet: LegalReadinessPacket }>>(`${this.apiUrl}/matters/${matterId}/readiness/prepare`, {})
+      .pipe(map(response => response.data.packet));
+  }
+
+  augmentReadinessPacket(matterId: string, basePacketId?: string | null): Observable<LegalReadinessPacket> {
+    return this.http
+      .post<ApiResponse<{ packet: LegalReadinessPacket }>>(`${this.apiUrl}/matters/${matterId}/readiness/augment`, {
+        base_packet_id: basePacketId ?? null,
+      })
       .pipe(map(response => response.data.packet));
   }
 

@@ -1,5 +1,21 @@
 export type LegalMatterType = 'litigation' | 'advisory' | 'transactional' | 'arbitration';
-export type LegalMatterStatus = 'active' | 'disposed' | 'archived' | 'stayed' | 'inactive_over_limit';
+export type LegalMatterStatus = 'active' | 'disposed' | 'stayed' | 'inactive_over_limit';
+export type LegalCaseLifecycleState = 'active' | 'disposed' | 'stayed' | 'abated' | 'transferred' | 'unknown';
+export type LegalDispositionKind =
+  | 'default_dismissal'
+  | 'merits_dismissal'
+  | 'decreed'
+  | 'allowed'
+  | 'withdrawn'
+  | 'compromised'
+  | 'abated'
+  | 'transferred'
+  | 'rejected'
+  | 'infructuous'
+  | 'acquitted'
+  | 'convicted'
+  | 'discharged'
+  | 'other';
 export type LegalCourtType =
   | 'supreme_court'
   | 'high_court'
@@ -38,6 +54,7 @@ export type LegalMatterCheckUpdatesStatus =
   | 'no_cnr'
   | 'provider_unavailable'
   | 'refresh_requested';
+export type LegalTimelineImportance = 'normal' | 'important' | 'critical';
 export type LegalReadinessSourceType =
   | 'matter_field'
   | 'court_order'
@@ -90,9 +107,22 @@ export interface LegalMatter {
   trust_state?: LegalTrustState | null;
   unreviewed_change_signal_count: number;
   latest_change_signal_at?: string | null;
+  case_lifecycle?: LegalCaseLifecycleSignal | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface LegalCaseLifecycleSignal {
+  state: LegalCaseLifecycleState;
+  disposition_kind?: LegalDispositionKind | null;
+  event_date?: string | null;
+  deadline_date?: string | null;
+  deadline_status?: 'upcoming' | 'expired' | 'unknown' | null;
+  next_action: string;
+  urgency: 'normal' | 'watch' | 'critical';
+  confidence: 'high' | 'medium' | 'cannot_determine';
+  source_refs: string[];
 }
 
 export interface LegalMatterDocumentLink {
@@ -140,9 +170,21 @@ export interface LegalTimelineEvent {
   event_date?: string | null;
   title: string;
   description?: string | null;
+  next_hearing_date?: string | null;
   source_type: string;
   source_ref?: string | null;
   source_snapshot_id?: string | null;
+  source_order_id?: string | null;
+  source_order_ids?: string[];
+  linked_document_id?: string | null;
+  linked_document_ids?: string[];
+  importance?: LegalTimelineImportance;
+  context_reasons?: string[];
+  hearing_note?: string | null;
+  note_document_ids?: string[];
+  note_directions?: string[];
+  note_updated_at?: string | null;
+  note_updated_by?: string | null;
   confidence?: number | null;
   review_status: string;
   trust_state: LegalTrustState;
@@ -187,6 +229,8 @@ export interface LegalObligation {
   business_id?: string;
   action_type?: string;
   description: string;
+  lawyer_action?: string | null;
+  obligation_kind?: string | null;
   responsible_party?: string | null;
   owner_user_id?: string | null;
   due_date?: string | null;
@@ -202,6 +246,19 @@ export interface LegalObligation {
   proof_required?: string | null;
   proof_document_ids?: string[];
   confidence?: number | null;
+  confidence_label?: 'candidate' | 'needs_careful_review' | 'cannot_determine' | string | null;
+  source_coverage?: Record<string, unknown> | null;
+  condition?: string | null;
+  reasoning_summary?: string | null;
+  urgency_reason?: string | null;
+  non_compliance_risk?: string | null;
+  appears_repeated?: boolean | null;
+  likely_already_addressed?: boolean | null;
+  is_obligation?: boolean | null;
+  relevance?: string | null;
+  lifecycle_status?: string | null;
+  proof_status?: string | null;
+  provenance?: Record<string, unknown> | null;
   review_status: string;
   trust_state: LegalTrustState;
   client_safe_summary?: string | null;
@@ -211,6 +268,28 @@ export interface LegalObligation {
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface ExtractLegalObligationsPayload {
+  document_ids?: string[];
+  idempotency_key?: string;
+  force_rerun?: boolean;
+}
+
+export interface LegalObligationExtractionRun {
+  run_id: string;
+  status: 'pending' | 'completed' | 'partial' | 'failed' | 'superseded' | string;
+  message: string;
+  document_ids: string[];
+  candidates_produced: number;
+  candidates_accepted: number;
+  candidates_dismissed?: number;
+  candidates_downgraded?: number;
+  candidates_rejected?: number;
+  degradation_level: 'none' | 'partial' | 'full' | string;
+  degraded_reason?: string | null;
+  skipped_document_ids?: string[];
+  source_coverage?: Record<string, unknown> | null;
 }
 
 export interface LegalChangeSignal {
@@ -310,6 +389,8 @@ export interface LegalReadinessSection {
   items: Record<string, unknown>[];
   source_refs: string[];
   trust_state: LegalTrustState;
+  review_state?: 'ai_suggested' | 'confirmed' | 'user_modified' | 'dismissed';
+  provenance?: Record<string, unknown> | null;
   warnings: string[];
 }
 
@@ -329,8 +410,16 @@ export interface LegalReadinessPacket {
   timeline_event_ids: string[];
   obligation_ids: string[];
   change_signal_ids: string[];
-  ai_sections: 'pending_phase_3';
+  ai_sections: 'pending_phase_3' | 'included' | 'degraded';
+  step_trace?: Record<string, unknown>[];
+  degradation_level?: 'none' | 'partial' | 'full';
+  degraded_sections?: string[];
+  degraded_reason?: string | null;
+  ai_sections_included?: boolean;
   model_metadata: Record<string, unknown>;
+  coverage_summary?: string | null;
+  source_coverage?: Record<string, unknown>;
+  missed_important_feedback?: Record<string, unknown>;
   latency_ms: number;
   created_at: string;
 }
@@ -386,6 +475,7 @@ export interface ImportLegalMatterPreviewPayload {
 export interface ConfirmLegalMatterImportPayload {
   snapshot_id: string;
   matter?: CreateLegalMatterPayload;
+  client_role?: LegalClientRole;
 }
 
 export interface ReviewLegalObligationPayload {
@@ -405,15 +495,22 @@ export interface LinkLegalMatterDocumentsPayload {
   linked_documents?: LegalMatterDocumentLink[];
 }
 
+export interface LinkLegalTimelineDocumentPayload {
+  document_id: string;
+  role?: LegalMatterDocumentRole;
+}
+
 export interface LinkLegalObligationProofDocumentsPayload {
   proof_document_ids: string[];
 }
 
 export interface LogLegalHearingOutcomePayload {
+  event_id?: string | null;
   hearing_date: string;
   outcome: string;
   next_date?: string | null;
   directions: string[];
+  document_ids?: string[];
 }
 
 export interface LegalHearingOutcomeResult {
@@ -442,7 +539,6 @@ export const MATTER_STATUS_OPTIONS: readonly SelectOption<LegalMatterStatus>[] =
   { value: 'active', label: 'Active' },
   { value: 'stayed', label: 'Stayed' },
   { value: 'disposed', label: 'Disposed' },
-  { value: 'archived', label: 'Archived' },
 ];
 
 export const COURT_TYPE_OPTIONS: readonly SelectOption<LegalCourtType>[] = [

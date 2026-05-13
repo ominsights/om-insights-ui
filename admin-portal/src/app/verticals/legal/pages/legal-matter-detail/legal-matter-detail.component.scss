@@ -217,6 +217,11 @@
   border-color: #dbeafe;
 }
 
+.timeline-dot.has-note {
+  background: #8b5cf6;
+  border-color: #ede9fe;
+}
+
 // --- Obligation card ---
 .obligation-card {
   border: 1px solid #e5e7eb;
@@ -238,6 +243,24 @@
 .obligation-card.dismissed {
   border-left-color: #9ca3af;
   opacity: 0.6;
+}
+
+.obligation-card.opponent-side {
+  background: #f9fafb;
+  border-left-color: #9ca3af;
+}
+
+.obligation-card.unreviewed-overdue {
+  border-left-color: #f43f5e;
+  background: rgb(254 242 242 / 0.4);
+}
+
+.obligation-card.unreviewed-soon {
+  border-left-color: #f59e0b;
+}
+
+.obligation-card.unreviewed-no-urgency {
+  border-left-color: #3b82f6;
 }
 
 // --- Actions dropdown ---
@@ -289,4 +312,51 @@
   background: #f9fafb;
   border-bottom: 1px solid #f3f4f6;
   padding: 0.75rem 1rem;
+}
+
+// --- Urgent pulse animation ---
+.hero-date-banner.urgent {
+  animation: urgentPulse 3s ease-in-out infinite;
+}
+
+@keyframes urgentPulse {
+  0%, 100% { border-color: #fecdd3; }
+  50% { border-color: #fda4af; box-shadow: 0 0 0 2px rgba(253, 164, 175, 0.15); }
+}
+
+// --- Print styles ---
+@media print {
+  :host {
+    display: block;
+  }
+
+  .hero-date-banner,
+  .tab-button,
+  .btn-primary,
+  .btn-secondary,
+  .actions-menu,
+  nav[aria-label="Matter sections"],
+  a[routerLink],
+  button,
+  [class*="showDeleteConfirm"],
+  [class*="showSourceSnapshot"] {
+    display: none !important;
+  }
+
+  .readiness-section,
+  .obligation-card,
+  section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .max-w-7xl {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 1.5cm;
+  }
 }
