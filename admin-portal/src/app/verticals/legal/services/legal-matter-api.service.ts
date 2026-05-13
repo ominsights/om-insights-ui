@@ -17,6 +17,7 @@ import {
   LogLegalHearingOutcomePayload,
   LegalMatter,
   LegalMatterCheckUpdatesResult,
+  LegalDashboardSummary,
   LegalMatterImportConfirm,
   LegalMatterImportPreviewResult,
   LegalMatterListParams,
@@ -51,6 +52,12 @@ export class LegalMatterApiService {
     return this.http
       .get<ApiResponse<LegalMatterListResponse>>(`${this.apiUrl}/matters`, { params: httpParams })
       .pipe(map(response => response.data));
+  }
+
+  getDashboardSummary(): Observable<LegalDashboardSummary> {
+    return this.http
+      .get<ApiResponse<{ summary: LegalDashboardSummary }>>(`${this.apiUrl}/dashboard-summary`)
+      .pipe(map(response => response.data.summary));
   }
 
   createMatter(payload: CreateLegalMatterPayload): Observable<LegalMatter> {

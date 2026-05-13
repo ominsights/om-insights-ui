@@ -16,6 +16,16 @@
       </button>
     </div>
   </div>
+  <div class="grid grid-cols-2 gap-2 mb-4 lg:hidden">
+    <a routerLink="/my/business/vertical/legal/matters" class="btn-secondary btn-sm justify-center">
+      <lucide-icon name="briefcase-business" [size]="17"></lucide-icon>
+      Matters
+    </a>
+    <button class="btn-primary btn-sm justify-center" type="button" (click)="importFromCnr()">
+      <lucide-icon name="download" [size]="17"></lucide-icon>
+      Import CNR
+    </button>
+  </div>
 
   @if (isLoading()) {
     <div class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm mb-5 animate-pulse">
@@ -35,9 +45,9 @@
   } @else if (error()) {
     <section class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-10 text-center">
       <lucide-icon name="circle-alert" [size]="34" class="text-rose-700 mx-auto mb-3"></lucide-icon>
-      <h2 class="text-lg font-extrabold text-rose-950">Could not load legal matters.</h2>
-      <p class="text-sm text-rose-800 mt-1">Please retry once the Business Service is reachable.</p>
-      <button class="btn-primary btn-md mt-5" type="button" (click)="loadMatters()">Retry</button>
+      <h2 class="text-lg font-extrabold text-rose-950">Could not load the morning brief.</h2>
+      <p class="text-sm text-rose-800 mt-1">{{ error() || 'Please retry once the Business Service is reachable.' }}</p>
+      <button class="btn-primary btn-md mt-5" type="button" (click)="loadDashboardSummary()">Retry</button>
     </section>
   } @else if (!hasMatters()) {
     <section class="rounded-lg border-2 border-dashed border-emerald-200 bg-emerald-50/60 px-4 py-12 text-center">
@@ -76,30 +86,30 @@
                     {{ nextPriority().meta }}
                   </span>
                 }
-                @if (nextPriority().matter; as priorityMatter) {
+                @if (nextPriority().courtName) {
                   <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
-                    {{ priorityMatter.court_name || 'Court not set' }}
+                    {{ nextPriority().courtName }}
                   </span>
                 }
                 <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
-                  {{ activeMatterCount() }} active matters
+                  {{ activeMatterLabel() }}
                 </span>
               </div>
             </div>
             <div class="hidden sm:flex w-12 h-12 rounded-lg bg-white/80 items-center justify-center shrink-0 text-gray-800 shadow-sm">
-              <lucide-icon name="alert-triangle" [size]="24"></lucide-icon>
+              <lucide-icon [name]="nextPriority().icon || priorityIcon(nextPriority().tone)" [size]="24"></lucide-icon>
             </div>
           </div>
           <div class="grid grid-cols-2 sm:flex gap-3 mt-6">
-            @if (nextPriority().matter; as priorityMatter) {
-              <a [routerLink]="['/my/business/vertical/legal/matters', priorityMatter.matter_id]" class="btn-primary btn-md col-span-2 sm:col-span-1 sm:w-auto justify-center">
+            @if (nextPriority().matterId; as priorityMatterId) {
+              <a [routerLink]="['/my/business/vertical/legal/matters', priorityMatterId]" class="btn-primary btn-md col-span-2 sm:col-span-1 sm:w-auto justify-center">
                 <lucide-icon name="arrow-right" [size]="18"></lucide-icon>
                 {{ nextPriority().actionLabel || 'Open matter' }}
               </a>
             } @else {
               <a routerLink="/my/business/vertical/legal/matters" class="btn-primary btn-md col-span-2 sm:col-span-1 sm:w-auto justify-center">
                 <lucide-icon name="arrow-right" [size]="18"></lucide-icon>
-                View matters
+                {{ nextPriority().actionLabel || 'View matters' }}
               </a>
             }
             <a routerLink="/my/business/documents" class="btn-secondary btn-md sm:w-auto justify-center">
@@ -113,7 +123,7 @@
           </div>
         </div>
 
-        <div class="border-t lg:border-t-0 lg:border-l border-gray-200 bg-white p-5">
+        <div class="hidden lg:block border-t lg:border-t-0 lg:border-l border-gray-200 bg-white p-5">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div>
               <h2 class="text-sm font-extrabold text-gray-950">Quick actions</h2>
@@ -159,8 +169,8 @@
     @if (priorityMatterSyncWarning(); as syncWarning) {
       <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p class="text-sm font-bold text-amber-900">{{ syncWarning }}</p>
-        @if (nextPriority().matter; as syncMatter) {
-          <a [routerLink]="['/my/business/vertical/legal/matters', syncMatter.matter_id]" class="btn-secondary btn-sm border-amber-200 text-amber-900 hover:bg-amber-100">
+        @if (nextPriority().matterId; as syncMatterId) {
+          <a [routerLink]="['/my/business/vertical/legal/matters', syncMatterId]" class="btn-secondary btn-sm border-amber-200 text-amber-900 hover:bg-amber-100">
             Sync now
           </a>
         }
@@ -200,39 +210,19 @@
           </a>
         </div>
 
-        @if (isObligationHealthLoading()) {
-          <div class="space-y-3">
-            @for (item of [1, 2, 3]; track item) {
-              <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 animate-pulse">
-                <div class="h-3 w-28 rounded bg-gray-200 mb-3"></div>
-                <div class="h-5 w-2/3 rounded bg-gray-300 mb-2"></div>
-                <div class="h-3 w-full rounded bg-gray-200"></div>
-              </div>
-            }
-          </div>
-        } @else {
-          @if (obligationHealthError()) {
-            <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 mb-3">
-              {{ obligationHealthError() }}
-            </div>
-          }
-
-          @if (attentionQueue().length) {
+        @if (attentionQueue().length) {
             <div class="space-y-3">
               @for (item of attentionQueue(); track item.id) {
                 <a
                   class="block rounded-lg border p-4 transition"
                   [ngClass]="attentionItemClass(item.tone)"
-                  [routerLink]="['/my/business/vertical/legal/matters', item.matter.matter_id]"
+                  [routerLink]="['/my/business/vertical/legal/matters', item.matterId]"
                 >
                   <div class="flex items-start justify-between gap-4">
                     <div class="min-w-0">
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="text-xs font-bold uppercase tracking-wide text-gray-600">{{ item.label }}</span>
                         <span class="text-xs font-semibold text-gray-500">{{ item.meta }}</span>
-                        @if (attentionItemUrgency(item); as urgency) {
-                          <span class="text-xs font-bold" [ngClass]="item.tone === 'rose' ? 'text-rose-700' : 'text-amber-700'">{{ urgency }}</span>
-                        }
                       </div>
                       <p class="text-base font-extrabold text-gray-950 mt-2 leading-snug line-clamp-2 break-words" [title]="item.title">{{ item.title }}</p>
                       <p class="text-sm text-gray-700 mt-1 line-clamp-2">{{ item.detail }}</p>
@@ -250,7 +240,6 @@
               <p class="text-sm font-bold text-emerald-900">No review queue right now.</p>
               <p class="text-sm text-emerald-700 mt-1">Court updates and extracted obligations will appear here when they need action.</p>
             </div>
-          }
         }
       </section>
 
@@ -273,11 +262,14 @@
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
                     <p class="font-bold text-gray-950 leading-snug line-clamp-2 break-words" [title]="matter.title">{{ matter.title }}</p>
-                    <p class="text-xs text-gray-500 leading-snug line-clamp-2 break-words mt-1" [title]="matter.court_name">{{ matter.court_name }}</p>
+                    <p class="text-xs text-gray-500 leading-snug line-clamp-2 break-words mt-1" [title]="matter.court_name || ''">{{ matter.court_name || 'Court not set' }}</p>
+                    @if (matter.hearing_purpose) {
+                      <p class="text-xs text-gray-600 leading-snug line-clamp-2 mt-1">{{ matter.hearing_purpose }}</p>
+                    }
                   </div>
                   <div class="text-right shrink-0">
                     <p class="text-sm font-extrabold text-amber-800">{{ formatDate(matter.next_date) }}</p>
-                    <p class="text-xs text-gray-500">{{ statusLabel(matter) }}</p>
+                    <p class="text-xs text-gray-500">{{ matter.lifecycle_state || matter.status || 'active' }}</p>
                   </div>
                 </div>
               </a>
@@ -291,25 +283,25 @@
         }
 
         <div class="mt-5 border-t border-gray-100 pt-4">
-          <h3 class="text-sm font-extrabold text-gray-950">Readiness snapshot</h3>
+          <h3 class="text-sm font-extrabold text-gray-950">Coverage gaps</h3>
           <div class="grid grid-cols-2 gap-2 mt-3 text-sm">
             <div>
-              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Linked docs</p>
-              <p class="text-lg font-extrabold text-blue-900">{{ linkedDocumentCount() }}</p>
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Need order PDFs</p>
+              <p class="text-lg font-extrabold text-amber-900">{{ summary()?.coverage_gaps?.matters_without_order_pdf ?? 0 }}</p>
             </div>
             <div>
-              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">AI ready</p>
-              <p class="text-lg font-extrabold" [ngClass]="linkedDocumentCount() > 0 ? 'text-emerald-900' : 'text-slate-700'">
-                {{ linkedDocumentCount() > 0 ? 'Yes' : 'No' }}
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Orders analyzed</p>
+              <p class="text-lg font-extrabold text-emerald-900">
+                {{ summary()?.coverage_gaps?.processed_order_pdfs ?? 0 }}/{{ summary()?.coverage_gaps?.linked_order_pdfs ?? 0 }}
               </p>
             </div>
             <div>
-              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Verified</p>
-              <p class="text-lg font-extrabold text-emerald-900">{{ obligationHealth().verified }}</p>
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Proof missing</p>
+              <p class="text-lg font-extrabold text-amber-900">{{ summary()?.coverage_gaps?.obligations_without_proof ?? 0 }}</p>
             </div>
             <div>
-              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Pending</p>
-              <p class="text-lg font-extrabold text-amber-900">{{ obligationHealth().pendingReview }}</p>
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Disposed watch</p>
+              <p class="text-lg font-extrabold text-slate-800">{{ summary()?.disposed_needing_action_count ?? 0 }}</p>
             </div>
           </div>
         </div>

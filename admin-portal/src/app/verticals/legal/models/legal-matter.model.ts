@@ -270,6 +270,57 @@ export interface LegalObligation {
   updated_at?: string;
 }
 
+export interface LegalDashboardMatterSummary {
+  matter_id: string;
+  title: string;
+  court_name?: string | null;
+  cnr_number?: string | null;
+  next_date?: string | null;
+  hearing_purpose?: string | null;
+  status?: string | null;
+  lifecycle_state?: LegalCaseLifecycleState | null;
+  action_label: string;
+  last_synced_at?: string | null;
+}
+
+export interface LegalDashboardObligationSummary {
+  action_id?: string | null;
+  matter_id: string;
+  matter_title: string;
+  description: string;
+  lawyer_action?: string | null;
+  due_date?: string | null;
+  days_overdue?: number | null;
+  priority?: string | null;
+  relevance?: string | null;
+}
+
+export interface LegalDashboardCoverageGaps {
+  matters_without_order_pdf: number;
+  linked_order_pdfs: number;
+  processed_order_pdfs: number;
+  unprocessed_order_pdfs: number;
+  obligations_without_proof: number;
+}
+
+export interface LegalDashboardSummary {
+  as_of: string;
+  matter_count: number;
+  summarized_matter_count: number;
+  active_matter_count: number;
+  disposed_needing_action_count: number;
+  today: LegalDashboardMatterSummary[];
+  this_week: LegalDashboardMatterSummary[];
+  overdue_obligations: LegalDashboardObligationSummary[];
+  unreviewed_obligations: LegalDashboardObligationSummary[];
+  court_updates: LegalDashboardMatterSummary[];
+  overdue_obligation_count: number;
+  unreviewed_count: number;
+  court_updates_count: number;
+  coverage_gaps: LegalDashboardCoverageGaps;
+  last_activity_at?: string | null;
+}
+
 export interface ExtractLegalObligationsPayload {
   document_ids?: string[];
   idempotency_key?: string;

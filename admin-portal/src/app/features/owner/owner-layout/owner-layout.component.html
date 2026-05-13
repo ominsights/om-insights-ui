@@ -36,6 +36,7 @@
             <button 
               (click)="toggleUserMenu()"
               (keydown)="onMenuKeydown($event)"
+              id="user-menu-button"
               class="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-100 transition-colors"
               [attr.aria-expanded]="showUserMenu()"
               aria-haspopup="true"

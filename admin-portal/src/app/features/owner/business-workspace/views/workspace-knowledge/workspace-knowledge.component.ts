@@ -328,9 +328,9 @@ export function checkTypePattern(content: string, entryType: string): boolean {
                 </span>
               </div>
               
-              <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button (click)="editEntry(entry)" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium px-2 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors">Edit</button>
-                <button (click)="deleteEntry(entry)" class="text-red-500 hover:text-red-700 text-sm font-medium px-2 py-1 bg-red-50 hover:bg-red-100 rounded-md transition-colors">Delete</button>
+              <div class="flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                <button (click)="editEntry(entry)" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium px-2 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors" aria-label="Edit knowledge base entry">Edit</button>
+                <button (click)="deleteEntry(entry)" class="text-red-500 hover:text-red-700 text-sm font-medium px-2 py-1 bg-red-50 hover:bg-red-100 rounded-md transition-colors" aria-label="Delete knowledge base entry">Delete</button>
               </div>
             </div>
           </div>

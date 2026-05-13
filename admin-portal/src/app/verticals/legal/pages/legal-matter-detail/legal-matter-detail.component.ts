@@ -60,6 +60,7 @@ import {
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 
 type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
+type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
 
 interface MatterDocument {
   id: string;
@@ -74,6 +75,17 @@ interface TimelineLinkedDocument {
   id: string;
   name: string;
   noteLinked: boolean;
+}
+
+interface TimelineMonthGroup {
+  month: string;
+  events: LegalTimelineEvent[];
+}
+
+interface TimelineYearGroup {
+  year: string;
+  count: number;
+  months: TimelineMonthGroup[];
 }
 
 interface RawProjectDocument {
@@ -214,8 +226,14 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly showActionsMenu = signal(false);
   readonly showCaseDetails = signal(false);
   readonly showReadinessDetail = signal(false);
+  readonly expandedTimelineEventIds = signal<Set<string>>(new Set<string>());
+  readonly expandedTimelineYears = signal<Set<string>>(new Set<string>());
+  readonly collapsedTimelineYears = signal<Set<string>>(new Set<string>());
   readonly editingObligationId = signal<string | null>(null);
   readonly obligationEditDescription = signal('');
+  readonly activeProofObligationId = signal<string | null>(null);
+  readonly proofDocumentSearch = signal('');
+  readonly proofDraftDocumentIds = signal<Record<string, string[]>>({});
 
   readonly daysUntilNextDate = computed(() => {
     const matter = this.matter();
@@ -347,6 +365,38 @@ export class LegalMatterDetailComponent implements OnInit {
       return (right.created_at || '').localeCompare(left.created_at || '');
     })
   );
+  readonly shouldGroupTimelineByYear = computed(() => this.timelineForDisplay().length > 15);
+  readonly latestTimelineEventKeys = computed(() =>
+    new Set(this.timelineForDisplay().slice(0, 3).map(event => this.timelineEventKey(event)))
+  );
+  readonly timelineNudgeEventKeys = computed(() => {
+    const selected: string[] = [];
+    for (const event of this.timelineForDisplay()) {
+      if (!this.isTimelineNudgeCandidate(event)) {
+        continue;
+      }
+      selected.push(this.timelineEventKey(event));
+      if (selected.length >= 2) {
+        break;
+      }
+    }
+    return new Set(selected);
+  });
+  readonly timelineYearGroups = computed<TimelineYearGroup[]>(() => {
+    const yearMap = new Map<string, LegalTimelineEvent[]>();
+    for (const event of this.timelineForDisplay()) {
+      const year = (event.event_date || '').slice(0, 4) || 'Unknown';
+      if (!yearMap.has(year)) {
+        yearMap.set(year, []);
+      }
+      yearMap.get(year)!.push(event);
+    }
+    return Array.from(yearMap.entries()).map(([year, events]) => ({
+      year,
+      count: events.length,
+      months: this.timelineMonthGroup(events),
+    }));
+  });
   readonly linkedDocumentLinks = computed<LegalMatterDocumentLink[]>(() =>
     Array.from(this.linkedDocumentIds()).map(documentId => ({
       document_id: documentId,
@@ -971,6 +1021,59 @@ export class LegalMatterDetailComponent implements OnInit {
     this.copyPreparationBriefFallback(text);
   }
 
+  copyTimelineSummary(): void {
+    const text = this.timelineSummaryText();
+    if (!text) {
+      this.toast.info({ title: 'Nothing to copy', message: 'Import a court timeline first.' });
+      return;
+    }
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => this.toast.success({ title: 'Case history copied', message: 'Plain text is ready to paste into WhatsApp or SMS.' }),
+        () => this.copyTextFallback(text, 'Case history copied', 'Plain text is ready to paste into WhatsApp or SMS.'),
+      );
+      return;
+    }
+
+    this.copyTextFallback(text, 'Case history copied', 'Plain text is ready to paste into WhatsApp or SMS.');
+  }
+
+  toggleTimelineEvent(event: LegalTimelineEvent): void {
+    const key = this.timelineEventKey(event);
+    this.expandedTimelineEventIds.update(current => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  toggleTimelineYear(year: string, index: number): void {
+    const expanded = this.isTimelineYearExpanded({ year, count: 0, months: [] }, index);
+    this.expandedTimelineYears.update(current => {
+      const next = new Set(current);
+      if (expanded) {
+        next.delete(year);
+      } else {
+        next.add(year);
+      }
+      return next;
+    });
+    this.collapsedTimelineYears.update(current => {
+      const next = new Set(current);
+      if (expanded) {
+        next.add(year);
+      } else {
+        next.delete(year);
+      }
+      return next;
+    });
+  }
+
   prefillHearingOutcome(preset: string): void {
     this.hearingOutcome.set(preset);
   }
@@ -1214,8 +1317,8 @@ export class LegalMatterDetailComponent implements OnInit {
     return label === 'ws' ? 'Written statement' : this.titleCase(label);
   }
 
-  timelineMonthGroup(events: LegalTimelineEvent[]): { month: string; events: LegalTimelineEvent[] }[] {
-    const groups: { month: string; events: LegalTimelineEvent[] }[] = [];
+  timelineMonthGroup(events: LegalTimelineEvent[]): TimelineMonthGroup[] {
+    const groups: TimelineMonthGroup[] = [];
     const monthMap = new Map<string, LegalTimelineEvent[]>();
     for (const event of events) {
       const date = event.event_date ? new Date(`${event.event_date}T00:00:00`) : null;
@@ -1233,6 +1336,16 @@ export class LegalMatterDetailComponent implements OnInit {
     return groups;
   }
 
+  isTimelineYearExpanded(group: TimelineYearGroup, index: number): boolean {
+    if (!this.shouldGroupTimelineByYear()) {
+      return true;
+    }
+    if (index === 0 && !this.collapsedTimelineYears().has(group.year)) {
+      return true;
+    }
+    return this.expandedTimelineYears().has(group.year);
+  }
+
   private resetRouteState(): void {
     this.isEditing.set(false);
     this.activeTab.set('overview');
@@ -1240,6 +1353,12 @@ export class LegalMatterDetailComponent implements OnInit {
     this.showHearingCapture.set(false);
     this.showSourceSnapshot.set(false);
     this.showReadinessDetail.set(false);
+    this.expandedTimelineEventIds.set(new Set<string>());
+    this.expandedTimelineYears.set(new Set<string>());
+    this.collapsedTimelineYears.set(new Set<string>());
+    this.activeProofObligationId.set(null);
+    this.proofDocumentSearch.set('');
+    this.proofDraftDocumentIds.set({});
     this.documentSearch.set('');
     this.linkedDocumentIds.set(new Set<string>());
     this.documentRoles.set({});
@@ -1463,22 +1582,39 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   toggleObligationProofDocument(obligation: LegalObligation, documentId: string, checked: boolean): void {
-    const matter = this.matter();
-    if (!matter || !obligation.action_id) {
-      return;
-    }
-    const current = new Set(obligation.proof_document_ids ?? []);
+    const key = this.obligationKey(obligation);
+    const current = new Set(this.effectiveProofDocumentIds(obligation));
     if (checked) {
       current.add(documentId);
     } else {
       current.delete(documentId);
     }
+    this.proofDraftDocumentIds.update(drafts => ({
+      ...drafts,
+      [key]: Array.from(current).sort(),
+    }));
+  }
+
+  saveObligationProofDocuments(obligation: LegalObligation): void {
+    const matter = this.matter();
+    if (!matter || !obligation.action_id) {
+      return;
+    }
+    const proofDocumentIds = this.effectiveProofDocumentIds(obligation);
     this.store.linkObligationProofDocuments(
       matter.matter_id,
       obligation.action_id,
-      Array.from(current)
+      proofDocumentIds
     ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        const key = this.obligationKey(obligation);
+        this.proofDraftDocumentIds.update(drafts => {
+          const next = { ...drafts };
+          delete next[key];
+          return next;
+        });
+        this.activeProofObligationId.set(null);
+        this.proofDocumentSearch.set('');
         this.toast.success({ title: 'Proof links updated', message: 'The obligation proof set was saved.' });
       },
       error: () => {
@@ -1493,7 +1629,147 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   isProofLinked(obligation: LegalObligation, documentId: string): boolean {
-    return (obligation.proof_document_ids ?? []).includes(documentId);
+    return this.effectiveProofDocumentIds(obligation).includes(documentId);
+  }
+
+  toggleProofPicker(obligation: LegalObligation): void {
+    const key = this.obligationKey(obligation);
+    if (this.activeProofObligationId() === key) {
+      this.closeProofPicker();
+      return;
+    }
+    const activeKey = this.activeProofObligationId();
+    this.activeProofObligationId.set(key);
+    this.proofDocumentSearch.set('');
+    this.proofDraftDocumentIds.update(drafts => {
+      const next = { ...drafts };
+      if (activeKey && activeKey !== key) {
+        delete next[activeKey];
+      }
+      next[key] = [...(obligation.proof_document_ids ?? [])].sort();
+      return next;
+    });
+  }
+
+  isProofPickerOpen(obligation: LegalObligation): boolean {
+    return this.activeProofObligationId() === this.obligationKey(obligation);
+  }
+
+  closeProofPicker(): void {
+    const activeKey = this.activeProofObligationId();
+    if (activeKey) {
+      this.proofDraftDocumentIds.update(drafts => {
+        const next = { ...drafts };
+        delete next[activeKey];
+        return next;
+      });
+    }
+    this.activeProofObligationId.set(null);
+    this.proofDocumentSearch.set('');
+  }
+
+  proofActionLabel(obligation: LegalObligation): string {
+    return (obligation.proof_document_ids ?? []).length ? 'Change proof' : 'Link proof';
+  }
+
+  proofStatusLine(obligation: LegalObligation): string {
+    const proofIds = this.effectiveProofDocumentIds(obligation);
+    if (!proofIds.length) {
+      return 'No proof linked';
+    }
+    if (proofIds.length === 1) {
+      return `Proof linked: ${this.documentName(proofIds[0])}`;
+    }
+    return `${proofIds.length} proof documents linked`;
+  }
+
+  proofSubline(obligation: LegalObligation): string {
+    if (this.proofHasUnsavedChanges(obligation)) {
+      return 'Unsaved proof selection. Save when the selected documents are correct.';
+    }
+    const proofIds = obligation.proof_document_ids ?? [];
+    if (!proofIds.length) {
+      return 'Attach filing copies, receipts, acknowledgements, or other compliance proof when available.';
+    }
+    return this.obligationProofStatusHint(obligation);
+  }
+
+  proofLinkedDocuments(obligation: LegalObligation): MatterDocument[] {
+    return this.effectiveProofDocumentIds(obligation).map(documentId => ({
+      id: documentId,
+      name: this.documentName(documentId),
+      projectId: '',
+      projectName: '',
+      status: this.documents().find(document => document.id === documentId)?.status || '',
+      uploadedAt: '',
+    }));
+  }
+
+  filteredProofDocuments(obligation: LegalObligation): MatterDocument[] {
+    const query = this.proofDocumentSearch().trim().toLowerCase();
+    const linkedIds = new Set(this.effectiveProofDocumentIds(obligation));
+    const roleRank = this.proofDocumentRoleRank(obligation);
+    return [...this.linkedDocuments()]
+      .filter(document => {
+        if (!query) {
+          return true;
+        }
+        return document.name.toLowerCase().includes(query)
+          || this.documentRoleLabel(this.documentRole(document.id)).toLowerCase().includes(query);
+      })
+      .sort((left, right) => {
+        const leftLinked = linkedIds.has(left.id) ? 0 : 1;
+        const rightLinked = linkedIds.has(right.id) ? 0 : 1;
+        if (leftLinked !== rightLinked) return leftLinked - rightLinked;
+        const leftRoleRank = roleRank[this.documentRole(left.id)] ?? 50;
+        const rightRoleRank = roleRank[this.documentRole(right.id)] ?? 50;
+        if (leftRoleRank !== rightRoleRank) return leftRoleRank - rightRoleRank;
+        return left.name.localeCompare(right.name);
+      });
+  }
+
+  proofPickerEmptyMessage(): string {
+    if (!this.linkedDocuments().length) {
+      return 'Link matter documents in Overview before attaching proof.';
+    }
+    return 'No linked documents match this search.';
+  }
+
+  proofHasUnsavedChanges(obligation: LegalObligation): boolean {
+    if (!this.isProofPickerOpen(obligation)) {
+      return false;
+    }
+    const original = [...(obligation.proof_document_ids ?? [])].sort().join('|');
+    const current = this.effectiveProofDocumentIds(obligation).join('|');
+    return original !== current;
+  }
+
+  private effectiveProofDocumentIds(obligation: LegalObligation): string[] {
+    const key = this.obligationKey(obligation);
+    const draft = this.activeProofObligationId() === key ? this.proofDraftDocumentIds()[key] : undefined;
+    return [...(draft ?? obligation.proof_document_ids ?? [])].sort();
+  }
+
+  private obligationKey(obligation: LegalObligation): string {
+    return obligation.action_id || obligation.description;
+  }
+
+  private proofDocumentRoleRank(obligation: LegalObligation): Record<LegalMatterDocumentRole, number> {
+    const text = [
+      obligation.obligation_kind,
+      obligation.action_type,
+      obligation.lawyer_action,
+      obligation.description,
+      obligation.proof_required,
+    ].filter(Boolean).join(' ').toLowerCase();
+
+    if (/cost|payment|deposit|fee|receipt/.test(text)) {
+      return { evidence: 0, correspondence: 1, pleading: 2, other: 3, order: 4, note: 5 };
+    }
+    if (/file|filing|reply|written statement|ws|affidavit|application|compliance|produce|production/.test(text)) {
+      return { pleading: 0, evidence: 1, correspondence: 2, note: 3, order: 4, other: 5 };
+    }
+    return { pleading: 0, evidence: 1, correspondence: 2, order: 3, note: 4, other: 5 };
   }
 
   submitHearingOutcome(): void {
@@ -2251,6 +2527,71 @@ export class LegalMatterDetailComponent implements OnInit {
     return lines.filter(line => line !== undefined).join('\n').trim();
   }
 
+  private timelineSummaryText(): string {
+    const matter = this.matter();
+    const events = this.timelineForDisplay();
+    if (!matter || !events.length) {
+      return '';
+    }
+
+    const filedLine = matter.filing_date ? `Filed ${this.formatDate(matter.filing_date)}` : 'Filing date not set';
+    const selectedEvents = this.timelineSummaryEvents(events);
+    const lines = [
+      `${matter.cnr_number || 'Matter'} · ${matter.title}`,
+      [matter.court_name, filedLine].filter(Boolean).join(' · '),
+      '',
+      'Key history:',
+      ...selectedEvents.map(event => `• ${this.formatDate(event.event_date)}: ${this.shortTimelineText(this.timelineSummaryEventText(event), 120)}`),
+      '',
+      `Status: ${this.statusLabel(matter)}. ${events.length} court event${events.length === 1 ? '' : 's'} checked.`,
+      `— OmInsights, ${this.formatDateTime(new Date().toISOString())}`,
+    ];
+    return lines.filter(Boolean).join('\n').trim();
+  }
+
+  private timelineSummaryEvents(events: LegalTimelineEvent[]): LegalTimelineEvent[] {
+    const chronological = [...events].reverse();
+    const selected: LegalTimelineEvent[] = [];
+    const add = (event: LegalTimelineEvent | undefined): void => {
+      if (!event) {
+        return;
+      }
+      const key = this.timelineEventKey(event);
+      if (selected.some(existing => this.timelineEventKey(existing) === key)) {
+        return;
+      }
+      selected.push(event);
+    };
+
+    add(chronological[0]);
+    add(events.find(event => this.isDisposalEvent(event) || event.importance === 'critical'));
+    add(events.find(event => Boolean(event.hearing_note)));
+    add(events.find(event => this.timelineHasOrder(event)));
+    add(events[0]);
+
+    for (const event of events) {
+      if (selected.length >= 5) {
+        break;
+      }
+      if (this.timelineDisplayTier(event) === 'highlighted') {
+        add(event);
+      }
+    }
+
+    return selected
+      .slice(0, 5)
+      .sort((left, right) => (left.event_date || '').localeCompare(right.event_date || ''));
+  }
+
+  private timelineSummaryEventText(event: LegalTimelineEvent): string {
+    const label = event.title || this.timelineEventLabel(event);
+    const detail = this.timelinePlainDescription(event);
+    if (detail && detail.toLowerCase() !== label.toLowerCase()) {
+      return `${label} - ${detail}`;
+    }
+    return detail || label;
+  }
+
   private orderCountLabel(count: number): string {
     if (count <= 0) {
       return '';
@@ -2273,6 +2614,23 @@ export class LegalMatterDetailComponent implements OnInit {
       return;
     }
     this.toast.error({ title: 'Copy failed', message: 'Select the brief text manually and copy it.' });
+  }
+
+  private copyTextFallback(text: string, successTitle: string, successMessage: string): void {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', 'true');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (copied) {
+      this.toast.success({ title: successTitle, message: successMessage });
+      return;
+    }
+    this.toast.error({ title: 'Copy failed', message: 'Select the text manually and copy it.' });
   }
 
   private toShortSentence(value: string): string {
@@ -2486,6 +2844,70 @@ export class LegalMatterDetailComponent implements OnInit {
     return this.titleCase(event.event_type);
   }
 
+  timelineEventKey(event: LegalTimelineEvent): string {
+    return event.event_id
+      || event.source_ref
+      || [
+        event.event_date || 'unknown-date',
+        event.event_type || 'event',
+        event.title || 'untitled',
+        (event.description || '').slice(0, 80),
+      ].join('|');
+  }
+
+  timelineDisplayTier(event: LegalTimelineEvent): TimelineDisplayTier {
+    if (
+      this.timelineHasOrder(event)
+      || Boolean(event.hearing_note)
+      || this.timelineLinkedDocumentIds(event).length > 0
+      || event.importance === 'critical'
+      || this.timelineObligations(event).length > 0
+      || this.latestTimelineEventKeys().has(this.timelineEventKey(event))
+    ) {
+      return 'highlighted';
+    }
+
+    if (this.isTimelineOlderThanYears(event, 2) || this.isRoutineTimelineEvent(event)) {
+      return 'compact';
+    }
+
+    if (event.importance === 'important' || this.hasRichDescription(event) || this.isTimelineWithinMonths(event, 12)) {
+      return 'normal';
+    }
+
+    return 'compact';
+  }
+
+  timelineEventClasses(event: LegalTimelineEvent): Record<string, boolean> {
+    const tier = this.timelineDisplayTier(event);
+    return {
+      'timeline-event--highlighted': tier === 'highlighted',
+      'timeline-event--normal': tier === 'normal',
+      'timeline-event--compact': tier === 'compact',
+      'timeline-event--expanded': this.isTimelineEventExpanded(event),
+      'timeline-event--accent-critical': event.importance === 'critical' || this.isDisposalEvent(event),
+      'timeline-event--accent-note': Boolean(event.hearing_note),
+      'timeline-event--accent-order': this.timelineHasOrder(event),
+      'timeline-event--accent-document': this.timelineLinkedDocumentIds(event).length > 0,
+    };
+  }
+
+  isTimelineEventExpanded(event: LegalTimelineEvent): boolean {
+    return this.expandedTimelineEventIds().has(this.timelineEventKey(event));
+  }
+
+  shouldShowTimelineNudge(event: LegalTimelineEvent): boolean {
+    return this.timelineNudgeEventKeys().has(this.timelineEventKey(event));
+  }
+
+  timelineCompactSummary(event: LegalTimelineEvent): string {
+    const summary = this.timelinePlainDescription(event) || event.title || this.timelineEventLabel(event);
+    if (event.next_hearing_date && !summary.toLowerCase().includes('adjourn')) {
+      return `${this.shortTimelineText(summary, 72)} · next ${this.formatDate(event.next_hearing_date)}`;
+    }
+    return this.shortTimelineText(summary, 96);
+  }
+
   // --- Enhancement 1: Obligation source URL resolution ---
   obligationSourceUrl(obligation: LegalObligation): string | null {
     if (!obligation.source_order_id) return null;
@@ -2498,9 +2920,9 @@ export class LegalMatterDetailComponent implements OnInit {
 
   // --- Enhancement 3: Timeline enrichment helpers ---
   timelineDotClass(event: LegalTimelineEvent): string {
-    if (event.event_type === 'order_passed' || event.event_type === 'judgment') return 'has-order';
+    if (event.importance === 'critical' || this.isDisposalEvent(event)) return 'has-critical';
     if (event.hearing_note || event.event_type === 'post_hearing_note' || event.event_type === 'hearing_outcome') return 'has-note';
-    if (event.linked_document_id) return 'has-order';
+    if (this.timelineHasOrder(event) || event.linked_document_id) return 'has-order';
     return '';
   }
 
@@ -2581,15 +3003,8 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelineContextLabel(event: LegalTimelineEvent): string {
-    if (event.hearing_note) {
-      return '';
-    }
-    if (event.importance === 'critical') {
-      return 'Needs hearing context';
-    }
-    if (event.importance === 'important') {
-      return 'Useful for readiness';
-    }
+    // Visual tiering now carries timeline importance. Repeated warning labels made
+    // long court histories feel noisy instead of helpful.
     return '';
   }
 
@@ -2623,6 +3038,87 @@ export class LegalMatterDetailComponent implements OnInit {
       return parts.some((part, i) => i > 0 && part.length > 0);
     }
     return true;
+  }
+
+  private timelineHasOrder(event: LegalTimelineEvent): boolean {
+    const eventType = (event.event_type || '').toLowerCase();
+    const title = (event.title || '').toLowerCase();
+    return Boolean(event.source_order_id || event.source_order_ids?.length)
+      || eventType === 'order_passed'
+      || eventType === 'judgment'
+      || title.includes('order passed')
+      || title.includes('judgment');
+  }
+
+  private isTimelineNudgeCandidate(event: LegalTimelineEvent): boolean {
+    if (!event.event_id || event.hearing_note || !this.isPassedDate(event.event_date)) {
+      return false;
+    }
+    if (event.importance !== 'important' && event.importance !== 'critical') {
+      return false;
+    }
+    if (this.timelineDisplayTier(event) === 'compact') {
+      return false;
+    }
+    return this.isTimelineWithinMonths(event, 6);
+  }
+
+  private isTimelineWithinMonths(event: LegalTimelineEvent, months: number): boolean {
+    const eventMs = this.parseBackendDateTimeMs(event.event_date);
+    if (Number.isNaN(eventMs)) {
+      return false;
+    }
+    const todayMs = this.parseBackendDateTimeMs(this.todayIso());
+    const windowMs = months * 31 * 86_400_000;
+    return eventMs <= todayMs && eventMs >= todayMs - windowMs;
+  }
+
+  private isTimelineOlderThanYears(event: LegalTimelineEvent, years: number): boolean {
+    const eventMs = this.parseBackendDateTimeMs(event.event_date);
+    if (Number.isNaN(eventMs)) {
+      return false;
+    }
+    const todayMs = this.parseBackendDateTimeMs(this.todayIso());
+    return todayMs - eventMs > years * 366 * 86_400_000;
+  }
+
+  private isRoutineTimelineEvent(event: LegalTimelineEvent): boolean {
+    if (event.importance === 'important' || event.importance === 'critical') {
+      return false;
+    }
+    const text = `${event.title || ''} ${this.timelinePlainDescription(event)}`.toLowerCase();
+    const highSignal = /\b(costs?|dismiss(?:ed|al)?|disposed|decree|judg(?:e)?ment|direct(?:ed|ion)?|file|written statement|ws|reply|counter|deposit|pay|produce|evidence|arguments?|stay|restore|restoration|allowed|rejected|ex[-\s]?parte|compliance)\b/.test(text);
+    if (highSignal) {
+      return false;
+    }
+    const routineSignal = /\b(adjourn(?:ed)?|for hearing|call on|posted|next date|await(?:ing)? notice|notice)\b/.test(text);
+    const routineTitle = ['hearing', 'court hearing', 'notice'].includes((event.title || '').toLowerCase());
+    return routineSignal || routineTitle || !this.hasRichDescription(event);
+  }
+
+  private timelinePlainDescription(event: LegalTimelineEvent): string {
+    const raw = (event.description || '').replace(/\s+/g, ' ').trim();
+    if (!raw) {
+      return '';
+    }
+    if (raw.includes('·')) {
+      const parts = raw.split('·').map(part => part.trim()).filter(Boolean);
+      const afterJudge = parts.slice(1).join(' · ').trim();
+      if (afterJudge) {
+        return afterJudge;
+      }
+    }
+    return raw.replace(/^Before:\s*/i, '').trim();
+  }
+
+  private shortTimelineText(value: string, maxLength: number): string {
+    const normalized = value.replace(/\s+/g, ' ').trim();
+    if (normalized.length <= maxLength) {
+      return normalized;
+    }
+    const truncated = normalized.slice(0, maxLength - 3);
+    const lastSpace = truncated.lastIndexOf(' ');
+    return `${(lastSpace > 40 ? truncated.slice(0, lastSpace) : truncated).trim()}...`;
   }
 
   isDisposalEvent(event: LegalTimelineEvent): boolean {

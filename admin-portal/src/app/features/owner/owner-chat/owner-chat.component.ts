@@ -915,6 +915,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   onKeydown(event: Event): void {
     const keyEvent = event as KeyboardEvent;
+    if (keyEvent.isComposing) {
+      return;
+    }
+    if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter') {
+      event.preventDefault();
+      this.onSubmit();
+      return;
+    }
     if (keyEvent.key === 'Enter' && !keyEvent.shiftKey) {
       event.preventDefault();
       this.onSubmit();
