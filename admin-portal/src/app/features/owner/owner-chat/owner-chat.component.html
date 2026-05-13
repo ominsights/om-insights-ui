@@ -537,6 +537,19 @@
         </app-responsive-overlay>
       }
 
+      @if (showRetryConfirm()) {
+        <app-confirm-dialog
+          [open]="showRetryConfirm()"
+          title="Retry this message?"
+          [message]="retryConfirmMessage()"
+          confirmText="Retry"
+          cancelText="Cancel"
+          tone="danger"
+          (confirmed)="confirmRetry()"
+          (canceled)="cancelRetryConfirm()"
+        ></app-confirm-dialog>
+      }
+
       <!-- Composer -->
       <div class="mx-auto px-4 sm:px-6 py-4 transition-all duration-300" [class]="showSidebar() ? 'max-w-4xl' : 'max-w-5xl'">
         <!-- Context Chips (selected tools + document + KB entries) -->

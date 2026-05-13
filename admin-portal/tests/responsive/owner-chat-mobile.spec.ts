@@ -17,6 +17,10 @@ async function overflowAmount(page: any): Promise<number> {
   });
 }
 
+function chatToggleLocator(page: any) {
+  return page.getByRole('button', { name: /(Show chats sidebar|Hide chats sidebar|Show chats|Hide chats)/i });
+}
+
 test.describe('owner chat mobile drawer', () => {
   test.use({
     viewport: { width: androidLarge?.width ?? 412, height: androidLarge?.height ?? 915 },
@@ -38,17 +42,17 @@ test.describe('owner chat mobile drawer', () => {
     await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle').catch(() => undefined);
 
-    await expect(page.getByRole('button', { name: 'Chats', exact: true })).toBeVisible();
+    await expect(chatToggleLocator(page)).toBeVisible();
     await expect(page.getByRole('button', { name: /new chat/i })).toBeVisible();
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
 
-    await page.getByRole('button', { name: 'Chats', exact: true }).click();
+    await chatToggleLocator(page).click();
     await expect(page.getByRole('button', { name: /close chats/i })).toBeVisible();
     await expect(page.locator('aside').getByRole('button', { name: /new chat/i })).toBeVisible();
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
 
     await page.getByRole('button', { name: /close chats/i }).click();
-    await expect(page.getByRole('button', { name: 'Chats', exact: true })).toBeVisible();
+    await expect(chatToggleLocator(page)).toBeVisible();
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
 });

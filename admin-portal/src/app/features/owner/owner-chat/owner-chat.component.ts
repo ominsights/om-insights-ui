@@ -29,6 +29,7 @@ import { getToolIcon } from '@core/utils/tool-icon.util';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 interface SelectedTool {
   tool_id: string;
@@ -42,7 +43,7 @@ type SelectedTools = SelectedTool[];
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
-  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent, ResponsiveOverlayComponent],
+  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent, ResponsiveOverlayComponent, ConfirmDialogComponent],
   templateUrl: './owner-chat.component.html',
   styleUrls: ['./owner-chat.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -86,6 +87,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Document picker state
   readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
   readonly showDocumentPicker = signal(false);
+  readonly showRetryConfirm = signal(false);
+  readonly pendingRetryMessage = signal<ChatMessage | null>(null);
 
   // Knowledge Base picker state
   readonly kbEntries = signal<KBEntry[]>([]);
@@ -805,12 +808,46 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (!snapshot || this.queryingSessionIds().has(snapshot.sessionId)) {
       return;
     }
-    if (this.retryRequiresConfirmation(snapshot) && typeof window !== 'undefined') {
-      const confirmed = window.confirm('This retry may contact an external or write-capable tool. Continue?');
-      if (!confirmed) {
-        return;
-      }
+    if (this.retryRequiresConfirmation(snapshot)) {
+      this.pendingRetryMessage.set(message);
+      this.showRetryConfirm.set(true);
+      return;
     }
+    this.executeRetry(message);
+  }
+
+  confirmRetry(): void {
+    const message = this.pendingRetryMessage();
+    if (!message) {
+      this.showRetryConfirm.set(false);
+      return;
+    }
+
+    this.showRetryConfirm.set(false);
+    this.pendingRetryMessage.set(null);
+    this.executeRetry(message);
+  }
+
+  cancelRetryConfirm(): void {
+    this.showRetryConfirm.set(false);
+    this.pendingRetryMessage.set(null);
+  }
+
+  retryConfirmMessage(): string {
+    const message = this.pendingRetryMessage();
+    if (!message) {
+      return 'Retry this query? This action may contact external or write-capable tools.';
+    }
+    const preview = message.content?.slice(0, 110) || 'this query';
+    return `Retry "${preview}"? This action may contact external or write-capable tools.`;
+  }
+
+  private executeRetry(message: ChatMessage): void {
+    const snapshot = message.retrySnapshot;
+    if (!snapshot || this.queryingSessionIds().has(snapshot.sessionId)) {
+      return;
+    }
+
     this.error.set(null);
     const sessionId = snapshot.sessionId;
     this.queryingSessionIds.update(ids => { const next = new Set(ids); next.add(sessionId); return next; });
@@ -899,13 +936,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
               } : m
             ),
             updatedAt: new Date()
-          }));
-          this.saveSession(sessionId);
-          if (this.activeSessionId() === sessionId) {
-            this.error.set(normalizedError.message);
-          }
-        }
-      });
+      }));
+      this.saveSession(sessionId);
+      if (this.activeSessionId() === sessionId) {
+        this.error.set(normalizedError.message);
+      }
+    }
+  });
   }
 
   isRetryingMessage(message: ChatMessage): boolean {

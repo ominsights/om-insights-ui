@@ -8,9 +8,10 @@
       @if (customToolAuthoringEnabled()) {
         <button
           (click)="openCreateDialog()"
-          [disabled]="customToolLimitReached()"
           [attr.title]="customToolLimitReached() ? 'Your current plan does not include another custom tool.' : null"
           [attr.aria-describedby]="customToolLimitReached() ? 'custom-tool-limit-note' : null"
+          [attr.aria-disabled]="customToolLimitReached() ? 'true' : null"
+          [disabled]="customToolLimitReached()"
           class="min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm"
           [class.opacity-50]="customToolLimitReached()"
           [class.cursor-not-allowed]="customToolLimitReached()"
@@ -178,4 +179,28 @@
     (closed)="isDialogOpen.set(false)"
     (saved)="refreshCustomTools()"
   ></app-tool-wizard>
+}
+
+@if (showToolDeleteConfirm()) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete custom tool?"
+    [message]="toolDeleteConfirmMessage()"
+    confirmText="Delete"
+    tone="danger"
+    (confirmed)="confirmToolDelete()"
+    (canceled)="cancelToolDelete()"
+  />
+}
+
+@if (showCustomToolLimitMessage()) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Tool limit reached"
+    [message]="customToolLimitMessage()"
+    confirmText="Got it"
+    cancelText="Close"
+    (confirmed)="closeToolLimitDialog()"
+    (canceled)="closeToolLimitDialog()"
+  />
 }

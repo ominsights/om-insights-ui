@@ -58,6 +58,7 @@ import {
   labelForOption,
 } from '../../models/legal-matter.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
@@ -156,7 +157,7 @@ interface PreparationWarning {
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, NgTemplateOutlet, SlicePipe, LucideAngularModule, LegalMatterFormComponent],
+  imports: [FormsModule, RouterLink, NgClass, NgTemplateOutlet, SlicePipe, LucideAngularModule, LegalMatterFormComponent, ConfirmDialogComponent],
   providers: [
     {
       provide: LUCIDE_ICONS,
@@ -222,6 +223,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly detailLoadError = signal<string | null>(null);
   readonly showDeleteConfirm = signal(false);
   readonly showHearingCapture = signal(false);
+  readonly showCloseHearingCaptureConfirm = signal(false);
   readonly showSourceSnapshot = signal(false);
   readonly showActionsMenu = signal(false);
   readonly showCaseDetails = signal(false);
@@ -3138,15 +3140,42 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   closeHearingCapture(force = false): void {
-    if (!force && this.hasUnsavedHearingCaptureChanges()) {
-      const shouldClose = window.confirm('Discard the unsaved hearing note changes?');
-      if (!shouldClose) {
-        return;
-      }
+    if (force) {
+      this.performCloseHearingCapture();
+      return;
     }
+    if (this.hasUnsavedHearingCaptureChanges()) {
+      this.showCloseHearingCaptureConfirm.set(true);
+      return;
+    }
+    this.performCloseHearingCapture();
+  }
+
+  private performCloseHearingCapture(): void {
     this.showHearingCapture.set(false);
     this.activeTimelineEventId.set(null);
     this.resetHearingCapture();
+  }
+
+  confirmCloseHearingCapture(): void {
+    this.showCloseHearingCaptureConfirm.set(false);
+    this.closeHearingCapture(true);
+  }
+
+  cancelCloseHearingCapture(): void {
+    this.showCloseHearingCaptureConfirm.set(false);
+  }
+
+  closeHearingCaptureConfirmMessage(): string {
+    return 'Discard the unsaved hearing note changes?';
+  }
+
+  deleteMatterConfirmMessage(): string {
+    const matter = this.matter();
+    if (!matter) {
+      return 'Delete this matter? This action cannot be undone.';
+    }
+    return `Delete "${matter.title}"? This permanently deletes this matter and all its linked data. You can re-import from CNR if needed.`;
   }
 
   onHearingDocumentToggle(documentId: string, event: Event): void {

@@ -10,6 +10,7 @@ import { BusinessService } from '@core/services/business.service';
 import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { ToastService } from '@core/services/toast.service';
 import { KBEntry, CreateKBEntryRequest, UpdateKBEntryRequest, StyleExtractionEntry } from '@core/models';
+import { ConfirmDialogComponent } from '@shared/components/modals';
 
 // --- Type Guidance Map ---
 interface TypeGuidance {
@@ -89,7 +90,7 @@ export function checkTypePattern(content: string, entryType: string): boolean {
 @Component({
   selector: 'app-workspace-knowledge',
   standalone: true,
-  imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe],
+  imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe, ConfirmDialogComponent],
   template: `
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <!-- Header -->
@@ -354,6 +355,18 @@ export function checkTypePattern(content: string, entryType: string): boolean {
         </div>
       </div>
     </div>
+
+    @if (showDeleteEntryConfirm()) {
+      <app-confirm-dialog
+        [open]="true"
+        title="Delete knowledge entry"
+        [message]="deleteEntryConfirmMessage()"
+        confirmText="Delete"
+        tone="danger"
+        (confirmed)="confirmDeleteEntry()"
+        (canceled)="cancelDeleteEntry()"
+      />
+    }
   `
 })
 
@@ -391,6 +404,9 @@ export class WorkspaceKnowledgeComponent implements OnInit {
   extractText = '';
   isExtracting = signal(false);
   extractionResults = signal<StyleExtractionEntry[]>([]);
+  readonly showDeleteEntryConfirm = signal(false);
+  readonly pendingDeleteEntryId = signal('');
+  readonly pendingDeleteEntryTitle = signal('');
 
   // Computed: Type-specific guidance (Task 4.1)
   get currentGuidance(): TypeGuidance {
@@ -511,15 +527,41 @@ export class WorkspaceKnowledgeComponent implements OnInit {
   }
 
   deleteEntry(entry: KBEntry) {
-    if (!confirm(`Are you sure you want to delete "${entry.title}"?`)) return;
+    this.pendingDeleteEntryId.set(entry.entry_id);
+    this.pendingDeleteEntryTitle.set(entry.title);
+    this.showDeleteEntryConfirm.set(true);
+  }
 
-    this.kbService.deleteEntry(entry.entry_id).subscribe({
+  cancelDeleteEntry(): void {
+    this.showDeleteEntryConfirm.set(false);
+    this.pendingDeleteEntryId.set('');
+    this.pendingDeleteEntryTitle.set('');
+  }
+
+  confirmDeleteEntry(): void {
+    const entryId = this.pendingDeleteEntryId();
+    if (!entryId) {
+      this.showDeleteEntryConfirm.set(false);
+      return;
+    }
+
+    this.kbService.deleteEntry(entryId).subscribe({
       next: () => {
+        this.showDeleteEntryConfirm.set(false);
         this.toast.success('Entry deleted');
         this.loadEntries();
       },
-      error: () => this.toast.error('Failed to delete entry')
+      error: () => {
+        this.showDeleteEntryConfirm.set(false);
+        this.toast.error('Failed to delete entry');
+      },
     });
+    this.pendingDeleteEntryId.set('');
+    this.pendingDeleteEntryTitle.set('');
+  }
+
+  deleteEntryConfirmMessage(): string {
+    return `Delete "${this.pendingDeleteEntryTitle()}"? This action cannot be undone.`;
   }
 
   toggleActive(entry: KBEntry) {

@@ -1406,25 +1406,27 @@
     </ng-template>
 
     @if (showDeleteConfirm()) {
-      <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 px-4" role="dialog" aria-modal="true" aria-labelledby="delete-matter-title" (click)="cancelDelete()">
-        <div class="w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 p-5" (click)="$event.stopPropagation()">
-          <div class="flex items-start gap-3">
-            <div class="h-10 w-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
-              <lucide-icon name="trash-2" [size]="20"></lucide-icon>
-            </div>
-            <div>
-              <h2 id="delete-matter-title" class="text-lg font-extrabold text-gray-900">Delete matter?</h2>
-              <p class="text-sm text-gray-600 mt-2">This permanently deletes "{{ currentMatter.title }}" and all its data. You can re-import from CNR if needed.</p>
-            </div>
-          </div>
-          <div class="mt-5 flex flex-col sm:flex-row sm:justify-end gap-3">
-            <button class="btn-secondary btn-md" type="button" (click)="cancelDelete()">Cancel</button>
-            <button class="btn-secondary btn-md danger" type="button" [disabled]="isSaving()" (click)="confirmDelete()">
-              Delete permanently
-            </button>
-          </div>
-        </div>
-      </div>
+      <app-confirm-dialog
+        [open]="true"
+        title="Delete matter"
+        [message]="deleteMatterConfirmMessage()"
+        confirmText="Delete permanently"
+        tone="danger"
+        (confirmed)="confirmDelete()"
+        (canceled)="cancelDelete()"
+      />
+    }
+
+    @if (showCloseHearingCaptureConfirm()) {
+      <app-confirm-dialog
+        [open]="true"
+        title="Discard hearing note?"
+        [message]="closeHearingCaptureConfirmMessage()"
+        confirmText="Discard"
+        tone="danger"
+        (confirmed)="confirmCloseHearingCapture()"
+        (canceled)="cancelCloseHearingCapture()"
+      />
     }
 
     @if (showSourceSnapshot()) {
