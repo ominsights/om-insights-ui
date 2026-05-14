@@ -2,15 +2,15 @@
  * Admin Dashboard Component
  * Platform overview for OmInsights admins
  * 
- * STATUS: Skeleton/TODO - Needs backend APIs
+ * STATUS: Shell placeholder - waiting on admin backend APIs
  * 
- * TODO: Required APIs to implement:
+ * Required APIs to implement:
  * - GET /v1/admin/businesses/stats - Platform statistics
  * - GET /v1/admin/businesses - List all businesses (paginated)
  * - GET /v1/admin/users - List all users
  * - GET /v1/admin/analytics - Platform-wide analytics
  * 
- * TODO: Features to add:
+ * Planned features:
  * - Real-time stats from backend
  * - Business approval workflow
  * - User management
@@ -30,7 +30,7 @@ import { RouterModule } from '@angular/router';
   styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent {
-  // TODO: Inject AdminService and load real data
+  // Future: inject AdminService and load real data when admin APIs are available.
   // constructor(private adminService: AdminService) {}
   // 
   // ngOnInit() {

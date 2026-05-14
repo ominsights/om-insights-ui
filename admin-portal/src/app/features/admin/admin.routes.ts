@@ -42,7 +42,7 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'users',
-    loadComponent: () => import('../settings/settings.component').then(m => m.SettingsComponent),
+    loadComponent: () => import('../users/users.component').then(m => m.UsersComponent),
     title: 'Users | OmInsights Admin',
   },
   {

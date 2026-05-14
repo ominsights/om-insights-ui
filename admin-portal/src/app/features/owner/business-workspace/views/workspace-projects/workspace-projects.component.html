@@ -5,7 +5,7 @@
       <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Projects</h1>
       <p class="text-sm text-gray-500 mt-1">Organize your projects, workstreams, and documents</p>
     </div>
-    <button (click)="openCreateProjectModal()" class="btn-primary btn-md w-full sm:w-auto">
+    <button type="button" (click)="openCreateProjectModal()" class="btn-primary btn-md w-full sm:w-auto">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
       New Project
     </button>
@@ -18,6 +18,7 @@
       type="text"
       [(ngModel)]="searchQuery"
       placeholder="Search projects or documents..."
+      aria-label="Search projects or documents"
       class="w-full bg-white border border-gray-200 rounded-xl py-3 pl-12 pr-4 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition-all hover:border-gray-300"
     >
   </div>
@@ -33,7 +34,7 @@
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-10 text-center" role="alert">
           <h4 class="text-base sm:text-lg font-bold text-rose-900 mb-1">Could not load projects</h4>
           <p class="text-sm text-rose-700 mb-4">{{ loadError() }}</p>
-          <button (click)="loadProjects()" class="btn-secondary btn-sm border-rose-200 text-rose-800 hover:bg-rose-100">Retry</button>
+          <button type="button" (click)="loadProjects()" class="btn-secondary btn-sm border-rose-200 text-rose-800 hover:bg-rose-100">Retry</button>
         </div>
       } @else if (filteredProjects().length === 0) {
         <div class="text-center py-12 px-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50">
@@ -44,7 +45,7 @@
           </div>
           <h4 class="font-semibold text-gray-900 mb-1">No projects yet</h4>
           <p class="text-sm text-gray-500 mb-4">Create your first project to start organizing documents.</p>
-          <button (click)="openCreateProjectModal()" class="btn-primary btn-sm">Create Project</button>
+          <button type="button" (click)="openCreateProjectModal()" class="btn-primary btn-sm">Create Project</button>
         </div>
       } @else {
         @for (project of filteredProjects(); track project.id) {
@@ -105,7 +106,7 @@
         }
     </div>
     <div overlayFooter class="px-5 py-4 sm:px-8 sm:py-5 border-t border-gray-100 flex justify-end bg-white">
-      <button (click)="showPreviewModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Close</button>
+      <button type="button" (click)="showPreviewModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Close</button>
     </div>
   </app-responsive-overlay>
 }
@@ -134,15 +135,15 @@
     <div overlayBody class="p-5 sm:p-6">
         <div class="mb-4">
           <label class="block text-sm font-semibold text-gray-700 mb-1.5">Project Name <span class="text-red-500">*</span></label>
-          <input type="text" [(ngModel)]="newProjectName" class="input" placeholder="e.g., Customer Onboarding Review">
+          <input type="text" [(ngModel)]="newProjectName" class="input" placeholder="e.g., Customer Onboarding Review" aria-label="Project name">
         </div>
         <div class="mb-6">
           <label class="block text-sm font-semibold text-gray-700 mb-1.5">Description (Optional)</label>
-          <textarea [(ngModel)]="newProjectDesc" rows="3" class="input resize-none" placeholder="Brief details about this project..."></textarea>
+          <textarea [(ngModel)]="newProjectDesc" rows="3" class="input resize-none" placeholder="Brief details about this project..." aria-label="Project description"></textarea>
         </div>
         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
-          <button (click)="showCreateProjectModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Cancel</button>
-          <button (click)="createProject()" [disabled]="!newProjectName() || isCreatingProject()" class="btn-primary btn-md w-full sm:w-auto">
+          <button type="button" (click)="showCreateProjectModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Cancel</button>
+          <button type="button" (click)="createProject()" [disabled]="!newProjectName() || isCreatingProject()" class="btn-primary btn-md w-full sm:w-auto">
             {{ isCreatingProject() ? 'Creating...' : 'Create Project' }}
           </button>
         </div>

@@ -2,7 +2,7 @@
  * Header Component
  * Modern top navigation bar for Admin Portal
  * 
- * TODO: Future enhancements
+ * Roadmap
  * - Real-time notifications from backend
  * - Global search across businesses
  * - Quick actions menu

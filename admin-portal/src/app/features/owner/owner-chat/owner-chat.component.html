@@ -1,6 +1,6 @@
 <div class="owner-chat-shell relative flex overflow-hidden bg-gray-50">
   <!-- Sidebar -->
-  @if (hasBusinessRegistered() && !isRecordScoped()) {
+  @if (hasBusinessRegistered()) {
   <aside class="owner-chat-sidebar fixed lg:relative left-0 z-30 lg:z-auto bg-white border-r border-gray-200 flex flex-col flex-shrink-0 transition-all duration-300 ease-in-out overflow-hidden shadow-xl lg:shadow-none"
          [style.width]="showSidebar() ? 'var(--workspace-sidebar-width)' : '0px'"
          [class.invisible]="!showSidebar()"
@@ -96,7 +96,7 @@
       </div>
     </div>
   </aside>
-  @if (showSidebar() && !isRecordScoped()) {
+  @if (showSidebar()) {
     <button type="button"
             class="fixed inset-0 z-20 bg-gray-900/20 lg:hidden"
             aria-label="Close sidebar"
@@ -195,43 +195,34 @@
 
     <!-- Mobile/Tablet Chat Toolbar -->
     <div class="lg:hidden grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 bg-white border-b border-gray-100 shadow-sm">
-      @if (!isRecordScoped()) {
-        <button type="button"
-                (click)="toggleSidebar(); $event.stopPropagation()"
-                class="min-h-11 inline-flex items-center justify-center gap-2 px-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
-                [attr.aria-label]="showSidebar() ? 'Hide chats sidebar' : 'Show chats sidebar'"
-                [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
-          @if (showSidebar()) {
-            <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
-            <span class="text-sm font-medium text-gray-600">Hide chats</span>
-          } @else {
-            <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
-            <span class="text-sm font-medium text-gray-600">Chats</span>
-          }
-        </button>
-      } @else {
-        <span></span>
-      }
+      <button type="button"
+              (click)="toggleSidebar(); $event.stopPropagation()"
+              class="min-h-11 inline-flex items-center justify-center gap-2 px-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
+              [attr.aria-label]="showSidebar() ? 'Hide chats sidebar' : 'Show chats sidebar'"
+              [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
+        @if (showSidebar()) {
+          <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+          <span class="text-sm font-medium text-gray-600">Hide chats</span>
+        } @else {
+          <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+          <span class="text-sm font-medium text-gray-600">Chats</span>
+        }
+      </button>
       <div class="min-w-0 text-center">
         <p class="text-sm font-semibold text-gray-900 truncate">{{ activeScopeTitle() }}</p>
         <p class="text-[11px] text-gray-400 truncate">{{ activeScopeSubtitle() }}</p>
       </div>
-      @if (!isRecordScoped()) {
-        <button type="button"
-                (click)="createNewSession(); $event.stopPropagation()"
-                class="min-w-11 min-h-11 inline-flex items-center justify-center gap-2 px-3 sm:px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors"
-                aria-label="New chat"
-                title="New chat">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-          <span class="hidden sm:inline">New Chat</span>
-        </button>
-      } @else {
-        <span></span>
-      }
+      <button type="button"
+              (click)="createNewSession(); $event.stopPropagation()"
+              class="min-w-11 min-h-11 inline-flex items-center justify-center gap-2 px-3 sm:px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors"
+              aria-label="New chat"
+              title="New chat">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <span class="hidden sm:inline">New Chat</span>
+      </button>
     </div>
 
     <!-- Desktop Sidebar Toggle -->
-    @if (!isRecordScoped()) {
     <button type="button"
             (click)="toggleSidebar(); $event.stopPropagation()"
             class="hidden lg:inline-flex absolute top-3 left-4 z-40 min-w-11 min-h-11 items-center justify-center bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
@@ -243,7 +234,6 @@
         <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
       }
     </button>
-    }
 
     <!-- Messages Area (maximum space, no header stealing 48px) -->
     <div #messagesContainer class="flex-1 min-h-0 overflow-y-auto" (click)="closeAllPopovers()">
@@ -266,8 +256,8 @@
         <div class="h-full flex flex-col justify-center lg:justify-end px-4 py-6 lg:pb-8">
           <div class="max-w-5xl mx-auto w-full">
             <div class="text-center mb-6">
-              <h2 class="text-xl font-semibold text-gray-800 mb-1">{{ isMatterScoped() ? 'Ask about this matter record' : isProjectScoped() ? 'Ask about this project record' : 'What can I help you with?' }}</h2>
-              <p class="text-sm text-gray-400">{{ isMatterScoped() ? "Answers stay inside this matter's linked sources" : isProjectScoped() ? "Answers stay inside this project's linked documents" : 'Ask about your documents, records, or workspace' }}</p>
+              <h2 class="text-xl font-semibold text-gray-800 mb-1">What can I help you with?</h2>
+              <p class="text-sm text-gray-400">Ask about your documents, records, or workspace</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               @for (prompt of suggestedPrompts(); track prompt.text) {
@@ -473,18 +463,18 @@
         </app-responsive-overlay>
       }
 
-      <!-- Record Picker Popover -->
+      <!-- Matter Picker Popover -->
       @if (showScopePicker()) {
         <app-responsive-overlay
           [open]="true"
           mode="auto"
-          labelledBy="chat-scope-picker-title"
+          labelledBy="chat-matter-picker-title"
           panelClass="md:max-w-4xl"
           (closed)="showScopePicker.set(false)"
         >
           <div overlayHeader class="w-full flex items-center justify-between gap-3">
-            <span id="chat-scope-picker-title" class="text-sm font-medium text-gray-700">Select record</span>
-            @if (isRecordScoped()) {
+            <span id="chat-matter-picker-title" class="text-sm font-medium text-gray-700">Select matter</span>
+            @if (isMatterScoped()) {
               <button type="button" (click)="clearRecordScope()" class="min-h-11 px-3 text-xs text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50">Clear</button>
             }
           </div>
@@ -494,36 +484,22 @@
               [ngModel]="recordSearchText()"
               (ngModelChange)="onRecordSearchChange($event)"
               class="mb-3 min-h-11 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-blue-300 focus:ring-2 focus:ring-blue-100"
-              placeholder="Search matters or projects"
-              aria-label="Search matters or projects"
+              placeholder="Search matters"
+              aria-label="Search matters"
             />
 
             <div class="space-y-3">
-              @if (isLoadingMatters() || isLoadingProjects()) {
+              @if (isLoadingMatters()) {
                 <p class="text-sm text-gray-400">Loading...</p>
               }
               @if (matterLoadError()) {
                 <p class="text-sm text-rose-600">{{ matterLoadError() }}</p>
               }
-              @if (projectLoadError()) {
-                <p class="text-sm text-rose-600">{{ projectLoadError() }}</p>
-              }
-              @if (!isLoadingMatters() && !isLoadingProjects() && matters().length === 0 && filteredProjects().length === 0 && recordSearchText().trim()) {
-                <p class="text-sm text-gray-400">No records found.</p>
+              @if (!isLoadingMatters() && matters().length === 0 && recordSearchText().trim()) {
+                <p class="text-sm text-gray-400">No matters found.</p>
               }
               <div class="max-h-72 overflow-y-auto pr-1">
                 <div class="flex flex-wrap gap-2">
-                  @if (!recordSearchText().trim()) {
-                    <button type="button"
-                            (click)="clearRecordScope()"
-                            class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
-                            [class]="!isRecordScoped() ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-gray-200 text-gray-600 hover:border-blue-200 hover:bg-blue-50/50'">
-                      <span>Workspace</span>
-                      @if (!isRecordScoped()) {
-                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                      }
-                    </button>
-                  }
                   @for (matter of matters(); track matter.matter_id) {
                     <button type="button"
                             (click)="selectMatterScope(matter)"
@@ -533,19 +509,6 @@
                       <span>Matter</span>
                       <span class="max-w-60 truncate">{{ matter.title }}</span>
                       @if (isMatterScopeSelected(matter)) {
-                        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                      }
-                    </button>
-                  }
-                  @for (project of filteredProjects(); track project.id) {
-                    <button type="button"
-                            (click)="selectProjectScope(project)"
-                            class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
-                            [class]="isProjectScopeSelected(project) ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-gray-200 text-gray-600 hover:border-blue-200 hover:bg-blue-50/50'"
-                            [title]="project.name">
-                      <span>Project</span>
-                      <span class="max-w-60 truncate">{{ project.name }}</span>
-                      @if (isProjectScopeSelected(project)) {
                         <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
                       }
                     </button>
@@ -592,32 +555,29 @@
                 </button>
               </span>
             }
-            @if (!isRecordScoped()) {
-              @for (tool of selectedTools(); track tool.tool_id) {
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs text-emerald-700">
-                  <span class="font-semibold">Using</span>
-                  {{ tool.name }}
-                  <button type="button" (click)="removeSelectedTool(tool.tool_id)" class="hover:text-emerald-900" [attr.aria-label]="'Remove ' + tool.name">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                  </button>
-                </span>
-              }
-              @if (selectedDocument()) {
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
-                  {{ selectedDocument()!.filename.length > 25 ? selectedDocument()!.filename.substring(0, 25) + '...' : selectedDocument()!.filename }}
-                  <button type="button" (click)="onDocumentRemoved()" class="hover:text-blue-900" aria-label="Remove selected document">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                  </button>
-                </span>
-              }
+            @for (tool of selectedTools(); track tool.tool_id) {
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs text-emerald-700">
+                <span class="font-semibold">Using</span>
+                {{ tool.name }}
+                <button type="button" (click)="removeSelectedTool(tool.tool_id)" class="hover:text-emerald-900" [attr.aria-label]="'Remove ' + tool.name">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </span>
+            }
+            @if (selectedDocument()) {
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
+                {{ selectedDocument()!.filename.length > 25 ? selectedDocument()!.filename.substring(0, 25) + '...' : selectedDocument()!.filename }}
+                <button type="button" (click)="onDocumentRemoved()" class="hover:text-blue-900" aria-label="Remove selected document">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </span>
             }
           </div>
         }
 
-        <!-- Input Row: [tools btn] [docs btn] [textarea] [send btn] -->
+        <!-- Input Row: [tools btn] [docs btn] [matters btn] [textarea] [send btn] -->
         <div class="flex flex-wrap sm:flex-nowrap items-end gap-2">
           <!-- Tool button -->
-          @if (!isRecordScoped()) {
           <button type="button"
             (click)="toggleToolPicker(); $event.stopPropagation()"
                   class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
@@ -626,10 +586,8 @@
                   aria-label="Select tools">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
           </button>
-          }
 
           <!-- Document button with onboarding tooltip -->
-          @if (!isRecordScoped()) {
           <div class="relative order-1 sm:order-none flex-shrink-0">
             @if (showDocTip()) {
               <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 animate-fade-in">
@@ -655,16 +613,15 @@
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
             </button>
           </div>
-          }
 
-          <!-- Scope button -->
+          <!-- Matter button -->
           <button type="button"
             (click)="toggleScopePicker(); $event.stopPropagation()"
                   class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
-                  [class]="showScopePicker() || isRecordScoped() ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-400'"
-                  title="Select record"
-                  aria-label="Select record">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 19h8a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                  [class]="showScopePicker() || isMatterScoped() ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-400'"
+                  title="Select matter"
+                  aria-label="Select matter">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M7 4h7l3 3v13a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2z"/></svg>
           </button>
 
           <!-- Textarea -->

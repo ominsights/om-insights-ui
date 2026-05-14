@@ -3174,6 +3174,38 @@ export class LegalMatterDetailComponent implements OnInit {
     return 'border-gray-200 bg-gray-50 text-gray-600';
   }
 
+  timelineBusinessText(event: LegalTimelineEvent): string | null {
+    const explicitBusiness = event.business_text?.trim();
+    if (explicitBusiness) {
+      return explicitBusiness;
+    }
+
+    const raw = (event.description || '').replace(/\s+/g, ' ').trim();
+    if (!raw.includes('·')) {
+      return null;
+    }
+
+    const parts = raw.split('·').map(part => part.trim()).filter(Boolean);
+    const firstPart = parts[0] || '';
+    if (!/^Before:/i.test(firstPart)) {
+      return null;
+    }
+
+    const businessText = parts.slice(1).join(' · ').trim();
+    return businessText || null;
+  }
+
+  timelineCourtOfficerText(event: LegalTimelineEvent): string | null {
+    const explicitOfficer = event.court_officer?.trim();
+    if (explicitOfficer) {
+      return explicitOfficer;
+    }
+
+    const raw = (event.description || '').replace(/\s+/g, ' ').trim();
+    const beforeMatch = raw.match(/^Before:\s*([^·]+)(?:·|$)/i);
+    return beforeMatch?.[1]?.trim() || null;
+  }
+
   hasRichDescription(event: LegalTimelineEvent): boolean {
     // Only show description if it contains actual business text beyond just "Before: Judge Name"
     const desc = (event.description || '').trim();
@@ -3245,7 +3277,7 @@ export class LegalMatterDetailComponent implements OnInit {
     return routineSignal || routineTitle || !this.hasRichDescription(event);
   }
 
-  private timelinePlainDescription(event: LegalTimelineEvent): string {
+  timelinePlainDescription(event: LegalTimelineEvent): string {
     if (event.business_text?.trim()) {
       return event.business_text.trim();
     }

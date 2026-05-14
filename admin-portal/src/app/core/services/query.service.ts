@@ -146,6 +146,9 @@ export class QueryService {
     const scopedDocumentFilenames = options?.document_id
       ? options.document_filenames?.filter(name => !!name?.trim())
       : undefined;
+    const filters = options?.document_id
+      ? { document_id: options.document_id }
+      : undefined;
 
     const request: QueryRequest = {
       request_id: this.generateRequestId(),
@@ -161,11 +164,7 @@ export class QueryService {
       document_filenames: scopedDocumentFilenames?.length ? scopedDocumentFilenames : undefined,
       response_mode: responseMode,
       data_type: options?.dataType,
-      filters: options?.matter_id || options?.project_id
-        ? undefined
-        : options?.document_id
-          ? { document_id: options.document_id }
-          : undefined,
+      filters,
       metadata: Object.keys(metadata).length ? metadata : undefined,
       debug: options?.debug || false
     };

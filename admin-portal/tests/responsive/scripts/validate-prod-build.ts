@@ -11,6 +11,13 @@ if (!distDir) {
   throw new Error('Production dist directory not found. Run ng build --configuration=production first.');
 }
 
+const requiredArtifacts = [
+  'index.html',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+];
+
 const forbidden = [
   /http:\/\/localhost:\d+/i,
   /http:\/\/127\.0\.0\.1:\d+/i,
@@ -31,6 +38,19 @@ function walk(dir: string): string[] {
 const scanFiles = walk(distDir).filter((file) => /\.(js|html|css|json|map)$/.test(file));
 const violations: Array<{ file: string; pattern: string }> = [];
 
+for (const artifact of requiredArtifacts) {
+  if (!fs.existsSync(path.join(distDir, artifact))) {
+    violations.push({ file: path.relative(process.cwd(), path.join(distDir, artifact)), pattern: 'required production artifact missing' });
+  }
+}
+
+const sourceMaps = scanFiles.filter((file) => file.endsWith('.map'));
+if (sourceMaps.length > 0) {
+  for (const file of sourceMaps) {
+    violations.push({ file: path.relative(process.cwd(), file), pattern: 'production source map emitted' });
+  }
+}
+
 for (const file of scanFiles) {
   const content = fs.readFileSync(file, 'utf8');
   for (const pattern of forbidden) {
@@ -46,4 +66,3 @@ if (violations.length > 0) {
 }
 
 console.log(`Production build validation passed for ${path.relative(process.cwd(), distDir)}.`);
-

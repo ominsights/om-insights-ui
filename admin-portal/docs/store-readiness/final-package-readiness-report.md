@@ -34,6 +34,9 @@
   - `assets/store/screenshots/.gitkeep`
   - `assets/store/source/.gitkeep`
 - Fixed template-structure regression in `src/app/features/owner/owner-chat/owner-chat.component.html` so production build remains green.
+- Hardened production build determinism by disabling network-dependent font inlining in `angular.json` (`optimization.fonts.inline=false`).
+- Hardened reusable/workspace controls with explicit non-submit button types and accessible input labels.
+- Hardened `validate:prod-build` to fail if required runtime PWA artifacts are missing or production source maps are emitted.
 
 ## C) Build/validation commands and status
 
@@ -42,6 +45,8 @@
 - `npm run validate:pwa-metadata`: pass
 - `npm run validate:prod-build`: pass
 - `npm run verify:release`: pass
+- `npm run screenshots -- --mode=mock`: required before mobile beta signoff; not a replacement for physical-device QA.
+- `npx playwright test -c tests/responsive/playwright.responsive.config.ts tests/responsive/mobile-interactions.spec.ts`: required before mobile beta signoff.
 - Non-blocking warnings still present:
   - Sass `@import` deprecation warnings.
   - Angular bundle/style budget warnings.
@@ -90,3 +95,4 @@
 
 - Repo-side package readiness: **complete for preparation stage**.
 - Store submission readiness: **not complete** until external gates are closed.
+- Repo-side release readiness: **signed off for external gates only after the validation commands above pass on the target machine/CI**.

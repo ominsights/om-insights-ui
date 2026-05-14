@@ -95,6 +95,42 @@ function projects(data: MockData, state: RouteState): any[] {
   ];
 }
 
+function legalMatters(state: RouteState): any[] {
+  if (state === 'empty') return [];
+  return [
+    {
+      matter_id: 'matter_alpha',
+      title: 'Alpha Recovery Matter',
+      matter_type: 'litigation',
+      status: 'active',
+      court_type: 'district_court',
+      court_name: 'Bengaluru City Civil Court',
+      client_name: 'Alpha Client',
+      client_role: 'petitioner',
+      opponent_name: 'Beta Respondent',
+      linked_document_ids: ['doc_001', 'doc_002'],
+      linked_document_links: [],
+      created_at: '2026-04-20T10:00:00Z',
+      updated_at: '2026-05-01T10:00:00Z',
+    },
+    {
+      matter_id: 'matter_bravo',
+      title: 'Bravo Injunction Matter',
+      matter_type: 'litigation',
+      status: 'active',
+      court_type: 'high_court',
+      court_name: 'Karnataka High Court',
+      client_name: 'Bravo Client',
+      client_role: 'respondent',
+      opponent_name: 'Delta Petitioner',
+      linked_document_ids: ['doc_003'],
+      linked_document_links: [],
+      created_at: '2026-04-21T10:00:00Z',
+      updated_at: '2026-05-02T10:00:00Z',
+    },
+  ];
+}
+
 function kbEntries(data: MockData, state: RouteState): any[] {
   if (state === 'empty') return [];
   return data.kbTitles.map((title, index) => ({
@@ -133,6 +169,7 @@ function tools(data: MockData, state: RouteState): any[] {
     tier: index % 3 === 0 ? 'pro' : 'free',
     icon: 'sparkles',
     is_featured: index < 3,
+    requires_document: index === 0,
     available: true,
     enabled: true,
     tags: ['responsive', 'synthetic', `tag-${index + 1}`],
@@ -254,6 +291,12 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
       return;
     }
 
+    if (pathname === '/businesses/me/verticals/legal/matters') {
+      const matters = legalMatters(state);
+      await respond(route, 200, ok({ matters, total: matters.length, page: 1, page_size: 25 }));
+      return;
+    }
+
     if (pathname === '/businesses/me/documents') {
       const docs = documents(data, state);
       await respond(route, 200, ok({ documents: docs, total: docs.length, page: 1, page_size: 100 }));
@@ -353,4 +396,3 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     await respond(route, 500, { success: false, message });
   });
 }
-
