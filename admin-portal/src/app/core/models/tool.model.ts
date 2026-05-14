@@ -10,7 +10,7 @@
 // ============================================================================
 
 export type ToolTier = 'free' | 'pro' | 'enterprise';
-export type ToolCategory = 'search' | 'analysis' | 'info' | 'generation' | 'lookup';
+export type ToolCategory = 'search' | 'retrieval' | 'analysis' | 'research' | 'extraction' | 'info' | 'generation' | 'lookup';
 export type OutputFormatHint = 'auto' | 'structured_report' | 'bullet_points' | 'table' | 'narrative';
 export type ToolContractRole = 'consumer' | 'producer';
 export type ToolSelectionVisibility = 'auto_selectable' | 'query_scoped' | 'explicit_only' | 'hidden';
@@ -28,6 +28,7 @@ export interface Tool {
   is_featured: boolean;
   available: boolean;
   enabled?: boolean;
+  disabled_by_plan?: boolean;
   tags: string[];
   source?: 'system' | 'custom';
   requires_document?: boolean;
@@ -223,6 +224,8 @@ export interface QueryRequest {
   request_id: string;
   business_id: string;
   query: string;
+  matter_id?: string;
+  project_id?: string;
   domain?: string;
   tier?: 'free' | 'pro' | 'enterprise';
   user_id?: string;
@@ -326,6 +329,7 @@ export interface QueryResponseData {
   cache?: CacheMetadata;
   debug_logs?: unknown[];
   context_strategy?: ContextStrategy;
+  matter_scope?: Record<string, unknown>;
   // Legacy compatibility while older backend responses are still in flight.
   cache_hit?: boolean;
   cache_tier?: string | null;
@@ -354,7 +358,10 @@ export interface QueryResponse {
 export function getToolCategoryIcon(category: ToolCategory): string {
   const icons: Record<ToolCategory, string> = {
     search: '🔍',
+    retrieval: '📚',
     analysis: '📊',
+    research: '🧭',
+    extraction: '📎',
     info: 'ℹ️',
     generation: '✨',
     lookup: '📖'
@@ -365,7 +372,10 @@ export function getToolCategoryIcon(category: ToolCategory): string {
 export function getToolCategoryLabel(category: ToolCategory): string {
   const labels: Record<ToolCategory, string> = {
     search: 'Search',
+    retrieval: 'Retrieval',
     analysis: 'Analysis',
+    research: 'Research',
+    extraction: 'Extraction',
     info: 'Information',
     generation: 'Generation',
     lookup: 'Lookup'

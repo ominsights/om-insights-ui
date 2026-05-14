@@ -60,7 +60,7 @@
       </div>
       <div>
         <dt class="text-gray-500">Document Context</dt>
-        <dd class="text-gray-900">{{ formData?.behavior?.use_document_context === false ? 'Off' : 'On' }}</dd>
+        <dd class="text-gray-900">{{ formData?.behavior?.use_document_context === true ? 'On' : 'Off' }}</dd>
       </div>
       @if (formData?.behavior?.success_criteria) {
         <div>

@@ -3,7 +3,6 @@
  * Full CRUD UI for managing platform-wide AI shaping content.
  */
 import { Component, inject, computed, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgIf, NgFor, NgClass, DatePipe, TitleCasePipe } from '@angular/common';
 import { BusinessService } from '@core/services/business.service';
@@ -90,7 +89,7 @@ export function checkTypePattern(content: string, entryType: string): boolean {
 @Component({
   selector: 'app-workspace-knowledge',
   standalone: true,
-  imports: [RouterLink, FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe, ConfirmDialogComponent],
+  imports: [FormsModule, NgIf, NgFor, NgClass, DatePipe, TitleCasePipe, ConfirmDialogComponent],
   template: `
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <!-- Header -->

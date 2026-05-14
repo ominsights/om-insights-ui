@@ -12,10 +12,7 @@ import { BusinessStore } from '@core/store';
 import { BusinessStatus, BusinessListParams } from '@core/models';
 import { BUSINESS_CATEGORIES, INDIAN_CITIES } from '@core/config/legacy.config';
 import { getGradientForName, getInitials } from '@core/utils/avatar.util';
-import {
-  CardComponent, ButtonComponent, InputComponent, SelectComponent,
-  StatusBadgeComponent, SpinnerComponent, EmptyStateComponent, BadgeComponent
-} from '@shared/components';
+import { StatusBadgeComponent } from '@shared/components';
 
 @Component({
   selector: 'app-business-list',
@@ -24,15 +21,8 @@ import {
     RouterModule,
     FormsModule,
     LucideAngularModule,
-    CardComponent,
-    ButtonComponent,
-    InputComponent,
-    SelectComponent,
     StatusBadgeComponent,
-    SpinnerComponent,
-    EmptyStateComponent,
-    BadgeComponent
-],
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-container relative">

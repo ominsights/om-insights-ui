@@ -34,6 +34,10 @@ npm test
 
 ```bash
 npm run build -- --configuration=production
+npm run typecheck
+npm run validate:pwa-metadata
+npm run validate:prod-build
+npm run verify:release
 ```
 
 ## Environment

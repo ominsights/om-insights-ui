@@ -25,7 +25,9 @@
       <!-- User menu with dropdown -->
       <div class="relative">
         <button 
+          type="button"
           (click)="showUserMenu.set(!showUserMenu())"
+          [attr.aria-label]="showUserMenu() ? 'Close admin user menu' : 'Open admin user menu'"
           class="flex items-center gap-3 p-2 hover:bg-gray-100 rounded-xl transition-all duration-200"
         >
           <div class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-semibold text-sm">

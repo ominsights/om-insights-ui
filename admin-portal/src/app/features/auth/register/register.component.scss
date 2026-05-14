@@ -1,3 +1,38 @@
 :host {
   display: block;
+  --auth-panel-shadow: 0 24px 70px rgba(15, 23, 42, 0.11);
+}
+
+form {
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--auth-panel-shadow);
+  padding: 1.25rem;
+}
+
+aside::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(145deg, rgba(16, 185, 129, 0.16), transparent 34%),
+    linear-gradient(320deg, rgba(56, 189, 248, 0.12), transparent 36%);
+}
+
+aside > div {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 28px 65px rgba(0, 0, 0, 0.22));
+}
+
+@media (max-width: 640px) {
+  form {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
 }

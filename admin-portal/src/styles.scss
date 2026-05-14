@@ -53,6 +53,7 @@
   --page-padding-x: 1rem;
   --page-padding-y: 1.5rem;
   --app-viewport-height: 100vh;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   // Temporary aliases while shell components migrate to contract tokens.
   --sidebar-width: var(--admin-sidebar-width);
@@ -65,6 +66,12 @@
   }
 }
 
+@supports (height: 100svh) and (not (height: 100dvh)) {
+  :root {
+    --app-viewport-height: 100svh;
+  }
+}
+
 // =============================================================================
 // BASE STYLES
 // =============================================================================
@@ -73,13 +80,28 @@ html {
 }
 
 body {
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   @apply text-gray-900 antialiased;
   background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-  min-height: 100vh;
+  min-height: var(--app-viewport-height);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+@media (max-width: 768px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 @media (pointer: coarse) {

@@ -6,6 +6,7 @@
 
 import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { marked } from 'marked';
@@ -31,6 +32,7 @@ export class WorkspaceProjectsComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly authService = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   private markdownCache = new Map<string, SafeHtml>();
@@ -285,6 +287,17 @@ export class WorkspaceProjectsComponent implements OnInit {
   }
 
   chatWithProject(projectId: string): void {
-    this.toast.info({ title: 'Coming Soon', message: 'Project-level AI Chat is in Beta.' });
+    const project = this.projects().find(p => p.id === projectId);
+    if (!project) {
+      this.toast.error({ title: 'Project not found', message: 'Refresh projects and try again.' });
+      return;
+    }
+    this.router.navigate(['/my/chat'], {
+      queryParams: {
+        project_id: project.id,
+        project_title: project.name,
+        project_documents: project.documents.length,
+      },
+    });
   }
 }

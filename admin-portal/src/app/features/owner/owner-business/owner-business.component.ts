@@ -10,7 +10,7 @@
 
 import { Component, inject, signal, OnInit, computed } from '@angular/core';
 
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { marked } from 'marked';
@@ -43,6 +43,7 @@ export class OwnerBusinessComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly domainCatalog = inject(DomainCatalogService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly router = inject(Router);
   
   // Markdown cache — capped to prevent unbounded memory growth
   private markdownCache = new Map<string, SafeHtml>();
@@ -320,6 +321,17 @@ export class OwnerBusinessComponent implements OnInit {
   }
 
   chatWithProject(projectId: string): void {
-    this.toast.info({ title: 'Coming Soon', message: 'Project-level AI Chat is currently in Beta and will be available shortly.' });
+    const project = this.projects().find(p => p.id === projectId);
+    if (!project) {
+      this.toast.error({ title: 'Project not found', message: 'Refresh projects and try again.' });
+      return;
+    }
+    this.router.navigate(['/my/chat'], {
+      queryParams: {
+        project_id: project.id,
+        project_title: project.name,
+        project_documents: project.documents.length,
+      },
+    });
   }
 }

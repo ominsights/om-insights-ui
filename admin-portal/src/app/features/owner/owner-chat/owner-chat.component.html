@@ -1,6 +1,6 @@
 <div class="owner-chat-shell relative flex overflow-hidden bg-gray-50">
   <!-- Sidebar -->
-  @if (hasBusinessRegistered()) {
+  @if (hasBusinessRegistered() && !isRecordScoped()) {
   <aside class="owner-chat-sidebar fixed lg:relative left-0 z-30 lg:z-auto bg-white border-r border-gray-200 flex flex-col flex-shrink-0 transition-all duration-300 ease-in-out overflow-hidden shadow-xl lg:shadow-none"
          [style.width]="showSidebar() ? 'var(--workspace-sidebar-width)' : '0px'"
          [class.invisible]="!showSidebar()"
@@ -9,7 +9,7 @@
     <div class="min-w-[var(--workspace-sidebar-width)] h-full flex flex-col">
       <!-- New Chat Button -->
       <div class="p-4 border-b border-gray-100 flex items-center gap-2">
-        <button (click)="createNewSession()" class="flex-1 min-h-11 flex items-center justify-center gap-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium transition-colors">
+        <button type="button" (click)="createNewSession()" class="flex-1 min-h-11 flex items-center justify-center gap-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
           New Chat
         </button>
@@ -35,7 +35,7 @@
         @for (session of sessions(); track trackBySessionId($index, session)) {
           <div class="rounded-xl transition-all group"
                [class]="activeSessionId() === session.id ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-gray-50'">
-            <button (click)="selectSession(session.id)"
+            <button type="button" (click)="selectSession(session.id)"
                     class="w-full text-left px-4 py-3">
               <div class="flex items-center justify-between gap-2">
                 @if (editingSessionId() === session.id) {
@@ -47,14 +47,14 @@
                            class="w-full text-sm font-medium text-gray-900 border border-emerald-300 focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded px-2 py-0.5">
                   </div>
                   <div class="flex items-center flex-shrink-0">
-                    <button
+                    <button type="button"
                       (click)="saveEditSession(session, $event)"
                       class="p-1 rounded hover:bg-emerald-100 text-emerald-600 transition-all"
                       title="Save"
                       aria-label="Save chat session name">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
                     </button>
-                    <button
+                    <button type="button"
                       (click)="cancelEditSession($event)"
                       class="p-1 rounded hover:bg-gray-200 text-gray-500 transition-all"
                       title="Cancel"
@@ -72,13 +72,13 @@
                     </p>
                   </div>
                   <div class="flex items-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all flex-shrink-0">
-                    <button (click)="toggleSessionSummary(session.id, $event)" class="p-1.5 rounded-lg hover:bg-indigo-50 text-gray-500 hover:text-indigo-600 transition-all" title="View AI summary" aria-label="View AI summary for chat session">
+                    <button type="button" (click)="toggleSessionSummary(session.id, $event)" class="p-1.5 rounded-lg hover:bg-indigo-50 text-gray-500 hover:text-indigo-600 transition-all" title="View AI summary" aria-label="View AI summary for chat session">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     </button>
-                    <button (click)="startEditSession(session, $event)" class="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500 transition-all" title="Rename chat" aria-label="Rename chat session">
+                    <button type="button" (click)="startEditSession(session, $event)" class="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500 transition-all" title="Rename chat" aria-label="Rename chat session">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                     </button>
-                    <button (click)="deleteSession(session.id, $event)" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-all" title="Delete" aria-label="Delete chat session">
+                    <button type="button" (click)="deleteSession(session.id, $event)" class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-all" title="Delete" aria-label="Delete chat session">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     </button>
                   </div>
@@ -96,7 +96,7 @@
       </div>
     </div>
   </aside>
-  @if (showSidebar()) {
+  @if (showSidebar() && !isRecordScoped()) {
     <button type="button"
             class="fixed inset-0 z-20 bg-gray-900/20 lg:hidden"
             aria-label="Close sidebar"
@@ -125,7 +125,7 @@
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
             @if (summaryText() && isSummaryMarkdown()) {
-              <button (click)="copySummary()" class="min-h-11 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+              <button type="button" (click)="copySummary()" class="min-h-11 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
                 @if (summaryCopied()) {
                   <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                   <span class="text-emerald-600">Copied</span>
@@ -195,34 +195,43 @@
 
     <!-- Mobile/Tablet Chat Toolbar -->
     <div class="lg:hidden grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 bg-white border-b border-gray-100 shadow-sm">
-      <button type="button"
-              (click)="toggleSidebar(); $event.stopPropagation()"
-              class="min-h-11 inline-flex items-center justify-center gap-2 px-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
-              [attr.aria-label]="showSidebar() ? 'Hide chats sidebar' : 'Show chats sidebar'"
-              [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
-        @if (showSidebar()) {
-          <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
-          <span class="text-sm font-medium text-gray-600">Hide chats</span>
-        } @else {
-          <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
-          <span class="text-sm font-medium text-gray-600">Chats</span>
-        }
-      </button>
+      @if (!isRecordScoped()) {
+        <button type="button"
+                (click)="toggleSidebar(); $event.stopPropagation()"
+                class="min-h-11 inline-flex items-center justify-center gap-2 px-3 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
+                [attr.aria-label]="showSidebar() ? 'Hide chats sidebar' : 'Show chats sidebar'"
+                [title]="showSidebar() ? 'Hide sidebar (Ctrl+B)' : 'Show sidebar (Ctrl+B)'">
+          @if (showSidebar()) {
+            <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+            <span class="text-sm font-medium text-gray-600">Hide chats</span>
+          } @else {
+            <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+            <span class="text-sm font-medium text-gray-600">Chats</span>
+          }
+        </button>
+      } @else {
+        <span></span>
+      }
       <div class="min-w-0 text-center">
-        <p class="text-sm font-semibold text-gray-900 truncate">Ask AI</p>
-        <p class="text-[11px] text-gray-400 truncate">Documents and workspace</p>
+        <p class="text-sm font-semibold text-gray-900 truncate">{{ activeScopeTitle() }}</p>
+        <p class="text-[11px] text-gray-400 truncate">{{ activeScopeSubtitle() }}</p>
       </div>
-      <button type="button"
-              (click)="createNewSession(); $event.stopPropagation()"
-              class="min-w-11 min-h-11 inline-flex items-center justify-center gap-2 px-3 sm:px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors"
-              aria-label="New chat"
-              title="New chat">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-        <span class="hidden sm:inline">New Chat</span>
-      </button>
+      @if (!isRecordScoped()) {
+        <button type="button"
+                (click)="createNewSession(); $event.stopPropagation()"
+                class="min-w-11 min-h-11 inline-flex items-center justify-center gap-2 px-3 sm:px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors"
+                aria-label="New chat"
+                title="New chat">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          <span class="hidden sm:inline">New Chat</span>
+        </button>
+      } @else {
+        <span></span>
+      }
     </div>
 
     <!-- Desktop Sidebar Toggle -->
+    @if (!isRecordScoped()) {
     <button type="button"
             (click)="toggleSidebar(); $event.stopPropagation()"
             class="hidden lg:inline-flex absolute top-3 left-4 z-40 min-w-11 min-h-11 items-center justify-center bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm group/toggle"
@@ -234,6 +243,7 @@
         <svg class="w-4 h-4 text-gray-500 group-hover/toggle:text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
       }
     </button>
+    }
 
     <!-- Messages Area (maximum space, no header stealing 48px) -->
     <div #messagesContainer class="flex-1 min-h-0 overflow-y-auto" (click)="closeAllPopovers()">
@@ -256,12 +266,12 @@
         <div class="h-full flex flex-col justify-center lg:justify-end px-4 py-6 lg:pb-8">
           <div class="max-w-5xl mx-auto w-full">
             <div class="text-center mb-6">
-              <h2 class="text-xl font-semibold text-gray-800 mb-1">What can I help you with?</h2>
-              <p class="text-sm text-gray-400">Ask about your documents, records, or workspace</p>
+              <h2 class="text-xl font-semibold text-gray-800 mb-1">{{ isMatterScoped() ? 'Ask about this matter record' : isProjectScoped() ? 'Ask about this project record' : 'What can I help you with?' }}</h2>
+              <p class="text-sm text-gray-400">{{ isMatterScoped() ? "Answers stay inside this matter's linked sources" : isProjectScoped() ? "Answers stay inside this project's linked documents" : 'Ask about your documents, records, or workspace' }}</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               @for (prompt of suggestedPrompts(); track prompt.text) {
-                <button (click)="useSuggestedPrompt(prompt.text)"
+                <button type="button" (click)="useSuggestedPrompt(prompt.text)"
                         class="flex items-center gap-2 px-3 py-2.5 bg-white rounded-lg border border-gray-150 hover:border-emerald-300 hover:bg-emerald-50/50 transition-all text-left text-sm text-gray-600 hover:text-gray-900">
                   <span class="text-base">{{ prompt.icon }}</span>
                   <span class="line-clamp-1">{{ prompt.text }}</span>
@@ -321,7 +331,7 @@
                 @if (message.role === 'assistant' && !message.isLoading) {
                 <div class="flex items-center gap-1 mt-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
                     @if (message.isError && message.retrySnapshot && !hasLaterAssistantSuccess(message)) {
-                      <button (click)="retryMessage(message)"
+                      <button type="button" (click)="retryMessage(message)"
                               class="inline-flex items-center gap-1 px-2 py-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                               [disabled]="isRetryingMessage(message)"
                               aria-label="Try this query again"
@@ -330,7 +340,7 @@
                         <span>Try again</span>
                       </button>
                     }
-                    <button (click)="copyMessage(message)"
+                    <button type="button" (click)="copyMessage(message)"
                             class="inline-flex items-center gap-1 px-2 py-1 text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
                             [title]="copiedMessageId() === message.id ? 'Copied!' : 'Copy response'">
                       @if (copiedMessageId() === message.id) {
@@ -360,6 +370,11 @@
                       }
                     </div>
                   </div>
+                }
+                @if (message.role === 'assistant' ? getRecordScopeCoverage(message) : null; as coverage) {
+                  <p class="mt-2 rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                    {{ coverage }}
+                  </p>
                 }
                 <p class="text-[11px] mt-2 font-medium" [class]="message.role === 'user' ? 'text-right text-gray-400' : 'text-gray-400'">
                   {{ formatTime(message.timestamp) }}
@@ -406,7 +421,7 @@
               <span id="chat-tool-picker-title" class="text-sm font-medium text-gray-700">Select tools</span>
               <div class="flex items-center gap-2">
                 @if (selectedTools().length > 0) {
-                  <button (click)="clearSelectedTools()" class="min-h-11 px-3 text-xs text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50">Clear</button>
+                  <button type="button" (click)="clearSelectedTools()" class="min-h-11 px-3 text-xs text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50">Clear</button>
                 }
               </div>
           </div>
@@ -415,10 +430,14 @@
               <p class="text-sm text-gray-400">Loading...</p>
             } @else {
               <div class="flex flex-wrap gap-2">
-                @for (tool of availableTools(); track tool.tool_id) {
-                  <button (click)="selectTool(tool)"
-                          class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
-                          [class]="isToolSelected(tool) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'border-gray-200 text-gray-600 hover:border-emerald-200 hover:bg-emerald-50/50'">
+	                @for (tool of availableTools(); track tool.tool_id) {
+	                  <button type="button" (click)="selectTool(tool)"
+	                          [disabled]="isToolUnavailable(tool)"
+	                          [title]="toolUnavailableReason(tool) || tool.description || tool.name"
+	                          class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
+	                          [class]="isToolSelected(tool) ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'border-gray-200 text-gray-600 hover:border-emerald-200 hover:bg-emerald-50/50'"
+	                          [class.opacity-50]="isToolUnavailable(tool)"
+	                          [class.cursor-not-allowed]="isToolUnavailable(tool)">
                     <span>{{ getToolIcon(tool) }}</span>
                     <span>{{ tool.name }}</span>
                     @if (isToolSelected(tool)) {
@@ -454,97 +473,89 @@
         </app-responsive-overlay>
       }
 
-      <!-- Knowledge Base Picker Popover -->
-      @if (showKBPicker()) {
+      <!-- Record Picker Popover -->
+      @if (showScopePicker()) {
         <app-responsive-overlay
           [open]="true"
           mode="auto"
-          labelledBy="chat-kb-picker-title"
+          labelledBy="chat-scope-picker-title"
           panelClass="md:max-w-4xl"
-          (closed)="showKBPicker.set(false)"
+          (closed)="showScopePicker.set(false)"
         >
           <div overlayHeader class="w-full flex items-center justify-between gap-3">
-              <span id="chat-kb-picker-title" class="text-sm font-medium text-gray-700">Knowledge Base</span>
-              <div class="flex items-center gap-2">
-                @if (selectedKBEntries().length > 0) {
-                  <button (click)="selectedKBEntries.set([])" class="min-h-11 px-3 text-xs text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50">Clear</button>
-                }
-              </div>
+            <span id="chat-scope-picker-title" class="text-sm font-medium text-gray-700">Select record</span>
+            @if (isRecordScoped()) {
+              <button type="button" (click)="clearRecordScope()" class="min-h-11 px-3 text-xs text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-50">Clear</button>
+            }
           </div>
           <div overlayBody class="p-4">
+            <input
+              type="search"
+              [ngModel]="recordSearchText()"
+              (ngModelChange)="onRecordSearchChange($event)"
+              class="mb-3 min-h-11 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-blue-300 focus:ring-2 focus:ring-blue-100"
+              placeholder="Search matters or projects"
+              aria-label="Search matters or projects"
+            />
 
-            <!-- Token Budget Progress Bar -->
-            @if (selectedKBEntries().length > 0) {
-              <div class="mb-3">
-                <div class="flex items-center justify-between text-xs mb-1">
-                  <span class="font-medium"
-                        [class]="budgetStatus() === 'exceeded' ? 'text-red-600' : budgetStatus() === 'warning' ? 'text-amber-600' : 'text-indigo-600'">
-                    {{ selectedTokenTotal().toLocaleString() }} / 2,000 tokens
-                  </span>
-                  <span class="text-gray-400">{{ budgetPercent() }}%</span>
-                </div>
-                <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                  <div class="h-full rounded-full transition-all duration-300"
-                       [style.width.%]="budgetBarWidth()"
-                       [class]="budgetStatus() === 'exceeded' ? 'bg-red-500' : budgetStatus() === 'warning' ? 'bg-amber-500' : 'bg-indigo-500'">
-                  </div>
-                </div>
-                @if (budgetStatus() === 'exceeded') {
-                  <p class="text-xs text-red-500 mt-1">Token budget exceeded; some entries may be truncated</p>
-                }
-              </div>
-            }
-
-            @if (kbEntries().length === 0 && kbLoaded) {
-              <p class="text-sm text-gray-400 py-2">No knowledge base entries yet. Create them in My Business > Knowledge Base.</p>
-            } @else if (!kbLoaded) {
-              <p class="text-sm text-gray-400">Loading...</p>
-            } @else {
-              <div class="max-h-48 overflow-y-auto">
-                @if (groupedEntries().length > 1) {
-                  <!-- Grouped by scope -->
-                  @for (group of groupedEntries(); track group.scope) {
-                    <div class="mb-2">
-                      <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider px-1 mb-1.5">{{ group.label }}</p>
-                      <div class="flex flex-wrap gap-2">
-                        @for (entry of group.entries; track entry.entry_id) {
-                          <button (click)="toggleKBEntry(entry)"
-                                  class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
-                                  [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
-                            <svg class="w-3.5 h-3.5 opacity-60 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                            <span class="truncate max-w-[180px]">{{ entry.title }}</span>
-                            <span class="text-[10px] opacity-50 flex-shrink-0">{{ entry.token_count }} tks</span>
-                            @if (isKBEntrySelected(entry)) {
-                              <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                            }
-                          </button>
-                        }
-                      </div>
-                    </div>
+            <div class="space-y-3">
+              @if (isLoadingMatters() || isLoadingProjects()) {
+                <p class="text-sm text-gray-400">Loading...</p>
+              }
+              @if (matterLoadError()) {
+                <p class="text-sm text-rose-600">{{ matterLoadError() }}</p>
+              }
+              @if (projectLoadError()) {
+                <p class="text-sm text-rose-600">{{ projectLoadError() }}</p>
+              }
+              @if (!isLoadingMatters() && !isLoadingProjects() && matters().length === 0 && filteredProjects().length === 0 && recordSearchText().trim()) {
+                <p class="text-sm text-gray-400">No records found.</p>
+              }
+              <div class="max-h-72 overflow-y-auto pr-1">
+                <div class="flex flex-wrap gap-2">
+                  @if (!recordSearchText().trim()) {
+                    <button type="button"
+                            (click)="clearRecordScope()"
+                            class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
+                            [class]="!isRecordScoped() ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-gray-200 text-gray-600 hover:border-blue-200 hover:bg-blue-50/50'">
+                      <span>Workspace</span>
+                      @if (!isRecordScoped()) {
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                      }
+                    </button>
                   }
-                } @else {
-                  <!-- Flat list (single group or no groups) -->
-                  <div class="flex flex-wrap gap-2">
-                    @for (entry of kbEntries(); track entry.entry_id) {
-                      <button (click)="toggleKBEntry(entry)"
-                              class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
-                              [class]="isKBEntrySelected(entry) ? 'bg-purple-50 border-purple-300 text-purple-700' : 'border-gray-200 text-gray-600 hover:border-purple-200 hover:bg-purple-50/50'">
-                        <svg class="w-3.5 h-3.5 opacity-60 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                        <span class="truncate max-w-[180px]">{{ entry.title }}</span>
-                        <span class="text-[10px] opacity-50 flex-shrink-0">{{ entry.token_count }} tks</span>
-                        @if (isKBEntrySelected(entry)) {
-                          <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                        }
-                      </button>
-                    }
-                  </div>
-                }
+                  @for (matter of matters(); track matter.matter_id) {
+                    <button type="button"
+                            (click)="selectMatterScope(matter)"
+                            class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
+                            [class]="isMatterScopeSelected(matter) ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-gray-200 text-gray-600 hover:border-blue-200 hover:bg-blue-50/50'"
+                            [title]="matter.title">
+                      <span>Matter</span>
+                      <span class="max-w-60 truncate">{{ matter.title }}</span>
+                      @if (isMatterScopeSelected(matter)) {
+                        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                      }
+                    </button>
+                  }
+                  @for (project of filteredProjects(); track project.id) {
+                    <button type="button"
+                            (click)="selectProjectScope(project)"
+                            class="min-h-11 flex items-center gap-1.5 px-3 rounded-lg border text-sm transition-all"
+                            [class]="isProjectScopeSelected(project) ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-gray-200 text-gray-600 hover:border-blue-200 hover:bg-blue-50/50'"
+                            [title]="project.name">
+                      <span>Project</span>
+                      <span class="max-w-60 truncate">{{ project.name }}</span>
+                      @if (isProjectScopeSelected(project)) {
+                        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                      }
+                    </button>
+                  }
+                </div>
               </div>
-            }
+            </div>
           </div>
         </app-responsive-overlay>
       }
-
       @if (showRetryConfirm()) {
         <app-confirm-dialog
           [open]="showRetryConfirm()"
@@ -560,33 +571,45 @@
 
       <!-- Composer -->
       <div class="mx-auto px-4 sm:px-6 py-4 transition-all duration-300" [class]="showSidebar() ? 'max-w-4xl' : 'max-w-5xl'">
-        <!-- Context Chips (selected tools + document + KB entries) -->
-        @if (selectedTools().length > 0 || selectedDocument() || selectedKBEntries().length > 0) {
+        <!-- Context Chips (selected records + tools + document) -->
+        @if (isRecordScoped() || selectedTools().length > 0 || selectedDocument()) {
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            @for (tool of selectedTools(); track tool.tool_id) {
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs text-emerald-700">
-                <span class="font-semibold">Using</span>
-                {{ tool.name }}
-                <button (click)="removeSelectedTool(tool.tool_id)" class="hover:text-emerald-900" [attr.aria-label]="'Remove ' + tool.name">
+            @if (matterScope(); as matter) {
+              <span class="inline-flex max-w-full items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
+                <span class="font-semibold">Matter</span>
+                <span class="max-w-52 truncate" [title]="matter.title">{{ matter.title }}</span>
+                <button type="button" (click)="clearRecordScope()" class="hover:text-blue-900" aria-label="Remove selected matter">
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </span>
             }
-            @if (selectedDocument()) {
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
-                {{ selectedDocument()!.filename.length > 25 ? selectedDocument()!.filename.substring(0, 25) + '...' : selectedDocument()!.filename }}
-                <button (click)="onDocumentRemoved()" class="hover:text-blue-900" aria-label="Remove selected document">
+            @if (projectScope(); as project) {
+              <span class="inline-flex max-w-full items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
+                <span class="font-semibold">Project</span>
+                <span class="max-w-52 truncate" [title]="project.title">{{ project.title }}</span>
+                <button type="button" (click)="clearRecordScope()" class="hover:text-blue-900" aria-label="Remove selected project">
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
               </span>
             }
-            @for (kb of selectedKBEntries(); track kb.entry_id) {
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 border border-purple-200 rounded-full text-xs text-purple-700">
-                {{ kb.title.length > 25 ? kb.title.substring(0, 25) + '...' : kb.title }}
-                <button (click)="removeKBEntry(kb)" class="hover:text-purple-900" [attr.aria-label]="'Remove ' + kb.title">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-              </span>
+            @if (!isRecordScoped()) {
+              @for (tool of selectedTools(); track tool.tool_id) {
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs text-emerald-700">
+                  <span class="font-semibold">Using</span>
+                  {{ tool.name }}
+                  <button type="button" (click)="removeSelectedTool(tool.tool_id)" class="hover:text-emerald-900" [attr.aria-label]="'Remove ' + tool.name">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                  </button>
+                </span>
+              }
+              @if (selectedDocument()) {
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
+                  {{ selectedDocument()!.filename.length > 25 ? selectedDocument()!.filename.substring(0, 25) + '...' : selectedDocument()!.filename }}
+                  <button type="button" (click)="onDocumentRemoved()" class="hover:text-blue-900" aria-label="Remove selected document">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                  </button>
+                </span>
+              }
             }
           </div>
         }
@@ -594,7 +617,8 @@
         <!-- Input Row: [tools btn] [docs btn] [textarea] [send btn] -->
         <div class="flex flex-wrap sm:flex-nowrap items-end gap-2">
           <!-- Tool button -->
-          <button
+          @if (!isRecordScoped()) {
+          <button type="button"
             (click)="toggleToolPicker(); $event.stopPropagation()"
                   class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
                   [class]="showToolPicker() || selectedTools().length > 0 ? 'bg-emerald-100 text-emerald-600' : 'hover:bg-gray-100 text-gray-400'"
@@ -602,15 +626,17 @@
                   aria-label="Select tools">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
           </button>
+          }
 
           <!-- Document button with onboarding tooltip -->
+          @if (!isRecordScoped()) {
           <div class="relative order-1 sm:order-none flex-shrink-0">
             @if (showDocTip()) {
               <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 animate-fade-in">
                 <div class="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 whitespace-nowrap shadow-lg flex items-center gap-2">
                   <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
                   <span>Attach a document for more accurate analysis</span>
-                  <button
+                  <button type="button"
                     (click)="dismissDocTip(); $event.stopPropagation()"
                     class="ml-1 text-gray-400 hover:text-white"
                     aria-label="Dismiss document tip">
@@ -620,7 +646,7 @@
                 <div class="w-2 h-2 bg-gray-900 rotate-45 mx-auto -mt-1"></div>
               </div>
             }
-            <button
+            <button type="button"
               (click)="toggleDocumentPicker(); dismissDocTip(); $event.stopPropagation()"
                     class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors mb-0.5"
                     [class]="showDocumentPicker() || selectedDocument() ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-400'"
@@ -629,15 +655,16 @@
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
             </button>
           </div>
+          }
 
-          <!-- KB button -->
-          <button
-            (click)="toggleKBPicker(); $event.stopPropagation()"
+          <!-- Scope button -->
+          <button type="button"
+            (click)="toggleScopePicker(); $event.stopPropagation()"
                   class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
-                  [class]="showKBPicker() || selectedKBEntries().length > 0 ? 'bg-purple-100 text-purple-600' : 'hover:bg-gray-100 text-gray-400'"
-                  title="Knowledge Base (optional)"
-                  aria-label="Open knowledge base">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                  [class]="showScopePicker() || isRecordScoped() ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-400'"
+                  title="Select record"
+                  aria-label="Select record">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 19h8a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
           </button>
 
           <!-- Textarea -->
@@ -646,14 +673,14 @@
                       (input)="autoGrowTextarea($event)"
                       (focus)="closeAllPopovers()"
                       inputmode="text"
-                      placeholder="Ask about your documents..."
+                      [placeholder]="activePlaceholder()"
                       rows="1"
                       class="w-full px-3 py-2.5 border border-gray-200 rounded-xl resize-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-base bg-gray-50 focus:bg-white transition-colors max-h-40 overflow-y-auto"
                       [disabled]="isActiveSessionQuerying()"></textarea>
           </div>
 
           <!-- Send button -->
-          <button (click)="onSubmit()" [disabled]="!queryText.trim() || isActiveSessionQuerying()"
+          <button type="button" (click)="onSubmit()" [disabled]="!queryText.trim() || isActiveSessionQuerying()"
                   class="order-3 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:cursor-not-allowed text-white rounded-xl transition-colors flex-shrink-0 mb-0.5"
                   aria-label="Send message">
             @if (isActiveSessionQuerying()) {

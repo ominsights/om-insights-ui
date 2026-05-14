@@ -25,7 +25,6 @@ import {
 import { AuthService } from './auth.service';
 import { BusinessService } from './business.service';
 import { IdentityScopeService } from './identity-scope.service';
-import { BusinessPlan } from '@core/models/business.model';
 
 export interface QueryHistoryItem {
   id: string;
@@ -64,9 +63,12 @@ export interface QueryOptions {
   dataType?: DataType;
   debug?: boolean;
   document_id?: string;    // Scope retrieval to a single document's chunks
+  matter_id?: string;      // Scope retrieval to one legal matter's linked record
+  project_id?: string;     // Scope retrieval to one workspace project's linked documents
   session_id?: string;     // Override session ID for backend persistence
   idempotency_key?: string; // Reused for explicit user retry of the same request
-  document_filenames?: string[];  // User's uploaded doc filenames for context-aware tool selection
+  document_filenames?: string[];  // Explicitly selected document filenames; not a passive uploaded-doc inventory
+  document_scope_origin?: 'selected_document' | 'document_chat' | 'explicit_user_selection';
   kb_entry_ids?: string[]; // Knowledge Base entries to inject into this query
 }
 
@@ -134,6 +136,16 @@ export class QueryService {
     const userId = this.authService.currentUser()?.id;
 
     const responseMode = this.normalizeResponseMode(options?.responseMode);
+    const metadata: Record<string, unknown> = {};
+    if (options?.kb_entry_ids?.length) {
+      metadata['kb_entry_ids'] = options.kb_entry_ids;
+    }
+    if (options?.document_id) {
+      metadata['document_scope_origin'] = options.document_scope_origin || 'selected_document';
+    }
+    const scopedDocumentFilenames = options?.document_id
+      ? options.document_filenames?.filter(name => !!name?.trim())
+      : undefined;
 
     const request: QueryRequest = {
       request_id: this.generateRequestId(),
@@ -142,14 +154,19 @@ export class QueryService {
       session_id: options?.session_id || this._currentSessionId() || this.generateSessionId(),
       idempotency_key: options?.idempotency_key || this.generateIdempotencyKey(),
       query,
+      matter_id: options?.matter_id,
+      project_id: options?.project_id,
       domain: this.getBusinessDomain(),
-      tier: this.mapPlanToTier(this.businessService.currentBusiness()?.plan),
       active_tools: options?.tools,
-      document_filenames: options?.document_filenames,
+      document_filenames: scopedDocumentFilenames?.length ? scopedDocumentFilenames : undefined,
       response_mode: responseMode,
       data_type: options?.dataType,
-      filters: options?.document_id ? { document_id: options.document_id } : undefined,
-      metadata: options?.kb_entry_ids?.length ? { kb_entry_ids: options.kb_entry_ids } : undefined,
+      filters: options?.matter_id || options?.project_id
+        ? undefined
+        : options?.document_id
+          ? { document_id: options.document_id }
+          : undefined,
+      metadata: Object.keys(metadata).length ? metadata : undefined,
       debug: options?.debug || false
     };
 
@@ -345,26 +362,6 @@ export class QueryService {
    */
   private getBusinessDomain(): string {
     return this.businessService.currentBusiness()?.domain || 'all';
-  }
-
-  /**
-   * Map BusinessPlan enum to CE tier values.
-   * CE accepts: 'free' | 'pro' | 'enterprise'
-   * Business model has: 'free' | 'starter' | 'growth' | 'pro'
-   *
-   * Mapping: free -> free, starter/growth -> free, pro -> pro
-   * Enterprise is not in BusinessPlan yet — reserved for future.
-   */
-  private mapPlanToTier(plan?: string): 'free' | 'pro' | 'enterprise' {
-    switch (plan) {
-      case BusinessPlan.PRO:
-        return 'pro';
-      case BusinessPlan.FREE:
-      case BusinessPlan.STARTER:
-      case BusinessPlan.GROWTH:
-      default:
-        return 'free';
-    }
   }
 
   private normalizeResponseMode(mode?: ResponseMode): ResponseMode {

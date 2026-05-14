@@ -1,10 +1,10 @@
 /**
  * Owner Chat Component
- * AI chat interface with tool selection
+ * AI chat interface with explicit record selection
  * 
  * Features:
  * - Clean chat UI with session management
- * - Tool picker panel
+ * - Tool, document, and record picker panels
  * - Selected tool chip in input
  * - Pre-fill from dashboard "Try it" buttons
  * - Session sync across devices via backend
@@ -13,7 +13,7 @@
 import { Component, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs/operators';
 import { QueryOptions, QueryService } from '@core/services/query.service';
@@ -21,15 +21,16 @@ import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
 import { SessionService, ChatSession, ChatMessage, QueryRetrySnapshot } from '@core/services/session.service';
-import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { IdentityScopeService } from '@core/services/identity-scope.service';
 import { Tool, ToolSideEffect } from '@core/models/tool.model';
-import { KBEntry } from '@core/models/knowledge-base.model';
+import { Project } from '@core/models/business.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 import { ConfirmDialogComponent } from '@shared/components/modals';
+import { LegalMatterApiService } from '../../../verticals/legal/services/legal-matter-api.service';
+import { LegalMatter } from '../../../verticals/legal/models/legal-matter.model';
 
 interface SelectedTool {
   tool_id: string;
@@ -40,10 +41,23 @@ interface SelectedTool {
 
 type SelectedTools = SelectedTool[];
 
+interface MatterChatScope {
+  matterId: string;
+  title: string;
+  linkedDocumentCount: number;
+}
+
+interface ProjectChatScope {
+  projectId: string;
+  title: string;
+  documentCount: number;
+}
+
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
   imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent, ResponsiveOverlayComponent, ConfirmDialogComponent],
+  providers: [LegalMatterApiService],
   templateUrl: './owner-chat.component.html',
   styleUrls: ['./owner-chat.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -54,12 +68,14 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private askAiFmpMarked = false;
 
   private readonly queryService = inject(QueryService);
+  private readonly route = inject(ActivatedRoute);
   private readonly businessService = inject(BusinessService);
   private readonly authService = inject(AuthService);
   private readonly toolService = inject(ToolService);
   private readonly sessionService = inject(SessionService);
-  private readonly kbService = inject(KnowledgeBaseService);
   private readonly identityScope = inject(IdentityScopeService);
+  private readonly legalMatterApi = inject(LegalMatterApiService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   // UI State
@@ -69,6 +85,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   isLoadingSessions = this.sessionService.isLoading;
   error = signal<string | null>(null);
   private shouldScrollToBottom = false;
+  readonly matterScope = signal<MatterChatScope | null>(null);
+  readonly projectScope = signal<ProjectChatScope | null>(null);
+  readonly isMatterScoped = computed(() => !!this.matterScope());
+  readonly isProjectScoped = computed(() => !!this.projectScope());
+  readonly isRecordScoped = computed(() => this.isMatterScoped() || this.isProjectScoped());
 
   // Per-session query tracking — allows concurrent queries across sessions
   private readonly queryingSessionIds = signal<Set<string>>(new Set());
@@ -90,60 +111,26 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   readonly showRetryConfirm = signal(false);
   readonly pendingRetryMessage = signal<ChatMessage | null>(null);
 
-  // Knowledge Base picker state
-  readonly kbEntries = signal<KBEntry[]>([]);
-  readonly selectedKBEntries = signal<KBEntry[]>([]);
-  readonly showKBPicker = signal(false);
-  kbLoaded = false;
+  // Scope picker state
+  readonly matters = signal<LegalMatter[]>([]);
+  readonly projects = signal<Project[]>([]);
+  readonly showScopePicker = signal(false);
+  readonly recordSearchText = signal('');
+  readonly isLoadingMatters = signal(false);
+  readonly isLoadingProjects = signal(false);
+  readonly matterLoadError = signal<string | null>(null);
+  readonly projectLoadError = signal<string | null>(null);
+  private mattersLoaded = false;
+  private projectsLoaded = false;
+  private matterSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private matterSearchRequestId = 0;
 
-  // Token budget constants and computed signals
-  readonly TOKEN_BUDGET = 2000;
-
-  readonly selectedTokenTotal = computed(() =>
-    this.selectedKBEntries().reduce((sum, e) => sum + (e.token_count || 0), 0)
-  );
-
-  readonly budgetPercent = computed(() =>
-    Math.round((this.selectedTokenTotal() / this.TOKEN_BUDGET) * 100)
-  );
-
-  readonly budgetBarWidth = computed(() =>
-    Math.min(this.budgetPercent(), 100)
-  );
-
-  readonly budgetStatus = computed(() => {
-    const pct = this.budgetPercent();
-    if (pct > 100) return 'exceeded';
-    if (pct > 80) return 'warning';
-    return 'normal';
-  });
-
-  // Scope-aware grouping
-  readonly groupedEntries = computed(() => {
-    const entries = this.kbEntries();
-
-    const scopeOrder = ['document_context', 'project', 'domain', 'subdomain', 'business'];
-    const scopeLabels: Record<string, string> = {
-      document_context: 'This Document',
-      project: 'This Project',
-      domain: 'This Domain',
-      subdomain: 'This Domain',
-      business: 'All Queries',
-    };
-
-    const groups: { label: string; scope: string; entries: KBEntry[] }[] = [];
-    for (const scope of scopeOrder) {
-      const scopeEntries = entries.filter(e => e.scope === scope);
-      if (scopeEntries.length > 0) {
-        groups.push({
-          label: scopeLabels[scope] || scope,
-          scope,
-          entries: scopeEntries,
-        });
-      }
+  readonly filteredProjects = computed(() => {
+    const query = this.recordSearchText().trim().toLowerCase();
+    if (!query) {
+      return this.projects();
     }
-
-    return groups;
+    return this.projects().filter(project => project.name.toLowerCase().includes(query));
   });
 
   // Cached document filenames for context-aware tool selection (loaded once on init)
@@ -196,7 +183,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   messages = computed(() => this.activeSession()?.messages || []);
 
-  availableTools = computed(() => this.tools().filter(t => t.available));
+  availableTools = computed(() => this.tools().filter(t =>
+    t.available && t.selection_visibility !== 'hidden' && t.disabled_by_plan !== true
+  ));
 
   firstName = computed(() => {
     const name = this.authService.currentUser()?.name || 'there';
@@ -205,6 +194,22 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   // Suggested prompts: context-aware based on uploaded documents.
   readonly suggestedPrompts = computed(() => {
+    if (this.matterScope()) {
+      return [
+        { icon: '📄', text: 'What did the last order say?' },
+        { icon: '✅', text: 'What directions are still pending?' },
+        { icon: '🔎', text: 'Where are costs or compliance mentioned?' },
+        { icon: '📌', text: 'What is not found in the linked matter sources?' },
+      ];
+    }
+    if (this.projectScope()) {
+      return [
+        { icon: '📄', text: 'Summarize the documents in this project' },
+        { icon: '🔎', text: 'Which documents mention the key risks?' },
+        { icon: '✅', text: 'What action items appear in this project?' },
+        { icon: '📌', text: 'What is not found in the linked project sources?' },
+      ];
+    }
     const docs = this.cachedDocFilenames();
     if (docs.length > 0) {
       const firstDoc = docs[0].length > 30 ? docs[0].substring(0, 30) + '...' : docs[0];
@@ -225,6 +230,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   ngOnInit(): void {
     this.markPerf('ask_ai.fmp.start');
+    this.initMatterScopeFromRoute();
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
       this.showSidebar.set(false);
     }
@@ -232,6 +238,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       if (this.copyResetTimer) clearTimeout(this.copyResetTimer);
       if (this.summaryCopyTimer) clearTimeout(this.summaryCopyTimer);
       if (this.docTipTimer) clearTimeout(this.docTipTimer);
+      if (this.matterSearchTimer) clearTimeout(this.matterSearchTimer);
     });
     this.loadBusiness();
     this.loadSessions();
@@ -243,6 +250,146 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       this.scrollToBottom();
       this.shouldScrollToBottom = false;
     }
+  }
+
+  private initMatterScopeFromRoute(): void {
+    this.applyRecordScopeFromParams(this.route.snapshot.queryParamMap);
+
+    let skippedInitialEmission = false;
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      if (!skippedInitialEmission) {
+        skippedInitialEmission = true;
+        return;
+      }
+      if (this.applyRecordScopeFromParams(params) && this.hasBusinessRegistered()) {
+        this.loadSessions();
+      }
+    });
+  }
+
+  private applyRecordScopeFromParams(params: ParamMap): boolean {
+    const matterId = (params.get('matter_id') || '').trim();
+    const projectId = (params.get('project_id') || '').trim();
+    const previousScopeKey = this.recordScopeKey();
+    if (matterId) {
+      const rawCount = Number(params.get('linked_documents') || 0);
+      this.clearGenericScopeSelections();
+      this.matterScope.set({
+        matterId,
+        title: (params.get('matter_title') || 'this matter').trim() || 'this matter',
+        linkedDocumentCount: Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 0,
+      });
+      this.projectScope.set(null);
+      this.showSidebar.set(false);
+      return previousScopeKey !== this.recordScopeKey();
+    }
+    if (projectId) {
+      const rawCount = Number(params.get('project_documents') || 0);
+      this.clearGenericScopeSelections();
+      this.projectScope.set({
+        projectId,
+        title: (params.get('project_title') || 'this project').trim() || 'this project',
+        documentCount: Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 0,
+      });
+      this.matterScope.set(null);
+      this.showSidebar.set(false);
+      return previousScopeKey !== this.recordScopeKey();
+    }
+    if (!previousScopeKey) {
+      return false;
+    }
+    this.matterScope.set(null);
+    this.projectScope.set(null);
+    this.showSidebar.set(true);
+    return true;
+  }
+
+  private clearGenericScopeSelections(): void {
+    this.selectedTools.set([]);
+    this.selectedDocument.set(null);
+  }
+
+  private recordScopeKey(): string | null {
+    const matter = this.matterScope();
+    if (matter) {
+      return `matter:${matter.matterId}`;
+    }
+    const project = this.projectScope();
+    return project ? `project:${project.projectId}` : null;
+  }
+
+  private scopedSessionId(): string | null {
+    const matter = this.matterScope();
+    if (matter) {
+      return `matter_chat_${matter.matterId}`;
+    }
+    const project = this.projectScope();
+    return project ? `project_chat_${project.projectId}` : null;
+  }
+
+  private scopedSessionTitle(): string {
+    const matter = this.matterScope();
+    if (matter) {
+      return `Matter: ${matter.title}`;
+    }
+    const project = this.projectScope();
+    return project ? `Project: ${project.title}` : 'New Chat';
+  }
+
+  activeScopeTitle(): string {
+    if (this.matterScope()) {
+      return 'Matter selected';
+    }
+    if (this.projectScope()) {
+      return 'Project selected';
+    }
+    return 'Ask AI';
+  }
+
+  activeScopeSubtitle(): string {
+    if (this.matterScope()) {
+      return 'Matter';
+    }
+    if (this.projectScope()) {
+      return 'Project';
+    }
+    return 'Documents and tools';
+  }
+
+  activePlaceholder(): string {
+    if (this.matterScope()) {
+      return 'Ask about this matter...';
+    }
+    if (this.projectScope()) {
+      return 'Ask about this project...';
+    }
+    return 'Ask anything, or choose a document/tool...';
+  }
+
+  activeScopeChip(): string {
+    const matter = this.matterScope();
+    if (matter) {
+      return matter.title;
+    }
+    const project = this.projectScope();
+    if (project) {
+      return project.title;
+    }
+    return 'Workspace scope';
+  }
+
+  activeScopeCoverageLabel(): string {
+    const matter = this.matterScope();
+    if (matter) {
+      const label = matter.linkedDocumentCount === 1 ? '1 linked document' : `${matter.linkedDocumentCount} linked documents`;
+      return `${label} · court timeline · verified directions`;
+    }
+    const project = this.projectScope();
+    if (project) {
+      const label = project.documentCount === 1 ? '1 project document' : `${project.documentCount} project documents`;
+      return `${label} · project-only search`;
+    }
+    return 'Workspace documents and selected tools';
   }
 
   private loadBusiness(): void {
@@ -309,10 +456,43 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadSessions(): void {
+    if (this.isRecordScoped()) {
+      this.loadScopedSession();
+      return;
+    }
     // Load session list immediately — don't wait for sync
     this.loadSessionList();
     // Sync local sessions to backend in the background (non-blocking)
     this.sessionService.syncLocalToBackend().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  private loadScopedSession(): void {
+    const sessionId = this.scopedSessionId();
+    if (!sessionId) {
+      this.markAskAiFmp();
+      return;
+    }
+    const now = new Date();
+    this.activeSessionId.set(sessionId);
+    this.queryService.setSessionId(sessionId);
+    this.sessionService.updateLocalSession({
+      id: sessionId,
+      title: this.scopedSessionTitle(),
+      messages: [],
+      createdAt: now,
+      updatedAt: now,
+      isHydrated: false,
+      isHydrating: true,
+    }, false, { persist: false });
+    this.sessionService.ensureSessionHydrated(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.markAskAiFmp();
+          setTimeout(() => this.scrollToBottom(), 50);
+        },
+        error: () => this.markAskAiFmp(),
+      });
   }
 
   private loadSessionList(): void {
@@ -359,6 +539,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   createNewSession(): void {
+    if (this.isRecordScoped()) {
+      return;
+    }
     this.sessionService.createSession('New Chat').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (session) => {
         this.activeSessionId.set(session.id);
@@ -509,62 +692,120 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const newState = !this.showToolPicker();
     this.showToolPicker.set(newState);
     if (newState) this.showDocumentPicker.set(false);
+    if (newState) this.showScopePicker.set(false);
   }
 
   toggleDocumentPicker(): void {
     const newState = !this.showDocumentPicker();
     this.showDocumentPicker.set(newState);
     if (newState) this.showToolPicker.set(false);
-    if (newState) this.showKBPicker.set(false);
+    if (newState) this.showScopePicker.set(false);
   }
 
   closeAllPopovers(): void {
     this.showToolPicker.set(false);
     this.showDocumentPicker.set(false);
-    this.showKBPicker.set(false);
+    this.showScopePicker.set(false);
   }
 
-  // ── Knowledge Base Picker ──────────────────────────────────
+  // ── Scope Picker ──────────────────────────────────
 
-  toggleKBPicker(): void {
-    const newState = !this.showKBPicker();
-    this.showKBPicker.set(newState);
+  toggleScopePicker(): void {
+    const newState = !this.showScopePicker();
+    this.showScopePicker.set(newState);
     if (newState) {
       this.showToolPicker.set(false);
       this.showDocumentPicker.set(false);
-      if (!this.kbLoaded) this.loadKBEntries();
+      if (!this.mattersLoaded) this.loadMattersForScope();
+      if (!this.projectsLoaded) this.loadProjectsForScope();
     }
   }
 
-  private loadKBEntries(): void {
-    this.kbService.listEntries({ page_size: 50, is_active: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (res) => {
-        this.kbEntries.set(res.items || []);
-        this.kbLoaded = true;
+  onRecordSearchChange(value: string): void {
+    this.recordSearchText.set(value);
+    if (this.matterSearchTimer) clearTimeout(this.matterSearchTimer);
+    this.matterSearchTimer = setTimeout(() => this.loadMattersForScope({ forceRefresh: true }), 250);
+  }
+
+  private loadMattersForScope(options: { forceRefresh?: boolean } = {}): void {
+    if (this.mattersLoaded && !options.forceRefresh && !this.recordSearchText().trim()) {
+      return;
+    }
+    const requestId = ++this.matterSearchRequestId;
+    this.isLoadingMatters.set(true);
+    this.matterLoadError.set(null);
+    this.legalMatterApi.listMatters({
+      q: this.recordSearchText().trim() || undefined,
+      page: 1,
+      page_size: 25,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (response) => {
+        if (requestId !== this.matterSearchRequestId) return;
+        this.matters.set(response.matters || []);
+        this.mattersLoaded = true;
+        this.isLoadingMatters.set(false);
       },
       error: () => {
-        this.kbEntries.set([]);
-        this.kbLoaded = true;
+        if (requestId !== this.matterSearchRequestId) return;
+        this.matters.set([]);
+        this.mattersLoaded = true;
+        this.matterLoadError.set('Matters could not be loaded.');
+        this.isLoadingMatters.set(false);
       }
     });
   }
 
-  toggleKBEntry(entry: KBEntry): void {
-    const current = this.selectedKBEntries();
-    const exists = current.some(e => e.entry_id === entry.entry_id);
-    if (exists) {
-      this.selectedKBEntries.set(current.filter(e => e.entry_id !== entry.entry_id));
-    } else {
-      this.selectedKBEntries.set([...current, entry]);
-    }
+  private loadProjectsForScope(): void {
+    this.isLoadingProjects.set(true);
+    this.projectLoadError.set(null);
+    this.businessService.getProjectsWithDocuments().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (projects) => {
+        this.projects.set(projects || []);
+        this.projectsLoaded = true;
+        this.isLoadingProjects.set(false);
+      },
+      error: () => {
+        this.projects.set([]);
+        this.projectsLoaded = true;
+        this.projectLoadError.set('Projects could not be loaded. Try again from Projects.');
+        this.isLoadingProjects.set(false);
+      }
+    });
   }
 
-  isKBEntrySelected(entry: KBEntry): boolean {
-    return this.selectedKBEntries().some(e => e.entry_id === entry.entry_id);
+  selectProjectScope(project: Project): void {
+    this.showScopePicker.set(false);
+    this.router.navigate(['/my/chat'], {
+      queryParams: {
+        project_id: project.id,
+        project_title: project.name,
+        project_documents: project.documents?.length ?? 0,
+      },
+    });
   }
 
-  removeKBEntry(entry: KBEntry): void {
-    this.selectedKBEntries.set(this.selectedKBEntries().filter(e => e.entry_id !== entry.entry_id));
+  selectMatterScope(matter: LegalMatter): void {
+    this.showScopePicker.set(false);
+    this.router.navigate(['/my/chat'], {
+      queryParams: {
+        matter_id: matter.matter_id,
+        matter_title: matter.title,
+        linked_documents: matter.linked_document_ids?.length ?? 0,
+      },
+    });
+  }
+
+  clearRecordScope(): void {
+    this.showScopePicker.set(false);
+    this.router.navigate(['/my/chat']);
+  }
+
+  isMatterScopeSelected(matter: LegalMatter): boolean {
+    return this.matterScope()?.matterId === matter.matter_id;
+  }
+
+  isProjectScopeSelected(project: Project): boolean {
+    return this.projectScope()?.projectId === project.id;
   }
 
   @HostListener('document:keydown.escape')
@@ -578,10 +819,22 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   @HostListener('document:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (this.isTypingTarget(target)) {
+      return;
+    }
+
     if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
       event.preventDefault();
       this.toggleSidebar();
     }
+  }
+
+  private isTypingTarget(target: HTMLElement | null): boolean {
+    if (!target) return false;
+    const tag = target.tagName.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+    return target.isContentEditable;
   }
 
   onMainAreaClick(): void {
@@ -589,6 +842,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   selectTool(tool: Tool): void {
+    const unavailableReason = this.toolUnavailableReason(tool);
+    if (unavailableReason) {
+      this.error.set(unavailableReason);
+      if (tool.requires_document === true && !this.selectedDocument()) {
+        this.maybeShowDocTip();
+      }
+      this.queryInput()?.nativeElement?.focus();
+      return;
+    }
+
     const current = this.selectedTools();
     const exists = current.find(t => t.tool_id === tool.tool_id);
     
@@ -601,12 +864,23 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         slug: tool.slug,
         sideEffect: tool.side_effect
       }]);
-      // Show doc tip when an analyzer tool is selected (if no doc already picked)
-      if (tool.requires_document === true && !this.selectedDocument()) {
-        this.maybeShowDocTip();
-      }
+      this.error.set(null);
     }
     this.queryInput()?.nativeElement?.focus();
+  }
+
+  toolUnavailableReason(tool: Tool): string | null {
+    if (tool.disabled_by_plan === true) {
+      return 'This tool is disabled by your current plan.';
+    }
+    if (tool.requires_document === true && !this.selectedDocument()) {
+      return 'Select a document before using this document-scoped tool.';
+    }
+    return null;
+  }
+
+  isToolUnavailable(tool: Tool): boolean {
+    return this.toolUnavailableReason(tool) !== null;
   }
 
   isToolSelected(tool: Tool): boolean {
@@ -661,7 +935,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     }
 
     const userMessage = this.queryText.trim();
-    const selectedToolNames = this.selectedTools().map(t => t.name);
+    const matterScope = this.matterScope();
+    const projectScope = this.projectScope();
+    const isRecordScoped = !!matterScope || !!projectScope;
+    const selectedToolNames = isRecordScoped ? [] : this.selectedTools().map(t => t.name);
     const idempotencyKey = this.queryService.generateIdempotencyKey();
     this.queryText = '';
     this.resetTextareaHeight();
@@ -672,9 +949,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     // can fire immediately. The backend save happens in the background.
     if (!this.activeSessionId()) {
       const now = new Date();
+      const fallbackSessionId = this.scopedSessionId() || `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const fallbackSession: ChatSession = {
-        id: `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-        title: 'New Chat',
+        id: fallbackSessionId,
+        title: isRecordScoped ? this.scopedSessionTitle() : 'New Chat',
         messages: [],
         createdAt: now,
         updatedAt: now,
@@ -684,12 +962,15 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       this.activeSessionId.set(fallbackSession.id);
       this.queryService.setSessionId(fallbackSession.id);
       // Fire-and-forget: persist to backend
-      this.sessionService.saveSession(fallbackSession).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+      if (!isRecordScoped) {
+        this.sessionService.saveSession(fallbackSession).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+      }
     }
 
     // Track this session as querying
     const querySessionId = this.activeSessionId()!;
     this.queryingSessionIds.update(ids => { const next = new Set(ids); next.add(querySessionId); return next; });
+    const selectedSlugs = isRecordScoped ? [] : this.selectedTools().map(t => t.slug);
 
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}`,
@@ -698,7 +979,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       timestamp: new Date(),
       toolUsed: selectedToolNames[0],
       toolsUsed: selectedToolNames,
-      selectedTools: this.selectedTools().map(t => t.slug),
+      selectedTools: selectedSlugs,
       idempotencyKey
     };
 
@@ -720,12 +1001,22 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.shouldScrollToBottom = true;
 
     // Build options with active_tools if tools are selected
-    const selectedSlugs = this.selectedTools().map(t => t.slug);
-    const options: QueryOptions = { idempotency_key: idempotencyKey };
-    if (selectedSlugs.length > 0) options.tools = selectedSlugs;
-    if (this.selectedDocument()) options.document_id = this.selectedDocument()!.document_id;
-    if (this.cachedDocFilenames().length > 0) options.document_filenames = this.cachedDocFilenames();
-    if (this.selectedKBEntries().length > 0) options.kb_entry_ids = this.selectedKBEntries().map(e => e.entry_id);
+    const options: QueryOptions = {
+      idempotency_key: idempotencyKey,
+      session_id: querySessionId,
+    };
+    if (matterScope) {
+      options.matter_id = matterScope.matterId;
+    } else if (projectScope) {
+      options.project_id = projectScope.projectId;
+    } else {
+      if (selectedSlugs.length > 0) options.tools = selectedSlugs;
+      if (this.selectedDocument()) {
+        options.document_id = this.selectedDocument()!.document_id;
+        options.document_filenames = [this.selectedDocument()!.filename];
+        options.document_scope_origin = 'selected_document';
+      }
+    }
 
     const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, options);
 
@@ -771,11 +1062,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         if (this.activeSessionId() === querySessionId) {
           this.shouldScrollToBottom = true;
         }
-        // Only clear tools/document/KB if user is still on the same session
+        // Only clear generic tools/document scope if user is still on the same session.
         if (this.activeSessionId() === querySessionId) {
-          this.selectedTools.set([]);
-          this.selectedDocument.set(null);
-          this.selectedKBEntries.set([]);
+          if (!this.isRecordScoped()) {
+            this.selectedTools.set([]);
+            this.selectedDocument.set(null);
+          }
         }
       },
       error: (err) => {
@@ -864,8 +1156,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const options: QueryOptions = {
       tools: snapshot.selectedTools,
       document_id: snapshot.documentId || undefined,
+      matter_id: snapshot.matterId || undefined,
+      project_id: snapshot.projectId || undefined,
       document_filenames: snapshot.documentFilenames,
-      kb_entry_ids: snapshot.kbEntryIds,
+      document_scope_origin: snapshot.documentId ? 'selected_document' : undefined,
       session_id: snapshot.sessionId,
       idempotency_key: snapshot.idempotencyKey,
     };
@@ -994,11 +1288,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     return {
       query,
       selectedTools: [...(options.tools || [])],
-      selectedToolSideEffects: this.selectedTools().map(tool => tool.sideEffect || 'external_write'),
+      selectedToolSideEffects: options.matter_id || options.project_id ? [] : this.selectedTools().map(tool => tool.sideEffect || 'external_write'),
       documentId: options.document_id || null,
+      matterId: options.matter_id || null,
+      projectId: options.project_id || null,
       documentFilename: this.selectedDocument()?.filename || null,
       documentFilenames: [...(options.document_filenames || [])],
-      kbEntryIds: [...(options.kb_entry_ids || [])],
       sessionId,
       idempotencyKey,
       createdAt: new Date().toISOString(),
@@ -1141,6 +1436,26 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   getMessageSources(message: ChatMessage) {
     return message.sources || [];
+  }
+
+  getRecordScopeCoverage(message: ChatMessage): string | null {
+    const matterScope = message.structuredData?.['matter_scope'] as Record<string, unknown> | undefined;
+    if (matterScope) {
+      const linkedDocuments = Number(matterScope['linked_document_count'] || 0);
+      const timelineEvents = Number(matterScope['timeline_event_count'] || 0);
+      const verifiedDirections = Number(matterScope['verified_obligation_count'] || 0);
+      const documentLabel = linkedDocuments === 1 ? '1 linked document' : `${linkedDocuments} linked documents`;
+      const timelineLabel = timelineEvents === 1 ? '1 court event' : `${timelineEvents} court events`;
+      const directionLabel = verifiedDirections === 1 ? '1 verified direction' : `${verifiedDirections} verified directions`;
+      return `Answered from ${documentLabel}, ${timelineLabel}, and ${directionLabel}`;
+    }
+    const projectScope = message.structuredData?.['project_scope'] as Record<string, unknown> | undefined;
+    if (projectScope) {
+      const linkedDocuments = Number(projectScope['linked_document_count'] || 0);
+      const documentLabel = linkedDocuments === 1 ? '1 project document' : `${linkedDocuments} project documents`;
+      return `Answered from ${documentLabel} in this project`;
+    }
+    return null;
   }
 
   hasLaterAssistantSuccess(message: ChatMessage): boolean {

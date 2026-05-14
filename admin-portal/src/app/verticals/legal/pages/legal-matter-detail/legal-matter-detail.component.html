@@ -6,7 +6,17 @@
 
   @if (matter(); as currentMatter) {
     <!-- Readiness urgency banner -->
-    @if (readinessUrgencyBanner(); as urgencyBanner) {
+    @if (isPlanLockedMatter(currentMatter)) {
+      <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-4 flex items-start gap-3">
+        <lucide-icon name="lock" [size]="20" class="text-rose-700 mt-0.5"></lucide-icon>
+        <div class="min-w-0">
+          <p class="text-sm font-extrabold text-rose-950">Locked by current plan</p>
+          <p class="text-sm text-rose-800 mt-1">This matter is retained for records. Upgrade or delete matters to work on it again.</p>
+        </div>
+      </div>
+    }
+
+    @if (!isPlanLockedMatter(currentMatter) && readinessUrgencyBanner(); as urgencyBanner) {
       <div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p class="text-sm font-bold text-amber-900">{{ urgencyBanner }}</p>
         <button class="btn-primary btn-md w-full sm:w-auto" type="button" [disabled]="isPreparingReadiness()" (click)="prepareReadinessPacket()">
@@ -37,9 +47,17 @@
 
         <div class="flex items-center gap-2 shrink-0">
           <button
+            class="btn-secondary btn-md"
+            type="button"
+            (click)="askAboutMatter()"
+          >
+            <lucide-icon name="sparkles" [size]="17"></lucide-icon>
+            Ask about this matter
+          </button>
+          <button
             class="btn-primary btn-md"
             type="button"
-            [disabled]="isCheckingUpdates() || !currentMatter.cnr_number"
+            [disabled]="isCheckingUpdates() || !currentMatter.cnr_number || isPlanLockedMatter(currentMatter)"
             (click)="checkForUpdates()"
           >
             @if (isCheckingUpdates()) {
@@ -60,7 +78,7 @@
             </button>
             @if (showActionsMenu()) {
               <div class="actions-menu">
-                <button type="button" (click)="isEditing.set(!isEditing()); showActionsMenu.set(false)">
+                <button type="button" [disabled]="isPlanLockedMatter(currentMatter)" (click)="isEditing.set(!isEditing()); showActionsMenu.set(false)">
                   <lucide-icon name="pencil" [size]="15"></lucide-icon>
                   {{ isEditing() ? 'Close edit' : 'Edit details' }}
                 </button>
@@ -179,31 +197,40 @@
             />
           </section>
         } @else if (activeTab() === 'overview') {
-          @if (changeSignals().length) {
+          @if (newChangeSignals().length) {
             <section class="rounded-lg border border-amber-200 bg-amber-50 p-4 sm:p-5">
               <div class="flex items-start gap-3">
                 <lucide-icon name="triangle-alert" [size]="20" class="text-amber-700 mt-0.5"></lucide-icon>
-                <div class="min-w-0">
-                  <h2 class="text-sm font-extrabold text-amber-950">Court updates to review</h2>
-                  <p class="text-sm text-amber-800 mt-1">
-                    {{ newChangeSignalCount() }} update(s) detected after comparing the latest court data with this matter.
-                  </p>
-                  <div class="mt-3 space-y-2">
-                    @for (changeSignal of changeSignals(); track changeSignal.change_id || $index) {
-                      <div class="rounded-lg border border-amber-200 bg-white/70 p-3">
-                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                          <span class="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                            {{ changeSignalLabel(changeSignal) }}
-                          </span>
-                          <span class="text-xs font-semibold text-amber-800">{{ formatDateTime(changeSignal.detected_at) }}</span>
-                        </div>
-                        <p class="text-sm font-bold text-gray-900">{{ changeSignal.title }}</p>
-                        @if (changeSignal.description) {
-                          <p class="text-sm text-gray-600 mt-1">{{ changeSignal.description }}</p>
-                        }
-                      </div>
-                    }
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0">
+                      <h2 class="text-sm font-extrabold text-amber-950">Court updates</h2>
+                      <p class="text-sm text-amber-800 mt-1">Latest court check changed this matter.</p>
+                    </div>
+                    <button
+                      class="btn-secondary btn-sm shrink-0 border-amber-200 text-amber-900 hover:bg-amber-100"
+                      type="button"
+                      [disabled]="isSaving()"
+                      (click)="markCourtUpdatesReviewed()"
+                    >
+                      <lucide-icon name="check" [size]="14"></lucide-icon>
+                      Mark reviewed
+                    </button>
                   </div>
+                  <ul class="mt-3 space-y-2">
+                    @for (changeSignal of visibleChangeSignals(); track changeSignal.change_id || $index) {
+                      <li class="flex items-start gap-2 text-sm text-gray-800">
+                        <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600"></span>
+                        <span class="min-w-0">
+                          <strong class="font-bold text-gray-950">{{ changeSignalLabel(changeSignal) }}</strong>
+                          <span class="text-gray-600"> - {{ changeSignalSummary(changeSignal) }}</span>
+                        </span>
+                      </li>
+                    }
+                    @if (hiddenChangeSignalCount() > 0) {
+                      <li class="text-xs font-semibold text-amber-800">+{{ hiddenChangeSignalCount() }} more update(s)</li>
+                    }
+                  </ul>
                 </div>
               </div>
             </section>
@@ -222,14 +249,34 @@
                 <strong>{{ currentMatter.opponent_name || '-' }}</strong>
               </div>
               <div class="detail-field">
-                <span>Limitation</span>
-                <strong>{{ matterLimitationLabel(currentMatter) }}</strong>
+                <span>Current stage</span>
+                <strong>{{ courtStageLabel(currentMatter) }}</strong>
               </div>
               <div class="detail-field">
-                <span>Filing date</span>
-                <strong>{{ formatDate(currentMatter.filing_date) }}</strong>
+                <span>Last hearing</span>
+                <strong>{{ formatDate(currentMatter.last_hearing_date) }}</strong>
               </div>
             </div>
+
+            @if (latestCourtBusinessLine(currentMatter); as businessLine) {
+              <div class="mb-4 rounded-md border border-emerald-100 bg-emerald-50 p-3">
+                <p class="text-xs font-extrabold uppercase tracking-wide text-emerald-800">Latest court business</p>
+                <p class="mt-1 text-sm font-semibold leading-6 text-emerald-950">{{ businessLine }}</p>
+              </div>
+            }
+
+            @if (showCourtSyncNotice(currentMatter)) {
+              <div class="mb-4 rounded-md border p-3" [ngClass]="courtSyncClass(currentMatter)">
+                <div class="flex items-start gap-2">
+                  <lucide-icon name="refresh-cw" [size]="16" class="mt-0.5 shrink-0"></lucide-icon>
+                  <div class="min-w-0">
+                    <p class="text-xs font-extrabold uppercase tracking-wide">Court sync</p>
+                    <p class="mt-1 text-sm font-bold">{{ courtSyncLabel(currentMatter) }}</p>
+                    <p class="mt-0.5 text-xs font-semibold opacity-85">{{ courtSyncDetail(currentMatter) }}</p>
+                  </div>
+                </div>
+              </div>
+            }
 
             @if (currentMatter.notes) {
               <p class="text-sm text-gray-600 leading-6 whitespace-pre-line border-t border-gray-100 pt-3 mb-3">{{ currentMatter.notes }}</p>
@@ -243,7 +290,7 @@
               <div class="mt-4 grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div class="detail-field">
                   <span>Case type</span>
-                  <strong>{{ currentMatter.case_type || '-' }}</strong>
+                  <strong>{{ currentMatter.case_type_full || currentMatter.case_type || '-' }}</strong>
                 </div>
                 <div class="detail-field">
                   <span>Matter type</span>
@@ -260,6 +307,26 @@
                 <div class="detail-field">
                   <span>Filing number</span>
                   <strong>{{ currentMatter.filing_number || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Registration number</span>
+                  <strong>{{ currentMatter.registration_number || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Filing date</span>
+                  <strong>{{ formatDate(currentMatter.filing_date) }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Limitation</span>
+                  <strong>{{ matterLimitationLabel(currentMatter) }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Court data updated</span>
+                  <strong>{{ providerFreshnessLabel(currentMatter) }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Judge / Bench</span>
+                  <strong>{{ currentMatter.judges?.join(', ') || '-' }}</strong>
                 </div>
                 <div class="detail-field">
                   <span>Practice area</span>

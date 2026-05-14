@@ -26,6 +26,8 @@ export interface QueryRetrySnapshot {
   selectedTools: string[];
   selectedToolSideEffects: ToolSideEffect[];
   documentId?: string | null;
+  matterId?: string | null;
+  projectId?: string | null;
   documentFilename?: string | null;
   documentFilenames?: string[];
   kbEntryIds?: string[];
@@ -134,10 +136,14 @@ export class SessionService {
 
   /**
    * Load sessions from Backend, with local storage fallback.
-   * Excludes document-specific chat sessions (doc_chat_*) from the Ask AI sidebar.
+   * Excludes scoped chat sessions (doc_chat_*, matter_chat_*, and project_chat_*) from the Ask AI sidebar.
    */
   loadSessions(options: SessionLoadOptions = {}): Observable<ChatSession[]> {
-    const cachedSessions = this._sessions();
+    const allCachedSessions = this._sessions();
+    const cachedSessions = this.nonScopedSessions(allCachedSessions);
+    if (cachedSessions.length !== allCachedSessions.length) {
+      this._sessions.set(cachedSessions);
+    }
     if (!options.forceRefresh && cachedSessions.length > 0 && this.hasFreshSessionCache()) {
       this._isLoading.set(false);
       return of(cachedSessions);
@@ -155,11 +161,11 @@ export class SessionService {
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => {
         const backendSessions = (res.sessions || [])
-          .filter(s => !s.id?.startsWith('doc_chat_') && !s.document_id)
+          .filter(s => !this.isScopedChatSession(s.id) && !s.document_id)
           .map(s => this.mapBackendListItem(s));
         const merged = this.mergeSessionList(backendSessions);
         if (merged.length === 0) {
-          return this.loadFromLocalStorage();
+          return this.nonScopedSessions(this.loadFromLocalStorage());
         }
         return merged;
       }),
@@ -174,7 +180,7 @@ export class SessionService {
       }),
       catchError((err) => {
         console.error('SessionService: Failed to load sessions from backend, falling back to localStorage', err?.status, err?.message);
-        const local = this.loadFromLocalStorage();
+        const local = this.nonScopedSessions(this.loadFromLocalStorage());
         if (this.identityScope.isCurrent(scope)) {
           this._sessions.set(local);
           this._sessionsFetchedAt = Date.now();
@@ -227,11 +233,17 @@ export class SessionService {
       catchError((err) => {
         const sessions = this.loadFromLocalStorage();
         const local = sessions.find(s => s.id === sessionId) || null;
-        if (this.isExpectedMissingDocumentSession(sessionId, err)) {
+        if (this.isExpectedMissingScopedSession(sessionId, err)) {
+          if (local && this.identityScope.isCurrent(scope)) {
+            this.updateLocalSession(local);
+          }
           return of(local);
         }
         console.error(`SessionService: Failed to fetch session ${sessionId}, falling back to localStorage`, err?.status, err?.message);
         if (this.identityScope.isCurrent(scope)) {
+          if (local) {
+            this.updateLocalSession(local);
+          }
           this.markSessionHydrateError(sessionId);
         }
         return of(local);
@@ -259,8 +271,20 @@ export class SessionService {
     return this.getSession(sessionId);
   }
 
-  private isExpectedMissingDocumentSession(sessionId: string, err: unknown): boolean {
-    return sessionId.startsWith('doc_chat_') && (err as { status?: number } | null)?.status === 404;
+  private isExpectedMissingScopedSession(sessionId: string, err: unknown): boolean {
+    return this.isScopedChatSession(sessionId) && (err as { status?: number } | null)?.status === 404;
+  }
+
+  private isScopedChatSession(sessionId: string | undefined | null): boolean {
+    return !!sessionId && (
+      sessionId.startsWith('doc_chat_') ||
+      sessionId.startsWith('matter_chat_') ||
+      sessionId.startsWith('project_chat_')
+    );
+  }
+
+  private nonScopedSessions(sessions: ChatSession[]): ChatSession[] {
+    return sessions.filter(session => !this.isScopedChatSession(session.id) && !session.documentId);
   }
 
   /**
@@ -486,7 +510,7 @@ export class SessionService {
    * edits title). Hydration and background syncs pass false to keep the
    * sidebar order stable.
    */
-  updateLocalSession(session: ChatSession, moveToTop: boolean = false): void {
+  updateLocalSession(session: ChatSession, moveToTop: boolean = false, options: { persist?: boolean } = {}): void {
     const persistedMessages = (session.messages || []).filter(m => !m.isLoading);
     const uiSession: ChatSession = {
       ...session,
@@ -509,7 +533,9 @@ export class SessionService {
       return [uiSession, ...sessions];
     });
     this._sessionsFetchedAt = Date.now();
-    this.saveToLocalStorage(this._sessions());
+    if (options.persist !== false) {
+      this.saveToLocalStorage(this._sessions());
+    }
   }
 
   incrementMessageCount(sessionId: string, delta: number = 1): void {

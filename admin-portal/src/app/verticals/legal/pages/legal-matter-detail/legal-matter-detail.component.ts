@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListene
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY } from 'rxjs';
+import { EMPTY, forkJoin } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
@@ -250,11 +250,15 @@ export class LegalMatterDetailComponent implements OnInit {
     const state = this.caseLifecycle()?.state;
     return state === 'disposed' || state === 'abated' || state === 'transferred';
   });
+  readonly terminalLifecycleHasListing = computed(() => {
+    const matter = this.matter();
+    return Boolean(matter?.next_date && (this.hasTerminalLifecycle() || matter.status === 'disposed'));
+  });
 
   readonly nextDateUrgency = computed<'urgent' | 'soon' | 'normal' | 'disposed' | 'stayed'>(() => {
     const matter = this.matter();
     const lifecycle = this.caseLifecycle();
-    if (this.hasTerminalLifecycle()) return 'disposed';
+    if ((this.hasTerminalLifecycle() || matter?.status === 'disposed') && !matter?.next_date) return 'disposed';
     if (lifecycle?.state === 'stayed' || matter?.status === 'stayed') return 'stayed';
     const days = this.daysUntilNextDate();
     if (days === null) return 'normal';
@@ -266,6 +270,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly heroBannerDateLabel = computed(() => {
     const matter = this.matter();
     const lifecycle = this.caseLifecycle();
+    if (this.terminalLifecycleHasListing()) return 'Listed after disposal';
     if (this.hasTerminalLifecycle() || lifecycle?.state === 'stayed' || matter?.status === 'disposed') return 'Case status';
     const days = this.daysUntilNextDate();
     if (days !== null && days < 0) return 'Last hearing';
@@ -274,7 +279,7 @@ export class LegalMatterDetailComponent implements OnInit {
   });
   readonly heroDateSourceLabel = computed(() => {
     const matter = this.matter();
-    if (!matter || this.hasTerminalLifecycle()) {
+    if (!matter || ((this.hasTerminalLifecycle() || matter.status === 'disposed') && !matter.next_date)) {
       return '';
     }
     return this.nextDateSourceLabel(matter.next_date_source || (matter.next_date ? 'ecourts_india' : ''));
@@ -283,7 +288,11 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly heroBannerDateValue = computed(() => {
     const matter = this.matter();
     const lifecycle = this.caseLifecycle();
-    if (this.hasTerminalLifecycle()) return this.lifecycleHeadline(lifecycle);
+    if ((this.hasTerminalLifecycle() || matter?.status === 'disposed') && matter?.next_date) {
+      const purpose = this.heroHearingPurpose();
+      return purpose ? `${this.formatDate(matter.next_date)} (${purpose})` : this.formatDate(matter.next_date);
+    }
+    if (this.hasTerminalLifecycle() || matter?.status === 'disposed') return this.lifecycleHeadline(lifecycle);
     if (lifecycle?.state === 'stayed' || (matter?.status === 'stayed' && !matter.next_date)) return 'Stayed';
     if (!matter?.next_date) return 'Pending';
     const purpose = this.heroHearingPurpose();
@@ -292,14 +301,28 @@ export class LegalMatterDetailComponent implements OnInit {
 
   readonly heroHearingPurpose = computed(() => {
     const matter = this.matter();
-    if (!matter?.next_date || this.hasTerminalLifecycle()) return null;
+    if (!matter?.next_date) return null;
+    const providerPurpose = this.meaningfulPurpose(matter.current_purpose || matter.court_stage);
+    if (providerPurpose) return providerPurpose;
     return this.latestMeaningfulHearingPurpose(matter.next_date);
   });
 
   readonly nextDateLabel = computed(() => {
     const matter = this.matter();
     const lifecycle = this.caseLifecycle();
-    if (this.hasTerminalLifecycle()) {
+    if (this.hasTerminalLifecycle() || matter?.status === 'disposed') {
+      if (matter?.next_date) {
+        const headline = this.lifecycleHeadline(lifecycle);
+        const days = this.daysUntilNextDate();
+        const listing = days === 0
+          ? 'listed today'
+          : days === 1
+            ? 'listed tomorrow'
+            : days !== null && days > 1
+              ? `listed in ${days} days`
+              : 'still listed';
+        return `${headline}; court record is ${listing}. Verify pending IA/application.`;
+      }
       return this.lifecycleDetail(lifecycle);
     }
     const days = this.daysUntilNextDate();
@@ -467,12 +490,28 @@ export class LegalMatterDetailComponent implements OnInit {
     const unreviewedCount = this.unreviewedObligationCount();
     const days = this.daysUntilNextDate();
     const syncAge = this.syncAgeDays(matter);
+    const lifecycle = this.caseLifecycle();
 
-    if (this.hasTerminalLifecycle()) {
-      return this.caseLifecycle()?.next_action || 'Case is disposed. Review post-disposal steps before closing.';
+    if (this.hasTerminalLifecycle() || matter.status === 'disposed') {
+      if (lifecycle?.next_action) return lifecycle.next_action || '';
+      if (matter.next_date) {
+        return 'Case is disposed but still listed. Verify pending IA/application and prepare for that listing.';
+      }
+      return 'Case is disposed. Review post-disposal steps before closing.';
+    }
+    if (lifecycle?.state === 'active' && lifecycle.urgency === 'critical' && lifecycle.next_action) {
+      return lifecycle.next_action;
     }
     if (this.hasSyncFailure(matter)) {
       return 'Last eCourts check failed. Retry before relying on court freshness.';
+    }
+    if (
+      lifecycle?.state === 'active' &&
+      lifecycle.urgency === 'watch' &&
+      lifecycle.next_action &&
+      !lifecycle.next_action.toLowerCase().startsWith('no next hearing date')
+    ) {
+      return lifecycle.next_action;
     }
     if (unreviewedCount > 0) {
       return `${unreviewedCount} new court direction(s) found. Review them before your hearing.`;
@@ -546,8 +585,17 @@ export class LegalMatterDetailComponent implements OnInit {
     return `⚠ Your hearing is in ${days} day(s). ${packet ? 'Readiness packet is stale.' : 'No readiness packet generated.'}`;
   });
   readonly hearingOutcomePresets = ['Adjourned', 'Arguments', 'Order passed', 'Final hearing', 'Ex-parte', 'Other'];
-  readonly newChangeSignalCount = computed(() =>
-    this.changeSignals().filter(changeSignal => changeSignal.is_new_since_last_review).length
+  readonly newChangeSignals = computed(() =>
+    this.changeSignals().filter(changeSignal => changeSignal.is_new_since_last_review)
+  );
+  readonly newChangeSignalCount = computed(() => this.newChangeSignals().length);
+  readonly visibleChangeSignals = computed(() =>
+    [...this.newChangeSignals()].sort((left, right) =>
+      this.changeSignalPriority(left) - this.changeSignalPriority(right)
+    ).slice(0, 3)
+  );
+  readonly hiddenChangeSignalCount = computed(() =>
+    Math.max(this.newChangeSignalCount() - this.visibleChangeSignals().length, 0)
   );
   readonly filteredDocuments = computed(() => {
     const query = this.documentSearch().trim().toLowerCase();
@@ -825,6 +873,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!matter) {
       return;
     }
+    if (this.blockPlanLockedMatter(matter)) {
+      return;
+    }
 
     const update: UpdateLegalMatterPayload = {
       ...payload,
@@ -880,6 +931,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!matter) {
       return;
     }
+    if (this.blockPlanLockedMatter(matter)) {
+      return;
+    }
 
     this.store.linkDocuments(matter.matter_id, this.linkedDocumentLinks()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updatedMatter => {
@@ -895,6 +949,9 @@ export class LegalMatterDetailComponent implements OnInit {
   checkForUpdates(): void {
     const matter = this.matter();
     if (!matter) {
+      return;
+    }
+    if (this.blockPlanLockedMatter(matter)) {
       return;
     }
 
@@ -924,10 +981,10 @@ export class LegalMatterDetailComponent implements OnInit {
           return;
         }
         this.toast.success({
-          title: result.changed ? 'Court updates found' : 'No new court activity',
+          title: result.changed ? 'Court updates found' : 'No provider update found',
           message: result.changed
             ? this.courtUpdateSummary(result)
-            : 'Matter checked against the provider record.',
+            : this.noCourtUpdateMessage(result),
         });
       },
       error: () => {
@@ -939,6 +996,9 @@ export class LegalMatterDetailComponent implements OnInit {
   prepareReadinessPacket(): void {
     const matter = this.matter();
     if (!matter) {
+      return;
+    }
+    if (this.blockPlanLockedMatter(matter)) {
       return;
     }
 
@@ -973,6 +1033,20 @@ export class LegalMatterDetailComponent implements OnInit {
       },
       error: () => {
         this.toast.error({ title: 'Could not prepare packet', message: 'Please try again.' });
+      },
+    });
+  }
+
+  askAboutMatter(): void {
+    const matter = this.matter();
+    if (!matter) {
+      return;
+    }
+    this.router.navigate(['/my/chat'], {
+      queryParams: {
+        matter_id: matter.matter_id,
+        matter_title: matter.title,
+        linked_documents: matter.linked_document_ids?.length ?? 0,
       },
     });
   }
@@ -1127,6 +1201,10 @@ export class LegalMatterDetailComponent implements OnInit {
       if (select) select.value = '';
       return;
     }
+    if (this.blockPlanLockedMatter(matter)) {
+      if (select) select.value = '';
+      return;
+    }
     if (this.isTimelineDocumentLinked(event, documentId)) {
       this.toast.info({ title: 'File already linked', message: `${this.documentName(documentId)} is already on this hearing.` });
       if (select) select.value = '';
@@ -1154,6 +1232,9 @@ export class LegalMatterDetailComponent implements OnInit {
     const matter = this.matter();
     if (!matter || !event.event_id) {
       this.toast.error({ title: 'Could not remove file', message: 'This timeline event is not ready for file changes.' });
+      return;
+    }
+    if (this.blockPlanLockedMatter(matter)) {
       return;
     }
     this.store.unlinkTimelineDocument(matter.matter_id, event.event_id, documentId)
@@ -1411,6 +1492,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!matter || !obligation.action_id) {
       return;
     }
+    if (this.blockPlanLockedMatter(matter)) {
+      return;
+    }
     this.store.restoreObligation(matter.matter_id, obligation.action_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.toast.success({
@@ -1429,6 +1513,9 @@ export class LegalMatterDetailComponent implements OnInit {
     const linkedDocumentIds = this.linkedOrderDocumentIds();
     const documentIds = this.readyOrderDocumentIds();
     if (!matter) {
+      return;
+    }
+    if (this.blockPlanLockedMatter(matter)) {
       return;
     }
     if (!linkedDocumentIds.length) {
@@ -1565,6 +1652,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!matter || !obligation.action_id) {
       return;
     }
+    if (this.blockPlanLockedMatter(matter)) {
+      return;
+    }
 
     this.store.reviewObligation(matter.matter_id, obligation.action_id, decision, extra).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -1600,6 +1690,9 @@ export class LegalMatterDetailComponent implements OnInit {
   saveObligationProofDocuments(obligation: LegalObligation): void {
     const matter = this.matter();
     if (!matter || !obligation.action_id) {
+      return;
+    }
+    if (this.blockPlanLockedMatter(matter)) {
       return;
     }
     const proofDocumentIds = this.effectiveProofDocumentIds(obligation);
@@ -1779,6 +1872,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!matter || !this.canSaveHearingOutcome()) {
       return;
     }
+    if (this.blockPlanLockedMatter(matter)) {
+      return;
+    }
     const isAnnotatingExistingEvent = Boolean(this.activeTimelineEventId());
     this.store.logHearingOutcome(matter.matter_id, {
       event_id: this.activeTimelineEventId(),
@@ -1820,9 +1916,27 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   statusLabel(matter: LegalMatter): string {
+    if (this.isPlanLockedMatter(matter)) {
+      return 'Locked by plan';
+    }
     const lifecycle = matter.case_lifecycle;
     if (lifecycle?.state && lifecycle.state !== 'active') return this.lifecycleHeadline(lifecycle);
     return labelForOption(MATTER_STATUS_OPTIONS, matter.status);
+  }
+
+  isPlanLockedMatter(matter: LegalMatter | null | undefined): boolean {
+    return matter?.status === 'inactive_over_limit';
+  }
+
+  private blockPlanLockedMatter(matter: LegalMatter | null | undefined): boolean {
+    if (!this.isPlanLockedMatter(matter)) {
+      return false;
+    }
+    this.toast.warning({
+      title: 'Matter locked by plan',
+      message: 'Upgrade or delete matters to work on this record again.',
+    });
+    return true;
   }
 
   lifecycleHeadline(lifecycle: LegalMatter['case_lifecycle']): string {
@@ -1874,6 +1988,26 @@ export class LegalMatterDetailComponent implements OnInit {
     return labelForOption(CLIENT_ROLE_OPTIONS, matter.client_role);
   }
 
+  courtStageLabel(matter: LegalMatter): string {
+    return matter.current_purpose || matter.court_stage || '-';
+  }
+
+  providerFreshnessLabel(matter: LegalMatter): string {
+    if (matter.provider_data_modified_at) {
+      return this.formatDateTime(matter.provider_data_modified_at);
+    }
+    return this.formatDateTime(matter.last_synced_at);
+  }
+
+  latestCourtBusinessLine(matter: LegalMatter): string | null {
+    const businessText = (matter.last_business_text || '').trim();
+    if (!businessText) {
+      return null;
+    }
+    const prefix = matter.last_hearing_date ? `${this.formatDate(matter.last_hearing_date)} - ` : '';
+    return `${prefix}${businessText}`;
+  }
+
   formatDate(dateValue: string | null | undefined): string {
     if (!dateValue) {
       return '-';
@@ -1922,6 +2056,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   matterDateLabel(matter: LegalMatter): string {
     if (matter.case_lifecycle?.state && matter.case_lifecycle.state !== 'active') {
+      if (matter.next_date) return 'Listed';
       return 'Status';
     }
     return matter.status === 'disposed' ? 'Status' : 'Next';
@@ -2007,12 +2142,21 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Refresh before relying on readiness facts.';
     }
     if (ageDays >= 7) {
-      return 'Court data is stale for hearing prep.';
+      return 'Refresh before relying on hearing prep.';
     }
     if (ageDays >= 3) {
       return 'Court data is aging. Refresh if a hearing is close.';
     }
     return 'Court sync is fresh enough for this packet.';
+  }
+
+  showCourtSyncNotice(matter: LegalMatter): boolean {
+    return (
+      matter.sync_status === 'refresh_requested' ||
+      this.hasSyncFailure(matter) ||
+      !matter.last_synced_at ||
+      this.syncAgeDays(matter) >= 3
+    );
   }
 
   courtSyncClass(matter: LegalMatter): string {
@@ -2410,11 +2554,14 @@ export class LegalMatterDetailComponent implements OnInit {
     const text = `${section?.content || ''} ${missing.join(' ')} ${warnings.join(' ')}`.toLowerCase();
     const actions: string[] = [];
     const hasMissingOrderPdfWarning = warnings.some(warning => /no court order pdf|order pdf.*not linked|order pdf.*not uploaded/i.test(warning));
+    const lifecycle = this.caseLifecycle();
     if (this.hasTerminalLifecycle()) {
-      const nextAction = this.caseLifecycle()?.next_action;
+      const nextAction = lifecycle?.next_action;
       if (nextAction) {
         actions.push(nextAction);
       }
+    } else if (lifecycle?.state === 'active' && lifecycle.urgency !== 'normal' && lifecycle.next_action) {
+      actions.push(lifecycle.next_action);
     } else if (/no next|next hearing|next listing|not scheduled/.test(text)) {
       actions.push('Confirm whether any next listing was obtained.');
     }
@@ -2665,7 +2812,7 @@ export class LegalMatterDetailComponent implements OnInit {
     const respondents = this.asStringArray(matter['respondents']);
     const courtName = this.asString(matter['court_name']) || 'Court not available';
     const status = this.asString(matter['status']);
-    const stage = this.asString(matter['stage']);
+    const stage = this.asString(matter['current_purpose']) || this.asString(matter['court_stage']) || this.asString(matter['stage']);
 
     return {
       title: this.asString(matter['title']) || this.matter()?.title || 'Imported matter',
@@ -3099,6 +3246,9 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   private timelinePlainDescription(event: LegalTimelineEvent): string {
+    if (event.business_text?.trim()) {
+      return event.business_text.trim();
+    }
     const raw = (event.description || '').replace(/\s+/g, ' ').trim();
     if (!raw) {
       return '';
@@ -3199,7 +3349,13 @@ export class LegalMatterDetailComponent implements OnInit {
   changeSignalLabel(changeSignal: LegalChangeSignal): string {
     const labels: Record<string, string> = {
       next_date_changed: 'Hearing date updated',
+      next_date_cleared: 'Hearing date unavailable',
       status_changed: 'Case status changed',
+      stage_changed: 'Stage updated',
+      purpose_changed: 'Purpose updated',
+      last_hearing_changed: 'Last hearing updated',
+      last_business_changed: 'Court business updated',
+      bench_changed: 'Bench updated',
       new_timeline_events: 'New hearing history',
       new_order_records: 'New court orders',
       provider_warnings: 'Provider warnings',
@@ -3208,15 +3364,106 @@ export class LegalMatterDetailComponent implements OnInit {
     return labels[changeSignal.change_kind] ?? this.titleCase(changeSignal.change_kind);
   }
 
+  private changeSignalPriority(changeSignal: LegalChangeSignal): number {
+    const priorities: Record<string, number> = {
+      next_date_changed: 1,
+      next_date_cleared: 1,
+      last_business_changed: 2,
+      stage_changed: 3,
+      purpose_changed: 4,
+      last_hearing_changed: 5,
+      new_timeline_events: 6,
+      status_changed: 7,
+      bench_changed: 8,
+      new_order_records: 9,
+      new_order_pdf_available: 10,
+      provider_warnings: 11,
+    };
+    return priorities[changeSignal.change_kind] ?? 99;
+  }
+
+  changeSignalSummary(changeSignal: LegalChangeSignal): string {
+    if (changeSignal.change_kind === 'next_date_changed') {
+      const dateValue = this.signalStringValue(changeSignal.new_value);
+      return dateValue ? `Next hearing: ${this.formatDate(dateValue)}` : 'Next hearing changed';
+    }
+    if (changeSignal.change_kind === 'next_date_cleared') {
+      return 'Provider no longer reports a next hearing date';
+    }
+    if (changeSignal.change_kind === 'new_timeline_events') {
+      const count = this.signalCountValue(changeSignal.new_value);
+      return count ? this.countLabel(count, 'hearing row')! : 'Hearing history updated';
+    }
+    if (changeSignal.change_kind === 'status_changed') {
+      const status = this.signalStringValue(changeSignal.new_value);
+      return status ? `Status: ${this.titleCase(status)}` : 'Case status changed';
+    }
+    if (changeSignal.change_kind === 'stage_changed' || changeSignal.change_kind === 'purpose_changed') {
+      const value = this.signalStringValue(changeSignal.new_value);
+      return value ? this.titleCase(value) : 'Court listing changed';
+    }
+    if (changeSignal.change_kind === 'last_hearing_changed') {
+      const dateValue = this.signalStringValue(changeSignal.new_value);
+      return dateValue ? this.formatDate(dateValue) : 'Last hearing changed';
+    }
+    if (changeSignal.change_kind === 'last_business_changed') {
+      const value = this.signalStringValue(changeSignal.new_value);
+      return value ? this.shortTimelineText(value, 120) : 'Latest business changed';
+    }
+    if (changeSignal.change_kind === 'bench_changed') {
+      return 'Judge or bench changed';
+    }
+    if (changeSignal.change_kind === 'new_order_records') {
+      const count = this.signalCountValue(changeSignal.new_value);
+      return count ? this.countLabel(count, 'court order')! : 'Court orders updated';
+    }
+    if (changeSignal.change_kind === 'new_order_pdf_available') {
+      const count = this.signalCountValue(changeSignal.new_value);
+      return count ? this.countLabel(count, 'order PDF')! : 'Order PDF available';
+    }
+    return changeSignal.description || changeSignal.title;
+  }
+
+  markCourtUpdatesReviewed(): void {
+    const matter = this.matter();
+    if (!matter) {
+      return;
+    }
+    const changeIds = this.newChangeSignals()
+      .map(changeSignal => changeSignal.change_id)
+      .filter((changeId): changeId is string => Boolean(changeId));
+    if (!changeIds.length) {
+      return;
+    }
+    forkJoin(changeIds.map(changeId => this.store.reviewChangeSignal(matter.matter_id, changeId, true)))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.toast.success({ title: 'Court updates cleared', message: 'Marked reviewed.' }),
+        error: () => this.toast.error({ title: 'Could not clear updates', message: 'Please try again.' }),
+      });
+  }
+
   private courtUpdateSummary(result: LegalMatterCheckUpdatesResult): string {
+    if (result.created_change_signal_count) {
+      return this.countLabel(result.created_change_signal_count, 'court update')!;
+    }
     const parts = [
-      this.countLabel(result.created_change_signal_count, 'reviewable update'),
-      this.countLabel(result.created_timeline_count, 'timeline event'),
+      this.countLabel(result.created_timeline_count, 'hearing row'),
       this.countLabel(result.created_obligation_count, 'order review'),
     ].filter(Boolean);
-    return parts.length
-      ? `${parts.join(', ')} added after comparing the latest court data.`
-      : 'Court data changed; refresh the matter to review the latest details.';
+    return parts.length ? `${parts.join(', ')} added.` : 'Matter facts changed.';
+  }
+
+  private noCourtUpdateMessage(result: LegalMatterCheckUpdatesResult): string {
+    const providerModifiedAt = result.matter.provider_data_modified_at;
+    if (providerModifiedAt) {
+      return `Provider data last updated: ${this.formatDateTime(providerModifiedAt)}. If you expected newer activity, registry upload may still be pending. Try again tomorrow.`;
+    }
+    const checkedAt = result.checked_at || result.matter.last_synced_at;
+    if (checkedAt) {
+      return `Provider record checked at ${this.formatDateTime(checkedAt)}. If you expected newer activity, registry upload may still be pending. Try again tomorrow.`;
+    }
+    return 'Provider record checked. If you expected newer activity, registry upload may still be pending. Try again tomorrow.';
   }
 
   private countLabel(count: number, label: string): string | null {
@@ -3224,6 +3471,21 @@ export class LegalMatterDetailComponent implements OnInit {
       return null;
     }
     return `${count} ${label}${count === 1 ? '' : 's'}`;
+  }
+
+  private signalStringValue(value: unknown): string | null {
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
+  }
+
+  private signalCountValue(value: unknown): number | null {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const parsed = Number.parseInt(value, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    }
+    return null;
   }
 
   obligationStatusLabel(obligation: LegalObligation): string {
@@ -3435,6 +3697,9 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   statusChipClass(matter: LegalMatter): string {
+    if (matter.status === 'inactive_over_limit') {
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    }
     if (matter.case_lifecycle?.state === 'disposed' || matter.case_lifecycle?.state === 'abated' || matter.case_lifecycle?.state === 'transferred') {
       return 'bg-sky-50 text-sky-700 border-sky-200';
     }

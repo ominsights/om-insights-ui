@@ -68,7 +68,7 @@ export class ToolWizardComponent implements OnChanges {
     }),
     behavior: this.fb.group({
       user_instruction: ['', [Validators.required, Validators.minLength(30)]],
-      use_document_context: [true],
+      use_document_context: [false],
       system_prompt: [''],
       output_format_hint: ['auto'],
       success_criteria: ['', [Validators.required, Validators.minLength(20), Validators.maxLength(300)]],
@@ -176,7 +176,7 @@ export class ToolWizardComponent implements OnChanges {
 
         this.behaviorGroup.patchValue({
           user_instruction: userInstruction,
-          use_document_context: details.use_document_context ?? true,
+          use_document_context: details.use_document_context ?? false,
           system_prompt: details.system_prompt || (details.implementation as any)?.system_prompt || '',
           output_format_hint: details.output_format_hint || 'auto',
           success_criteria: details.success_criteria || '',
@@ -282,7 +282,7 @@ export class ToolWizardComponent implements OnChanges {
       tags,
       icon: basics.icon || undefined,
       user_instruction: behavior.user_instruction,
-      use_document_context: behavior.use_document_context ?? true,
+      use_document_context: behavior.use_document_context ?? false,
       system_prompt: behavior.system_prompt || undefined,
       output_format_hint: behavior.output_format_hint || 'auto',
       success_criteria: behavior.success_criteria,
@@ -311,7 +311,7 @@ export class ToolWizardComponent implements OnChanges {
   onClose(): void {
     this.toolForm.reset({
       basics: { name: '', short_description: '', description: '', category: '', tags: '', icon: '' },
-      behavior: { user_instruction: '', use_document_context: true, system_prompt: '', output_format_hint: 'auto', success_criteria: '' },
+      behavior: { user_instruction: '', use_document_context: false, system_prompt: '', output_format_hint: 'auto', success_criteria: '' },
       selection: { selection_hint: '', similar_tools_note: '' },
     });
     this.usageExamplesArray.clear();

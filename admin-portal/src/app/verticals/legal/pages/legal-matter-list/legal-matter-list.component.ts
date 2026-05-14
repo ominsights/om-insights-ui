@@ -394,6 +394,9 @@ export class LegalMatterListComponent implements OnInit {
     if (status === 'disposed') {
       return 'bg-sky-50 text-sky-700 border-sky-200';
     }
+    if (status === 'inactive_over_limit') {
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    }
     return 'bg-gray-50 text-gray-600 border-gray-200';
   }
 
@@ -402,6 +405,9 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   statusLabel(matter: LegalMatter): string {
+    if (matter.status === 'inactive_over_limit') {
+      return 'Locked by plan';
+    }
     return labelForOption(MATTER_STATUS_OPTIONS, matter.status);
   }
 

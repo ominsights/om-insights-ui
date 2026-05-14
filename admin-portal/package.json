@@ -7,12 +7,15 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "responsive:auth": "tsx tests/responsive/setup-auth-state.ts",
     "screenshots": "tsx tests/responsive/scripts/run-responsive.ts screenshots",
     "smoke:deployed": "node tests/responsive/scripts/run-deployed-smoke.mjs",
+    "verify:release": "npm run typecheck && CI=true npm run build -- --configuration=production && npm run validate:prod-build && npm run validate:pwa-metadata",
     "perf:bundle": "node tests/responsive/scripts/check-bundle.mjs",
     "perf:lighthouse": "node tests/responsive/scripts/run-lighthouse.mjs",
-    "validate:prod-build": "node tests/responsive/scripts/validate-prod-build.mjs"
+    "validate:prod-build": "node tests/responsive/scripts/validate-prod-build.mjs",
+    "validate:pwa-metadata": "node scripts/validate-pwa-metadata.mjs"
   },
   "private": true,
   "dependencies": {

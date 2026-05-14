@@ -11,13 +11,13 @@ import { BusinessStore } from '@core/store';
 import { ToastService } from '@core/services';
 import { BusinessStatus, STATUS_CONFIGS, canTransitionTo } from '@core/models';
 import { BUSINESS_CATEGORIES } from '@core/config/legacy.config';
-import { CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent } from '@shared/components';
+import { StatusBadgeComponent } from '@shared/components';
 import { ConfirmDialogComponent } from '@shared/components/modals';
 
 @Component({
   selector: 'app-business-detail',
   standalone: true,
-  imports: [RouterModule, LucideAngularModule, CardComponent, ButtonComponent, StatusBadgeComponent, SpinnerComponent, BadgeComponent, TitleCasePipe, ConfirmDialogComponent],
+  imports: [RouterModule, LucideAngularModule, StatusBadgeComponent, TitleCasePipe, ConfirmDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-container">
