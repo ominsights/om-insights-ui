@@ -1,10 +1,8 @@
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  AlertTriangle,
   ArrowRight,
   Bell,
   BriefcaseBusiness,
@@ -13,15 +11,12 @@ import {
   CircleAlert,
   Download,
   FileText,
-  Gavel,
   ListChecks,
   LucideAngularModule,
   LucideIconProvider,
   LUCIDE_ICONS,
   MessageSquareText,
   Scale,
-  Search,
-  ShieldCheck,
 } from 'lucide-angular';
 import {
   LegalDashboardMatterSummary,
@@ -48,8 +43,6 @@ interface DashboardPriority {
 interface ReadinessSignal {
   label: string;
   value: string | number;
-  helper: string;
-  icon: string;
   tone: DashboardTone | 'slate';
   route: string;
 }
@@ -74,13 +67,12 @@ function todayIso(): string {
 @Component({
   selector: 'app-legal-dashboard',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, LucideAngularModule],
+  imports: [RouterLink, NgClass, LucideAngularModule],
   providers: [
     {
       provide: LUCIDE_ICONS,
       multi: true,
       useValue: new LucideIconProvider({
-        AlertTriangle,
         ArrowRight,
         Bell,
         BriefcaseBusiness,
@@ -89,12 +81,9 @@ function todayIso(): string {
         CircleAlert,
         Download,
         FileText,
-        Gavel,
         ListChecks,
         MessageSquareText,
         Scale,
-        Search,
-        ShieldCheck,
       }),
     },
   ],
@@ -106,7 +95,6 @@ export class LegalDashboardComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly cnrInput = signal('');
   readonly summary = signal<LegalDashboardSummary | null>(null);
   readonly isLoading = signal(false);
   readonly error = signal('');
@@ -123,42 +111,28 @@ export class LegalDashboardComponent implements OnInit {
     const coverage = summary?.coverage_gaps;
     const linkedOrders = coverage?.linked_order_pdfs ?? 0;
     const processedOrders = coverage?.processed_order_pdfs ?? 0;
-    const coverageHelper = coverage?.matters_without_order_pdf
-      ? `${coverage.matters_without_order_pdf} matter${coverage.matters_without_order_pdf === 1 ? '' : 's'} need order PDFs`
-      : coverage?.unprocessed_order_pdfs
-        ? `${coverage.unprocessed_order_pdfs} order PDF${coverage.unprocessed_order_pdfs === 1 ? '' : 's'} processing`
-        : 'Source coverage';
-
     return [
       {
         label: 'Today',
         value: summary?.today.length ?? 0,
-        helper: summary?.today.length ? 'Matter(s) listed' : 'No court work today',
-        icon: 'calendar-days',
         tone: summary?.today.length ? 'blue' : 'emerald',
         route: '/my/business/vertical/legal/matters',
       },
       {
         label: 'Overdue',
         value: summary?.overdue_obligation_count ?? 0,
-        helper: 'Verified directions',
-        icon: summary?.overdue_obligation_count ? 'circle-alert' : 'check',
         tone: summary?.overdue_obligation_count ? 'rose' : 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
         label: 'Review',
         value: (summary?.unreviewed_count ?? 0) + (summary?.court_updates_count ?? 0),
-        helper: 'Updates + AI suggestions',
-        icon: 'list-checks',
         tone: (summary?.unreviewed_count ?? 0) + (summary?.court_updates_count ?? 0) ? 'amber' : 'emerald',
         route: '/my/business/vertical/legal/matters',
       },
       {
         label: 'Orders analyzed',
         value: `${processedOrders}/${linkedOrders}`,
-        helper: coverageHelper,
-        icon: 'file-text',
         tone: linkedOrders && processedOrders === linkedOrders ? 'emerald' : linkedOrders ? 'amber' : 'slate',
         route: '/my/business/documents',
       },
@@ -344,9 +318,7 @@ export class LegalDashboardComponent implements OnInit {
   }
 
   importFromCnr(): void {
-    const cnr = this.cnrInput().trim().toUpperCase();
-    const queryParams = cnr ? { import: 'cnr', cnr } : { import: 'cnr' };
-    void this.router.navigate(['/my/business/vertical/legal/matters'], { queryParams });
+    void this.router.navigate(['/my/business/vertical/legal/matters'], { queryParams: { import: 'cnr' } });
   }
 
   formatDate(dateValue: string | null | undefined): string {
@@ -412,30 +384,20 @@ export class LegalDashboardComponent implements OnInit {
     return 'bg-emerald-600';
   }
 
-  priorityIcon(tone: DashboardPriority['tone']): string {
-    if (tone === 'emerald') {
-      return 'check';
-    }
-    if (tone === 'blue') {
-      return 'calendar-days';
-    }
-    return 'alert-triangle';
-  }
-
-  readinessClass(tone: ReadinessSignal['tone']): string {
+  readinessTextClass(tone: ReadinessSignal['tone']): string {
     if (tone === 'rose') {
-      return 'border-rose-200 bg-rose-50 text-rose-900';
+      return 'text-rose-700';
     }
     if (tone === 'amber') {
-      return 'border-amber-200 bg-amber-50 text-amber-900';
+      return 'text-amber-800';
     }
     if (tone === 'blue') {
-      return 'border-blue-200 bg-blue-50 text-blue-900';
+      return 'text-blue-700';
     }
     if (tone === 'emerald') {
-      return 'border-emerald-200 bg-emerald-50 text-emerald-900';
+      return 'text-emerald-700';
     }
-    return 'border-slate-200 bg-slate-50 text-slate-800';
+    return 'text-slate-800';
   }
 
   attentionItemClass(tone: LegalAttentionItem['tone']): string {

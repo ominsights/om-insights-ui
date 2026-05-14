@@ -93,12 +93,6 @@ export class LegalMatterListComponent implements OnInit {
     this.searchQuery().trim() || this.statusFilter() || this.dateFilter() !== 'all'
   ));
   readonly activeMatterUsage = computed(() => this.subscriptionSnapshot()?.entitlements['active_matters'] ?? null);
-  readonly activeCount = computed(() => this.matters().filter(matter => matter.status === 'active').length);
-  readonly upcomingCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'upcoming' || this.dateTone(matter.next_date) === 'today').length);
-  readonly overdueCount = computed(() => this.matters().filter(matter => this.dateTone(matter.next_date) === 'overdue').length);
-  readonly changeSignalCount = computed(() =>
-    this.matters().reduce((total, matter) => total + (matter.unreviewed_change_signal_count ?? 0), 0)
-  );
   readonly importPreviewReadiness = computed(() => {
     const preview = this.importPreview();
     if (!preview) {
@@ -119,7 +113,7 @@ export class LegalMatterListComponent implements OnInit {
     return this.matters().find(matter => matter.cnr_number?.trim().toUpperCase() === cnrNumber) ?? null;
   });
   readonly prioritizedMatters = computed(() =>
-    this.matters().filter(matter => this.matchesDateFilter(matter)).sort((first, second) => {
+    [...this.matters()].sort((first, second) => {
       const changeDelta = (second.unreviewed_change_signal_count ?? 0) - (first.unreviewed_change_signal_count ?? 0);
       if (changeDelta !== 0) {
         return changeDelta;
@@ -155,9 +149,11 @@ export class LegalMatterListComponent implements OnInit {
 
   loadMatters(): void {
     const status = this.statusFilter();
+    const date = this.dateFilter();
     this.store.loadMatters({
       status: status || undefined,
       q: this.searchQuery().trim() || undefined,
+      date: date === 'all' ? undefined : date,
       page: 1,
       page_size: 50,
     });
@@ -486,22 +482,26 @@ export class LegalMatterListComponent implements OnInit {
       : 'border-gray-200 bg-white text-gray-600 hover:border-emerald-300 hover:text-emerald-700';
   }
 
-  private matchesDateFilter(matter: LegalMatter): boolean {
-    if (this.dateFilter() === 'all') {
-      return true;
+  emptyMatterTitle(): string {
+    if (this.dateFilter() === 'today') {
+      return 'No matters listed today';
     }
-    if (!matter.next_date) {
-      return false;
+    if (this.dateFilter() === 'week') {
+      return 'No matters listed this week';
     }
-    const today = new Date();
-    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
-    const target = new Date(`${matter.next_date}T00:00:00`).getTime();
-    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
-    if (Number.isNaN(target)) {
-      return false;
+    return this.hasActiveFilters() ? 'No matching matters' : 'No matters found';
+  }
+
+  emptyMatterMessage(): string {
+    if (this.dateFilter() === 'today') {
+      return 'Today uses the matter next hearing/listed date. Clear the date filter to see the full matter list.';
     }
-    const days = Math.round((target - todayMs) / 86_400_000);
-    return this.dateFilter() === 'today' ? days === 0 : days >= 0 && days <= 7;
+    if (this.dateFilter() === 'week') {
+      return 'This week uses matters with a next hearing/listed date in the next seven days.';
+    }
+    return this.hasActiveFilters()
+      ? 'Adjust the search, status, or date filter to see more matters.'
+      : 'Create a matter to start linking documents and dates.';
   }
 
   syncFreshnessLabel(matter: LegalMatter): string | null {

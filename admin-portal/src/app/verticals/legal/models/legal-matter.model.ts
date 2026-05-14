@@ -521,6 +521,7 @@ export interface LegalMatterListResponse {
 export interface LegalMatterListParams {
   status?: LegalMatterStatus;
   q?: string;
+  date?: 'today' | 'week';
   page?: number;
   page_size?: number;
 }

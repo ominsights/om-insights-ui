@@ -48,6 +48,9 @@ export class LegalMatterApiService {
     if (params.q?.trim()) {
       httpParams = httpParams.set('q', params.q.trim());
     }
+    if (params.date) {
+      httpParams = httpParams.set('date', params.date);
+    }
 
     return this.http
       .get<ApiResponse<LegalMatterListResponse>>(`${this.apiUrl}/matters`, { params: httpParams })

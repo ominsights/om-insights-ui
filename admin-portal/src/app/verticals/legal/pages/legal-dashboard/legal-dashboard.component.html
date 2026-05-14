@@ -34,13 +34,12 @@
       <div class="h-4 w-full rounded bg-gray-100 mb-2"></div>
       <div class="h-4 w-3/4 rounded bg-gray-100"></div>
     </div>
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      @for (item of [1, 2, 3, 4]; track item) {
-        <div class="rounded-lg border border-gray-200 bg-white p-4 animate-pulse">
-          <div class="h-3 w-20 rounded bg-gray-100 mb-3"></div>
-          <div class="h-7 w-10 rounded bg-gray-200"></div>
-        </div>
-      }
+    <div class="rounded-lg border border-gray-200 bg-white px-4 py-3 animate-pulse">
+      <div class="flex gap-5">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <div class="h-3 w-24 rounded bg-gray-100"></div>
+        }
+      </div>
     </div>
   } @else if (error()) {
     <section class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-10 text-center">
@@ -71,98 +70,63 @@
   } @else {
     <section class="rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
       <div class="h-1" [ngClass]="priorityAccentClass(nextPriority().tone)"></div>
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div class="p-5 sm:p-6" [ngClass]="priorityBriefClass(nextPriority().tone)">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
-            <div class="min-w-0">
-              <p class="text-xs font-bold uppercase tracking-wide text-gray-600">{{ nextPriority().label }}</p>
-              <h2 class="text-xl sm:text-3xl font-extrabold text-gray-950 mt-2 leading-tight break-words" [title]="nextPriority().title">
-                {{ nextPriority().title }}
-              </h2>
-              <p class="text-sm sm:text-base text-gray-700 mt-3 max-w-3xl">{{ nextPriority().detail }}</p>
-              <div class="flex flex-wrap gap-2 mt-4">
-                @if (nextPriority().meta) {
-                  <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
-                    {{ nextPriority().meta }}
-                  </span>
-                }
-                @if (nextPriority().courtName) {
-                  <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
-                    {{ nextPriority().courtName }}
-                  </span>
-                }
-                <span class="rounded-full border border-white/70 bg-white/75 px-3 py-1 text-xs font-bold text-gray-700">
-                  {{ activeMatterLabel() }}
+      <div class="p-4 sm:p-5" [ngClass]="priorityBriefClass(nextPriority().tone)">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-wide text-gray-600">{{ nextPriority().label }}</p>
+            <h2 class="text-lg sm:text-2xl font-extrabold text-gray-950 mt-1.5 leading-tight break-words" [title]="nextPriority().title">
+              {{ nextPriority().title }}
+            </h2>
+            <p class="text-sm text-gray-700 mt-2 max-w-3xl">{{ nextPriority().detail }}</p>
+            <div class="flex flex-wrap gap-2 mt-3">
+              @if (nextPriority().meta) {
+                <span class="rounded-full border border-white/70 bg-white/75 px-2.5 py-1 text-xs font-bold text-gray-700">
+                  {{ nextPriority().meta }}
                 </span>
-              </div>
-            </div>
-            <div class="hidden sm:flex w-12 h-12 rounded-lg bg-white/80 items-center justify-center shrink-0 text-gray-800 shadow-sm">
-              <lucide-icon [name]="nextPriority().icon || priorityIcon(nextPriority().tone)" [size]="24"></lucide-icon>
+              }
+              @if (nextPriority().courtName) {
+                <span class="rounded-full border border-white/70 bg-white/75 px-2.5 py-1 text-xs font-bold text-gray-700">
+                  {{ nextPriority().courtName }}
+                </span>
+              }
+              <span class="rounded-full border border-white/70 bg-white/75 px-2.5 py-1 text-xs font-bold text-gray-700">
+                {{ activeMatterLabel() }}
+              </span>
             </div>
           </div>
-          <div class="grid grid-cols-2 sm:flex gap-3 mt-6">
+          <div class="grid grid-cols-2 sm:flex gap-2 lg:justify-end lg:min-w-max">
             @if (nextPriority().matterId; as priorityMatterId) {
-              <a [routerLink]="['/my/business/vertical/legal/matters', priorityMatterId]" class="btn-primary btn-md col-span-2 sm:col-span-1 sm:w-auto justify-center">
+              <a [routerLink]="['/my/business/vertical/legal/matters', priorityMatterId]" class="btn-primary btn-sm col-span-2 sm:col-span-1 sm:w-auto justify-center">
                 <lucide-icon name="arrow-right" [size]="18"></lucide-icon>
                 {{ nextPriority().actionLabel || 'Open matter' }}
               </a>
             } @else {
-              <a routerLink="/my/business/vertical/legal/matters" class="btn-primary btn-md col-span-2 sm:col-span-1 sm:w-auto justify-center">
+              <a routerLink="/my/business/vertical/legal/matters" class="btn-primary btn-sm col-span-2 sm:col-span-1 sm:w-auto justify-center">
                 <lucide-icon name="arrow-right" [size]="18"></lucide-icon>
                 {{ nextPriority().actionLabel || 'View matters' }}
               </a>
             }
-            <a routerLink="/my/business/documents" class="btn-secondary btn-md sm:w-auto justify-center">
+            <a routerLink="/my/business/documents" class="btn-secondary btn-sm sm:w-auto justify-center">
               <lucide-icon name="file-text" [size]="18"></lucide-icon>
               Case Files
             </a>
-            <a routerLink="/my/chat" class="btn-secondary btn-md sm:w-auto justify-center">
+            <a routerLink="/my/chat" class="btn-secondary btn-sm sm:w-auto justify-center">
               <lucide-icon name="message-square-text" [size]="18"></lucide-icon>
               Legal Research
             </a>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="hidden lg:block border-t lg:border-t-0 lg:border-l border-gray-200 bg-white p-5">
-          <div class="flex items-center justify-between gap-3 mb-4">
-            <div>
-              <h2 class="text-sm font-extrabold text-gray-950">Quick actions</h2>
-              <p class="text-xs text-gray-500 mt-1">Short paths for daily legal work.</p>
-            </div>
-            <lucide-icon name="shield-check" [size]="21" class="text-emerald-600"></lucide-icon>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <a routerLink="/my/business/vertical/legal/matters" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 hover:bg-white hover:border-gray-300 transition">
-              Matters
-            </a>
-            <a routerLink="/my/business/documents" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 hover:bg-white hover:border-gray-300 transition">
-              Documents
-            </a>
-            <a routerLink="/my/chat" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 hover:bg-white hover:border-gray-300 transition">
-              Legal Research
-            </a>
-            <button type="button" (click)="importFromCnr()" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-left text-sm font-bold text-emerald-900 hover:bg-emerald-100 transition">
-              Import CNR
-            </button>
-          </div>
-          <div class="mt-4">
-            <label>
-              <span class="text-xs font-bold uppercase tracking-wide text-gray-500">CNR lookup</span>
-              <input
-                class="input uppercase mt-2"
-                type="text"
-                placeholder="Enter CNR number"
-                [ngModel]="cnrInput()"
-                (ngModelChange)="cnrInput.set($event)"
-                (keyup.enter)="importFromCnr()"
-              />
-            </label>
-            <button class="btn-primary btn-md w-full mt-3 justify-center" type="button" (click)="importFromCnr()">
-              <lucide-icon name="search" [size]="18"></lucide-icon>
-              Review import
-            </button>
-          </div>
-        </div>
+    <section class="rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm mb-4">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        @for (signal of readinessSignals(); track signal.label) {
+          <a [routerLink]="signal.route" class="group inline-flex items-baseline gap-2 text-sm">
+            <span class="text-xs font-bold uppercase tracking-wide text-gray-500 group-hover:text-gray-700">{{ signal.label }}</span>
+            <span class="font-extrabold" [ngClass]="readinessTextClass(signal.tone)">{{ signal.value }}</span>
+          </a>
+        }
       </div>
     </section>
 
@@ -176,27 +140,6 @@
         }
       </div>
     }
-
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-      @for (signal of readinessSignals(); track signal.label) {
-        <a
-          [routerLink]="signal.route"
-          class="rounded-lg border px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-sm"
-          [ngClass]="readinessClass(signal.tone)"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-xs font-bold uppercase tracking-wide opacity-75">{{ signal.label }}</p>
-              <p class="text-2xl font-extrabold mt-1">{{ signal.value }}</p>
-              <p class="text-xs font-semibold opacity-70 mt-1 leading-snug break-words">{{ signal.helper }}</p>
-            </div>
-            <div class="w-9 h-9 rounded-lg bg-white/75 flex items-center justify-center shrink-0">
-              <lucide-icon [name]="signal.icon" [size]="18"></lucide-icon>
-            </div>
-          </div>
-        </a>
-      }
-    </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5">
       <section class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
