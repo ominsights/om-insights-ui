@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const baselinePath = path.resolve(process.cwd(), 'docs/responsive/dist-stats-baseline.json');
+const baselinePath = path.resolve(process.cwd(), 'tests/responsive/baselines/dist-stats-baseline.json');
 const currentCandidates = [
   path.resolve(process.cwd(), 'dist/admin-portal/stats.json'),
   path.resolve(process.cwd(), 'dist/admin-portal/browser/stats.json'),

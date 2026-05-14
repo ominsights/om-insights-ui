@@ -1,7 +1,7 @@
 # Responsive UI Harness
 
 This harness verifies responsive behavior before and after the responsive hardening migration.
-For the full product-to-implementation documentation pack, see `docs/responsive/responsive-ui-hardening-source-of-truth.md`.
+For the full product-to-implementation documentation pack, see `ominsights-docs/om-insights-admin-portal-ui/mobile-readiness/responsive/responsive-ui-hardening-source-of-truth.md`.
 
 ## Modes
 

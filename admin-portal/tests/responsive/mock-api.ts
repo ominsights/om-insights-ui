@@ -100,35 +100,96 @@ function legalMatters(state: RouteState): any[] {
   return [
     {
       matter_id: 'matter_alpha',
+      business_id: 'biz_demo_001',
       title: 'Alpha Recovery Matter',
       matter_type: 'litigation',
       status: 'active',
       court_type: 'district_court',
       court_name: 'Bengaluru City Civil Court',
+      case_number: 'OS 142/2026',
+      cnr_number: 'KABC010012342026',
+      current_purpose: 'Orders',
       client_name: 'Alpha Client',
       client_role: 'petitioner',
       opponent_name: 'Beta Respondent',
+      petitioners: ['Alpha Client'],
+      respondents: ['Beta Respondent'],
+      next_date: '2026-05-14',
       linked_document_ids: ['doc_001', 'doc_002'],
       linked_document_links: [],
+      tags: ['civil'],
+      unreviewed_change_signal_count: 1,
+      is_active: true,
       created_at: '2026-04-20T10:00:00Z',
       updated_at: '2026-05-01T10:00:00Z',
     },
     {
       matter_id: 'matter_bravo',
+      business_id: 'biz_demo_001',
       title: 'Bravo Injunction Matter',
       matter_type: 'litigation',
       status: 'active',
       court_type: 'high_court',
       court_name: 'Karnataka High Court',
+      case_number: 'WP 982/2026',
+      cnr_number: 'KAHC010098762026',
+      current_purpose: 'Arguments',
       client_name: 'Bravo Client',
       client_role: 'respondent',
       opponent_name: 'Delta Petitioner',
+      petitioners: ['Delta Petitioner'],
+      respondents: ['Bravo Client'],
+      next_date: '2026-05-18',
       linked_document_ids: ['doc_003'],
       linked_document_links: [],
+      tags: ['writ'],
+      unreviewed_change_signal_count: 0,
+      is_active: true,
       created_at: '2026-04-21T10:00:00Z',
       updated_at: '2026-05-02T10:00:00Z',
     },
   ];
+}
+
+function businessForRoute(data: MockData, routeCase: ResponsiveRouteCase): MockData['business'] {
+  if (!routeCase.slug.startsWith('legal_')) {
+    return data.business;
+  }
+  return {
+    ...data.business,
+    business_name: 'Responsive Legal Chambers With Very Long Practice Name',
+    domain: 'legal',
+    subdomain: 'law_firm',
+  };
+}
+
+function legalDashboardSummary(state: RouteState): Record<string, unknown> {
+  const matters = legalMatters(state);
+  const today = matters.filter(matter => matter.next_date === '2026-05-14');
+  const thisWeek = matters.filter(matter => matter.next_date && matter.next_date <= '2026-05-21');
+  return {
+    as_of: '2026-05-14T10:00:00Z',
+    matter_count: matters.length,
+    summarized_matter_count: matters.length,
+    active_matter_count: matters.length,
+    disposed_needing_action_count: 0,
+    today,
+    this_week: thisWeek,
+    overdue_obligations: [],
+    unreviewed_obligations: [],
+    court_updates: today,
+    overdue_obligation_count: 0,
+    unreviewed_count: 0,
+    court_updates_count: today.length,
+    coverage_gaps: {
+      matters_without_order_pdf: 1,
+      linked_order_pdfs: 1,
+      processed_order_pdfs: 1,
+      unprocessed_order_pdfs: 0,
+      obligations_without_proof: 0,
+    },
+    last_activity_at: '2026-05-14T09:30:00Z',
+  };
 }
 
 function kbEntries(data: MockData, state: RouteState): any[] {
@@ -250,6 +311,7 @@ async function respond(route: Route, status: number, body: unknown): Promise<voi
 
 export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase, state: RouteState, warnUnmatched: boolean): Promise<void> {
   const data = loadData();
+  const business = businessForRoute(data, routeCase);
 
   await page.route('**/v1/**', async (route) => {
     const request = route.request();
@@ -263,7 +325,7 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     }
 
     if (pathname === '/auth/me') {
-      await respond(route, 200, ok({ user: userFor(routeCase.authContext), business: data.business }));
+      await respond(route, 200, ok({ user: userFor(routeCase.authContext), business }));
       return;
     }
 
@@ -277,7 +339,7 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     }
 
     if (pathname === '/businesses/me') {
-      await respond(route, 200, ok({ business: data.business }));
+      await respond(route, 200, ok({ business }));
       return;
     }
 
@@ -294,6 +356,11 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     if (pathname === '/businesses/me/verticals/legal/matters') {
       const matters = legalMatters(state);
       await respond(route, 200, ok({ matters, total: matters.length, page: 1, page_size: 25 }));
+      return;
+    }
+
+    if (pathname === '/businesses/me/verticals/legal/dashboard-summary') {
+      await respond(route, 200, ok({ summary: legalDashboardSummary(state) }));
       return;
     }
 

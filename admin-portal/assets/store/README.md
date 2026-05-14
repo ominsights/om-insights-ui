@@ -1,6 +1,7 @@
 # Store Assets Workspace
 
 This directory is the canonical repo-side location for app-store packaging assets.
+The release checklist and packaging notes live in `ominsights-docs/om-insights-admin-portal-ui/mobile-readiness/`.
 
 - `source/`: editable originals.
 - `ios/`: iOS-exported icons/splash/screenshots.
