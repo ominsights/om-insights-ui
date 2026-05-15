@@ -518,10 +518,12 @@ export interface LegalMatterListResponse {
   page_size: number;
 }
 
+export type LegalMatterListDateFilter = 'today' | 'week' | 'this_month' | 'next_month';
+
 export interface LegalMatterListParams {
   status?: LegalMatterStatus;
   q?: string;
-  date?: 'today' | 'week';
+  date?: LegalMatterListDateFilter;
   page?: number;
   page_size?: number;
 }

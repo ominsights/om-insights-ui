@@ -31,6 +31,7 @@ import {
   LegalMatter,
   LegalMatterImportRefreshStatus,
   LegalMatterImportPreview,
+  LegalMatterListDateFilter,
   LegalMatterStatus,
   MATTER_STATUS_OPTIONS,
   MATTER_TYPE_OPTIONS,
@@ -40,7 +41,16 @@ import {
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 
 type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
-type DateFilter = 'all' | 'today' | 'week';
+type DateFilter = 'all' | LegalMatterListDateFilter;
+
+const DATE_FILTER_OPTIONS: { value: DateFilter; label: string }[] = [
+  { value: 'all', label: 'All dates' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'This week' },
+  { value: 'this_month', label: 'This month' },
+  { value: 'next_month', label: 'Next month' },
+];
+const DATE_FILTER_VALUES = new Set<DateFilter>(DATE_FILTER_OPTIONS.map(option => option.value));
 
 @Component({
   selector: 'app-legal-matter-list',
@@ -86,6 +96,7 @@ export class LegalMatterListComponent implements OnInit {
   readonly upgradePrompt = signal<EntitlementDenial | null>(null);
   readonly statusOptions = MATTER_STATUS_OPTIONS;
   readonly clientRoleOptions = CLIENT_ROLE_OPTIONS;
+  readonly dateFilterOptions = DATE_FILTER_OPTIONS;
   readonly importRefreshMaxPolls = 3;
   private importPollToken = 0;
 
@@ -131,7 +142,7 @@ export class LegalMatterListComponent implements OnInit {
         : '';
       this.statusFilter.set(status);
       const requestedDateFilter = params.get('date') as DateFilter | null;
-      this.dateFilter.set(requestedDateFilter && ['today', 'week'].includes(requestedDateFilter) ? requestedDateFilter : 'all');
+      this.dateFilter.set(requestedDateFilter && DATE_FILTER_VALUES.has(requestedDateFilter) ? requestedDateFilter : 'all');
 
       if (params.get('import') === 'cnr') {
         this.openImportPanel();
@@ -183,12 +194,13 @@ export class LegalMatterListComponent implements OnInit {
   applyFilters(): void {
     const query = this.searchQuery().trim();
     const status = this.statusFilter();
+    const date = this.dateFilter();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
         q: query || null,
         status: status || null,
-        date: this.dateFilter() === 'all' ? null : this.dateFilter(),
+        date: date === 'all' ? null : date,
       },
       queryParamsHandling: 'merge',
     }).then(changed => {
@@ -489,6 +501,12 @@ export class LegalMatterListComponent implements OnInit {
     if (this.dateFilter() === 'week') {
       return 'No matters listed this week';
     }
+    if (this.dateFilter() === 'this_month') {
+      return 'No matters listed this month';
+    }
+    if (this.dateFilter() === 'next_month') {
+      return 'No matters listed next month';
+    }
     return this.hasActiveFilters() ? 'No matching matters' : 'No matters found';
   }
 
@@ -498,6 +516,12 @@ export class LegalMatterListComponent implements OnInit {
     }
     if (this.dateFilter() === 'week') {
       return 'This week uses matters with a next hearing/listed date in the next seven days.';
+    }
+    if (this.dateFilter() === 'this_month') {
+      return 'This month uses matters with a next hearing/listed date from today through month end.';
+    }
+    if (this.dateFilter() === 'next_month') {
+      return 'Next month uses matters with a next hearing/listed date in the next calendar month.';
     }
     return this.hasActiveFilters()
       ? 'Adjust the search, status, or date filter to see more matters.'
