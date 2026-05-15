@@ -1,0 +1,176 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Projects</h1>
+      <p class="text-sm text-gray-500 mt-1">Organize your projects, workstreams, and documents</p>
+    </div>
+    <button type="button" (click)="openCreateProjectModal()" class="btn-primary btn-md w-full sm:w-auto">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      New Project
+    </button>
+  </div>
+
+  <!-- Search -->
+  <div class="relative mb-6">
+    <svg class="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    <input
+      type="text"
+      [(ngModel)]="searchQuery"
+      placeholder="Search projects or documents..."
+      aria-label="Search projects or documents"
+      class="w-full bg-white border border-gray-200 rounded-xl py-3 pl-12 pr-4 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition-all hover:border-gray-300"
+    >
+  </div>
+
+  @if (isLoading()) {
+    <div class="flex items-center justify-center py-16">
+      <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  } @else {
+    <!-- Projects List -->
+    <div class="flex flex-col gap-4">
+      @if (loadError()) {
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-10 text-center" role="alert">
+          <h4 class="text-base sm:text-lg font-bold text-rose-900 mb-1">Could not load projects</h4>
+          <p class="text-sm text-rose-700 mb-4">{{ loadError() }}</p>
+          <button type="button" (click)="loadProjects()" class="btn-secondary btn-sm border-rose-200 text-rose-800 hover:bg-rose-100">Retry</button>
+        </div>
+      } @else if (filteredProjects().length === 0) {
+        <div class="text-center py-12 px-4 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50">
+          <div class="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+            </svg>
+          </div>
+          <h4 class="font-semibold text-gray-900 mb-1">No projects yet</h4>
+          <p class="text-sm text-gray-500 mb-4">Create your first project to start organizing documents.</p>
+          <button type="button" (click)="openCreateProjectModal()" class="btn-primary btn-sm">Create Project</button>
+        </div>
+      } @else {
+        @for (project of filteredProjects(); track project.id) {
+          <app-project-card
+            [project]="project"
+            (previewDoc)="previewDocument($event)"
+            (chatDoc)="openDocumentChat($event)"
+            (deleteDoc)="deleteDocument($event)"
+            (chatProject)="chatWithProject($event)"
+            (uploadDoc)="openUploadModal($event)"
+            (deleteProject)="deleteProject($event)">
+          </app-project-card>
+        }
+      }
+    </div>
+  }
+</div>
+
+<!-- Upload Modal -->
+@if (showUploadModal()) {
+  <app-document-upload-modal
+    [projectId]="selectedProjectId()"
+    (close)="showUploadModal.set(false)"
+    (uploaded)="onDocumentsUploaded()"
+  ></app-document-upload-modal>
+}
+
+<!-- Preview Modal -->
+@if (showPreviewModal()) {
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="project-preview-title"
+    panelClass="md:max-w-4xl"
+    (closed)="showPreviewModal.set(false)"
+  >
+    <div overlayHeader>
+      <div class="pr-4 flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 flex-shrink-0">AI</div>
+        <div class="min-w-0">
+          <h3 id="project-preview-title" class="text-lg sm:text-xl font-bold text-gray-900 truncate" [title]="previewDocumentTitle()">{{ previewDocumentTitle() }}</h3>
+          <p class="text-xs text-purple-600 font-bold uppercase tracking-wide">AI Extracted Overview</p>
+        </div>
+      </div>
+    </div>
+    <div overlayBody class="p-5 sm:p-8 bg-gray-50/50 min-h-[320px]">
+        @if (isPreviewLoading()) {
+          <div class="flex flex-col items-center justify-center h-full">
+            <div class="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <p class="text-gray-800 font-semibold">Distilling insights...</p>
+          </div>
+        } @else if (previewContent()) {
+          <div class="prose prose-purple max-w-none text-gray-800" [innerHTML]="parseMarkdown(previewContent())"></div>
+        } @else {
+          <div class="flex flex-col items-center justify-center h-full text-center">
+            <p class="text-gray-500">Document insights unavailable.</p>
+          </div>
+        }
+    </div>
+    <div overlayFooter class="px-5 py-4 sm:px-8 sm:py-5 border-t border-gray-100 flex justify-end bg-white">
+      <button type="button" (click)="showPreviewModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Close</button>
+    </div>
+  </app-responsive-overlay>
+}
+
+<!-- Document Chat Modal -->
+@if (showDocumentChat()) {
+  <app-document-chat-modal
+    [documentId]="chatDocumentId()"
+    [documentName]="chatDocumentName()"
+    (close)="showDocumentChat.set(false)"
+  />
+}
+
+<!-- Create Project Modal -->
+@if (showCreateProjectModal()) {
+  <app-responsive-overlay
+    [open]="true"
+    mode="auto"
+    labelledBy="create-project-title"
+    panelClass="md:max-w-md"
+    (closed)="showCreateProjectModal.set(false)"
+  >
+    <div overlayHeader>
+      <h3 id="create-project-title" class="text-lg font-bold text-gray-900">Create New Project</h3>
+    </div>
+    <div overlayBody class="p-5 sm:p-6">
+        <div class="mb-4">
+          <label class="block text-sm font-semibold text-gray-700 mb-1.5">Project Name <span class="text-red-500">*</span></label>
+          <input type="text" [(ngModel)]="newProjectName" class="input" placeholder="e.g., Customer Onboarding Review" aria-label="Project name">
+        </div>
+        <div class="mb-6">
+          <label class="block text-sm font-semibold text-gray-700 mb-1.5">Description (Optional)</label>
+          <textarea [(ngModel)]="newProjectDesc" rows="3" class="input resize-none" placeholder="Brief details about this project..." aria-label="Project description"></textarea>
+        </div>
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+          <button type="button" (click)="showCreateProjectModal.set(false)" class="btn-secondary btn-md w-full sm:w-auto">Cancel</button>
+          <button type="button" (click)="createProject()" [disabled]="!newProjectName() || isCreatingProject()" class="btn-primary btn-md w-full sm:w-auto">
+            {{ isCreatingProject() ? 'Creating...' : 'Create Project' }}
+          </button>
+        </div>
+    </div>
+  </app-responsive-overlay>
+}
+
+@if (showDeleteProjectConfirm()) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete project"
+    [message]="deleteProjectConfirmMessage()"
+    confirmText="Delete project"
+    tone="danger"
+    (confirmed)="confirmDeleteProject()"
+    (canceled)="cancelDeleteProject()"
+  />
+}
+
+@if (showDeleteDocumentConfirm()) {
+  <app-confirm-dialog
+    [open]="true"
+    title="Delete document"
+    [message]="deleteDocumentConfirmMessage()"
+    confirmText="Delete"
+    tone="danger"
+    (confirmed)="confirmDeleteDocument()"
+    (canceled)="cancelDeleteDocument()"
+  />
+}

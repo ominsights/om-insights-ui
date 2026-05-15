@@ -1,0 +1,388 @@
+{
+  "outputs": {
+    "chunk-6LZJSMVY.js": {
+      "bytes": 1361,
+      "entryPoint": "src/app/features/settings/settings.component.ts"
+    },
+    "chunk-FSASBINH.js": {
+      "bytes": 1060,
+      "entryPoint": "src/app/features/admin/admin.routes.ts"
+    },
+    "chunk-INL7TQRH.js": {
+      "bytes": 21366,
+      "entryPoint": "src/app/features/owner/owner.routes.ts"
+    },
+    "chunk-6UEPFLPW.js": {
+      "bytes": 13959,
+      "entryPoint": "src/app/layout/main-layout/main-layout.component.ts"
+    },
+    "chunk-IQFKFHEF.js": {
+      "bytes": 8002,
+      "entryPoint": "src/app/features/dashboard/dashboard.component.ts"
+    },
+    "chunk-MFCG6GXY.js": {
+      "bytes": 16000,
+      "entryPoint": "src/app/features/businesses/business-list/business-list.component.ts"
+    },
+    "chunk-EYWIUD5T.js": {
+      "bytes": 17271,
+      "entryPoint": "src/app/features/businesses/business-detail/business-detail.component.ts"
+    },
+    "chunk-OLSMQKAO.js": {
+      "bytes": 9751,
+      "entryPoint": null
+    },
+    "chunk-ESCPJLZC.js": {
+      "bytes": 1326,
+      "entryPoint": "src/app/features/tools/tools.component.ts"
+    },
+    "chunk-GIPGAGJ3.js": {
+      "bytes": 1362,
+      "entryPoint": "src/app/features/analytics/analytics.component.ts"
+    },
+    "chunk-BHSMMVKG.js": {
+      "bytes": 1379,
+      "entryPoint": "src/app/features/users/users.component.ts"
+    },
+    "chunk-2IVMG5BN.js": {
+      "bytes": 10952,
+      "entryPoint": null
+    },
+    "chunk-OTI32GKS.js": {
+      "bytes": 724,
+      "entryPoint": "src/app/verticals/vertical.routes.ts"
+    },
+    "chunk-FIBYSER4.js": {
+      "bytes": 52755,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-tools/workspace-tools.component.ts"
+    },
+    "chunk-7N5OJYHT.js": {
+      "bytes": 2387,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-workflows/workspace-workflows.component.ts"
+    },
+    "chunk-AMZWCLIG.js": {
+      "bytes": 2508,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-agents/workspace-agents.component.ts"
+    },
+    "chunk-BSALPOCD.js": {
+      "bytes": 2758,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-tool-requests/workspace-tool-requests.component.ts"
+    },
+    "chunk-N4NPBRNG.js": {
+      "bytes": 32224,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-knowledge/workspace-knowledge.component.ts"
+    },
+    "chunk-CBWLBFBK.js": {
+      "bytes": 35259,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-subscription/workspace-subscription.component.ts"
+    },
+    "chunk-22LILH4U.js": {
+      "bytes": 17678,
+      "entryPoint": "src/app/features/owner/owner-settings/owner-settings.component.ts"
+    },
+    "chunk-HQZSXWPJ.js": {
+      "bytes": 12885,
+      "entryPoint": "src/app/features/owner/business-review/business-review.component.ts"
+    },
+    "chunk-Y73XCGA2.js": {
+      "bytes": 744,
+      "entryPoint": null
+    },
+    "chunk-Y2T3FRWG.js": {
+      "bytes": 12831,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-overview/workspace-overview.component.ts"
+    },
+    "chunk-FLTONBSK.js": {
+      "bytes": 17829,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-projects/workspace-projects.component.ts"
+    },
+    "chunk-YTD67KKE.js": {
+      "bytes": 10356,
+      "entryPoint": null
+    },
+    "chunk-6QGBRWNV.js": {
+      "bytes": 12246,
+      "entryPoint": "src/app/features/owner/business-workspace/views/workspace-documents/workspace-documents.component.ts"
+    },
+    "chunk-5RDYWYJL.js": {
+      "bytes": 21515,
+      "entryPoint": "src/app/verticals/legal/pages/legal-dashboard/legal-dashboard.component.ts"
+    },
+    "chunk-NTXUFPID.js": {
+      "bytes": 39228,
+      "entryPoint": "src/app/verticals/legal/pages/legal-matter-list/legal-matter-list.component.ts"
+    },
+    "chunk-3NMMHT5V.js": {
+      "bytes": 170428,
+      "entryPoint": "src/app/verticals/legal/pages/legal-matter-detail/legal-matter-detail.component.ts"
+    },
+    "chunk-EEFTDER5.js": {
+      "bytes": 11614,
+      "entryPoint": null
+    },
+    "chunk-7QWO336O.js": {
+      "bytes": 1054,
+      "entryPoint": "src/app/verticals/legal/legal.routes.ts"
+    },
+    "chunk-QNWFNBKR.js": {
+      "bytes": 12923,
+      "entryPoint": null
+    },
+    "main-H2ES5XG2.js": {
+      "bytes": 3322,
+      "entryPoint": "src/main.ts"
+    },
+    "chunk-GBMLVEX3.js": {
+      "bytes": 26257,
+      "entryPoint": "src/app/features/public/landing/landing.component.ts"
+    },
+    "chunk-YXITONPC.js": {
+      "bytes": 14098,
+      "entryPoint": "src/app/features/auth/login/login.component.ts"
+    },
+    "chunk-GSYJTZJM.js": {
+      "bytes": 18928,
+      "entryPoint": "src/app/features/auth/register/register.component.ts"
+    },
+    "chunk-W6NBYUBW.js": {
+      "bytes": 10842,
+      "entryPoint": "src/app/features/owner/owner-layout/owner-layout.component.ts"
+    },
+    "chunk-HOYRE3PQ.js": {
+      "bytes": 5510,
+      "entryPoint": null
+    },
+    "chunk-PO2BIWZ2.js": {
+      "bytes": 675,
+      "entryPoint": null
+    },
+    "chunk-Q5XEVMWD.js": {
+      "bytes": 13762,
+      "entryPoint": null
+    },
+    "chunk-LL32SQXY.js": {
+      "bytes": 32031,
+      "entryPoint": "src/app/features/owner/owner-dashboard/owner-dashboard.component.ts"
+    },
+    "chunk-H5H2O4MI.js": {
+      "bytes": 2671,
+      "entryPoint": null
+    },
+    "chunk-YPVHOZI4.js": {
+      "bytes": 73649,
+      "entryPoint": "src/app/features/owner/owner-chat/owner-chat.component.ts"
+    },
+    "chunk-AWRHRK4T.js": {
+      "bytes": 10562,
+      "entryPoint": null
+    },
+    "chunk-3NHWAH4H.js": {
+      "bytes": 462,
+      "entryPoint": null
+    },
+    "chunk-J5FVGLYZ.js": {
+      "bytes": 83249,
+      "entryPoint": null
+    },
+    "chunk-MLNN7IIW.js": {
+      "bytes": 7266,
+      "entryPoint": null
+    },
+    "chunk-OJDSWO2C.js": {
+      "bytes": 3728,
+      "entryPoint": null
+    },
+    "chunk-7RF6C4HI.js": {
+      "bytes": 4667,
+      "entryPoint": null
+    },
+    "chunk-YQCFDXAJ.js": {
+      "bytes": 390,
+      "entryPoint": null
+    },
+    "chunk-T7T53FV2.js": {
+      "bytes": 13132,
+      "entryPoint": null
+    },
+    "chunk-E3WCJCZF.js": {
+      "bytes": 10471,
+      "entryPoint": null
+    },
+    "chunk-RYHATUKV.js": {
+      "bytes": 2484,
+      "entryPoint": null
+    },
+    "chunk-ZQAGBTAW.js": {
+      "bytes": 19016,
+      "entryPoint": "src/app/features/owner/business-register/business-register.component.ts"
+    },
+    "chunk-5THQGEMP.js": {
+      "bytes": 1334,
+      "entryPoint": null
+    },
+    "chunk-C5LZJBGP.js": {
+      "bytes": 47846,
+      "entryPoint": null
+    },
+    "chunk-AX7GIVEY.js": {
+      "bytes": 1122,
+      "entryPoint": null
+    },
+    "chunk-MVEZDYSO.js": {
+      "bytes": 9262,
+      "entryPoint": null
+    },
+    "chunk-Y3ZA7IWR.js": {
+      "bytes": 1447,
+      "entryPoint": null
+    },
+    "chunk-JE5GDNUB.js": {
+      "bytes": 479,
+      "entryPoint": null
+    },
+    "chunk-KWG6ZTAN.js": {
+      "bytes": 8339,
+      "entryPoint": null
+    },
+    "chunk-YHUQP42T.js": {
+      "bytes": 445,
+      "entryPoint": null
+    },
+    "chunk-XMQO7RDZ.js": {
+      "bytes": 153659,
+      "entryPoint": null
+    },
+    "chunk-JHVD7G2G.js": {
+      "bytes": 170072,
+      "entryPoint": null
+    },
+    "chunk-YEWEO3AL.js": {
+      "bytes": 868,
+      "entryPoint": null
+    },
+    "loading-bar.component-2MZZ3MNK.css": {
+      "bytes": 180,
+      "entryPoint": null
+    },
+    "register.component-TLUI3XTT.css": {
+      "bytes": 599,
+      "entryPoint": null
+    },
+    "landing.component-TEAINSHL.css": {
+      "bytes": 703,
+      "entryPoint": null
+    },
+    "owner-dashboard.component-VUSC5SRT.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "document-chat-modal.component-WKVRXOVQ.css": {
+      "bytes": 1191,
+      "entryPoint": null
+    },
+    "business-register.component-SI477X5X.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "owner-chat.component-KU2IA6OT.css": {
+      "bytes": 2547,
+      "entryPoint": null
+    },
+    "workspace-documents.component-O3MRMCNZ.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "business-review.component-K2SFIM7P.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "workspace-projects.component-EA6AK6H5.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "upgrade-prompt.component-S5SOFIAP.css": {
+      "bytes": 995,
+      "entryPoint": null
+    },
+    "workspace-subscription.component-EUCD7LIJ.css": {
+      "bytes": 5286,
+      "entryPoint": null
+    },
+    "legal-matter-list.component-FGDOTMFD.css": {
+      "bytes": 253,
+      "entryPoint": null
+    },
+    "legal-matter-form.component-YQKC3CUA.css": {
+      "bytes": 265,
+      "entryPoint": null
+    },
+    "usage-meters.component-6GO6TM6Y.css": {
+      "bytes": 930,
+      "entryPoint": null
+    },
+    "main-layout.component-4MGD4VAJ.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "header.component-GXYIJYRC.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "settings.component-Q7QYDC54.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "workspace-tools.component-XBDVNRPY.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "owner-settings.component-O6P6VJFS.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "sidebar.component-XUJUN36T.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "analytics.component-2OSWA7M7.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "tool-wizard.component-7WDPXQ7N.css": {
+      "bytes": 157,
+      "entryPoint": null
+    },
+    "dashboard.component-H3ZXDLUE.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "legal-matter-detail.component-ERQBROML.css": {
+      "bytes": 8000,
+      "entryPoint": null
+    },
+    "workspace-overview.component-R2NFWLZ5.css": {
+      "bytes": 636,
+      "entryPoint": null
+    },
+    "owner-layout.component-DTLKO4R5.css": {
+      "bytes": 21,
+      "entryPoint": null
+    },
+    "login.component-P2MH74IG.css": {
+      "bytes": 599,
+      "entryPoint": null
+    },
+    "business-workspace.component-WCMDNIQ2.css": {
+      "bytes": 4642,
+      "entryPoint": null
+    },
+    "polyfills-5CFQRCPP.js": {
+      "bytes": 34585,
+      "entryPoint": "angular:polyfills:angular:polyfills"
+    },
+    "styles-S6MSLXCU.css": {
+      "bytes": 140203,
+      "entryPoint": "angular:styles/global:styles"
+    }
+  }
+}

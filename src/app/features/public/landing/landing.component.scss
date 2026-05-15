@@ -1,0 +1,40 @@
+:host {
+  display: block;
+  --landing-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --landing-card-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+}
+
+nav {
+  box-shadow: 0 16px 50px rgba(15, 23, 42, 0.06);
+}
+
+section[id] {
+  scroll-margin-top: 6rem;
+}
+
+main > section:first-child {
+  background:
+    linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(255, 255, 255, 1) 100%),
+    linear-gradient(135deg, rgba(16, 185, 129, 0.07), transparent 42%);
+}
+
+main :is(article, aside > div, dl > div) {
+  transition:
+    border-color 180ms ease,
+    box-shadow 220ms var(--landing-ease),
+    transform 220ms var(--landing-ease);
+}
+
+@media (hover: hover) {
+  main :is(article, aside > div):hover {
+    border-color: rgba(16, 185, 129, 0.24);
+    box-shadow: var(--landing-card-shadow);
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main :is(article, aside > div, dl > div) {
+    transition: none;
+  }
+}

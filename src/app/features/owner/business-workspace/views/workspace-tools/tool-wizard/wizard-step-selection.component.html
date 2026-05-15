@@ -1,0 +1,86 @@
+<div [formGroup]="formGroup" class="space-y-5">
+  <!-- Selection Quality Badge -->
+  <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+    <span class="text-sm font-medium text-gray-700">Selection Quality:</span>
+    <span class="text-xs font-bold px-2.5 py-1 rounded-full" [class]="qualityBadgeClass">{{ selectionQuality }}</span>
+    <span class="text-xs text-gray-400 ml-auto">Fill more fields to improve tool selection accuracy</span>
+  </div>
+
+  <!-- Selection Hint -->
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">When to use this tool *</label>
+    <p class="text-xs text-gray-400 mb-2">Describe the kinds of questions or tasks this tool is good for</p>
+    <textarea
+      formControlName="selection_hint"
+      rows="3"
+      placeholder="e.g. Use when the user asks about compliance checks, risk assessment, or regulatory review"
+      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors resize-none"
+      [class.border-red-300]="formGroup.get('selection_hint')?.invalid && formGroup.get('selection_hint')?.touched"
+    ></textarea>
+    @if (formGroup.get('selection_hint')?.touched && formGroup.get('selection_hint')?.hasError('required')) {
+      <p class="text-xs text-red-500 mt-1">This field is required</p>
+    }
+    @if (formGroup.get('selection_hint')?.touched && formGroup.get('selection_hint')?.hasError('minlength')) {
+      <p class="text-xs text-red-500 mt-1">Add at least 30 characters so Ask AI can select this tool reliably.</p>
+    }
+  </div>
+
+  <!-- Usage Examples -->
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Example queries</label>
+    <p class="text-xs text-gray-400 mb-2">Add 2–5 example questions a user might ask that this tool should handle</p>
+
+    <div formArrayName="usage_examples" class="space-y-2">
+      @for (example of usageExamples.controls; track $index; let i = $index) {
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            [formControlName]="i"
+            [placeholder]="'Example ' + (i + 1)"
+            class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+            [class.border-red-300]="example.invalid && example.touched"
+          >
+            <button
+              type="button"
+              (click)="removeExample(i)"
+              [disabled]="usageExamples.length <= 2"
+              class="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
+              [class.opacity-40]="usageExamples.length <= 2"
+              [class.cursor-not-allowed]="usageExamples.length <= 2"
+              title="Remove example"
+              [attr.aria-label]="'Remove example ' + (i + 1)"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+      }
+    </div>
+
+    @if (usageExamples.length < 5) {
+      <button
+        type="button"
+        (click)="addExample()"
+        class="mt-2 text-sm text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-1"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        Add example
+      </button>
+    }
+
+    @if (filledExamplesCount < 2) {
+      <p class="text-xs text-red-500 mt-2">Add at least 2 realistic questions so the quality gate can publish this tool.</p>
+    }
+  </div>
+
+  <!-- Similar Tools Note -->
+  <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">How this differs from similar tools</label>
+    <p class="text-xs text-gray-400 mb-2">If you have tools that sound similar, explain what makes this one different</p>
+    <textarea
+      formControlName="similar_tools_note"
+      rows="2"
+      placeholder="e.g. Unlike Document Search, this tool focuses specifically on compliance gaps and risk assessment"
+      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors resize-none"
+    ></textarea>
+  </div>
+</div>

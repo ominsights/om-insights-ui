@@ -1,0 +1,1681 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+  <a class="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900 mb-5" routerLink="/my/business/vertical/legal/matters">
+    <lucide-icon name="arrow-left" [size]="16"></lucide-icon>
+    Matters
+  </a>
+
+  @if (matter(); as currentMatter) {
+    <!-- Readiness urgency banner -->
+    @if (isPlanLockedMatter(currentMatter)) {
+      <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-4 flex items-start gap-3">
+        <lucide-icon name="lock" [size]="20" class="text-rose-700 mt-0.5"></lucide-icon>
+        <div class="min-w-0">
+          <p class="text-sm font-extrabold text-rose-950">Locked by current plan</p>
+          <p class="text-sm text-rose-800 mt-1">This matter is retained for records. Upgrade or delete matters to work on it again.</p>
+        </div>
+      </div>
+    }
+
+    @if (!isPlanLockedMatter(currentMatter) && readinessUrgencyBanner(); as urgencyBanner) {
+      <div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p class="text-sm font-bold text-amber-900">{{ urgencyBanner }}</p>
+        <button class="btn-primary btn-md w-full sm:w-auto" type="button" [disabled]="isPreparingReadiness()" (click)="prepareReadinessPacket()">
+          Generate now
+        </button>
+      </div>
+    }
+
+    <!-- Hero Header -->
+    <div class="mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="statusChipClass(currentMatter)">
+              {{ statusLabel(currentMatter) }}
+            </span>
+            <span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600">
+              {{ courtTypeLabel(currentMatter) }}
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ currentMatter.title }}</h1>
+          <p class="text-sm text-gray-500 mt-1">{{ currentMatter.court_name }}
+            @if (currentMatter.cnr_number) {
+              <span class="mx-1">·</span> CNR {{ currentMatter.cnr_number }}
+            }
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            class="btn-secondary btn-md"
+            type="button"
+            (click)="askAboutMatter()"
+          >
+            <lucide-icon name="sparkles" [size]="17"></lucide-icon>
+            Ask about this matter
+          </button>
+          <button
+            class="btn-primary btn-md"
+            type="button"
+            [disabled]="isCheckingUpdates() || !currentMatter.cnr_number || isPlanLockedMatter(currentMatter)"
+            (click)="checkForUpdates()"
+          >
+            @if (isCheckingUpdates()) {
+              <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
+              Syncing...
+            } @else {
+              <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
+              Sync eCourts
+            }
+          </button>
+          <div class="relative">
+            <button
+              class="btn-secondary btn-md px-2"
+              type="button"
+              (click)="showActionsMenu.set(!showActionsMenu())"
+              aria-label="Matter actions">
+              <lucide-icon name="more-horizontal" [size]="18"></lucide-icon>
+            </button>
+            @if (showActionsMenu()) {
+              <div class="actions-menu">
+                <button type="button" [disabled]="isPlanLockedMatter(currentMatter)" (click)="isEditing.set(!isEditing()); showActionsMenu.set(false)">
+                  <lucide-icon name="pencil" [size]="15"></lucide-icon>
+                  {{ isEditing() ? 'Close edit' : 'Edit details' }}
+                </button>
+                <button type="button" [disabled]="!currentMatter.import_snapshot_id || isSourceSnapshotLoading()" (click)="openSourceSnapshot(); showActionsMenu.set(false)">
+                  <lucide-icon name="scan-search" [size]="15"></lucide-icon>
+                  View import evidence
+                </button>
+                <button type="button" class="danger" [disabled]="isSaving()" (click)="requestDelete(); showActionsMenu.set(false)">
+                  <lucide-icon name="trash-2" [size]="15"></lucide-icon>
+                  Delete matter
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Hero date banner -->
+      <div class="hero-date-banner" [ngClass]="nextDateUrgency()">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wide opacity-70">
+            {{ heroBannerDateLabel() }}
+            @if (heroDateSourceLabel(); as sourceLabel) {
+              <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 normal-case tracking-normal">
+                <lucide-icon [name]="sourceLabel === 'from eCourts' ? 'shield-check' : 'pencil'" [size]="10"></lucide-icon>
+                {{ sourceLabel }}
+              </span>
+            }
+          </p>
+          <p class="text-lg sm:text-xl font-extrabold mt-0.5">
+            {{ heroBannerDateValue() }}
+          </p>
+          <p class="text-sm font-semibold mt-0.5 opacity-80">{{ nextDateLabel() }}</p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs font-bold opacity-60">
+            <lucide-icon name="refresh-cw" [size]="12" class="inline-block mr-1"></lucide-icon>
+            {{ courtSyncShort() }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Action sentence -->
+      @if (actionSentence(); as sentence) {
+        <p class="mt-3 text-sm font-bold text-gray-800">{{ sentence }}</p>
+      }
+    </div>
+
+    <div class="mb-6 border-b border-gray-200">
+      <nav class="flex gap-2 overflow-x-auto" aria-label="Matter sections">
+        <button
+          class="tab-button"
+          type="button"
+          [class.active]="activeTab() === 'overview'"
+          [attr.aria-selected]="activeTab() === 'overview'"
+          (click)="setTab('overview')"
+        >
+          <lucide-icon name="file-text" [size]="16"></lucide-icon>
+          Overview
+        </button>
+        <button
+          class="tab-button"
+          type="button"
+          [class.active]="activeTab() === 'timeline'"
+          [attr.aria-selected]="activeTab() === 'timeline'"
+          (click)="setTab('timeline')"
+        >
+          <lucide-icon name="clock-3" [size]="16"></lucide-icon>
+          Timeline
+          <span>{{ timeline().length }}</span>
+        </button>
+        <button
+          class="tab-button"
+          type="button"
+          [class.active]="activeTab() === 'obligations'"
+          [attr.aria-selected]="activeTab() === 'obligations'"
+          (click)="setTab('obligations')"
+        >
+          <lucide-icon name="list-checks" [size]="16"></lucide-icon>
+          Obligations
+          @if (unreviewedObligationCount() > 0) {
+            <span class="bg-amber-100 text-amber-800">{{ unreviewedObligationCount() }} to review</span>
+          } @else {
+            <span>{{ obligations().length }}</span>
+          }
+        </button>
+        <button
+          class="tab-button"
+          type="button"
+          [class.active]="activeTab() === 'readiness'"
+          [attr.aria-selected]="activeTab() === 'readiness'"
+          (click)="setTab('readiness')"
+        >
+          <lucide-icon name="shield-check" [size]="16"></lucide-icon>
+          Preparation
+          @if (preparationAlertCount() > 0) {
+            <span class="bg-amber-100 text-amber-800">{{ preparationAlertCount() }} check</span>
+          } @else if (readinessPacket()) {
+            <span>Current</span>
+          }
+        </button>
+      </nav>
+    </div>
+
+    <div>
+      <main class="space-y-6">
+        @if (isEditing()) {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <h2 class="text-lg font-bold text-gray-900 mb-5">Edit matter</h2>
+            <app-legal-matter-form
+              [matter]="currentMatter"
+              [isSaving]="isSaving()"
+              submitLabel="Save changes"
+              (submitMatter)="updateMatter($event)"
+              (cancel)="isEditing.set(false)"
+            />
+          </section>
+        } @else if (activeTab() === 'overview') {
+          @if (newChangeSignals().length) {
+            <section class="rounded-lg border border-amber-200 bg-amber-50 p-4 sm:p-5">
+              <div class="flex items-start gap-3">
+                <lucide-icon name="triangle-alert" [size]="20" class="text-amber-700 mt-0.5"></lucide-icon>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0">
+                      <h2 class="text-sm font-extrabold text-amber-950">Court updates</h2>
+                      <p class="text-sm text-amber-800 mt-1">Latest court check changed this matter.</p>
+                    </div>
+                    <button
+                      class="btn-secondary btn-sm shrink-0 border-amber-200 text-amber-900 hover:bg-amber-100"
+                      type="button"
+                      [disabled]="isSaving()"
+                      (click)="markCourtUpdatesReviewed()"
+                    >
+                      <lucide-icon name="check" [size]="14"></lucide-icon>
+                      Mark reviewed
+                    </button>
+                  </div>
+                  <ul class="mt-3 space-y-2">
+                    @for (changeSignal of visibleChangeSignals(); track changeSignal.change_id || $index) {
+                      <li class="flex items-start gap-2 text-sm text-gray-800">
+                        <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600"></span>
+                        <span class="min-w-0">
+                          <strong class="font-bold text-gray-950">{{ changeSignalLabel(changeSignal) }}</strong>
+                          <span class="text-gray-600"> - {{ changeSignalSummary(changeSignal) }}</span>
+                        </span>
+                      </li>
+                    }
+                    @if (hiddenChangeSignalCount() > 0) {
+                      <li class="text-xs font-semibold text-amber-800">+{{ hiddenChangeSignalCount() }} more update(s)</li>
+                    }
+                  </ul>
+                </div>
+              </div>
+            </section>
+          }
+
+          <!-- Compact quick facts -->
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+              <div class="detail-field">
+                <span>Client</span>
+                <strong>{{ currentMatter.client_name }}</strong>
+                <small>{{ clientRoleLabel(currentMatter) }}</small>
+              </div>
+              <div class="detail-field">
+                <span>Opponent</span>
+                <strong>{{ currentMatter.opponent_name || '-' }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Current stage</span>
+                <strong>{{ courtStageLabel(currentMatter) }}</strong>
+              </div>
+              <div class="detail-field">
+                <span>Last hearing</span>
+                <strong>{{ formatDate(currentMatter.last_hearing_date) }}</strong>
+              </div>
+            </div>
+
+            @if (latestCourtBusinessLine(currentMatter); as businessLine) {
+              <div class="mb-4 rounded-md border border-emerald-100 bg-emerald-50 p-3">
+                <p class="text-xs font-extrabold uppercase tracking-wide text-emerald-800">Latest court business</p>
+                <p class="mt-1 text-sm font-semibold leading-6 text-emerald-950">{{ businessLine }}</p>
+              </div>
+            }
+
+            @if (showCourtSyncNotice(currentMatter)) {
+              <div class="mb-4 rounded-md border p-3" [ngClass]="courtSyncClass(currentMatter)">
+                <div class="flex items-start gap-2">
+                  <lucide-icon name="refresh-cw" [size]="16" class="mt-0.5 shrink-0"></lucide-icon>
+                  <div class="min-w-0">
+                    <p class="text-xs font-extrabold uppercase tracking-wide">Court sync</p>
+                    <p class="mt-1 text-sm font-bold">{{ courtSyncLabel(currentMatter) }}</p>
+                    <p class="mt-0.5 text-xs font-semibold opacity-85">{{ courtSyncDetail(currentMatter) }}</p>
+                  </div>
+                </div>
+              </div>
+            }
+
+            @if (currentMatter.notes) {
+              <p class="text-sm text-gray-600 leading-6 whitespace-pre-line border-t border-gray-100 pt-3 mb-3">{{ currentMatter.notes }}</p>
+            }
+
+            <details class="group">
+              <summary class="cursor-pointer text-sm font-bold text-gray-500 hover:text-gray-700 transition flex items-center gap-1">
+                <lucide-icon name="chevron-down" [size]="14" class="transition-transform group-open:rotate-180"></lucide-icon>
+                All case details &amp; metadata
+              </summary>
+              <div class="mt-4 grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div class="detail-field">
+                  <span>Case type</span>
+                  <strong>{{ currentMatter.case_type_full || currentMatter.case_type || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Matter type</span>
+                  <strong>{{ matterTypeLabel(currentMatter) }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Case number</span>
+                  <strong>{{ currentMatter.case_number || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>CNR number</span>
+                  <strong>{{ currentMatter.cnr_number || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Filing number</span>
+                  <strong>{{ currentMatter.filing_number || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Registration number</span>
+                  <strong>{{ currentMatter.registration_number || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Filing date</span>
+                  <strong>{{ formatDate(currentMatter.filing_date) }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Limitation</span>
+                  <strong>{{ matterLimitationLabel(currentMatter) }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Court data updated</span>
+                  <strong>{{ providerFreshnessLabel(currentMatter) }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Judge / Bench</span>
+                  <strong>{{ currentMatter.judges?.join(', ') || '-' }}</strong>
+                </div>
+                <div class="detail-field">
+                  <span>Practice area</span>
+                  <strong>{{ currentMatter.practice_area || '-' }}</strong>
+                </div>
+              </div>
+              @if (currentMatter.tags.length) {
+                <div class="mt-4">
+                  <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Tags</p>
+                  <div class="flex flex-wrap gap-2">
+                    @for (tag of currentMatter.tags; track tag) {
+                      <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-600">{{ tag }}</span>
+                    }
+                  </div>
+                </div>
+              }
+            </details>
+          </section>
+
+          @if (courtOrderRecords().length || (isSourceSnapshotLoading() && currentMatter.import_snapshot_id)) {
+            <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+              <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <h2 class="text-lg font-bold text-gray-900">Court orders</h2>
+                  <p class="text-sm text-gray-500 mt-1">Orders from court data. Auto-downloaded PDFs are linked for AI analysis.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-flex w-fit items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700">
+                    <lucide-icon name="file-text" [size]="14"></lucide-icon>
+                    {{ pdfAvailableCount() }} of {{ courtOrderRecords().length }} have PDFs
+                  </span>
+                  @if (pdfAvailableCount() > 0) {
+                    <button class="btn-secondary btn-sm" type="button" (click)="openAllOrderPdfs()">
+                      Open all available PDFs
+                    </button>
+                  }
+                </div>
+              </div>
+
+              @if (isSourceSnapshotLoading() && !courtOrderRecords().length) {
+                <div class="mt-5 flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-600">
+                  <lucide-icon name="loader-circle" [size]="18" class="animate-spin"></lucide-icon>
+                  Loading order metadata...
+                </div>
+              } @else {
+                <div class="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-2">
+                  @for (order of courtOrderRecords(); track order.id) {
+                    <article class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                          <p class="truncate text-sm font-extrabold text-gray-900" [title]="order.title">{{ order.title }}</p>
+                          <p class="mt-1 truncate text-xs font-semibold text-gray-500" [title]="order.subtitle">{{ order.subtitle }}</p>
+                        </div>
+                        @if (order.pdfStatus === 'downloaded' && order.linkedDocumentId) {
+                          <span class="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                            PDF linked
+                          </span>
+                        } @else if (order.pdfStatus === 'downloading') {
+                          <span class="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                            Downloading...
+                          </span>
+                        } @else if (order.pdfStatus === 'failed') {
+                          <span class="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                            Download failed
+                          </span>
+                        } @else if (order.pdfStatus === 'unavailable') {
+                          <span class="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                            No PDF from court
+                          </span>
+                        } @else {
+                          <span class="shrink-0 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
+                            Metadata
+                          </span>
+                        }
+                      </div>
+
+                      <div class="mt-3 flex flex-wrap gap-2">
+                        @if (order.textAvailable || order.markdownAvailable) {
+                          <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                            Use uploaded PDF
+                          </span>
+                        }
+                        @if (order.warningCount) {
+                          <span class="rounded-full border border-yellow-200 bg-yellow-50 px-2 py-0.5 text-[11px] font-bold text-yellow-800">
+                            {{ order.warningCount }} warning(s)
+                          </span>
+                        }
+                      </div>
+
+                      <div class="mt-4 flex flex-wrap gap-2">
+                        @if (order.pdfStatus !== 'downloaded' || !order.linkedDocumentId) {
+                          <button class="btn-secondary btn-sm" type="button" (click)="focusDocumentSearchForOrder(order)">
+                            <lucide-icon name="search" [size]="15"></lucide-icon>
+                            Link PDF manually
+                          </button>
+                        }
+                        @if (order.orderUrl) {
+                          <a class="btn-secondary btn-sm" [href]="order.orderUrl" target="_blank" rel="noopener noreferrer">
+                            <lucide-icon name="link-2" [size]="15"></lucide-icon>
+                            Open source PDF
+                          </a>
+                        }
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          <section id="linked-documents" class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col gap-1 mb-5">
+              <h2 class="text-lg font-bold text-gray-900">Project documents</h2>
+              <p class="text-sm text-gray-500">
+                Project files are available to link to this matter or a specific hearing. Readiness and AI use the explicit links you save.
+              </p>
+            </div>
+
+            @if (documentsLoading()) {
+              <div class="flex items-center justify-center py-10">
+                <div class="w-7 h-7 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            } @else if (matterProjectDocuments().length === 0) {
+              <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+                <p class="text-sm font-semibold text-gray-800">No documents found</p>
+                <p class="text-sm text-gray-500 mt-1">Upload documents to this matter's project from the workspace documents area first.</p>
+              </div>
+            } @else {
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+                @for (document of matterProjectDocuments(); track document.id) {
+                  <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-sm text-gray-900 truncate" [title]="document.name">{{ document.name }}</p>
+                        <p class="text-xs text-emerald-700 mt-1 truncate">{{ document.projectName }}</p>
+                      </div>
+                      <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                        {{ document.status }}
+                      </span>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        } @else if (activeTab() === 'readiness') {
+          <section class="rounded-lg border border-emerald-200 bg-white p-4 sm:p-6 shadow-sm">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                    <lucide-icon name="shield-check" [size]="19"></lucide-icon>
+                  </span>
+                  <div>
+                    <h2 class="text-lg font-extrabold text-gray-900">Hearing preparation</h2>
+                    <p class="text-sm text-gray-500 mt-0.5">
+                      @if (readinessPacket(); as packet) {
+                        {{ readinessGeneratedLabel(packet) }}
+                      } @else {
+                        Get the 30-second answer before court.
+                      }
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
+                <button
+                  class="btn-primary btn-md w-full lg:w-auto"
+                  type="button"
+                  [disabled]="isPreparingReadiness() || isReadinessLoading() || isAugmentingReadiness()"
+                  (click)="prepareReadinessPacket()"
+                >
+                  @if (isPreparingReadiness()) {
+                    <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
+                    Preparing...
+                  } @else if (isAugmentingReadiness()) {
+                    <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
+                    AI checking...
+                  } @else if (readinessPacket()) {
+                    <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
+                    Refresh brief
+                  } @else {
+                    <lucide-icon name="list-checks" [size]="17"></lucide-icon>
+                    Prepare
+                  }
+                </button>
+                @if (readinessPacket()) {
+                  <button class="btn-secondary btn-md min-h-11 w-full lg:w-auto" type="button" (click)="copyPreparationBrief()">
+                    <lucide-icon name="copy" [size]="17"></lucide-icon>
+                    Copy
+                  </button>
+                  <button class="btn-secondary btn-md min-h-11 w-full lg:w-auto" type="button" (click)="printReadinessPacket()">
+                    <lucide-icon name="printer" [size]="17"></lucide-icon>
+                    Print
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (isReadinessLoading()) {
+              <div class="mt-5 flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-600">
+                <lucide-icon name="loader-circle" [size]="17" class="animate-spin text-emerald-700"></lucide-icon>
+                Checking latest packet...
+              </div>
+            } @else {
+              @if (readinessPacket(); as packet) {
+                @if (preparationBrief(); as brief) {
+                  <div class="mt-5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div class="min-w-0">
+                        <p class="text-xs font-extrabold uppercase tracking-wide text-emerald-700">Preparation brief</p>
+                        <p class="mt-1 text-sm font-semibold text-emerald-900">{{ brief.checkedLine }}</p>
+                      </div>
+                      @if (brief.isCurrent) {
+                        <span class="inline-flex w-fit items-center gap-1 rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-extrabold text-emerald-700">
+                          <lucide-icon name="check" [size]="14"></lucide-icon>
+                          Current
+                        </span>
+                      } @else {
+                        <span class="inline-flex w-fit items-center gap-1 rounded-full border border-amber-200 bg-white px-3 py-1 text-xs font-extrabold text-amber-700">
+                          <lucide-icon name="triangle-alert" [size]="14"></lucide-icon>
+                          Check before relying
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                  @if (isAugmentingReadiness()) {
+                    <div class="mt-4 flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+                      <lucide-icon name="loader-circle" [size]="17" class="mt-0.5 animate-spin text-sky-700"></lucide-icon>
+                      <div>
+                        <p class="font-extrabold">AI is analyzing linked orders</p>
+                        <p class="mt-1 font-semibold text-sky-800">The court-record checklist is ready now. The brief will refresh when sourced AI analysis finishes.</p>
+                      </div>
+                    </div>
+                  }
+
+                  @if (brief.needsOrderPdf) {
+                    <div class="mt-4 rounded-lg border border-dashed border-sky-200 bg-sky-50 p-4">
+                      <p class="text-sm font-extrabold text-sky-950">Link a court order PDF to get AI-powered hearing preparation.</p>
+                      <p class="mt-1 text-sm font-semibold text-sky-800">Upload the latest order in Documents, or download it from Orders above and link it to this matter.</p>
+                    </div>
+                  } @else if (brief.aiUnavailable && !isAugmentingReadiness()) {
+                    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                      <p class="text-sm font-extrabold text-amber-950">AI analysis unavailable for this preparation.</p>
+                      <p class="mt-1 text-sm font-semibold text-amber-800">The checklist below is based on court record, verified directions, and your notes.</p>
+                    </div>
+                  }
+
+                  <article class="mt-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-5">
+                    <div class="space-y-5">
+                      @if (brief.hasLastOrder) {
+                        <div>
+                          <p class="text-xs font-extrabold uppercase tracking-wide text-gray-500">Last order</p>
+                          <p class="mt-1 text-base font-semibold leading-7 text-gray-950">{{ brief.lastOrder }}</p>
+                        </div>
+                      }
+                      <div>
+                        <p class="text-xs font-extrabold uppercase tracking-wide text-gray-500">{{ preparationActionHeading() }}</p>
+                        @if (brief.actions.length) {
+                          <ul class="mt-2 space-y-2">
+                            @for (action of brief.actions; track action) {
+                              <li class="flex gap-2 text-sm font-semibold leading-6 text-gray-900">
+                                <lucide-icon name="check" [size]="16" class="mt-1 shrink-0 text-emerald-700"></lucide-icon>
+                                <span>{{ action }}</span>
+                              </li>
+                            }
+                          </ul>
+                        } @else {
+                          <p class="mt-1 text-sm font-semibold text-gray-900">No pending actions found in the linked sources checked.</p>
+                          @if (brief.isCurrent) {
+                            <p class="mt-1 text-sm font-semibold text-emerald-700">Preparation is current for the sources checked.</p>
+                          }
+                        }
+                      </div>
+                      @if (brief.missing.length || brief.warnings.length) {
+                        <div>
+                          <p class="text-xs font-extrabold uppercase tracking-wide text-gray-500">What is missing</p>
+                          <ul class="mt-2 space-y-2">
+                            @for (item of brief.missing; track item) {
+                              <li class="flex gap-2 text-sm font-semibold leading-6 text-gray-900">
+                                <lucide-icon name="triangle-alert" [size]="16" class="mt-1 shrink-0 text-amber-600"></lucide-icon>
+                                <span>{{ item }}</span>
+                              </li>
+                            }
+                            @for (warning of brief.warnings; track warning) {
+                              <li class="flex gap-2 text-sm font-semibold leading-6 text-gray-900">
+                                <lucide-icon name="triangle-alert" [size]="16" class="mt-1 shrink-0 text-amber-600"></lucide-icon>
+                                <span>{{ warning }}</span>
+                              </li>
+                            }
+                          </ul>
+                        </div>
+                      }
+                      <div class="rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm font-bold text-gray-700">
+                        {{ brief.sourceLine }}
+                        @if (packet.coverage_summary) {
+                          <span class="block pt-1 font-semibold text-gray-500">{{ packet.coverage_summary }} Review original orders for completeness.</span>
+                        }
+                      </div>
+                    </div>
+                  </article>
+
+                  <div class="mt-4 rounded-lg border border-dashed border-amber-200 bg-amber-50/70 p-4">
+                    <p class="text-sm font-extrabold text-amber-950">{{ readinessFeedbackPrompt() }}</p>
+                    <p class="mt-1 text-xs font-semibold text-amber-800">
+                      Compare this brief with your file. Add a hearing note or direction if something important is missing.
+                    </p>
+                  </div>
+
+                  <button
+                    class="mt-4 flex min-h-11 w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 text-left text-sm font-extrabold text-gray-900 hover:bg-gray-50"
+                    type="button"
+                    [attr.aria-expanded]="showReadinessDetail()"
+                    (click)="toggleReadinessDetail()"
+                  >
+                    <span>View full preparation detail</span>
+                    <lucide-icon name="chevron-down" [size]="17" [class.rotate-180]="showReadinessDetail()"></lucide-icon>
+                  </button>
+
+                  @if (showReadinessDetail()) {
+                    <div class="mt-3 rounded-lg border border-gray-200 bg-white p-4">
+                      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                          <span class="text-xs font-bold uppercase text-gray-500">Sections</span>
+                          <strong class="mt-1 block text-xl font-extrabold text-gray-950">{{ packet.sections.length }}</strong>
+                        </div>
+                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                          <span class="text-xs font-bold uppercase text-gray-500">Sources</span>
+                          <strong class="mt-1 block text-xl font-extrabold text-gray-950">{{ packet.source_list.length }}</strong>
+                        </div>
+                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                          <span class="text-xs font-bold uppercase text-gray-500">Checks</span>
+                          <strong class="mt-1 block text-xl font-extrabold text-gray-950">{{ readinessWarnings().length }}</strong>
+                        </div>
+                      </div>
+
+                      @if (packetFreshnessLabel(); as freshness) {
+                        <p class="mt-3 text-sm font-semibold text-gray-600">
+                          {{ freshness }}
+                          @if (packetNeedsRegeneration()) {
+                            <span class="ml-1 text-amber-700">New data available. Refresh for latest preparation.</span>
+                          }
+                        </p>
+                      }
+
+                      @if (readinessWarnings().length) {
+                        <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                          <h3 class="text-sm font-extrabold text-amber-950">Detailed checks</h3>
+                          <ul class="mt-2 space-y-1">
+                            @for (warning of readinessWarnings(); track warning) {
+                              <li class="text-sm text-amber-800">{{ warning }}</li>
+                            }
+                          </ul>
+                        </div>
+                      }
+
+                      <div class="mt-4 divide-y divide-gray-100 border-y border-gray-100">
+                        @for (section of fullReadinessDetailSections(); track section.section_key) {
+                          <article class="py-4">
+                            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                              <div class="min-w-0">
+                                <h3 class="text-sm font-extrabold text-gray-950">{{ section.title }}</h3>
+                                <p class="mt-1 text-sm text-gray-600">{{ section.content }}</p>
+                              </div>
+                              <span class="inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="trustStateClass(section.trust_state)">
+                                {{ lawyerTrustStateLabel(section.trust_state) }}
+                              </span>
+                            </div>
+                            @if (section.items.length) {
+	                              <div class="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+	                                @for (item of section.items.slice(0, 4); track $index) {
+	                                  @if (isReadableReadinessAuditItem(item)) {
+	                                    <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+	                                      <p class="text-sm font-extrabold leading-6 text-gray-950">{{ readinessAuditItemTitle(item) }}</p>
+                                      @if (readinessAuditItemRows(item); as rows) {
+                                        @if (rows.length) {
+                                          <div class="mt-3 space-y-2">
+                                            @for (row of rows; track row.label) {
+                                              <div class="rounded-md bg-white px-3 py-2">
+                                                <span class="text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ row.label }}</span>
+                                                <p class="mt-0.5 break-words text-sm font-bold leading-5 text-gray-900">{{ row.value }}</p>
+                                              </div>
+                                            }
+                                          </div>
+                                        }
+                                      }
+	                                    </div>
+	                                  }
+	                                }
+	                              </div>
+                            }
+                          </article>
+                        }
+                      </div>
+
+                      @if (readinessSourcesPreview().length) {
+                        <div class="mt-5">
+                          <h3 class="text-sm font-extrabold text-gray-900">Sources checked</h3>
+                          <div class="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+                            @for (source of readinessSourcesPreview(); track source.source_ref) {
+                              <div class="rounded-lg border border-gray-200 bg-white p-3">
+                                <div class="flex items-center justify-between gap-3">
+                                  <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                                    {{ sourceTypeLabel(source) }}
+                                  </span>
+                                  <span class="text-[11px] font-bold text-gray-500">{{ sourceProviderLabel(source.provider) }}</span>
+                                </div>
+                                <p class="mt-2 text-sm font-bold text-gray-900">{{ humanSourceRef(source.source_ref) }}</p>
+                                @if (source.excerpt) {
+                                  <p class="mt-1 line-clamp-2 text-xs text-gray-500">{{ source.excerpt }}</p>
+                                }
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+              } @else if (documentsLoading()) {
+                <div class="mt-5 flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-600">
+                  <lucide-icon name="loader-circle" [size]="17" class="animate-spin text-emerald-700"></lucide-icon>
+                  Checking linked order PDFs...
+                </div>
+              } @else if (linkedOrderDocumentCount() === 0) {
+                <div class="mt-5 rounded-lg border border-dashed border-sky-200 bg-sky-50 p-5">
+                  <p class="text-sm font-extrabold text-sky-950">This matter needs an order PDF before AI can prepare your hearing brief.</p>
+                  <ul class="mt-3 space-y-2 text-sm font-semibold text-sky-800">
+                    <li>Upload the latest court order PDF in Documents.</li>
+                    <li>Or download the order from Orders above, then link it to this matter.</li>
+                  </ul>
+                  <p class="mt-3 text-sm font-semibold text-sky-700">Once linked, click Prepare and OmInsights will analyze the order with the court timeline.</p>
+                </div>
+              } @else {
+                <div class="mt-5 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/60 p-5">
+                  <p class="text-sm font-bold text-emerald-950">No preparation brief yet</p>
+                  <p class="mt-1 text-sm text-emerald-800">Click Prepare to build a short, source-backed hearing brief from linked orders, court activity, verified directions, and your notes.</p>
+                  @if (readyOrderDocumentCount() === 0) {
+                    <p class="mt-2 text-sm font-semibold text-amber-800">Linked order PDFs are still processing. Try again after File Processing marks them processed.</p>
+                  }
+                </div>
+              }
+            }
+          </section>
+        } @else if (activeTab() === 'timeline') {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="flex items-start justify-between gap-4 mb-5">
+              <div>
+                <h2 class="text-lg font-bold text-gray-900">Timeline</h2>
+                <p class="text-sm text-gray-500 mt-1">Imported hearing history and court lifecycle events.</p>
+              </div>
+              <div class="flex shrink-0 flex-col items-end gap-2">
+                <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-600">
+                  {{ timeline().length }} events · latest first
+                </span>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button class="btn-secondary btn-sm" type="button" (click)="copyTimelineSummary()">
+                    <lucide-icon name="copy" [size]="16"></lucide-icon>
+                    Copy case history
+                  </button>
+                  <button class="btn-secondary btn-sm" type="button" (click)="showHearingCapture() ? closeHearingCapture() : openStandaloneHearingCapture()">
+                    <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
+                    {{ showHearingCapture() ? 'Close note' : 'Manual hearing entry' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            @if (showHearingCapture() && !activeTimelineEventId()) {
+              <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: false }"></ng-container>
+            }
+
+            <ng-template #timelineEventTemplate let-event let-eventIdx="eventIdx" let-isLatest="isLatest">
+              <article class="timeline-line timeline-event pb-5 last:pb-0" [ngClass]="timelineEventClasses(event)">
+                <span class="timeline-dot" [ngClass]="timelineDotClass(event)"></span>
+
+                @if (timelineDisplayTier(event) === 'compact' && !isTimelineEventExpanded(event)) {
+                  <button
+                    class="timeline-compact-row"
+                    type="button"
+                    (click)="toggleTimelineEvent(event)"
+                    [attr.aria-expanded]="false"
+                  >
+                    <span class="timeline-compact-main">
+                      <span class="timeline-compact-date">{{ formatDate(event.event_date) }}</span>
+                      <span class="timeline-compact-title">{{ event.title || timelineEventLabel(event) }}</span>
+                      @if (isLatest) {
+                        <span class="timeline-latest-chip">Latest</span>
+                      }
+                      <span class="timeline-compact-text">{{ timelineCompactSummary(event) }}</span>
+                    </span>
+                    <span class="timeline-compact-action">Details</span>
+                  </button>
+                } @else {
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span class="text-xs font-bold text-gray-500 uppercase">{{ formatDate(event.event_date) }}</span>
+                        <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
+                          {{ event.title || timelineEventLabel(event) }}
+                        </span>
+                        @if (timelineDisplayTier(event) === 'highlighted') {
+                          <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">Key event</span>
+                        }
+                        @if (isLatest) {
+                          <span class="timeline-latest-chip">Latest</span>
+                        }
+                      </div>
+
+                      @if (timelineBusinessText(event); as businessText) {
+                        <div class="mt-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
+                          <p class="text-[11px] font-bold uppercase text-gray-500">Business</p>
+                          <p class="mt-1 whitespace-pre-line text-sm leading-6 text-gray-800">{{ businessText }}</p>
+                        </div>
+                        @if (timelineCourtOfficerText(event); as courtOfficer) {
+                          <p class="mt-1 text-xs font-semibold text-gray-500">Court/bench: {{ courtOfficer }}</p>
+                        }
+                      } @else if (hasRichDescription(event)) {
+                        <p class="mt-1 whitespace-pre-line text-sm leading-6 text-gray-700">{{ timelinePlainDescription(event) }}</p>
+                      } @else if (timelineDisplayTier(event) === 'compact') {
+                        <p class="mt-1 text-sm leading-6 text-gray-700">{{ timelineCompactSummary(event) }}</p>
+                      }
+
+                      @if (event.next_hearing_date) {
+                        <p class="mt-1 text-xs font-semibold text-gray-500">Next: {{ formatDate(event.next_hearing_date) }}</p>
+                      }
+
+                      @if (timelineLinkedDocuments(event).length) {
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                          @for (document of timelineLinkedDocuments(event); track document.id) {
+                            <div class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1">
+                              <lucide-icon name="file-text" [size]="13" class="text-emerald-700"></lucide-icon>
+                              <span class="text-xs font-bold text-emerald-800">{{ document.name }}</span>
+                              @if (document.noteLinked) {
+                                <span class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">note</span>
+                              }
+                              <button
+                                class="rounded-full p-0.5 text-emerald-700 hover:bg-white hover:text-rose-600"
+                                type="button"
+                                (click)="unlinkTimelineDocument(event, document.id)"
+                                [disabled]="isSaving()"
+                                title="Remove file from this hearing"
+                                [attr.aria-label]="'Remove linked document ' + document.name">
+                                <lucide-icon name="x" [size]="12"></lucide-icon>
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      @if (timelineObligations(event).length) {
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                          @for (obl of timelineObligations(event); track obl.action_id || $index) {
+                            <div class="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1">
+                              <lucide-icon name="list-checks" [size]="13" class="text-amber-700"></lucide-icon>
+                              <span class="text-xs font-bold text-amber-800 line-clamp-1">{{ (obl.lawyer_action || obl.description) | slice:0:60 }}</span>
+                              <span class="text-[10px] font-bold" [ngClass]="obl.review_status === 'verified' || obl.review_status === 'accepted' ? 'text-emerald-700' : 'text-amber-600'">
+                                {{ obl.review_status === 'verified' || obl.review_status === 'accepted' ? '✓' : '!' }}
+                              </span>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      @if (event.hearing_note) {
+                        <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800">Lawyer note</span>
+                            @if (event.note_updated_at) {
+                              <span class="text-[11px] font-bold text-emerald-700">{{ formatDateTime(event.note_updated_at) }}</span>
+                            }
+                          </div>
+                          <p class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-gray-800">{{ event.hearing_note }}</p>
+                          @if (event.note_directions?.length) {
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                              @for (direction of event.note_directions; track direction) {
+                                <span class="rounded-md border border-amber-200 bg-white px-2 py-1 text-xs font-bold text-amber-800">{{ direction }}</span>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      @if (shouldShowTimelineNudge(event)) {
+                        <button
+                          class="timeline-note-nudge"
+                          type="button"
+                          (click)="promptTimelineNote(event)"
+                          [title]="timelineContextReasons(event) || 'Add a short hearing note'"
+                        >
+                          <lucide-icon name="notebook-pen" [size]="13"></lucide-icon>
+                          What happened here?
+                        </button>
+                      }
+
+                      @if (showHearingCapture() && activeTimelineEventId() === event.event_id) {
+                        <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: true }"></ng-container>
+                      }
+                    </div>
+
+                    <div class="timeline-actions flex flex-col items-end gap-1.5 shrink-0 sm:min-w-44" [ngClass]="{ 'timeline-actions--subtle': timelineDisplayTier(event) === 'normal' }">
+                      @if (matterProjectDocuments().length) {
+                        <label class="sr-only" [attr.for]="'timeline-doc-' + (event.event_id || eventIdx)">Link document to hearing</label>
+                        <select
+                          class="w-full max-w-48 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 hover:border-emerald-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                          [id]="'timeline-doc-' + (event.event_id || eventIdx)"
+                          [disabled]="isSaving() || !event.event_id"
+                          (change)="onTimelineDocumentSelect(event, $event)"
+                        >
+                          <option value="">Link file</option>
+                          @for (document of matterProjectDocuments(); track document.id) {
+                            <option [value]="document.id" [disabled]="isTimelineDocumentLinked(event, document.id)">
+                              {{ isTimelineDocumentLinked(event, document.id) ? '✓ ' : '' }}{{ document.name }}
+                            </option>
+                          }
+                        </select>
+                      }
+                      @if (isPassedDate(event.event_date) && !isDisposalEvent(event)) {
+                        <button
+                          class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-emerald-300 hover:text-emerald-700 transition"
+                          type="button"
+                          (click)="promptTimelineNote(event)"
+                          title="Add hearing note"
+                        >
+                          <lucide-icon name="notebook-pen" [size]="12"></lucide-icon>
+                          {{ event.hearing_note ? 'Edit note' : 'Add note' }}
+                        </button>
+                      }
+                      @if (timelineDisplayTier(event) === 'compact') {
+                        <button
+                          class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-gray-300 hover:text-gray-900 transition"
+                          type="button"
+                          (click)="toggleTimelineEvent(event)"
+                        >
+                          Hide details
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </article>
+            </ng-template>
+
+            @if (timeline().length === 0) {
+              <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
+                <p class="text-sm font-semibold text-gray-800">No timeline events yet</p>
+                <p class="text-sm text-gray-500 mt-1">Import a CNR record to seed the case timeline.</p>
+              </div>
+            } @else {
+              @if (shouldGroupTimelineByYear()) {
+                <div class="space-y-3">
+                  @for (yearGroup of timelineYearGroups(); track yearGroup.year; let yearIdx = $index) {
+                    <section class="timeline-year-group">
+                      <button
+                        class="timeline-year-toggle"
+                        type="button"
+                        (click)="toggleTimelineYear(yearGroup.year, yearIdx)"
+                        [attr.aria-expanded]="isTimelineYearExpanded(yearGroup, yearIdx)"
+                      >
+                        <span>{{ yearGroup.year }} · {{ yearGroup.count }} event{{ yearGroup.count === 1 ? '' : 's' }}</span>
+                        @if (yearIdx === 0) {
+                          <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">latest year</span>
+                        }
+                        <lucide-icon name="chevron-down" [size]="16" [ngClass]="{ '-rotate-90': !isTimelineYearExpanded(yearGroup, yearIdx) }"></lucide-icon>
+                      </button>
+
+                      @if (isTimelineYearExpanded(yearGroup, yearIdx)) {
+                        <div class="mt-4 space-y-6">
+                          @for (group of yearGroup.months; track group.month) {
+                            <div>
+                              <p class="sticky top-0 z-10 mb-3 border-b border-gray-100 bg-white py-2 text-xs font-extrabold uppercase tracking-wide text-gray-500">{{ group.month }}</p>
+                              <div class="space-y-0">
+                                @for (event of group.events; track event.event_id || $index; let eventIdx = $index) {
+                                  <ng-container
+                                    [ngTemplateOutlet]="timelineEventTemplate"
+                                    [ngTemplateOutletContext]="{ $implicit: event, eventIdx: eventIdx, isLatest: latestTimelineEventKeys().has(timelineEventKey(event)) }"
+                                  ></ng-container>
+                                }
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </section>
+                  }
+                </div>
+              } @else {
+                <div class="space-y-6">
+                  @for (group of timelineMonthGroup(timelineForDisplay()); track group.month) {
+                    <div>
+                      <p class="sticky top-0 z-10 mb-3 border-b border-gray-100 bg-white py-2 text-xs font-extrabold uppercase tracking-wide text-gray-500">{{ group.month }}</p>
+                      <div class="space-y-0">
+                        @for (event of group.events; track event.event_id || $index; let eventIdx = $index) {
+                          <ng-container
+                            [ngTemplateOutlet]="timelineEventTemplate"
+                            [ngTemplateOutletContext]="{ $implicit: event, eventIdx: eventIdx, isLatest: latestTimelineEventKeys().has(timelineEventKey(event)) }"
+                          ></ng-container>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            }
+          </section>
+        } @else {
+          <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+              <div>
+                <h2 class="text-lg font-bold text-gray-900">Court directions &amp; obligations</h2>
+                <p class="text-sm text-gray-500 mt-1">
+                  {{ unreviewedObligationCount() }} pending review · {{ obligations().length }} total
+                  @if (unreviewedObligationCount() > 0) {
+                  <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                    <lucide-icon name="sparkles" [size]="10"></lucide-icon>
+                    AI-suggested: review before relying
+                  </span>
+                  }
+                </p>
+                <p class="mt-1 text-xs font-semibold text-gray-500">{{ extractionReadinessMessage() }}</p>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <button
+                  class="btn-primary btn-md w-full sm:w-auto"
+                  type="button"
+                  [disabled]="!canExtractObligations()"
+                  (click)="extractDirectionsFromOrders(false)"
+                  title="Extract source-linked obligation candidates from linked order PDFs"
+                >
+                  @if (isExtractingObligations()) {
+                    <lucide-icon class="animate-spin" name="loader-circle" [size]="17"></lucide-icon>
+                  } @else {
+                    <lucide-icon name="scan-search" [size]="17"></lucide-icon>
+                  }
+                  Extract directions from orders
+                </button>
+              </div>
+            </div>
+
+            @if (obligations().length === 0) {
+              <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
+                <p class="text-sm font-semibold text-gray-800">No obligations found</p>
+                <p class="text-sm text-gray-500 mt-1">{{ extractionReadinessMessage() }}</p>
+                @if (linkedOrderDocumentCount() > 0 && readyOrderDocumentCount() === 0) {
+                  <p class="mx-auto mt-2 max-w-md text-xs font-semibold text-amber-700">
+                    Extraction stays disabled until linked order PDFs are present in this matter's loaded document set and File Processing marks them processed.
+                  </p>
+                }
+                <button
+                  class="btn-secondary btn-md mt-4 mx-auto"
+                  type="button"
+                  [disabled]="!canExtractObligations()"
+                  (click)="extractDirectionsFromOrders(false)"
+                >
+                  <lucide-icon name="scan-search" [size]="17"></lucide-icon>
+                  Extract directions
+                </button>
+              </div>
+            } @else {
+              <div class="space-y-3">
+                @for (obligation of obligations(); track obligation.action_id || $index) {
+                  <article class="obligation-card" [ngClass]="obligationUrgencyClass(obligation)">
+                    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                          <span class="rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="obligationStatusClass(obligation)">
+                            {{ obligationStatusLabel(obligation) }}
+                          </span>
+                          @if (obligationConfidenceLabel(obligation); as confidenceLabel) {
+                            <span class="rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="obligationConfidenceClass(obligation)">
+                              {{ confidenceLabel }}
+                            </span>
+                          }
+                          @if (obligationRelevanceLabel(obligation); as relevanceLabel) {
+                            <span class="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-bold text-gray-600">
+                              {{ relevanceLabel }}
+                            </span>
+                          }
+                          @if (obligationKindLabel(obligation); as kindLabel) {
+                            <span class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700">
+                              {{ kindLabel }}
+                            </span>
+                          }
+                          @if (obligation.appears_repeated) {
+                            <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                              Previously directed
+                            </span>
+                          }
+                          @if (obligation.due_date) {
+                            <span class="text-xs font-semibold" [ngClass]="relativeDateLabel(obligation.due_date).includes('overdue') ? 'text-rose-700' : 'text-gray-500'">Due {{ relativeDateLabel(obligation.due_date) }}</span>
+                          }
+                        </div>
+                        <h3 class="text-base font-extrabold leading-snug text-gray-900">{{ obligationHeadline(obligation) }}</h3>
+                        @if (obligationAdvisoryLine(obligation); as advisoryLine) {
+                          <p class="mt-2 flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">
+                            <lucide-icon class="mt-0.5 shrink-0" name="triangle-alert" [size]="14"></lucide-icon>
+                            <span>{{ advisoryLine }}</span>
+                          </p>
+                        }
+                        @if (obligation.reasoning_summary) {
+                          <p class="mt-2 text-xs text-gray-600">{{ obligation.reasoning_summary }}</p>
+                        }
+                        @if (obligation.condition) {
+                          <p class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
+                            Conditional: {{ obligation.condition }}
+                          </p>
+                        }
+                        @if (hasSeparateCourtWording(obligation)) {
+                          <details class="mt-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5">
+                            <summary class="cursor-pointer text-xs font-bold text-gray-600">Court wording</summary>
+                            <p class="mt-1 text-xs leading-relaxed text-gray-700">{{ obligation.description }}</p>
+                          </details>
+                        }
+                        @if (obligationSourceLabel(obligation); as sourceLabel) {
+                          <p class="text-xs font-semibold text-gray-500 mt-2">{{ sourceLabel }}</p>
+                        }
+                        <!-- Enhancement 1: View source order link -->
+                        @if (obligationSourceUrl(obligation); as sourceUrl) {
+                          <a class="inline-flex items-center gap-1.5 mt-2 text-xs font-bold text-sky-700 hover:text-sky-900 transition"
+                             [href]="sourceUrl" target="_blank" rel="noopener noreferrer">
+                            <lucide-icon name="file-text" [size]="14"></lucide-icon>
+                            View source order PDF
+                          </a>
+                        } @else if (obligation.source_order_id) {
+                          <p class="mt-2 text-xs font-semibold text-gray-500">
+                            Source: Order {{ obligation.source_order_id }}
+                            @if (obligation.source_order_pdf_status === 'unavailable') {
+                              <span class="text-amber-600 ml-1">· No PDF from court — upload yours</span>
+                            } @else if (obligation.source_order_pdf_status === 'downloading') {
+                              <span class="text-sky-600 ml-1">· PDF downloading...</span>
+                            }
+                          </p>
+                        }
+                      </div>
+                    </div>
+                    @if (canReviewObligation(obligation)) {
+                      @if (editingObligationId() === obligation.action_id) {
+                        <div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 p-3">
+                          <label class="text-xs font-bold uppercase text-sky-800" [attr.for]="'obligation-edit-' + obligation.action_id">Correct direction before confirming</label>
+                          <textarea
+                            class="mt-2 w-full rounded-md border border-sky-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                            rows="3"
+                            [id]="'obligation-edit-' + obligation.action_id"
+                            [ngModel]="obligationEditDescription()"
+                            (ngModelChange)="obligationEditDescription.set($event)"
+                          ></textarea>
+                          <div class="mt-3 flex flex-col sm:flex-row gap-2">
+                            <button class="btn-primary btn-md w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="saveEditedObligation(obligation)">
+                              <lucide-icon name="check" [size]="17"></lucide-icon>
+                              Save corrected direction
+                            </button>
+                            <button class="btn-secondary btn-md w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="cancelEditObligation()">
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      }
+                      <div class="mt-4 flex flex-col sm:flex-row gap-2">
+                        <button
+                          class="btn-primary btn-md w-full sm:w-auto"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="acceptObligation(obligation)"
+                        >
+                          <lucide-icon name="check" [size]="17"></lucide-icon>
+                          Confirm as court direction
+                        </button>
+                        <button
+                          class="btn-secondary btn-md w-full sm:w-auto"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="startEditObligation(obligation)"
+                        >
+                          <lucide-icon name="pencil" [size]="17"></lucide-icon>
+                          Edit and confirm
+                        </button>
+                        <button
+                          class="btn-secondary btn-md w-full sm:w-auto"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="dismissObligation(obligation)"
+                        >
+                          <lucide-icon name="x" [size]="17"></lucide-icon>
+                          Not applicable
+                        </button>
+                      </div>
+                    } @else if (obligation.reviewed_at) {
+                      <p class="mt-3 text-xs font-semibold text-gray-500">Reviewed {{ formatDateTime(obligation.reviewed_at) }}</p>
+                    }
+
+                    <div class="proof-link-panel mt-4">
+                      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                          <p class="text-xs font-bold uppercase text-gray-500">Proof</p>
+                          <div class="mt-1 flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-sm font-bold text-gray-800">
+                              <lucide-icon name="link-2" [size]="14" class="text-gray-500"></lucide-icon>
+                              {{ proofStatusLine(obligation) }}
+                            </span>
+                            @for (document of proofLinkedDocuments(obligation); track document.id) {
+                              <span class="inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">
+                                <lucide-icon name="file-text" [size]="13"></lucide-icon>
+                                <span class="truncate" [title]="document.name">{{ document.name }}</span>
+                              </span>
+                            }
+                          </div>
+                          <p class="mt-1 text-xs font-semibold text-gray-500">{{ proofSubline(obligation) }}</p>
+                        </div>
+                        <button
+                          class="btn-secondary btn-sm shrink-0"
+                          type="button"
+                          (click)="toggleProofPicker(obligation)"
+                          [attr.aria-expanded]="isProofPickerOpen(obligation)"
+                        >
+                          <lucide-icon name="link-2" [size]="15"></lucide-icon>
+                          {{ isProofPickerOpen(obligation) ? 'Close proof' : proofActionLabel(obligation) }}
+                        </button>
+                      </div>
+
+                      @if (isProofPickerOpen(obligation)) {
+                        <div class="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-3">
+                          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <p class="text-sm font-extrabold text-sky-950">Select proof documents</p>
+                              <p class="text-xs font-semibold text-sky-700">Multiple files are allowed. Select all proof first, then save.</p>
+                            </div>
+                            <label class="relative block w-full sm:max-w-xs">
+                              <span class="sr-only">Search proof documents</span>
+                              <lucide-icon name="search" [size]="18" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></lucide-icon>
+                              <input
+                                class="w-full rounded-md border border-sky-200 bg-white py-2 pl-11 pr-3 text-sm font-semibold text-gray-800 placeholder:text-gray-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                                type="search"
+                                placeholder="Search linked documents"
+                                [ngModel]="proofDocumentSearch()"
+                                (ngModelChange)="proofDocumentSearch.set($event)"
+                              />
+                            </label>
+                          </div>
+
+                          @if (filteredProofDocuments(obligation).length) {
+                            <div class="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+                              @for (document of filteredProofDocuments(obligation); track document.id) {
+                                <label class="proof-document-option" [ngClass]="{ 'proof-document-option--linked': isProofLinked(obligation, document.id) }">
+                                  <input
+                                    class="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                                    type="checkbox"
+                                    [checked]="isProofLinked(obligation, document.id)"
+                                    [disabled]="isSaving()"
+                                    (change)="onObligationProofToggle(obligation, document.id, $event)"
+                                  />
+                                  <span class="min-w-0 flex-1">
+                                    <span class="block truncate text-sm font-bold text-gray-900" [title]="document.name">{{ document.name }}</span>
+                                    <span class="mt-0.5 block text-xs font-semibold text-gray-500">{{ documentRoleLabel(documentRole(document.id)) }}</span>
+                                  </span>
+                                  @if (isProofLinked(obligation, document.id)) {
+                                    <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-700">linked</span>
+                                  }
+                                </label>
+                              }
+                            </div>
+                          } @else {
+                            <p class="mt-3 rounded-md border border-dashed border-sky-200 bg-white p-3 text-sm font-semibold text-sky-800">
+                              {{ proofPickerEmptyMessage() }}
+                            </p>
+                          }
+
+                          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+                            <button
+                              class="btn-secondary btn-md w-full sm:w-auto"
+                              type="button"
+                              [disabled]="isSaving()"
+                              (click)="closeProofPicker()"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              class="btn-primary btn-md w-full sm:w-auto"
+                              type="button"
+                              [disabled]="isSaving() || !proofHasUnsavedChanges(obligation)"
+                              (click)="saveObligationProofDocuments(obligation)"
+                            >
+                              @if (isSaving()) {
+                                <lucide-icon class="animate-spin" name="loader-circle" [size]="16"></lucide-icon>
+                              } @else {
+                                <lucide-icon name="check" [size]="16"></lucide-icon>
+                              }
+                              Save proof links
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+
+            @if (dismissedObligationCount() > 0) {
+              <div class="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p class="text-sm font-extrabold text-gray-900">Dismissed candidates</p>
+                    <p class="text-xs font-semibold text-gray-500">
+                      Hidden from the active ledger. Restore one if it applies after review.
+                    </p>
+                  </div>
+                  <span class="rounded-full border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-gray-600">
+                    {{ dismissedObligationCount() }}
+                  </span>
+                </div>
+                <div class="mt-3 space-y-2">
+                  @for (obligation of dismissedObligations(); track obligation.action_id || $index) {
+                    <article class="rounded-md border border-gray-200 bg-white p-3">
+                      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                          <p class="text-sm font-bold text-gray-800">{{ obligation.description }}</p>
+                          @if (obligationSourceLabel(obligation); as sourceLabel) {
+                            <p class="mt-1 text-xs font-semibold text-gray-500">{{ sourceLabel }}</p>
+                          }
+                          @if (obligation.reviewed_at) {
+                            <p class="mt-1 text-xs text-gray-500">Dismissed {{ formatDateTime(obligation.reviewed_at) }}</p>
+                          }
+                        </div>
+                        <button
+                          class="btn-secondary btn-sm w-full sm:w-auto"
+                          type="button"
+                          [disabled]="isSaving()"
+                          (click)="restoreObligation(obligation)"
+                        >
+                          <lucide-icon name="refresh-cw" [size]="15"></lucide-icon>
+                          Restore
+                        </button>
+                      </div>
+                    </article>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        }
+      </main>
+    </div>
+
+
+    <ng-template #hearingCaptureForm let-currentMatter="currentMatter" let-inline="inline">
+      <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4" [ngClass]="inline ? 'mt-3' : 'mb-5'">
+        <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <p class="text-sm font-extrabold text-emerald-950">
+              @if (inline) {
+                Update note
+              } @else {
+                @if (activeTimelineEvent(); as activeEvent) {
+                  Update {{ formatDate(activeEvent.event_date) }} · {{ activeEvent.title || timelineEventLabel(activeEvent) }}
+                } @else {
+                  Log a hearing note
+                }
+              }
+            </p>
+            @if (!inline) {
+              <p class="text-xs font-semibold text-emerald-800">
+                Notes, linked files, and directions saved here feed readiness and future AI extraction.
+              </p>
+            }
+          </div>
+          <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800">Esc closes</span>
+        </div>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <label class="block">
+            <span class="text-xs font-bold uppercase text-emerald-800">Hearing date</span>
+            <input class="input mt-1" type="date" [ngModel]="hearingDate()" (ngModelChange)="hearingDate.set($event)" />
+          </label>
+          <label class="block">
+            <span class="text-xs font-bold uppercase text-emerald-800">Next date, if known</span>
+            <input class="input mt-1" type="date" [ngModel]="hearingNextDate()" (ngModelChange)="hearingNextDate.set($event)" />
+            @if (currentMatter.status === 'disposed' && hearingNextDate()) {
+              <p class="text-xs text-amber-600 mt-1.5 font-medium flex items-center gap-1">
+                <lucide-icon name="alert-triangle" [size]="14"></lucide-icon>
+                Adding next date to disposed case
+              </p>
+            }
+          </label>
+        </div>
+        <label class="mt-3 block">
+          <span class="text-xs font-bold uppercase text-emerald-800">What happened</span>
+          <div class="mt-2 flex flex-wrap gap-2 mb-2">
+            @for (preset of hearingOutcomePresets; track preset) {
+              <button
+                class="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-50 transition"
+                type="button"
+                (click)="prefillHearingOutcome(preset)"
+              >{{ preset }}</button>
+            }
+          </div>
+          <textarea
+            class="input mt-1 min-h-24"
+            placeholder="Capture the court outcome while it is fresh..."
+            [attr.maxlength]="hearingOutcomeMaxLength"
+            [ngModel]="hearingOutcome()"
+            (ngModelChange)="hearingOutcome.set($event)"
+          ></textarea>
+          <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingOutcomeCharacters() > hearingOutcomeMaxLength" [class.text-emerald-800]="hearingOutcomeCharacters() <= hearingOutcomeMaxLength">
+            {{ hearingOutcomeCharacters() }}/{{ hearingOutcomeMaxLength }}
+          </span>
+        </label>
+        <label class="mt-3 block">
+          <span class="text-xs font-bold uppercase text-emerald-800">Possible directions</span>
+          <textarea
+            class="input mt-1 min-h-20"
+            placeholder="One direction per line"
+            [ngModel]="hearingDirections()"
+            (ngModelChange)="hearingDirections.set($event)"
+          ></textarea>
+          <span class="mt-1 block text-xs font-semibold" [class.text-rose-700]="hearingDirectionCount() > hearingDirectionsMaxCount" [class.text-emerald-800]="hearingDirectionCount() <= hearingDirectionsMaxCount">
+            {{ hearingDirectionCount() }}/{{ hearingDirectionsMaxCount }} directions
+          </span>
+        </label>
+        @if (matterProjectDocuments().length) {
+          <div class="mt-3">
+            <span class="text-xs font-bold uppercase text-emerald-800">Files for this hearing</span>
+            <div class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              @for (document of matterProjectDocuments(); track document.id) {
+                <label class="flex min-h-11 items-center gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                    [checked]="isHearingDocumentSelected(document.id)"
+                    (change)="onHearingDocumentToggle(document.id, $event)"
+                  />
+                  <span class="min-w-0 flex-1 truncate" [title]="document.name">{{ document.name }}</span>
+                  <span class="shrink-0 rounded-full border border-gray-200 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">{{ documentRoleLabel(documentRole(document.id)) }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <button class="btn-secondary btn-sm" type="button" (click)="closeHearingCapture()">Cancel</button>
+          <button
+            class="btn-primary btn-sm"
+            type="button"
+            [disabled]="!canSaveHearingOutcome() || isLoggingHearing()"
+            (click)="submitHearingOutcome()"
+          >
+            @if (isLoggingHearing()) {
+              <lucide-icon name="loader-circle" [size]="16" class="animate-spin"></lucide-icon>
+              Saving...
+            } @else {
+              <lucide-icon name="notebook-pen" [size]="16"></lucide-icon>
+              Save hearing note
+            }
+          </button>
+        </div>
+      </div>
+    </ng-template>
+
+    @if (showDeleteConfirm()) {
+      <app-confirm-dialog
+        [open]="true"
+        title="Delete matter"
+        [message]="deleteMatterConfirmMessage()"
+        confirmText="Delete permanently"
+        tone="danger"
+        (confirmed)="confirmDelete()"
+        (canceled)="cancelDelete()"
+      />
+    }
+
+    @if (showCloseHearingCaptureConfirm()) {
+      <app-confirm-dialog
+        [open]="true"
+        title="Discard hearing note?"
+        [message]="closeHearingCaptureConfirmMessage()"
+        confirmText="Discard"
+        tone="danger"
+        (confirmed)="confirmCloseHearingCapture()"
+        (canceled)="cancelCloseHearingCapture()"
+      />
+    }
+
+    @if (showSourceSnapshot()) {
+      <div class="fixed inset-0 z-50 flex justify-end bg-gray-950/40" role="dialog" aria-modal="true" aria-labelledby="source-snapshot-title" (click)="closeSourceSnapshot()">
+        <div class="h-full w-full max-w-3xl bg-white shadow-xl border-l border-gray-200 overflow-y-auto" (click)="$event.stopPropagation()">
+          <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-200 bg-white p-5">
+            <div>
+              <h2 id="source-snapshot-title" class="text-lg font-extrabold text-gray-900">Import evidence</h2>
+              <p class="text-sm text-gray-500 mt-1">Court data saved for this matter, with technical evidence available below.</p>
+            </div>
+            <button class="icon-btn" type="button" aria-label="Close source inspection" (click)="closeSourceSnapshot()">
+              <lucide-icon name="x" [size]="20"></lucide-icon>
+            </button>
+          </div>
+
+          @if (isSourceSnapshotLoading()) {
+            <div class="flex items-center justify-center py-16">
+              <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          } @else {
+            @if (sourceSnapshot(); as snapshot) {
+              <div class="p-5 space-y-5">
+                @if (sourceSnapshotSummary(snapshot); as summary) {
+                  <section class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Court import summary</p>
+                        <h3 class="mt-2 text-lg font-extrabold text-gray-950">{{ summary.title }}</h3>
+                        <p class="mt-1 text-sm font-semibold text-emerald-900">{{ summary.courtLine }}</p>
+                        <p class="mt-1 text-sm text-emerald-800">{{ summary.partiesLine }}</p>
+                      </div>
+                      <span
+                        class="inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-bold"
+                        [ngClass]="trustStateClass(summary.trustState)"
+                      >
+                        {{ trustStateLabel(summary.trustState) }}
+                      </span>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+                      <div class="source-metric">
+                        <span>CNR</span>
+                        <strong>{{ summary.cnrNumber }}</strong>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Case no.</span>
+                        <strong>{{ summary.caseNumber }}</strong>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Next date</span>
+                        <strong>{{ formatDate(summary.nextDate) }}</strong>
+                        <em class="source-label review">Needs review</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Filed</span>
+                        <strong>{{ formatDate(summary.filingDate) }}</strong>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-metric">
+                        <span>Limitation</span>
+                        <strong>{{ formatDate(summary.limitationDate) }}</strong>
+                        <em class="source-label missing">Missing</em>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="rounded-lg border border-gray-200 bg-white p-4">
+                    <h3 class="text-sm font-extrabold text-gray-900">What OmInsights created</h3>
+                    <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+                      <div class="source-count">
+                        <strong>{{ summary.timelineCount }}</strong>
+                        <span>Timeline events</span>
+                        <em class="source-label created">Created from hearings</em>
+                      </div>
+                      <div class="source-count">
+                        <strong>{{ summary.orderCount }}</strong>
+                        <span>Order records</span>
+                        <em class="source-label provider">Provider returned</em>
+                      </div>
+                      <div class="source-count">
+                        <strong>{{ summary.obligationCount }}</strong>
+                        <span>Order reviews</span>
+                        <em class="source-label review">Needs review</em>
+                      </div>
+                      <div class="source-count">
+                        <strong>{{ summary.changeSignalCount }}</strong>
+                        <span>Change signals</span>
+                        <em class="source-label created">OmInsights created</em>
+                      </div>
+                    </div>
+                  </section>
+                }
+
+                <section class="rounded-lg border border-gray-200 bg-white p-4">
+                  <h3 class="text-sm font-extrabold text-gray-900">Audit record</h3>
+                  <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="detail-field">
+                      <span>Provider</span>
+                      <strong>{{ snapshot.provider }}</strong>
+                    </div>
+                    <div class="detail-field">
+                      <span>Request</span>
+                      <strong>{{ snapshot.request_kind }}</strong>
+                    </div>
+                    <div class="detail-field">
+                      <span>Snapshot</span>
+                      <strong>{{ snapshot.snapshot_id.slice(0, 8) }}</strong>
+                    </div>
+                    <div class="detail-field">
+                      <span>Stored until</span>
+                      <strong>{{ formatDateTime(snapshot.expires_at) }}</strong>
+                    </div>
+                  </div>
+                </section>
+
+                @if (snapshot.warnings.length) {
+                  <section class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                    <h3 class="text-sm font-extrabold text-amber-950">Provider warnings</h3>
+                    <ul class="mt-2 space-y-1">
+                      @for (warning of snapshot.warnings; track warning.code + warning.field) {
+                        <li class="text-sm text-amber-800">{{ warning.message }}</li>
+                      }
+                    </ul>
+                  </section>
+                }
+
+                <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                  <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Technical normalized JSON</summary>
+                  <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.normalized_payload) }}</pre>
+                </details>
+
+                <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                  <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Raw provider payload</summary>
+                  <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.raw_payload) }}</pre>
+                </details>
+              </div>
+            } @else {
+              <div class="p-8 text-center">
+                <p class="text-sm font-semibold text-gray-800">Source snapshot unavailable</p>
+                <p class="text-sm text-gray-500 mt-1">The import source may have expired.</p>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
+  } @else {
+    @if (detailLoadError(); as errorMessage) {
+      <section class="mx-auto max-w-2xl rounded-lg border border-amber-200 bg-amber-50 p-5 sm:p-6 text-center">
+        <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+          <lucide-icon name="triangle-alert" [size]="22"></lucide-icon>
+        </div>
+        <h1 class="mt-4 text-xl font-extrabold text-amber-950">Matter could not be opened</h1>
+        <p class="mt-2 text-sm leading-6 text-amber-800">{{ errorMessage }}</p>
+        <div class="mt-5 flex flex-col sm:flex-row sm:justify-center gap-3">
+          <button class="btn-primary btn-md w-full sm:w-auto" type="button" (click)="retryMatterLoad()">
+            <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
+            Retry
+          </button>
+          <a class="btn-secondary btn-md w-full sm:w-auto" routerLink="/my/business/vertical/legal/matters">
+            Back to matters
+          </a>
+        </div>
+      </section>
+    } @else {
+      <div class="flex items-center justify-center py-16">
+        <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    }
+  }
+</div>
