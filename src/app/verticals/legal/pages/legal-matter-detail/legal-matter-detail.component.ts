@@ -1,3 +1,7 @@
+/**
+ * Legal matter detail page. It displays provider facts, lawyer-owned fields,
+ * linked evidence, readiness/actions, sync state, and matter-scoped Ask AI entry points.
+ */
 import { NgClass, NgTemplateOutlet, SlicePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';

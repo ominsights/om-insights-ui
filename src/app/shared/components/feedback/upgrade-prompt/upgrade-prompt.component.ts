@@ -1,3 +1,7 @@
+/**
+ * Generic upgrade prompt shown after backend entitlement denials. It renders the
+ * recommended plan/action context without deciding entitlement truth locally.
+ */
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EntitlementDenial } from '@core/models/subscription.model';

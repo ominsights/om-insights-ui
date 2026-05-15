@@ -1,3 +1,7 @@
+/**
+ * Browser-only Razorpay checkout adapter for Plan & Usage. It loads Razorpay's
+ * script, opens the provider widget, and returns the provider response to PaymentService.
+ */
 import { Injectable } from '@angular/core';
 import { RazorpayCheckoutOptions, RazorpayPaymentResponse } from '@core/models/payment.model';
 

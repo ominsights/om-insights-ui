@@ -1,3 +1,7 @@
+/**
+ * Barrel exports for shared UI primitives such as buttons, cards, badges, logo,
+ * empty states, and spinners.
+ */
 export * from './button/button.component';
 export * from './card/card.component';
 export * from './badge/badge.component';

@@ -1,3 +1,7 @@
+/**
+ * Responsive overlay primitive for modal/sheet experiences. It owns backdrop,
+ * Escape handling, focus containment, mobile drag affordance, and projection slots.
+ */
 import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
 import { FocusTrapDirective } from './focus-trap.directive';
 

@@ -807,6 +807,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   toolUnavailableReason(tool: Tool): string | null {
+    // UX preflight only. Tool access and retrieval scope remain enforced by Business Service/CE/MCP.
     if (tool.disabled_by_plan === true) {
       return 'This tool is disabled by your current plan.';
     }

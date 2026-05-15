@@ -1,3 +1,7 @@
+/**
+ * Tool-template selection step for the custom-tool wizard. It lets the owner choose
+ * a starting pattern while Business Service remains the source for validation.
+ */
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, FormArray, FormControl, Validators } from '@angular/forms';

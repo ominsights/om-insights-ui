@@ -1,3 +1,7 @@
+/**
+ * Vertical route guard that verifies the requested domain matches the authenticated
+ * business domain before loading domain-owned screens.
+ */
 import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
 import { of } from 'rxjs';

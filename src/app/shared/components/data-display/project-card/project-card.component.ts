@@ -1,3 +1,7 @@
+/**
+ * Shared project summary card used by workspace project surfaces to show project
+ * identity, document counts, timestamps, and owner actions.
+ */
 import { Component, input, output, signal } from '@angular/core';
 
 import { Project } from '@core/models/business.model';

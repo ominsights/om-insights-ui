@@ -1,3 +1,7 @@
+/**
+ * Legal matter list page. It supports search, filters, imports, create flows,
+ * entitlement-aware states, and navigation into matter detail.
+ */
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';

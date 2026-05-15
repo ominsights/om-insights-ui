@@ -33,7 +33,7 @@ export const environment: Environment = {
   production: false,
   apiUrl: 'http://localhost:8005/v1',
   apiBaseUrl: 'http://localhost:8005/v1',  // Same as apiUrl — for ApiService compatibility
-  appName: 'OmInsights Admin',
+  appName: 'OmInsights',
   version: '1.0.0',
   features: {
     analytics: false,

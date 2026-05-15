@@ -1,3 +1,7 @@
+/**
+ * Accessible confirmation dialog primitive for destructive or important actions.
+ * Callers provide copy and receive confirm/cancel events without native confirm().
+ */
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-overlay.component';

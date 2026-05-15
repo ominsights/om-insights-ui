@@ -1,3 +1,7 @@
+/**
+ * Legal vertical API adapter. It calls Business Service legal endpoints for matter
+ * CRUD, imports, sync, linked documents, readiness, and matter-scoped operations.
+ */
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';

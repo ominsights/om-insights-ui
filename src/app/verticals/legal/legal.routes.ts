@@ -1,3 +1,7 @@
+/**
+ * Legal vertical child routes for dashboard, matter list, create/edit, detail,
+ * provider import, and workspace redirects under the vertical route host.
+ */
 import { Routes } from '@angular/router';
 import { LegalMatterApiService } from './services/legal-matter-api.service';
 import { LegalMatterStore } from './stores/legal-matter.store';

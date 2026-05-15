@@ -1,3 +1,7 @@
+/**
+ * My Business Plan & Usage page. It renders backend plan metadata, usage meters,
+ * Razorpay checkout, downgrade requests, enterprise inquiries, and billing history.
+ */
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -51,13 +55,6 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
     expected_seats: null,
     message: '',
   });
-  private readonly planRank: Record<PlanCode, number> = {
-    free: 0,
-    starter: 1,
-    professional: 2,
-    chambers: 3,
-    enterprise: 4,
-  };
 
   readonly currentPlan = computed(() => {
     const current = this.snapshot()?.plan;
@@ -152,8 +149,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   canCheckout(plan: PlanConfig): boolean {
     if (!this.snapshot()) return false;
     return this.isUpgrade(plan) &&
-      plan.plan_code !== 'enterprise' &&
-      !!plan.price_annual_inr &&
+      this.isSelfServeCheckoutEnabled(plan) &&
       !this.checkoutPlan() &&
       !this.activationPlan() &&
       !this.downgradePlan();
@@ -204,15 +200,22 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   }
 
   isUpgrade(plan: PlanConfig): boolean {
-    const current = this.snapshot()?.plan;
-    if (!current) return false;
-    return this.planRank[plan.plan_code] > this.planRank[current];
+    const currentOrder = this.currentPlan()?.sort_order;
+    return currentOrder !== undefined && plan.sort_order > currentOrder;
   }
 
   isDowngrade(plan: PlanConfig): boolean {
-    const current = this.snapshot()?.plan;
-    if (!current) return false;
-    return this.planRank[plan.plan_code] < this.planRank[current];
+    const currentOrder = this.currentPlan()?.sort_order;
+    return currentOrder !== undefined && plan.sort_order < currentOrder;
+  }
+
+  private isSelfServeCheckoutEnabled(plan: PlanConfig): boolean {
+    if (typeof plan.self_serve_checkout_enabled === 'boolean') {
+      return plan.self_serve_checkout_enabled;
+    }
+
+    // One-deploy-back compatibility only; Business Service still validates checkout policy.
+    return !['free', 'enterprise'].includes(plan.plan_code) && Number(plan.price_annual_inr || 0) > 0;
   }
 
   startCheckout(plan: PlanConfig): void {

@@ -1,3 +1,7 @@
+/**
+ * Shared responsive table/card-list renderer. It keeps dense desktop tables and
+ * mobile-friendly row cards behind one typed display component.
+ */
 import { Component, Input } from '@angular/core';
 
 export type ResponsiveTableMobileMode = 'card' | 'scroll' | 'summary-list';

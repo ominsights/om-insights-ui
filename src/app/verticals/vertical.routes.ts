@@ -1,3 +1,7 @@
+/**
+ * Lazy vertical route mount for My Business. It selects the active vertical route
+ * tree by domain while keeping the owner shell vertical-neutral.
+ */
 import { Routes } from '@angular/router';
 import { verticalDomainMatchGuard } from './vertical-domain-match.guard';
 

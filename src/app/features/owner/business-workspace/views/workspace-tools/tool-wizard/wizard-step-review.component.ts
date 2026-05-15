@@ -1,3 +1,7 @@
+/**
+ * Final review step for the custom-tool wizard. It previews the draft configuration
+ * before Business Service validation/publish APIs receive the payload.
+ */
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 

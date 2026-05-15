@@ -305,6 +305,7 @@ export class QueryService {
   }
 
   private sanitizeErrorMessage(rawMessage: string | null): string {
+    // Defense-in-depth only. Business Service still owns typed, safe user-facing errors.
     const fallback = 'Something went wrong. Please try again.';
     const message = rawMessage?.replace(/\s+/g, ' ').trim();
 
@@ -326,7 +327,7 @@ export class QueryService {
   // ============================================================================
 
   /**
-   * Generate a debuggable session ID that encodes business and user context.
+   * Generate an opaque client session key for UX continuity; Business Service scopes it by auth.
    * Format: sess_{bizShort}_{userShort}_{timestamp}_{random}
    * Example: sess_kumar_usr42_1713400000_a3f8k2m
    */

@@ -1,3 +1,7 @@
+/**
+ * Legal vertical UI contracts for matters, timelines, parties, linked documents,
+ * readiness data, imports, sync results, and Business Service legal responses.
+ */
 export type LegalMatterType = 'litigation' | 'advisory' | 'transactional' | 'arbitration';
 export type LegalMatterStatus = 'active' | 'disposed' | 'stayed' | 'inactive_over_limit';
 export type LegalCaseLifecycleState = 'active' | 'disposed' | 'stayed' | 'abated' | 'transferred' | 'unknown';

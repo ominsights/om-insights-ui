@@ -1,3 +1,7 @@
+/**
+ * Legal vertical dashboard. It summarizes legal workspace attention, recent matter
+ * activity, and navigation into legal-owned matter workflows.
+ */
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
