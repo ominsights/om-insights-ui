@@ -1,3 +1,7 @@
+/**
+ * Typed Knowledge Base contracts for workspace-owned entries, create/update
+ * payloads, list filters, and paginated Business Service responses.
+ */
 export type KBEntryScope = 'business' | 'domain' | 'project' | 'document';
 
 export interface KBEntry {

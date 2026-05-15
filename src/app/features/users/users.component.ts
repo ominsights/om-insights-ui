@@ -1,3 +1,7 @@
+/**
+ * Admin users placeholder/view. It belongs to the internal admin route surface,
+ * not the owner product shell, and is reserved for platform user management.
+ */
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { CardComponent, EmptyStateComponent } from '@shared/components';

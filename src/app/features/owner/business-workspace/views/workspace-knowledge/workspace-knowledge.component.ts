@@ -48,7 +48,7 @@ const TYPE_GUIDANCE: Record<string, TypeGuidance> = {
   }
 };
 
-// --- Content Quality Computation ---
+// UX-only authoring hint. Business Service/CE must never treat this score as persistence or retrieval truth.
 export type QualityLevel = 'low' | 'medium' | 'high';
 
 export function computeContentQuality(content: string, title: string, entryType: string): { level: QualityLevel; color: string; suggestion?: string } {

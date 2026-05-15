@@ -1,3 +1,7 @@
+/**
+ * Behavior step for the custom-tool wizard. It captures instructions, inputs,
+ * output expectations, and safety hints before backend validation.
+ */
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';

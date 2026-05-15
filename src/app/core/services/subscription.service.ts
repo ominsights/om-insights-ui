@@ -1,3 +1,7 @@
+/**
+ * Plan & Usage state service. It loads Business Service plan catalogs, subscription
+ * snapshots, usage data, and emits plan-change events for workspace cache refresh.
+ */
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, catchError, finalize, map, of, takeUntil, tap, throwError } from 'rxjs';

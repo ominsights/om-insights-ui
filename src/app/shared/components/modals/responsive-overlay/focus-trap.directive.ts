@@ -1,3 +1,7 @@
+/**
+ * Focus-trap directive used by responsive overlays and modals to keep keyboard
+ * navigation inside the active dialog until it closes.
+ */
 import { AfterViewInit, Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, SimpleChanges, inject } from '@angular/core';
 
 const FOCUSABLE_SELECTOR = [

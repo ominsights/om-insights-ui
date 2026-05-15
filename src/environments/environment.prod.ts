@@ -37,7 +37,7 @@ export const environment: Environment = {
   // CI/CD replaces these placeholders, or update manually after first infra deploy.
   apiUrl: 'https://eb7o5qf02e.execute-api.ap-south-1.amazonaws.com/v1',
   apiBaseUrl: 'https://eb7o5qf02e.execute-api.ap-south-1.amazonaws.com/v1',
-  appName: 'OmInsights Admin',
+  appName: 'OmInsights',
   version: '1.0.0',
   features: {
     analytics: true,

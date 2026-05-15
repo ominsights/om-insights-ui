@@ -1,3 +1,7 @@
+/**
+ * Legal vertical matter store. It coordinates matter list/detail state, API calls,
+ * loading/errors, and post-mutation refreshes for legal workspace pages.
+ */
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';

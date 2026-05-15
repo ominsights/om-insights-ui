@@ -1,3 +1,7 @@
+/**
+ * Typed Plan & Usage contracts returned by Business Service for plan catalogs,
+ * subscription snapshots, usage meters, pending plan changes, and entitlement denials.
+ */
 export type PlanCode = 'free' | 'starter' | 'professional' | 'chambers' | 'enterprise';
 export type SubscriptionStatus = 'free' | 'active' | 'past_due' | 'cancelled' | 'expired';
 
@@ -26,6 +30,7 @@ export interface PlanConfig {
   limit_display_keys?: string[];
   plan_promise?: string | null;
   sort_order: number;
+  self_serve_checkout_enabled?: boolean;
   is_active: boolean;
 }
 

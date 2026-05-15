@@ -1,3 +1,7 @@
+/**
+ * Custom-tool wizard shell used inside My Business > Tools. It coordinates step
+ * state and hands validated drafts to ToolService/Business Service APIs.
+ */
 import {
   Component, Input, Output, EventEmitter,
   signal, computed, inject, OnChanges, SimpleChanges, DestroyRef

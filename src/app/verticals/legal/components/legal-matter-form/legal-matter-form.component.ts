@@ -1,3 +1,7 @@
+/**
+ * Legal matter create/edit form. It captures lawyer-owned matter fields and linked
+ * document choices before LegalMatterStore sends mutations to Business Service.
+ */
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {

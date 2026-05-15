@@ -1,3 +1,7 @@
+/**
+ * Shared usage-meter renderer for Plan & Usage. It displays backend usage limits,
+ * remaining capacity, reset labels, and exceeded states without enforcing limits.
+ */
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UsageLimit } from '@core/models/subscription.model';
