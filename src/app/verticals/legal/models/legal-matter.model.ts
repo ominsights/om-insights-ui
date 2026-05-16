@@ -501,7 +501,7 @@ export interface LegalReadinessPacket {
   timeline_event_ids: string[];
   obligation_ids: string[];
   change_signal_ids: string[];
-  ai_sections: 'pending_phase_3' | 'included' | 'degraded';
+  ai_sections: 'not_included' | 'included' | 'degraded';
   step_trace?: Record<string, unknown>[];
   degradation_level?: 'none' | 'partial' | 'full';
   degraded_sections?: string[];
