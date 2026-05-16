@@ -4,6 +4,7 @@ const coreOwnerStates = ['default', 'empty', 'error'] as const;
 
 export const RESPONSIVE_ROUTES: ResponsiveRouteCase[] = [
   { slug: 'public_landing', path: '/', shell: 'public', authContext: 'guest', states: ['default'] },
+  { slug: 'public_legal_landing', path: '/legal', shell: 'public', authContext: 'guest', states: ['default'] },
   { slug: 'auth_login', path: '/login', shell: 'auth', authContext: 'guest', states: ['default'] },
   { slug: 'auth_register', path: '/register', shell: 'auth', authContext: 'guest', states: ['default'] },
   { slug: 'owner_dashboard', path: '/my/dashboard', shell: 'owner', authContext: 'owner-with-business', states: [...coreOwnerStates] },

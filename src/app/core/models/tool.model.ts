@@ -220,10 +220,17 @@ export type DataType = 'general' | 'sales' | 'inventory' | 'marketing' | 'custom
 export type ContextQueryType = 'factual' | 'analytical' | 'comparative' | 'generative' | 'follow_up' | 'unknown';
 export type ContextLayoutHint = 'standard' | 'evidence_first' | 'brief_plus_evidence' | 'minimal';
 
+export interface QueryRecordScope {
+  kind: string;
+  id: string;
+  domain?: string | null;
+}
+
 export interface QueryRequest {
   request_id: string;
   business_id: string;
   query: string;
+  record_scope?: QueryRecordScope;
   matter_id?: string;
   project_id?: string;
   domain?: string;

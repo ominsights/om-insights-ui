@@ -29,6 +29,7 @@ import {
   TokenUsageSummary,
   CacheMetadata,
   ContextStrategy,
+  QueryRecordScope,
   ToolSideEffect
 } from '@core/models/tool.model';
 
@@ -36,6 +37,7 @@ export interface QueryRetrySnapshot {
   query: string;
   selectedTools: string[];
   selectedToolSideEffects: ToolSideEffect[];
+  recordScope?: QueryRecordScope | null;
   documentId?: string | null;
   matterId?: string | null;
   projectId?: string | null;

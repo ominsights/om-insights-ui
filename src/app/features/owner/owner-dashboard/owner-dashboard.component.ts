@@ -194,7 +194,7 @@ export class OwnerDashboardComponent implements OnInit {
     },
     {
       label: 'Plan & Usage',
-      description: 'Check limits before the next matter',
+      description: 'Check limits before the next task',
       route: '/my/business/subscription',
       icon: '📊',
       tone: 'slate',

@@ -1,6 +1,6 @@
 /**
  * Record Scope Contract
- * Shared Ask AI contract for user-selected domain records such as Legal matters.
+ * Shared Ask AI contract for user-selected domain records.
  * The Shell renders these descriptors and sends the record ID to Business Service;
  * vertical packages own how domain records are loaded and mapped into this shape.
  */
@@ -31,6 +31,12 @@ export interface RecordScopeListResult {
 
 export type RecordScopeQueryOptionKey = 'matter_id' | 'project_id';
 
+export interface RecordScopeQuery {
+  kind: RecordScopeDescriptor['kind'];
+  id: string;
+  domain?: string | null;
+}
+
 export interface RecordScopeRouteParams {
   id: string;
   title: string;
@@ -46,7 +52,11 @@ export interface RecordScopeProvider {
   searchPlaceholder: string;
   emptySearchLabel: string;
   loadErrorLabel: string;
-  queryOptionKey: RecordScopeQueryOptionKey;
+  /**
+   * Compatibility selector for older Business Service contracts. New record
+   * scopes should use the generic record_scope payload.
+   */
+  legacyQueryOptionKey?: RecordScopeQueryOptionKey;
   routeParams: RecordScopeRouteParams;
   api: {
     path: string;
