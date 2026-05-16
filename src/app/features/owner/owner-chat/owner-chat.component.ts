@@ -953,8 +953,20 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     };
     const provider = this.recordScopeProvider();
     if (recordScope && provider) {
-      options[provider.queryOptionKey] = recordScope.id;
+      options.record_scope = {
+        domain: provider.domain,
+        kind: recordScope.kind,
+        id: recordScope.id,
+      };
+      if (provider.legacyQueryOptionKey) {
+        options[provider.legacyQueryOptionKey] = recordScope.id;
+      }
     } else if (projectScope) {
+      options.record_scope = {
+        domain: 'workspace',
+        kind: 'project',
+        id: projectScope.projectId,
+      };
       options.project_id = projectScope.projectId;
     }
     if (selectedSlugs.length > 0) {
@@ -1100,6 +1112,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     const options: QueryOptions = {
       tools: snapshot.selectedTools,
+      record_scope: snapshot.recordScope || undefined,
       document_id: snapshot.documentId || undefined,
       matter_id: snapshot.matterId || undefined,
       project_id: snapshot.projectId || undefined,
@@ -1236,6 +1249,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       selectedToolSideEffects: (options.tools || []).length > 0
         ? this.selectedTools().map(tool => tool.sideEffect || 'external_write')
         : [],
+      recordScope: options.record_scope ? { ...options.record_scope } : null,
       documentId: options.document_id || null,
       matterId: options.matter_id || null,
       projectId: options.project_id || null,

@@ -16,6 +16,7 @@ import {
   QueryResponse,
   ResponseMode,
   DataType,
+  QueryRecordScope,
   SourceRef,
   TokenUsageSummary,
   CacheMetadata,
@@ -62,9 +63,10 @@ export interface QueryOptions {
   responseMode?: ResponseMode;
   dataType?: DataType;
   debug?: boolean;
+  record_scope?: QueryRecordScope; // Generic user-selected record boundary; BS resolves trusted scope.
   document_id?: string;    // Scope retrieval to a single document's chunks
-  matter_id?: string;      // Scope retrieval to one legal matter's linked record
-  project_id?: string;     // Scope retrieval to one workspace project's linked documents
+  matter_id?: string;      // Compatibility selector while older clients/BS contracts are in flight
+  project_id?: string;     // Compatibility selector while older clients/BS contracts are in flight
   session_id?: string;     // Override session ID for backend persistence
   idempotency_key?: string; // Reused for explicit user retry of the same request
   document_filenames?: string[];  // Explicitly selected document filenames; not a passive uploaded-doc inventory
@@ -157,6 +159,7 @@ export class QueryService {
       session_id: options?.session_id || this._currentSessionId() || this.generateSessionId(),
       idempotency_key: options?.idempotency_key || this.generateIdempotencyKey(),
       query,
+      record_scope: options?.record_scope,
       matter_id: options?.matter_id,
       project_id: options?.project_id,
       domain: this.getBusinessDomain(),

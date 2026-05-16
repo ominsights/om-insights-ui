@@ -1,6 +1,10 @@
 /**
  * Application Routes
  * Top-level routing with lazy-loaded feature route modules.
+ *
+ * Public launch routes keep / as the current GTM landing alias while /legal is
+ * the permanent Legal vertical landing URL. Authenticated vertical depth stays
+ * under /my/business/vertical/{domain}.
  */
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, adminGuard, businessOwnerGuard } from '@core/guards';
@@ -8,9 +12,17 @@ import { authGuard, guestGuard, adminGuard, businessOwnerGuard } from '@core/gua
 export const routes: Routes = [
   // Public Routes
   {
+    path: 'legal',
+    loadComponent: () => import('./features/public/landing/landing.component').then(m => m.LandingComponent),
+    title: 'Legal Matter Readiness | OmInsights',
+    data: { publicVertical: 'legal', canonicalPath: '/legal' },
+  },
+  {
     path: '',
+    pathMatch: 'full',
     loadComponent: () => import('./features/public/landing/landing.component').then(m => m.LandingComponent),
     title: 'OmInsights - Matter Readiness for Indian Lawyers',
+    data: { launchAliasFor: '/legal', publicVertical: 'legal' },
   },
 
   // Auth Routes (Guest Only)

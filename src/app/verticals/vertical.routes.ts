@@ -13,7 +13,7 @@ export const VERTICAL_ROUTES: Routes = [
   },
   {
     path: '',
-    redirectTo: 'legal',
     pathMatch: 'full',
+    loadComponent: () => import('./vertical-default-redirect.component').then(m => m.VerticalDefaultRedirectComponent),
   },
 ];

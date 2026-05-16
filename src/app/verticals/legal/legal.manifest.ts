@@ -50,7 +50,7 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
   searchPlaceholder: 'Search matters',
   emptySearchLabel: 'No matters found.',
   loadErrorLabel: 'Matters could not be loaded.',
-  queryOptionKey: 'matter_id',
+  legacyQueryOptionKey: 'matter_id',
   routeParams: {
     id: 'matter_id',
     title: 'matter_title',
