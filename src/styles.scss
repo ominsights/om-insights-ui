@@ -57,7 +57,7 @@
   --page-padding-x: 1rem;
   --page-padding-y: 1.5rem;
   --app-viewport-height: 100vh;
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   // Temporary aliases while shell components migrate to contract tokens.
   --sidebar-width: var(--admin-sidebar-width);
@@ -85,6 +85,7 @@ html {
 
 body {
   font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   @apply text-gray-900 antialiased;
   background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
   min-height: var(--app-viewport-height);

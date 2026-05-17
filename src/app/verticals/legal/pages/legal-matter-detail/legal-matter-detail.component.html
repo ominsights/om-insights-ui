@@ -30,10 +30,11 @@
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="statusChipClass(currentMatter)">
+            <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold shadow-sm" [ngClass]="statusChipClass(currentMatter)">
+              <span class="mr-1.5 h-1.5 w-1.5 rounded-full" [ngClass]="statusDotClass(currentMatter)"></span>
               {{ statusLabel(currentMatter) }}
             </span>
-            <span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600">
+            <span class="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
               {{ courtTypeLabel(currentMatter) }}
             </span>
           </div>
@@ -82,9 +83,9 @@
                   <lucide-icon name="pencil" [size]="15"></lucide-icon>
                   {{ isEditing() ? 'Close edit' : 'Edit details' }}
                 </button>
-                <button type="button" [disabled]="!currentMatter.import_snapshot_id || isSourceSnapshotLoading()" (click)="openSourceSnapshot(); showActionsMenu.set(false)">
+                <button type="button" [disabled]="!(currentMatter.import_snapshot_id || currentMatter.last_refresh_snapshot_id) || isSourceSnapshotLoading()" (click)="openSourceSnapshot(); showActionsMenu.set(false)">
                   <lucide-icon name="scan-search" [size]="15"></lucide-icon>
-                  View import evidence
+                  View court evidence
                 </button>
                 <button type="button" class="danger" [disabled]="isSaving()" (click)="requestDelete(); showActionsMenu.set(false)">
                   <lucide-icon name="trash-2" [size]="15"></lucide-icon>
@@ -108,10 +109,10 @@
               </span>
             }
           </p>
-          <p class="text-lg sm:text-xl font-extrabold mt-0.5">
+          <p class="text-xl sm:text-2xl font-extrabold mt-0.5 tracking-tight">
             {{ heroBannerDateValue() }}
           </p>
-          <p class="text-sm font-semibold mt-0.5 opacity-80">{{ nextDateLabel() }}</p>
+          <p class="text-sm font-bold mt-0.5 opacity-80">{{ nextDateLabel() }}</p>
         </div>
         <div class="text-right">
           <p class="text-xs font-bold opacity-60">
@@ -220,7 +221,7 @@
                   <ul class="mt-3 space-y-2">
                     @for (changeSignal of visibleChangeSignals(); track changeSignal.change_id || $index) {
                       <li class="flex items-start gap-2 text-sm text-gray-800">
-                        <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600"></span>
+                        <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" [ngClass]="changeSignalDotClass(changeSignal)"></span>
                         <span class="min-w-0">
                           <strong class="font-bold text-gray-950">{{ changeSignalLabel(changeSignal) }}</strong>
                           <span class="text-gray-600"> - {{ changeSignalSummary(changeSignal) }}</span>
@@ -236,37 +237,72 @@
             </section>
           }
 
-          <!-- Compact quick facts -->
           <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
-              <div class="detail-field">
-                <span>Client</span>
-                <strong>{{ currentMatter.client_name }}</strong>
-                <small>{{ clientRoleLabel(currentMatter) }}</small>
+            <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Case at a glance</p>
+                <h2 class="mt-1.5 text-lg font-extrabold text-gray-950 tracking-tight">{{ currentMatter.title }}</h2>
+                <p class="mt-1 text-sm font-semibold text-gray-600">{{ currentMatter.court_name || '-' }}</p>
               </div>
-              <div class="detail-field">
-                <span>Opponent</span>
-                <strong>{{ currentMatter.opponent_name || '-' }}</strong>
-              </div>
-              <div class="detail-field">
-                <span>Current stage</span>
-                <strong>{{ courtStageLabel(currentMatter) }}</strong>
-              </div>
-              <div class="detail-field">
-                <span>Last hearing</span>
-                <strong>{{ formatDate(currentMatter.last_hearing_date) }}</strong>
-              </div>
+              @if (currentMatter.cnr_number) {
+                <span class="inline-flex w-fit items-center rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800">
+                  CNR {{ currentMatter.cnr_number }}
+                </span>
+              }
+            </div>
+
+            <div class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              @for (section of caseAtAGlanceSections(); track section.title) {
+                <section class="rounded-lg border border-gray-100 border-t-2 border-t-teal-200 bg-gradient-to-b from-teal-50/25 to-white p-3.5 shadow-[0_1px_2px_rgb(15_23_42_/_0.03)]">
+                  <h3 class="mb-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ section.title }}</h3>
+                  <div class="space-y-3">
+                    @for (item of section.items; track item.label) {
+                      <div class="min-w-0">
+                        <span class="block text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ item.label }}</span>
+                        <strong class="mt-0.5 block break-words text-[13px] font-bold text-gray-950">{{ item.value }}</strong>
+                        @if (item.hint) {
+                          <small class="mt-0.5 block text-xs font-medium text-gray-500">{{ item.hint }}</small>
+                        }
+                      </div>
+                    }
+                  </div>
+                </section>
+              }
             </div>
 
             @if (latestCourtBusinessLine(currentMatter); as businessLine) {
-              <div class="mb-4 rounded-md border border-emerald-100 bg-emerald-50 p-3">
-                <p class="text-xs font-extrabold uppercase tracking-wide text-emerald-800">Latest court business</p>
-                <p class="mt-1 text-sm font-semibold leading-6 text-emerald-950">{{ businessLine }}</p>
+              <div class="mt-5 rounded-md border-l-2 border-l-teal-300 border border-gray-100 bg-gradient-to-r from-teal-50/35 to-gray-50/60 p-3 pl-4">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Latest court business</p>
+                <p class="mt-1.5 text-sm font-semibold leading-6 text-gray-800">{{ businessLine }}</p>
+              </div>
+            }
+
+            @if (legalContextItems().length) {
+              <div class="mt-5 border-t border-gray-100 pt-4">
+                <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Legal context from court record</p>
+                    <p class="text-xs text-gray-400 mt-1">Shown when the provider returned these records.</p>
+                  </div>
+                </div>
+                <div class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  @for (item of legalContextItems(); track item.label) {
+                    <article class="rounded-lg border bg-gradient-to-br from-white to-slate-50/70 p-3" [ngClass]="item.attention ? 'border-amber-200 bg-amber-50/30' : 'border-gray-100'">
+                      <div>
+                        <span class="block text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ item.label }}</span>
+                        <strong class="mt-0.5 block text-sm font-bold text-gray-900">{{ item.value }}</strong>
+                      </div>
+                      @if (item.detail) {
+                        <p class="mt-1 text-xs font-medium leading-5 text-gray-500">{{ item.detail }}</p>
+                      }
+                    </article>
+                  }
+                </div>
               </div>
             }
 
             @if (showCourtSyncNotice(currentMatter)) {
-              <div class="mb-4 rounded-md border p-3" [ngClass]="courtSyncClass(currentMatter)">
+              <div class="mt-5 rounded-md border p-3" [ngClass]="courtSyncClass(currentMatter)">
                 <div class="flex items-start gap-2">
                   <lucide-icon name="refresh-cw" [size]="16" class="mt-0.5 shrink-0"></lucide-icon>
                   <div class="min-w-0">
@@ -279,13 +315,13 @@
             }
 
             @if (currentMatter.notes) {
-              <p class="text-sm text-gray-600 leading-6 whitespace-pre-line border-t border-gray-100 pt-3 mb-3">{{ currentMatter.notes }}</p>
+              <p class="mt-5 text-sm text-gray-600 leading-6 whitespace-pre-line border-t border-gray-100 pt-3">{{ currentMatter.notes }}</p>
             }
 
-            <details class="group">
+            <details class="group mt-5 border-t border-gray-100 pt-4">
               <summary class="cursor-pointer text-sm font-bold text-gray-500 hover:text-gray-700 transition flex items-center gap-1">
                 <lucide-icon name="chevron-down" [size]="14" class="transition-transform group-open:rotate-180"></lucide-icon>
-                All case details &amp; metadata
+                More case details
               </summary>
               <div class="mt-4 grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div class="detail-field">
@@ -346,7 +382,7 @@
             </details>
           </section>
 
-          @if (courtOrderRecords().length || (isSourceSnapshotLoading() && currentMatter.import_snapshot_id)) {
+          @if (courtOrderRecords().length || (isSourceSnapshotLoading() && (currentMatter.import_snapshot_id || currentMatter.last_refresh_snapshot_id))) {
             <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
               <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                 <div>
@@ -354,7 +390,7 @@
                   <p class="text-sm text-gray-500 mt-1">Orders from court data. Auto-downloaded PDFs are linked for AI analysis.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="inline-flex w-fit items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700">
+                  <span class="inline-flex w-fit items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-600">
                     <lucide-icon name="file-text" [size]="14"></lucide-icon>
                     {{ pdfAvailableCount() }} of {{ courtOrderRecords().length }} have PDFs
                   </span>
@@ -381,11 +417,11 @@
                           <p class="mt-1 truncate text-xs font-semibold text-gray-500" [title]="order.subtitle">{{ order.subtitle }}</p>
                         </div>
                         @if (order.pdfStatus === 'downloaded' && order.linkedDocumentId) {
-                          <span class="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                          <span class="shrink-0 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
                             PDF linked
                           </span>
                         } @else if (order.pdfStatus === 'downloading') {
-                          <span class="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                          <span class="shrink-0 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
                             Downloading...
                           </span>
                         } @else if (order.pdfStatus === 'failed') {
@@ -393,7 +429,7 @@
                             Download failed
                           </span>
                         } @else if (order.pdfStatus === 'unavailable') {
-                          <span class="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                          <span class="shrink-0 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
                             No PDF from court
                           </span>
                         } @else {
@@ -405,7 +441,7 @@
 
                       <div class="mt-3 flex flex-wrap gap-2">
                         @if (order.textAvailable || order.markdownAvailable) {
-                          <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                          <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
                             Use uploaded PDF
                           </span>
                         }
@@ -457,13 +493,13 @@
             } @else {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
                 @for (document of matterProjectDocuments(); track document.id) {
-                  <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                  <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
                     <div class="flex items-start justify-between gap-3">
                       <div class="min-w-0">
                         <p class="font-semibold text-sm text-gray-900 truncate" [title]="document.name">{{ document.name }}</p>
-                        <p class="text-xs text-emerald-700 mt-1 truncate">{{ document.projectName }}</p>
+                        <p class="text-xs text-gray-500 mt-1 truncate">{{ document.projectName }}</p>
                       </div>
-                      <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                      <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
                         {{ document.status }}
                       </span>
                     </div>
@@ -776,11 +812,11 @@
           <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
             <div class="flex items-start justify-between gap-4 mb-5">
               <div>
-                <h2 class="text-lg font-bold text-gray-900">Timeline</h2>
-                <p class="text-sm text-gray-500 mt-1">Imported hearing history and court lifecycle events.</p>
+                <h2 class="text-lg font-bold text-gray-900">Case timeline</h2>
+                <p class="text-sm text-gray-500 mt-1">{{ timelineHeaderSummary() }}</p>
               </div>
               <div class="flex shrink-0 flex-col items-end gap-2">
-                <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-600">
+                <span class="rounded-full border border-gray-100 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-500">
                   {{ timeline().length }} events · latest first
                 </span>
                 <div class="flex flex-wrap justify-end gap-2">
@@ -798,6 +834,23 @@
 
             @if (showHearingCapture() && !activeTimelineEventId()) {
               <ng-container [ngTemplateOutlet]="hearingCaptureForm" [ngTemplateOutletContext]="{ currentMatter: currentMatter, inline: false }"></ng-container>
+            }
+
+            @if (caseOriginItems().length) {
+              <section class="mb-5 rounded-lg border border-gray-100 bg-gradient-to-br from-slate-50 to-teal-50/25 p-4">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-3">Case origin</p>
+                <div class="grid gap-3 md:grid-cols-3">
+                  @for (item of caseOriginItems(); track item.label) {
+                    <div class="min-w-0 border-l-2 border-teal-300 pl-3">
+                      <span class="block text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ item.label }}</span>
+                      <strong class="mt-0.5 block text-sm font-bold text-gray-900">{{ item.value }}</strong>
+                      @if (item.detail) {
+                        <small class="mt-0.5 block text-xs font-medium text-gray-500">{{ item.detail }}</small>
+                      }
+                    </div>
+                  }
+                </div>
+              </section>
             }
 
             <ng-template #timelineEventTemplate let-event let-eventIdx="eventIdx" let-isLatest="isLatest">
@@ -830,7 +883,7 @@
                           {{ event.title || timelineEventLabel(event) }}
                         </span>
                         @if (timelineDisplayTier(event) === 'highlighted') {
-                          <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">Key event</span>
+                          <span class="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-bold text-gray-600">Key event</span>
                         }
                         @if (isLatest) {
                           <span class="timeline-latest-chip">Latest</span>
@@ -838,12 +891,12 @@
                       </div>
 
                       @if (timelineBusinessText(event); as businessText) {
-                        <div class="mt-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
-                          <p class="text-[11px] font-bold uppercase text-gray-500">Business</p>
+                        <div class="mt-2 rounded-md border-l-2 border-l-teal-300 border border-gray-100 bg-gradient-to-r from-teal-50/30 to-gray-50/60 px-3 py-2 pl-3.5">
+                          <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">Business</p>
                           <p class="mt-1 whitespace-pre-line text-sm leading-6 text-gray-800">{{ businessText }}</p>
                         </div>
                         @if (timelineCourtOfficerText(event); as courtOfficer) {
-                          <p class="mt-1 text-xs font-semibold text-gray-500">Court/bench: {{ courtOfficer }}</p>
+                          <p class="mt-1.5 text-xs font-medium text-gray-500">Before: {{ courtOfficer }}</p>
                         }
                       } @else if (hasRichDescription(event)) {
                         <p class="mt-1 whitespace-pre-line text-sm leading-6 text-gray-700">{{ timelinePlainDescription(event) }}</p>
@@ -858,14 +911,14 @@
                       @if (timelineLinkedDocuments(event).length) {
                         <div class="mt-2 flex flex-wrap gap-1.5">
                           @for (document of timelineLinkedDocuments(event); track document.id) {
-                            <div class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1">
-                              <lucide-icon name="file-text" [size]="13" class="text-emerald-700"></lucide-icon>
-                              <span class="text-xs font-bold text-emerald-800">{{ document.name }}</span>
+                            <div class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1">
+                              <lucide-icon name="file-text" [size]="13" class="text-gray-600"></lucide-icon>
+                              <span class="text-xs font-bold text-gray-700">{{ document.name }}</span>
                               @if (document.noteLinked) {
-                                <span class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">note</span>
+                                <span class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-gray-600">note</span>
                               }
                               <button
-                                class="rounded-full p-0.5 text-emerald-700 hover:bg-white hover:text-rose-600"
+                                class="rounded-full p-0.5 text-gray-500 hover:bg-white hover:text-rose-600"
                                 type="button"
                                 (click)="unlinkTimelineDocument(event, document.id)"
                                 [disabled]="isSaving()"
@@ -893,11 +946,11 @@
                       }
 
                       @if (event.hearing_note) {
-                        <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                        <div class="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
                           <div class="flex flex-wrap items-center gap-2">
-                            <span class="rounded-full border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800">Lawyer note</span>
+                            <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-700">Lawyer note</span>
                             @if (event.note_updated_at) {
-                              <span class="text-[11px] font-bold text-emerald-700">{{ formatDateTime(event.note_updated_at) }}</span>
+                              <span class="text-[11px] font-bold text-gray-500">{{ formatDateTime(event.note_updated_at) }}</span>
                             }
                           </div>
                           <p class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-gray-800">{{ event.hearing_note }}</p>
@@ -932,7 +985,7 @@
                       @if (matterProjectDocuments().length) {
                         <label class="sr-only" [attr.for]="'timeline-doc-' + (event.event_id || eventIdx)">Link document to hearing</label>
                         <select
-                          class="w-full max-w-48 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 hover:border-emerald-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                          class="w-full max-w-48 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 hover:border-gray-300 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-100"
                           [id]="'timeline-doc-' + (event.event_id || eventIdx)"
                           [disabled]="isSaving() || !event.event_id"
                           (change)="onTimelineDocumentSelect(event, $event)"
@@ -947,7 +1000,7 @@
                       }
                       @if (isPassedDate(event.event_date) && !isDisposalEvent(event)) {
                         <button
-                          class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-emerald-300 hover:text-emerald-700 transition"
+                          class="inline-flex w-full max-w-48 items-center justify-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-600 hover:border-gray-300 hover:text-gray-900 transition"
                           type="button"
                           (click)="promptTimelineNote(event)"
                           title="Add hearing note"
@@ -989,7 +1042,7 @@
                       >
                         <span>{{ yearGroup.year }} · {{ yearGroup.count }} event{{ yearGroup.count === 1 ? '' : 's' }}</span>
                         @if (yearIdx === 0) {
-                          <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">latest year</span>
+                          <span class="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-bold uppercase text-gray-600">latest year</span>
                         }
                         <lucide-icon name="chevron-down" [size]="16" [ngClass]="{ '-rotate-90': !isTimelineYearExpanded(yearGroup, yearIdx) }"></lucide-icon>
                       </button>
@@ -1513,8 +1566,8 @@
         <div class="h-full w-full max-w-3xl bg-white shadow-xl border-l border-gray-200 overflow-y-auto" (click)="$event.stopPropagation()">
           <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-200 bg-white p-5">
             <div>
-              <h2 id="source-snapshot-title" class="text-lg font-extrabold text-gray-900">Import evidence</h2>
-              <p class="text-sm text-gray-500 mt-1">Court data saved for this matter, with technical evidence available below.</p>
+              <h2 id="source-snapshot-title" class="text-lg font-extrabold text-gray-900">Court record evidence</h2>
+              <p class="text-sm text-gray-500 mt-1">Saved court record and source-linked facts for this matter.</p>
             </div>
             <button class="icon-btn" type="button" aria-label="Close source inspection" (click)="closeSourceSnapshot()">
               <lucide-icon name="x" [size]="20"></lucide-icon>
@@ -1529,13 +1582,13 @@
             @if (sourceSnapshot(); as snapshot) {
               <div class="p-5 space-y-5">
                 @if (sourceSnapshotSummary(snapshot); as summary) {
-                  <section class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                  <section class="rounded-lg border border-gray-200 bg-gray-50 p-4">
                     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div class="min-w-0">
-                        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Court import summary</p>
+                        <p class="text-xs font-bold uppercase tracking-wide text-gray-500">{{ summary.snapshotKind }}</p>
                         <h3 class="mt-2 text-lg font-extrabold text-gray-950">{{ summary.title }}</h3>
-                        <p class="mt-1 text-sm font-semibold text-emerald-900">{{ summary.courtLine }}</p>
-                        <p class="mt-1 text-sm text-emerald-800">{{ summary.partiesLine }}</p>
+                        <p class="mt-1 text-sm font-semibold text-gray-700">{{ summary.courtLine }}</p>
+                        <p class="mt-1 text-sm text-gray-600">{{ summary.partiesLine }}</p>
                       </div>
                       <span
                         class="inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-bold"
@@ -1549,43 +1602,40 @@
                       <div class="source-metric">
                         <span>CNR</span>
                         <strong>{{ summary.cnrNumber }}</strong>
-                        <em class="source-label provider">Provider returned</em>
                       </div>
                       <div class="source-metric">
                         <span>Case no.</span>
                         <strong>{{ summary.caseNumber }}</strong>
-                        <em class="source-label provider">Provider returned</em>
                       </div>
                       <div class="source-metric">
                         <span>Next date</span>
                         <strong>{{ formatDate(summary.nextDate) }}</strong>
-                        <em class="source-label review">Needs review</em>
+                        <em class="source-label review">Review</em>
                       </div>
                       <div class="source-metric">
                         <span>Filed</span>
                         <strong>{{ formatDate(summary.filingDate) }}</strong>
-                        <em class="source-label provider">Provider returned</em>
                       </div>
                       <div class="source-metric">
                         <span>Limitation</span>
                         <strong>{{ formatDate(summary.limitationDate) }}</strong>
-                        <em class="source-label missing">Missing</em>
+                        @if (!summary.limitationDate) {
+                          <em class="source-label missing">Missing</em>
+                        }
                       </div>
                     </div>
                   </section>
 
                   <section class="rounded-lg border border-gray-200 bg-white p-4">
-                    <h3 class="text-sm font-extrabold text-gray-900">What OmInsights created</h3>
+                    <h3 class="text-sm font-extrabold text-gray-900">Normalized court facts</h3>
                     <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
                       <div class="source-count">
                         <strong>{{ summary.timelineCount }}</strong>
                         <span>Timeline events</span>
-                        <em class="source-label created">Created from hearings</em>
                       </div>
                       <div class="source-count">
                         <strong>{{ summary.orderCount }}</strong>
                         <span>Order records</span>
-                        <em class="source-label provider">Provider returned</em>
                       </div>
                       <div class="source-count">
                         <strong>{{ summary.obligationCount }}</strong>
@@ -1595,15 +1645,25 @@
                       <div class="source-count">
                         <strong>{{ summary.changeSignalCount }}</strong>
                         <span>Change signals</span>
-                        <em class="source-label created">OmInsights created</em>
                       </div>
                     </div>
                   </section>
                 }
 
-                <section class="rounded-lg border border-gray-200 bg-white p-4">
-                  <h3 class="text-sm font-extrabold text-gray-900">Audit record</h3>
-                  <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                @if (snapshot.warnings.length) {
+                  <section class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                    <h3 class="text-sm font-extrabold text-amber-950">Provider warnings</h3>
+                    <ul class="mt-2 space-y-1">
+                      @for (warning of snapshot.warnings; track warning.code + warning.field) {
+                        <li class="text-sm text-amber-800">{{ warning.message }}</li>
+                      }
+                    </ul>
+                  </section>
+                }
+
+                <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                  <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Advanced audit details</summary>
+                  <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div class="detail-field">
                       <span>Provider</span>
                       <strong>{{ snapshot.provider }}</strong>
@@ -1621,33 +1681,22 @@
                       <strong>{{ formatDateTime(snapshot.expires_at) }}</strong>
                     </div>
                   </div>
-                </section>
 
-                @if (snapshot.warnings.length) {
-                  <section class="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                    <h3 class="text-sm font-extrabold text-amber-950">Provider warnings</h3>
-                    <ul class="mt-2 space-y-1">
-                      @for (warning of snapshot.warnings; track warning.code + warning.field) {
-                        <li class="text-sm text-amber-800">{{ warning.message }}</li>
-                      }
-                    </ul>
-                  </section>
-                }
+                  <details class="mt-4 rounded-lg border border-gray-200 bg-white p-4">
+                    <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Normalized JSON</summary>
+                    <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.normalized_payload) }}</pre>
+                  </details>
 
-                <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                  <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Technical normalized JSON</summary>
-                  <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.normalized_payload) }}</pre>
-                </details>
-
-                <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                  <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Raw provider payload</summary>
-                  <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.raw_payload) }}</pre>
+                  <details class="mt-4 rounded-lg border border-gray-200 bg-white p-4">
+                    <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Raw provider payload</summary>
+                    <pre class="mt-3 max-h-96 overflow-auto rounded-lg bg-gray-950 p-4 text-xs leading-5 text-gray-100">{{ formatJson(snapshot.raw_payload) }}</pre>
+                  </details>
                 </details>
               </div>
             } @else {
               <div class="p-8 text-center">
                 <p class="text-sm font-semibold text-gray-800">Source snapshot unavailable</p>
-                <p class="text-sm text-gray-500 mt-1">The import source may have expired.</p>
+                <p class="text-sm text-gray-500 mt-1">The court evidence snapshot may have expired.</p>
               </div>
             }
           }

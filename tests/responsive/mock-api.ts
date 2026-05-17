@@ -109,12 +109,33 @@ function legalMatters(state: RouteState): any[] {
       case_number: 'OS 142/2026',
       cnr_number: 'KABC010012342026',
       current_purpose: 'Orders',
+      case_type: 'OS',
+      case_type_full: 'Original Suit',
+      filing_number: 'Filing 122/2026',
+      registration_number: 'OS 142/2026',
+      filing_date: '2026-03-10',
+      registration_date: '2026-03-15',
+      first_hearing_date: '2026-04-20',
+      last_hearing_date: '2026-05-01',
+      last_business_text: 'Plaintiff directed to file objections. Matter posted for orders.',
+      hearing_count: 2,
+      order_count: 1,
+      case_duration_days: 66,
       client_name: 'Alpha Client',
       client_role: 'petitioner',
       opponent_name: 'Beta Respondent',
       petitioners: ['Alpha Client'],
       respondents: ['Beta Respondent'],
+      advocates: ['Adv. Rao'],
+      respondent_advocates: ['Adv. Iyer'],
+      acts_sections: ['Code of Civil Procedure, Order XXXIX Rules 1 and 2'],
+      judges: ['Civil Judge, Bengaluru'],
       next_date: '2026-05-14',
+      next_date_source: 'ecourts_india',
+      import_snapshot_id: 'snapshot_alpha_import',
+      last_refresh_snapshot_id: 'snapshot_alpha_refresh',
+      last_synced_at: '2026-05-01T10:00:00Z',
+      provider_data_modified_at: '2026-05-01T09:55:00Z',
       linked_document_ids: ['doc_001', 'doc_002'],
       linked_document_links: [],
       tags: ['civil'],
@@ -149,6 +170,148 @@ function legalMatters(state: RouteState): any[] {
       updated_at: '2026-05-02T10:00:00Z',
     },
   ];
+}
+
+function legalTimelineEvents(): any[] {
+  return [
+    {
+      event_id: 'event_alpha_latest',
+      matter_id: 'matter_alpha',
+      business_id: 'biz_demo_001',
+      provider: 'ecourts_india',
+      event_type: 'hearing',
+      event_date: '2026-05-01',
+      title: 'Orders',
+      description: 'Business: Plaintiff directed to file objections. Matter posted for orders.',
+      business_text: 'Plaintiff directed to file objections. Matter posted for orders.',
+      next_hearing_date: '2026-05-14',
+      source_type: 'court_data',
+      source_ref: 'courtCaseData.businessOnDateEntries[0]',
+      source_snapshot_id: 'snapshot_alpha_refresh',
+      importance: 'important',
+      confidence: 0.92,
+      review_status: 'unreviewed',
+      trust_state: 'ai_extracted_needs_review',
+      is_active: true,
+      created_at: '2026-05-01T10:00:00Z',
+      updated_at: '2026-05-01T10:00:00Z',
+    },
+    {
+      event_id: 'event_alpha_first',
+      matter_id: 'matter_alpha',
+      business_id: 'biz_demo_001',
+      provider: 'ecourts_india',
+      event_type: 'hearing',
+      event_date: '2026-04-20',
+      title: 'Summons',
+      description: 'Summons issued to defendant. Next for appearance.',
+      business_text: 'Summons issued to defendant. Next for appearance.',
+      next_hearing_date: '2026-05-01',
+      source_type: 'court_data',
+      source_ref: 'courtCaseData.historyOfCaseHearings[1]',
+      source_snapshot_id: 'snapshot_alpha_import',
+      importance: 'normal',
+      confidence: 0.9,
+      review_status: 'unreviewed',
+      trust_state: 'ai_extracted_needs_review',
+      is_active: true,
+      created_at: '2026-04-20T10:00:00Z',
+      updated_at: '2026-04-20T10:00:00Z',
+    },
+  ];
+}
+
+function legalChangeSignals(): any[] {
+  return [
+    {
+      change_id: 'change_alpha_next_date',
+      matter_id: 'matter_alpha',
+      business_id: 'biz_demo_001',
+      change_kind: 'next_date_changed',
+      title: 'Hearing date updated',
+      description: 'Next hearing moved to 14 May 2026.',
+      detected_at: '2026-05-01T10:00:00Z',
+      source_type: 'case_detail',
+      source_ref: 'courtCaseData.nextHearingDate',
+      source_snapshot_id: 'snapshot_alpha_refresh',
+      previous_value: '2026-05-01',
+      new_value: '2026-05-14',
+      severity: 'critical',
+      urgency: 'urgent',
+      materiality_score: 95,
+      trust_state: 'provider_verified',
+      is_new_since_last_review: true,
+      is_active: true,
+      created_at: '2026-05-01T10:00:00Z',
+      updated_at: '2026-05-01T10:00:00Z',
+    },
+  ];
+}
+
+function legalSourceSnapshot(): any {
+  const matter = legalMatters('default')[0];
+  const timeline = legalTimelineEvents();
+  return {
+    snapshot_id: 'snapshot_alpha_refresh',
+    matter_id: 'matter_alpha',
+    provider: 'ecourts_india',
+    provider_request_id: 'provider_alpha_refresh',
+    request_kind: 'case_refresh',
+    request_hash: 'hash_alpha_refresh',
+    status: 'confirmed',
+    redacted: true,
+    stored: true,
+    created_at: '2026-05-01T10:00:00Z',
+    updated_at: '2026-05-01T10:00:00Z',
+    expires_at: '2026-08-01T10:00:00Z',
+    warnings: [],
+    source_refs: [],
+    normalized_payload: {
+      matter: {
+        ...matter,
+        filing_date: '2026-03-10',
+        registration_date: '2026-03-15',
+        first_hearing_date: '2026-04-20',
+        hearing_count: 2,
+        order_count: 1,
+        trust_state: 'ai_extracted_needs_review',
+      },
+      legal_provisions: [
+        { raw_text: 'Code of Civil Procedure, Order XXXIX Rules 1 and 2', source_ref: 'courtCaseData.acts[0]' },
+      ],
+      applications: [
+        {
+          ia_number: 'IA 12/2026',
+          particular: 'Temporary injunction',
+          status: 'Pending',
+          source_ref: 'courtCaseData.interlocutoryApplications[0]',
+        },
+      ],
+      process_events: [
+        { title: 'Summons issued', status: 'Issued', source_ref: 'courtCaseData.processes[0]' },
+      ],
+      lower_court_context: [
+        { court_name: 'Trial Court, Bengaluru', case_number: 'OS 142/2026', decision_date: '2026-03-15' },
+      ],
+      timeline_events: timeline,
+      orders: [
+        {
+          order_id: 'order_alpha_001',
+          order_date: '2026-05-01',
+          title: 'Order dated 01 May 2026',
+          filename: 'order-alpha-001.pdf',
+          text_available: false,
+          markdown_available: false,
+          trust_state: 'ai_extracted_needs_review',
+          source_ref: 'courtCaseData.interimOrders[0]',
+        },
+      ],
+      obligation_candidates: [],
+      change_signals: legalChangeSignals(),
+      source_index: {},
+    },
+    raw_payload: { data: { courtCaseData: { cnr: matter.cnr_number, nextHearingDate: matter.next_date } } },
+  };
 }
 
 function businessForRoute(data: MockData, routeCase: ResponsiveRouteCase): MockData['business'] {
@@ -356,6 +519,43 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     if (pathname === '/businesses/me/verticals/legal/matters') {
       const matters = legalMatters(state);
       await respond(route, 200, ok({ matters, total: matters.length, page: 1, page_size: 25 }));
+      return;
+    }
+
+    const legalMatterMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)$/);
+    if (legalMatterMatch) {
+      const matter = legalMatters(state).find(item => item.matter_id === legalMatterMatch[1]);
+      await respond(route, matter ? 200 : 404, matter ? ok({ matter }) : ok({ message: 'Matter not found' }));
+      return;
+    }
+
+    const legalMatterTimelineMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/timeline$/);
+    if (legalMatterTimelineMatch) {
+      await respond(route, 200, ok({ timeline_events: legalTimelineEvents() }));
+      return;
+    }
+
+    const legalMatterObligationsMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/obligations$/);
+    if (legalMatterObligationsMatch) {
+      await respond(route, 200, ok({ obligations: [] }));
+      return;
+    }
+
+    const legalMatterChangeSignalsMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/change-signals$/);
+    if (legalMatterChangeSignalsMatch) {
+      await respond(route, 200, ok({ change_signals: legalChangeSignals() }));
+      return;
+    }
+
+    const legalMatterSourceSnapshotMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/source-snapshot$/);
+    if (legalMatterSourceSnapshotMatch) {
+      await respond(route, 200, ok({ source_snapshot: legalSourceSnapshot() }));
+      return;
+    }
+
+    const legalMatterReadinessLatestMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/readiness\/latest$/);
+    if (legalMatterReadinessLatestMatch) {
+      await respond(route, 200, ok({ packet: null }));
       return;
     }
 

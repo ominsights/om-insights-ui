@@ -22,7 +22,7 @@ export const RESPONSIVE_ROUTES: ResponsiveRouteCase[] = [
   { slug: 'workspace_projects', path: '/my/business/projects', shell: 'workspace', authContext: 'owner-with-business', states: ['default', 'empty'] },
   { slug: 'legal_dashboard', path: '/my/business/vertical/legal', shell: 'workspace', authContext: 'owner-with-business', states: ['default'] },
   { slug: 'legal_matters', path: '/my/business/vertical/legal/matters', shell: 'workspace', authContext: 'owner-with-business', states: ['default'] },
-  { slug: 'legal_matter_detail', path: '/my/business/vertical/legal/matters/matter_sample_001', shell: 'workspace', authContext: 'owner-with-business', states: ['default'] },
+  { slug: 'legal_matter_detail', path: '/my/business/vertical/legal/matters/matter_alpha', shell: 'workspace', authContext: 'owner-with-business', states: ['default'] },
   { slug: 'owner_settings', path: '/my/settings', shell: 'owner', authContext: 'owner-with-business', states: ['default'] },
   { slug: 'admin_dashboard', path: '/admin/dashboard', shell: 'admin', authContext: 'admin', states: ['default'] },
   { slug: 'admin_businesses', path: '/admin/businesses', shell: 'admin', authContext: 'admin', states: ['default'] },

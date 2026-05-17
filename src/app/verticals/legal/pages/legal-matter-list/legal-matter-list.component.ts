@@ -398,18 +398,18 @@ export class LegalMatterListComponent implements OnInit {
 
   statusChipClass(status: LegalMatterStatus): string {
     if (status === 'active') {
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      return 'bg-teal-200/80 text-teal-900 border-teal-400';
     }
     if (status === 'stayed') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return 'bg-amber-200/80 text-amber-950 border-amber-400';
     }
     if (status === 'disposed') {
-      return 'bg-sky-50 text-sky-700 border-sky-200';
+      return 'bg-slate-200/80 text-slate-800 border-slate-400';
     }
     if (status === 'inactive_over_limit') {
-      return 'bg-rose-50 text-rose-700 border-rose-200';
+      return 'bg-rose-200/80 text-rose-900 border-rose-400';
     }
-    return 'bg-gray-50 text-gray-600 border-gray-200';
+    return 'bg-gray-200/80 text-gray-800 border-gray-400';
   }
 
   matterTypeLabel(matter: LegalMatter): string {

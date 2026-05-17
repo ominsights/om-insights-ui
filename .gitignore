@@ -71,6 +71,9 @@ __pycache__/
 /tests/responsive/test-results/
 /tests/responsive/playwright-report/
 
+# Local patch/review tool state
+/.clawpatch/
+
 # System files
 .DS_Store
 Thumbs.db

@@ -114,6 +114,7 @@ interface SourceSnapshotSummary {
   title: string;
   courtLine: string;
   partiesLine: string;
+  snapshotKind: string;
   cnrNumber: string;
   caseNumber: string;
   filingNumber: string;
@@ -125,6 +126,30 @@ interface SourceSnapshotSummary {
   obligationCount: number;
   changeSignalCount: number;
   trustState: string;
+}
+
+interface CaseDiaryItem {
+  label: string;
+  value: string;
+  hint?: string;
+}
+
+interface CaseDiarySection {
+  title: string;
+  items: CaseDiaryItem[];
+}
+
+interface LegalContextItem {
+  label: string;
+  value: string;
+  detail?: string;
+  attention?: boolean;
+}
+
+interface CaseOriginItem {
+  label: string;
+  value: string;
+  detail?: string;
 }
 
 interface CourtOrderRecord {
@@ -352,7 +377,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (age === 0) return 'Checked today';
     if (age === 1) return 'Checked yesterday';
     if (age < 7) return `Checked ${age}d ago`;
-    return `Checked ${age}d ago · Stale`;
+    return `${age}d old`;
   });
 
   readonly isSyncFresh = computed(() => {
@@ -509,6 +534,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (this.hasSyncFailure(matter)) {
       return 'Last eCourts check failed. Retry before relying on court freshness.';
     }
+    if (!matter.last_synced_at) {
+      return 'Court data has not been checked yet. Sync before relying on this matter.';
+    }
     if (
       lifecycle?.state === 'active' &&
       lifecycle.urgency === 'watch' &&
@@ -586,7 +614,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (days === null || days > 3 || days < 0) return null;
     const packet = this.readinessPacket();
     if (packet && !this.packetNeedsRegeneration()) return null;
-    return `⚠ Your hearing is in ${days} day(s). ${packet ? 'Readiness packet is stale.' : 'No readiness packet generated.'}`;
+    return `Hearing is in ${days} day(s). ${packet ? 'Readiness packet is stale.' : 'No readiness packet generated.'}`;
   });
   readonly hearingOutcomePresets = ['Adjourned', 'Arguments', 'Order passed', 'Final hearing', 'Ex-parte', 'Other'];
   readonly newChangeSignals = computed(() =>
@@ -601,6 +629,137 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly hiddenChangeSignalCount = computed(() =>
     Math.max(this.newChangeSignalCount() - this.visibleChangeSignals().length, 0)
   );
+  readonly normalizedSourcePayload = computed<Record<string, unknown>>(() =>
+    this.sourceSnapshot()?.normalized_payload ?? {}
+  );
+  readonly caseAtAGlanceSections = computed<CaseDiarySection[]>(() => {
+    const matter = this.matter();
+    if (!matter) {
+      return [];
+    }
+
+    const courtItems: CaseDiaryItem[] = [
+      this.diaryItem('Court', matter.court_name || '-', [
+        matter.court_type ? this.courtTypeLabel(matter) : '',
+        matter.court_stage ? this.titleCase(matter.court_stage) : '',
+      ].filter(Boolean).join(' · ')),
+      this.diaryItem('Before', this.judgeBenchLabel(matter)),
+      this.diaryItem('Case no.', matter.case_number || '-', matter.cnr_number ? `CNR ${matter.cnr_number}` : ''),
+      this.diaryItem('Under', this.legalProvisionLabel(matter)),
+    ];
+
+    const partyItems: CaseDiaryItem[] = [
+      this.diaryItem('Your side', matter.client_name || '-', this.clientRoleLabel(matter)),
+      this.diaryItem('Opposite side', matter.opponent_name || '-'),
+      this.diaryItem('Your advocate', this.listOrDash(matter.advocates)),
+      this.diaryItem('Opp. advocate', this.listOrDash(matter.respondent_advocates)),
+    ];
+
+    const dateItems: CaseDiaryItem[] = [
+      this.diaryItem('Filed', this.formatDate(matter.filing_date)),
+      this.diaryItem('Registered', this.formatDate(matter.registration_date)),
+      this.diaryItem('First heard', this.formatDate(matter.first_hearing_date)),
+      this.diaryItem('Last heard', this.formatDate(matter.last_hearing_date)),
+      this.diaryItem('Next listed', this.formatDate(matter.next_date), this.courtPurposeLabel(matter)),
+    ];
+
+    const progressItems: CaseDiaryItem[] = [
+      this.diaryItem('Stage', this.courtStageLabel(matter)),
+      this.diaryItem('Hearings', this.hearingCountLabel(matter)),
+      this.diaryItem('Orders', this.orderCountDisplayLabel(matter)),
+      this.diaryItem('Duration', this.caseDurationLabel(matter)),
+    ];
+
+    return [
+      { title: 'Court', items: courtItems },
+      { title: 'Parties', items: partyItems },
+      { title: 'Key dates', items: dateItems },
+      { title: 'Progress', items: progressItems },
+    ].map(section => ({
+      ...section,
+      items: section.items.filter(item => item.value && item.value !== '-'),
+    })).filter(section => section.items.length);
+  });
+  readonly legalContextItems = computed<LegalContextItem[]>(() => {
+    const payload = this.normalizedSourcePayload();
+    const items: LegalContextItem[] = [];
+    this.pushEvidenceItem(items, 'Applications / IAs', 'applications');
+    this.pushEvidenceItem(items, 'Processes / service', 'process_events');
+    this.pushEvidenceItem(items, 'Registry / defects', 'registry_defects', true);
+    this.pushEvidenceItem(items, 'Connected matters', 'connected_matters');
+    this.pushEvidenceItem(items, 'Lower court context', 'lower_court_context');
+    this.pushEvidenceItem(items, 'Caveats', 'caveats', true);
+    this.pushEvidenceItem(items, 'Cause list entries', 'cause_list_entries');
+    this.pushEvidenceItem(items, 'Notices', 'notices');
+    this.pushEvidenceItem(items, 'Filed documents', 'filed_documents');
+
+    const criminalContext = this.asRecord(payload['criminal_context']);
+    const criminalRecord = this.asRecord(criminalContext['record']);
+    if (Object.keys(criminalRecord).length) {
+      items.push({
+        label: 'Criminal context',
+        value: 'FIR / police record present',
+        detail: this.recordPreview(criminalRecord),
+      });
+    }
+    return items;
+  });
+  readonly caseOriginItems = computed<CaseOriginItem[]>(() => {
+    const matter = this.matter();
+    if (!matter) {
+      return [];
+    }
+    const payload = this.normalizedSourcePayload();
+    const lowerCourts = this.asArray(payload['lower_court_context']);
+    const connectedMatters = this.asArray(payload['connected_matters']);
+    const items: CaseOriginItem[] = [];
+
+    if (matter.filing_date) {
+      items.push({ label: 'Filed', value: this.formatDate(matter.filing_date), detail: matter.filing_number || '' });
+    }
+    if (matter.registration_date || matter.registration_number) {
+      const registrationDate = this.formatDate(matter.registration_date);
+      items.push({
+        label: 'Registered',
+        value: registrationDate !== '-' ? registrationDate : matter.registration_number || '',
+        detail: registrationDate !== '-' ? matter.registration_number || '' : '',
+      });
+    }
+    if (matter.first_hearing_date) {
+      items.push({ label: 'First hearing', value: this.formatDate(matter.first_hearing_date) });
+    }
+    if (lowerCourts.length) {
+      const first = this.asRecord(lowerCourts[0]);
+      items.push({
+        label: 'Came from',
+        value: this.asString(first['court_name']) || this.recordPreview(this.asRecord(first['record'])) || 'Lower court record',
+        detail: [
+          this.asString(first['case_number']),
+          this.asString(first['decision_date']) ? `decided ${this.formatDate(this.asString(first['decision_date']))}` : '',
+          this.asString(first['outcome']),
+        ].filter(Boolean).join(' · '),
+      });
+    }
+    if (connectedMatters.length) {
+      const first = this.asRecord(connectedMatters[0]);
+      const count = this.countLabel(connectedMatters.length, 'connected matter') || 'Connected matter';
+      items.push({
+        label: 'Related matters',
+        value: count,
+        detail: this.asString(first['case_number']) || this.recordPreview(this.asRecord(first['record'])),
+      });
+    }
+    return items.filter(item => item.value);
+  });
+  readonly timelineHeaderSummary = computed(() => {
+    const matter = this.matter();
+    const parts = [
+      this.countLabel(this.timeline().length, 'court event'),
+      this.countLabel(this.courtOrderRecords().length, 'order'),
+      matter?.filing_date ? `Filed ${this.formatDate(matter.filing_date)}` : '',
+    ].filter(Boolean);
+    return parts.join(' · ') || 'Court history';
+  });
   readonly filteredDocuments = computed(() => {
     const query = this.documentSearch().trim().toLowerCase();
     if (!query) {
@@ -1057,8 +1216,8 @@ export class LegalMatterDetailComponent implements OnInit {
 
   openSourceSnapshot(): void {
     const matter = this.matter();
-    if (!matter?.import_snapshot_id) {
-      this.toast.error({ title: 'No source snapshot', message: 'This matter was not created from a court import.' });
+    if (!matter?.import_snapshot_id && !matter?.last_refresh_snapshot_id) {
+      this.toast.error({ title: 'No source snapshot', message: 'No court evidence snapshot is linked to this matter.' });
       return;
     }
 
@@ -1260,19 +1419,19 @@ export class LegalMatterDetailComponent implements OnInit {
   formatReviewStatus(status: string): string {
     const normalized = (status || '').toLowerCase();
     if (['', 'needs_review', 'unreviewed'].includes(normalized)) {
-      return '⚠ Awaiting your review';
+      return 'Awaiting your review';
     }
     if (['accepted', 'verified', 'approved', 'reviewed', 'edited'].includes(normalized)) {
-      return '✓ Confirmed direction';
+      return 'Confirmed direction';
     }
     if (['dismissed', 'rejected', 'ignored'].includes(normalized)) {
       return 'Marked not applicable';
     }
     if (normalized === 'cannot_determine') {
-      return '⚠ Needs careful review';
+      return 'Needs careful review';
     }
     if (normalized === 'done') {
-      return '✓ Completed';
+      return 'Completed';
     }
     return status;
   }
@@ -1996,6 +2155,131 @@ export class LegalMatterDetailComponent implements OnInit {
     return matter.current_purpose || matter.court_stage || '-';
   }
 
+  courtPurposeLabel(matter: LegalMatter): string {
+    return matter.current_purpose || matter.court_stage || '';
+  }
+
+  private diaryItem(label: string, value: string | null | undefined, hint = ''): CaseDiaryItem {
+    return {
+      label,
+      value: value && value !== '-' ? value : '-',
+      hint,
+    };
+  }
+
+  private judgeBenchLabel(matter: LegalMatter): string {
+    const courtContext = this.asRecord(this.normalizedSourcePayload()['court_context']);
+    return [
+      this.listOrDash(matter.judges),
+      this.asString(courtContext['bench_type_label']) || this.asString(courtContext['bench_type']),
+      this.asString(courtContext['bench_name']),
+    ].filter(value => value && value !== '-').join(' · ') || '-';
+  }
+
+  private legalProvisionLabel(matter: LegalMatter): string {
+    const provisionRecords = this.asArray(this.normalizedSourcePayload()['legal_provisions'])
+      .map(item => this.asRecord(item))
+      .map(item => this.asString(item['raw_text']) || [
+        this.asString(item['act_name']),
+        this.asString(item['provision_reference']),
+      ].filter(Boolean).join(' '))
+      .filter(Boolean);
+    const provisionLabel = this.listOrDash(matter.acts_sections?.length ? matter.acts_sections : provisionRecords);
+    return provisionLabel !== '-'
+      ? provisionLabel
+      : matter.case_type_full || matter.case_type || '-';
+  }
+
+  private listOrDash(values: string[] | null | undefined): string {
+    const filtered = (values ?? []).map(value => value.trim()).filter(Boolean);
+    return filtered.length ? filtered.slice(0, 3).join(', ') : '-';
+  }
+
+  private hearingCountLabel(matter: LegalMatter): string {
+    if (typeof matter.hearing_count === 'number' && matter.hearing_count > 0) {
+      return this.countLabel(matter.hearing_count, 'hearing') || '-';
+    }
+    return this.countLabel(this.timeline().length, 'hearing') || '-';
+  }
+
+  private orderCountDisplayLabel(matter: LegalMatter): string {
+    const count = typeof matter.order_count === 'number' && matter.order_count > 0
+      ? matter.order_count
+      : this.courtOrderRecords().length;
+    return this.countLabel(count, 'order') || '-';
+  }
+
+  private caseDurationLabel(matter: LegalMatter): string {
+    if (typeof matter.case_duration_days !== 'number' || matter.case_duration_days <= 0) {
+      return '-';
+    }
+    if (matter.case_duration_days >= 365) {
+      const years = Math.floor(matter.case_duration_days / 365);
+      const remainingDays = matter.case_duration_days % 365;
+      return remainingDays
+        ? `${years} year${years === 1 ? '' : 's'} ${remainingDays} days`
+        : `${years} year${years === 1 ? '' : 's'}`;
+    }
+    return `${matter.case_duration_days} days`;
+  }
+
+  private pushEvidenceItem(items: LegalContextItem[], label: string, payloadKey: string, attention = false): void {
+    const records = this.asArray(this.normalizedSourcePayload()[payloadKey]);
+    if (!records.length) {
+      return;
+    }
+    const count = this.countLabel(records.length, this.evidenceSingularLabel(payloadKey)) || `${records.length} record(s)`;
+    items.push({
+      label,
+      value: count,
+      detail: this.evidenceRecordSummary(records[0]),
+      attention,
+    });
+  }
+
+  private evidenceSingularLabel(payloadKey: string): string {
+    const labels: Record<string, string> = {
+      applications: 'application',
+      process_events: 'process entry',
+      registry_defects: 'registry item',
+      connected_matters: 'connected matter',
+      lower_court_context: 'lower court record',
+      caveats: 'caveat',
+      cause_list_entries: 'cause list entry',
+      notices: 'notice',
+      filed_documents: 'filed document',
+    };
+    return labels[payloadKey] ?? 'record';
+  }
+
+  private evidenceRecordSummary(value: unknown): string {
+    const record = this.asRecord(value);
+    const nested = this.asRecord(record['record']);
+    return this.recordPreview(record) || this.recordPreview(nested) || this.asString(record['source_text']);
+  }
+
+  private recordPreview(record: Record<string, unknown>): string {
+    const keys = [
+      'ia_number',
+      'particular',
+      'title',
+      'case_number',
+      'court_name',
+      'process_date',
+      'filing_date',
+      'decision_date',
+      'status',
+      'outcome',
+      'remark',
+      'source_text',
+    ];
+    return keys
+      .map(key => this.asString(record[key]))
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(' · ');
+  }
+
   providerFreshnessLabel(matter: LegalMatter): string {
     if (matter.provider_data_modified_at) {
       return this.formatDateTime(matter.provider_data_modified_at);
@@ -2165,7 +2449,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   courtSyncClass(matter: LegalMatter): string {
     if (matter.sync_status === 'refresh_requested') {
-      return 'border-sky-200 bg-sky-50 text-sky-800';
+      return 'border-gray-200 bg-gray-50 text-gray-700';
     }
     if (this.hasSyncFailure(matter)) {
       return 'border-rose-200 bg-rose-50 text-rose-800';
@@ -2174,9 +2458,9 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'border-amber-200 bg-amber-50 text-amber-800';
     }
     if (this.syncAgeDays(matter) >= 3) {
-      return 'border-yellow-200 bg-yellow-50 text-yellow-800';
+      return 'border-gray-200 bg-gray-50 text-gray-700';
     }
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    return 'border-gray-200 bg-gray-50 text-gray-700';
   }
 
   formatJson(value: unknown): string {
@@ -2822,6 +3106,7 @@ export class LegalMatterDetailComponent implements OnInit {
       title: this.asString(matter['title']) || this.matter()?.title || 'Imported matter',
       courtLine: [courtName, status, stage].filter(Boolean).join(' · '),
       partiesLine: [petitioners[0], respondents[0]].filter(Boolean).join(' vs ') || '-',
+      snapshotKind: this.sourceSnapshotKindLabel(snapshot),
       cnrNumber: this.asString(matter['cnr_number']) || '-',
       caseNumber: this.asString(matter['case_number']) || '-',
       filingNumber: this.asString(matter['filing_number']) || '-',
@@ -2836,8 +3121,19 @@ export class LegalMatterDetailComponent implements OnInit {
     };
   }
 
+  sourceSnapshotKindLabel(snapshot: LegalMatterSourceSnapshot): string {
+    const requestKind = String(snapshot.request_kind || '').toLowerCase();
+    if (requestKind.includes('refresh')) {
+      return 'Latest court check';
+    }
+    if (requestKind.includes('search')) {
+      return 'Search result';
+    }
+    return 'Import baseline';
+  }
+
   private prefetchSourceSnapshot(matter: LegalMatter): void {
-    if (!matter.import_snapshot_id) {
+    if (!matter.import_snapshot_id && !matter.last_refresh_snapshot_id) {
       this.store.clearSourceSnapshot();
       return;
     }
@@ -3073,10 +3369,11 @@ export class LegalMatterDetailComponent implements OnInit {
 
   // --- Enhancement 3: Timeline enrichment helpers ---
   timelineDotClass(event: LegalTimelineEvent): string {
-    if (event.importance === 'critical' || this.isDisposalEvent(event)) return 'has-critical';
-    if (event.hearing_note || event.event_type === 'post_hearing_note' || event.event_type === 'hearing_outcome') return 'has-note';
-    if (this.timelineHasOrder(event) || event.linked_document_id) return 'has-order';
-    return '';
+    const latest = this.latestTimelineEventKeys().has(this.timelineEventKey(event)) ? ' is-latest' : '';
+    if (event.importance === 'critical' || this.isDisposalEvent(event)) return `has-critical${latest}`;
+    if (event.hearing_note || event.event_type === 'post_hearing_note' || event.event_type === 'hearing_outcome') return `has-note${latest}`;
+    if (this.timelineHasOrder(event) || event.linked_document_id) return `has-order${latest}`;
+    return latest.trim();
   }
 
   timelineLinkedDocName(event: LegalTimelineEvent): string {
@@ -3396,24 +3693,68 @@ export class LegalMatterDetailComponent implements OnInit {
       new_order_records: 'New court orders',
       provider_warnings: 'Provider warnings',
       new_order_pdf_available: 'Order PDF now available',
+      new_application_records: 'Applications / IAs updated',
+      process_service_update: 'Process or service updated',
+      registry_defect_update: 'Registry item updated',
+      cause_list_update: 'Cause list updated',
+      notice_update: 'Notice updated',
+      filed_document_update: 'Filed documents updated',
+      connected_matter_update: 'Connected matters updated',
+      lower_court_context_update: 'Lower court context updated',
+      caveat_update: 'Caveat updated',
+      criminal_context_update: 'Criminal case details updated',
+      provider_analysis_update: 'Provider analysis updated',
     };
     return labels[changeSignal.change_kind] ?? this.titleCase(changeSignal.change_kind);
   }
 
+  changeSignalDotClass(changeSignal: LegalChangeSignal): string {
+    const severity = String(changeSignal.severity || '').toLowerCase();
+    if (severity === 'critical') {
+      return 'bg-rose-600';
+    }
+    if (severity === 'high') {
+      return 'bg-amber-600';
+    }
+    return 'bg-gray-400';
+  }
+
   private changeSignalPriority(changeSignal: LegalChangeSignal): number {
+    const severityRank: Record<string, number> = {
+      critical: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+    };
+    const severity = String(changeSignal.severity || '').toLowerCase();
+    if (severity in severityRank) {
+      const materiality = typeof changeSignal.materiality_score === 'number' ? changeSignal.materiality_score : 0;
+      return severityRank[severity] * 1000 - materiality;
+    }
     const priorities: Record<string, number> = {
       next_date_changed: 1,
       next_date_cleared: 1,
-      last_business_changed: 2,
-      stage_changed: 3,
-      purpose_changed: 4,
-      last_hearing_changed: 5,
-      new_timeline_events: 6,
-      status_changed: 7,
-      bench_changed: 8,
-      new_order_records: 9,
-      new_order_pdf_available: 10,
-      provider_warnings: 11,
+      status_changed: 2,
+      new_order_records: 3,
+      new_order_pdf_available: 4,
+      last_business_changed: 5,
+      last_hearing_changed: 6,
+      new_timeline_events: 7,
+      new_application_records: 8,
+      process_service_update: 9,
+      registry_defect_update: 10,
+      stage_changed: 20,
+      purpose_changed: 21,
+      bench_changed: 22,
+      cause_list_update: 23,
+      notice_update: 24,
+      filed_document_update: 25,
+      connected_matter_update: 26,
+      lower_court_context_update: 27,
+      caveat_update: 28,
+      criminal_context_update: 29,
+      provider_analysis_update: 30,
+      provider_warnings: 50,
     };
     return priorities[changeSignal.change_kind] ?? 99;
   }
@@ -3456,6 +3797,10 @@ export class LegalMatterDetailComponent implements OnInit {
     if (changeSignal.change_kind === 'new_order_pdf_available') {
       const count = this.signalCountValue(changeSignal.new_value);
       return count ? this.countLabel(count, 'order PDF')! : 'Order PDF available';
+    }
+    if (this.isEvidenceChangeSignal(changeSignal.change_kind)) {
+      const count = this.signalRecordCountValue(changeSignal.new_value);
+      return count ? this.countLabel(count, 'record')! : (changeSignal.description || 'Provider returned new legal context');
     }
     return changeSignal.description || changeSignal.title;
   }
@@ -3524,6 +3869,41 @@ export class LegalMatterDetailComponent implements OnInit {
     return null;
   }
 
+  private signalRecordCountValue(value: unknown): number | null {
+    const directCount = this.signalCountValue(value);
+    if (directCount) {
+      return directCount;
+    }
+    const record = this.asRecord(value);
+    const records = this.asArray(record['records']);
+    if (records.length) {
+      return records.length;
+    }
+    for (const key of ['count', 'record_count', 'added_count']) {
+      const count = this.signalCountValue(record[key]);
+      if (count) {
+        return count;
+      }
+    }
+    return null;
+  }
+
+  private isEvidenceChangeSignal(changeKind: string): boolean {
+    return [
+      'new_application_records',
+      'process_service_update',
+      'registry_defect_update',
+      'cause_list_update',
+      'notice_update',
+      'filed_document_update',
+      'connected_matter_update',
+      'lower_court_context_update',
+      'caveat_update',
+      'criminal_context_update',
+      'provider_analysis_update',
+    ].includes(changeKind);
+  }
+
   obligationStatusLabel(obligation: LegalObligation): string {
     const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
     if (['', 'needs_review', 'unreviewed', 'cannot_determine'].includes(reviewStatus)) {
@@ -3568,16 +3948,16 @@ export class LegalMatterDetailComponent implements OnInit {
 
   trustStateClass(trustState: string | null | undefined): string {
     if (trustState === 'provider_verified' || trustState === 'verified') {
-      return 'bg-sky-50 text-sky-700 border-sky-200';
+      return 'bg-gray-50 text-gray-700 border-gray-200';
     }
     if (trustState === 'user_verified' || trustState === 'manual') {
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      return 'bg-gray-50 text-gray-700 border-gray-200';
     }
     if (trustState === 'cannot_determine' || trustState === 'conflicting_sources') {
       return 'bg-amber-50 text-amber-800 border-amber-200';
     }
     if (trustState === 'ai_inferred' || trustState === 'ai_extracted_needs_review' || trustState === 'unreviewed') {
-      return 'bg-yellow-50 text-yellow-800 border-yellow-200';
+      return 'bg-gray-50 text-gray-700 border-gray-200';
     }
     if (trustState === 'stale') {
       return 'bg-gray-100 text-gray-700 border-gray-300';
@@ -3734,23 +4114,44 @@ export class LegalMatterDetailComponent implements OnInit {
 
   statusChipClass(matter: LegalMatter): string {
     if (matter.status === 'inactive_over_limit') {
-      return 'bg-rose-50 text-rose-700 border-rose-200';
+      return 'bg-rose-200/80 text-rose-900 border-rose-400 font-bold';
     }
     if (matter.case_lifecycle?.state === 'disposed' || matter.case_lifecycle?.state === 'abated' || matter.case_lifecycle?.state === 'transferred') {
-      return 'bg-sky-50 text-sky-700 border-sky-200';
+      return 'bg-slate-200/80 text-slate-800 border-slate-400 font-bold';
     }
     if (matter.case_lifecycle?.state === 'stayed') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return 'bg-amber-200/80 text-amber-950 border-amber-400 font-bold';
     }
     if (matter.status === 'active') {
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      return 'bg-teal-200/80 text-teal-900 border-teal-400 font-bold';
     }
     if (matter.status === 'stayed') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return 'bg-amber-200/80 text-amber-950 border-amber-400 font-bold';
     }
     if (matter.status === 'disposed') {
-      return 'bg-sky-50 text-sky-700 border-sky-200';
+      return 'bg-slate-200/80 text-slate-800 border-slate-400 font-bold';
     }
-    return 'bg-gray-50 text-gray-600 border-gray-200';
+    return 'bg-gray-200/80 text-gray-800 border-gray-400 font-bold';
+  }
+
+  statusDotClass(matter: LegalMatter): string {
+    if (matter.status === 'inactive_over_limit') {
+      return 'bg-rose-500';
+    }
+    if (matter.case_lifecycle?.state === 'stayed' || matter.status === 'stayed') {
+      return 'bg-amber-500';
+    }
+    if (
+      matter.case_lifecycle?.state === 'disposed' ||
+      matter.case_lifecycle?.state === 'abated' ||
+      matter.case_lifecycle?.state === 'transferred' ||
+      matter.status === 'disposed'
+    ) {
+      return 'bg-slate-500';
+    }
+    if (matter.status === 'active') {
+      return 'bg-teal-500';
+    }
+    return 'bg-gray-400';
   }
 }

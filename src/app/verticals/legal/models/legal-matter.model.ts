@@ -396,6 +396,13 @@ export interface LegalChangeSignal {
   source_snapshot_id?: string | null;
   previous_value?: unknown;
   new_value?: unknown;
+  severity?: 'critical' | 'high' | 'medium' | 'low' | string | null;
+  urgency?: 'urgent' | 'soon' | 'normal' | string | null;
+  materiality_score?: number | null;
+  reason_codes?: string[];
+  action_hint?: string | null;
+  review_by?: string | null;
+  source_refs?: string[];
   trust_state: LegalTrustState;
   is_new_since_last_review: boolean;
   reviewed_at?: string | null;
