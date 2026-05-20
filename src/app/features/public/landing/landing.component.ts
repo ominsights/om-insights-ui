@@ -73,19 +73,19 @@ export class LandingComponent {
 
   heroStats = [
     {
-      label: 'CNR to matter',
-      value: '< 10 seconds',
-      description: 'Court record, parties, timeline, and next date — imported and inspectable instantly.'
+      label: 'Next-date clarity',
+      value: 'Less chasing',
+      description: 'Court record, business, parties, timeline, and next date stay in one inspectable matter file.'
     },
     {
-      label: 'Obligation detection',
-      value: 'AI finds, lawyer decides',
-      description: 'Directions from orders are surfaced. Nothing is treated as final until you review it.'
+      label: 'Ask AI and research aids',
+      value: 'Save prep time',
+      description: 'Ask focused questions over your matter and papers. Use answers as a starting point, not blind advice.'
     },
     {
-      label: 'Hearing packet',
-      value: 'Source-linked',
-      description: 'Timeline, open work, documents, and citations — one view before you walk into court.'
+      label: 'Client data',
+      value: 'Private workspace',
+      description: 'Your chamber files stay scoped to your workspace and are never used to train public AI models.'
     }
   ];
 
@@ -116,38 +116,38 @@ export class LandingComponent {
   features = [
     {
       icon: 'search-check',
-      title: 'Source-Linked Matter Record',
-      description: 'Court data, uploaded pleadings, orders, and AI answers stay tied to inspectable sources. No hallucinated citations.',
+      title: 'Matter Readiness Desk',
+      description: 'One view for court status, next date, business, linked papers, open directions, and missing proof.',
       iconClass: 'bg-emerald-50 text-emerald-700 border-emerald-100'
     },
     {
       icon: 'clipboard-check',
-      title: 'Reviewed Obligation Ledger',
-      description: 'AI extracts likely directions from orders. You accept, edit, dismiss, or mark "cannot determine." Nothing slips through.',
+      title: 'Ask AI With Sources',
+      description: 'Ask what is pending, what changed, or what to check next. Answers stay grounded in your matter and papers.',
       iconClass: 'bg-amber-50 text-amber-700 border-amber-100'
     },
     {
-      icon: 'refresh-cw',
-      title: 'Change Signals on Refresh',
-      description: 'Refresh a matter and instantly see what changed: new date, new order, status shift, or stale readiness state.',
+      icon: 'file-search',
+      title: 'Research And Drafting Aids',
+      description: 'Use focused tools for legal research, document review, and preparation notes before you take a position.',
       iconClass: 'bg-sky-50 text-sky-700 border-sky-100'
     },
     {
-      icon: 'folder-lock',
-      title: 'Private Matter Memory',
-      description: 'Your matter context compounds over time — scoped to your workspace, never shared, never used to train models.',
+      icon: 'refresh-cw',
+      title: 'Court Change Signals',
+      description: 'Refresh a matter and see new dates, orders, status changes, court business, and stale readiness warnings.',
       iconClass: 'bg-slate-100 text-slate-800 border-slate-200'
     },
     {
       icon: 'file-check-2',
       title: 'Hearing Readiness Packet',
-      description: 'One-click packet with facts, timeline, open work, linked documents, and AI sections clearly marked as unreviewed.',
+      description: 'A short pre-hearing brief with facts, timeline, open work, linked documents, and review status.',
       iconClass: 'bg-indigo-50 text-indigo-700 border-indigo-100'
     },
     {
-      icon: 'shield-check',
-      title: 'Trust Before Automation',
-      description: 'Fewer, higher-confidence suggestions over noisy AI output. Built for professionals who cannot afford to be wrong.',
+      icon: 'folder-lock',
+      title: 'Private Chamber Workspace',
+      description: 'Your matters, papers, and client information stay scoped to your workspace and are not used to train public AI.',
       iconClass: 'bg-rose-50 text-rose-700 border-rose-100'
     }
   ];
@@ -167,24 +167,24 @@ export class LandingComponent {
     },
     {
       number: 3,
-      title: 'Review readiness',
-      description: 'Confirm obligations, resolve missing proof, and generate a source-checkable hearing packet.',
+      title: 'Ask, research, review',
+      description: 'Ask focused questions, use research aids, resolve missing proof, and generate the hearing packet.',
       icon: 'notebook-pen'
     }
   ];
 
   trustPrinciples = [
     {
-      label: 'Every answer shows its source',
-      detail: 'Court snapshots, linked documents, and AI citations remain inspectable. You never wonder where an answer came from.'
+      label: 'Answers come with sources',
+      detail: 'Ask about the matter and see where the answer came from: court history, linked papers, or saved notes.'
     },
     {
-      label: 'AI output starts as unreviewed',
-      detail: 'Obligations, summaries, and inferences carry a trust state. Lawyer sign-off is a product feature, not an afterthought.'
+      label: 'Lawyer judgment stays final',
+      detail: 'AI suggestions, obligations, and summaries stay clearly marked until you review them.'
     },
     {
-      label: '"Cannot determine" is an honest answer',
-      detail: 'The system will tell you when it does not have enough information rather than inventing confidence. That is what professionals need.'
+      label: 'Private by default',
+      detail: 'Your case papers stay in your workspace. We do not use your client data to train public AI models.'
     }
   ];
 
@@ -211,11 +211,11 @@ export class LandingComponent {
   planPromise(plan: PlanConfig): string {
     switch (plan.plan_code) {
       case 'free':
-        return 'Experience one matter-readiness loop.';
+        return 'Try OmInsights on one real matter.';
       case 'starter':
         return 'Prepare your first few active matters.';
       case 'professional':
-        return 'Run regular matter readiness for your practice.';
+        return 'Use readiness, Ask AI, and research aids across regular matters.';
       case 'chambers':
         return 'Share heavier usage across a small chamber.';
       default:
@@ -227,7 +227,7 @@ export class LandingComponent {
     const limits = plan.limits;
     return [
       this.countLabel(limits['active_matters'], 'active matter', 'active matters'),
-      `${this.aiActionsLabel(limits)} AI actions`,
+      `${this.aiActionsLabel(limits)} Ask AI questions`,
       `${this.countLabel(limits['hearing_packets_monthly'], 'hearing packet', 'hearing packets')}/month`,
       `${this.storageLabel(limits['storage_bytes'])} storage`,
     ];
