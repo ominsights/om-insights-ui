@@ -14,14 +14,14 @@ export const routes: Routes = [
   {
     path: 'legal',
     loadComponent: () => import('./features/public/landing/landing.component').then(m => m.LandingComponent),
-    title: 'Legal Matter Readiness | OmInsights',
+    title: 'Litigation Intelligence for Court Preparation | OmInsights',
     data: { publicVertical: 'legal', canonicalPath: '/legal' },
   },
   {
     path: '',
     pathMatch: 'full',
     loadComponent: () => import('./features/public/landing/landing.component').then(m => m.LandingComponent),
-    title: 'OmInsights - Matter Readiness for Indian Lawyers',
+    title: 'OmInsights - Litigation Intelligence for Indian Lawyers',
     data: { launchAliasFor: '/legal', publicVertical: 'legal' },
   },
 
@@ -30,13 +30,13 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent),
     canActivate: [guestGuard],
-    title: 'Sign In | OmInsights Matter Readiness',
+    title: 'Sign In | OmInsights Litigation Intelligence',
   },
   {
     path: 'register',
     loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent),
     canActivate: [guestGuard],
-    title: 'Start Matter Readiness | OmInsights',
+    title: 'Get Early Access | OmInsights',
   },
 
   // Business Owner Routes
