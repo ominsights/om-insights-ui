@@ -60,3 +60,20 @@ export function recordScopeProviderForKind(kind: string | null | undefined): Rec
 
   return RECORD_SCOPE_PROVIDERS.find(provider => provider.kind === normalized) || null;
 }
+
+export function recordScopeProviderForScope(
+  domain: string | null | undefined,
+  kind: string | null | undefined,
+): RecordScopeProvider | null {
+  const normalizedDomain = String(domain || '').trim().toLowerCase();
+  const normalizedKind = String(kind || '').trim().toLowerCase();
+  if (normalizedDomain && normalizedKind) {
+    const exact = RECORD_SCOPE_PROVIDERS.find(
+      provider => provider.domain === normalizedDomain && provider.kind === normalizedKind,
+    );
+    if (exact) {
+      return exact;
+    }
+  }
+  return recordScopeProviderForKind(normalizedKind) || recordScopeProviderForDomain(normalizedDomain);
+}
