@@ -120,11 +120,20 @@ test.describe('owner chat mobile drawer', () => {
 
     await page.getByRole('button', { name: /add context/i }).click();
     await page.locator('app-responsive-overlay').filter({ hasText: 'Add context' }).getByRole('button', { name: /use a document/i }).dispatchEvent('click');
-    const documentPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Select document' });
+    const documentPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Use a document' });
+    await expect(documentPicker.getByText(/Choose one document/i)).toBeVisible();
+    await expect(documentPicker.getByText(/Search workspace documents/i)).toBeVisible();
+    await expect(documentPicker.getByText(/auto-detect/i)).not.toBeVisible();
     await documentPicker.getByRole('button', { name: /Strategic Operating Agreement/i }).click();
 
     await expect(page.getByText('Using matter: Alpha Recovery Matter')).not.toBeVisible();
     await expect(page.getByText('Document Evidence Synthesizer With Long Name')).toBeVisible();
+    await expect(page.getByTitle(/Strategic Operating Agreement/i).first()).toBeVisible();
+
+    await page.getByRole('button', { name: /add context/i }).click();
+    await page.locator('app-responsive-overlay').filter({ hasText: 'Add context' }).getByRole('button', { name: /use a document/i }).dispatchEvent('click');
+    await page.locator('app-responsive-overlay').filter({ hasText: 'Use a document' }).getByRole('button', { name: /^Close$/i }).click();
+    await expect(page.locator('app-responsive-overlay').filter({ hasText: 'Use a document' })).not.toBeVisible();
     await expect(page.getByTitle(/Strategic Operating Agreement/i).first()).toBeVisible();
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });

@@ -9,6 +9,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, switchMap, of } from 'rxjs';
 import { BusinessService } from '@core/services/business.service';
 import { DocumentSearchResult } from '@core/models';
+import {
+  ChevronRight,
+  FileText,
+  Loader2,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Search,
+  X,
+} from 'lucide-angular';
 
 interface RecentDocumentListItem {
   document_id?: string;
@@ -25,7 +35,14 @@ interface RecentDocumentListItem {
 @Component({
   selector: 'app-document-picker',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, LucideAngularModule],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({ ChevronRight, FileText, Loader2, Search, X }),
+    },
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './document-picker.component.html',
 })
@@ -99,6 +116,7 @@ export class DocumentPickerComponent {
   }
 
   selectDocument(doc: DocumentSearchResult): void {
+    if (!this.isDocumentReady(doc)) return;
     const selected = { document_id: doc.document_id, filename: doc.filename };
     this.selectedDocument.set(selected);
     this.documentSelected.emit(selected);
@@ -111,18 +129,29 @@ export class DocumentPickerComponent {
     this.documentRemoved.emit();
   }
 
-  truncateFilename(name: string, maxLen: number = 30): string {
-    return name.length > maxLen ? name.substring(0, maxLen) + '…' : name;
+  isDocumentReady(doc: Pick<DocumentSearchResult, 'status'>): boolean {
+    return ['processed', 'completed'].includes(String(doc.status || '').toLowerCase());
   }
 
-  formatFileSize(bytes: number): string {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  documentStatusLabel(doc: Pick<DocumentSearchResult, 'status'>): string {
+    const status = String(doc.status || '').toLowerCase();
+    if (status === 'failed') return 'Processing failed';
+    if (status === 'processing' || status === 'queued' || status === 'uploaded') return 'Processing';
+    return 'Not ready';
   }
 
-  formatDate(dateStr: string): string {
+  formatFileSize(bytes: number | null | undefined): string {
+    const value = Number(bytes || 0);
+    if (!value || Number.isNaN(value)) return '';
+    if (value < 1024) return value + ' B';
+    if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KB';
+    return (value / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  formatDate(dateStr: string | null | undefined): string {
+    if (!dateStr) return '';
     const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return '';
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }
 
