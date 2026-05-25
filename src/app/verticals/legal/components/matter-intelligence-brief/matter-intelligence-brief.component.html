@@ -8,8 +8,8 @@
           </span>
           <div class="min-w-0">
             <p class="text-xs font-extrabold uppercase text-teal-700">Matter Intelligence Brief</p>
-            <h2 class="mt-0.5 text-xl font-extrabold text-gray-950">Case memo from checked material</h2>
-            <p class="mt-1 break-words text-sm font-semibold leading-6 text-gray-600">{{ matterLine() }}</p>
+            <h2 class="mt-0.5 break-words text-xl font-extrabold text-gray-950">{{ matterTitle() || 'Case memo from checked material' }}</h2>
+            <p class="mt-1 break-words text-sm font-semibold leading-6 text-gray-600">Case memo from checked material · {{ matterLine() }}</p>
           </div>
         </div>
       </div>
@@ -22,12 +22,7 @@
           </span>
         }
         @if (canRefresh() || refreshing()) {
-          <button
-            class="btn-secondary btn-md min-h-11 w-full lg:w-auto"
-            type="button"
-            [disabled]="!canRefresh()"
-            (click)="onRefresh()"
-          >
+          <button class="btn-secondary btn-md min-h-11 w-full lg:w-auto" type="button" [disabled]="!canRefresh()" (click)="onRefresh()">
             @if (refreshing()) {
               <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
             } @else {
@@ -73,14 +68,39 @@
   } @else {
     @if (brief(); as intelligence) {
       <div class="space-y-5 p-4 sm:p-5">
+        @if (topTrustNotice()) {
+          <section class="rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <div class="flex items-start gap-3">
+              <lucide-icon name="triangle-alert" [size]="17" class="mt-0.5 shrink-0 text-amber-700"></lucide-icon>
+              <p class="break-words text-sm font-bold leading-6 text-amber-950">{{ topTrustNotice() }}</p>
+            </div>
+          </section>
+        }
+
         <section class="rounded-lg border border-teal-100 bg-teal-50 p-4 sm:p-5">
           <div class="flex items-start gap-3">
             <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-teal-700"></span>
             <div class="min-w-0">
               <p class="text-xs font-extrabold uppercase text-teal-700">Current status</p>
-              <p class="mt-2 break-words text-lg font-extrabold leading-7 text-gray-950 sm:text-xl">{{ currentStatus() }}</p>
+              <p class="mt-2 break-words text-lg font-extrabold leading-7 text-gray-950 sm:text-xl">{{ currentStatusText() }}</p>
+              @if (isCurrentStatusLong()) {
+                <button class="mt-2 text-xs font-extrabold text-teal-700 hover:text-teal-900" type="button" (click)="toggleStatus()">
+                  {{ statusExpanded() ? 'Show less' : 'Read full status' }}
+                </button>
+              }
+              @if (clientPosition()) {
+                <div class="mt-3 rounded-lg border border-teal-100 bg-white px-3 py-2">
+                  <p class="text-[11px] font-extrabold uppercase text-teal-700">For your side</p>
+                  <p class="mt-1 break-words text-sm font-bold leading-6 text-gray-900">{{ clientPosition() }}</p>
+                </div>
+              }
               @if (shortCaseContext()) {
-                <p class="mt-2 max-w-4xl break-words text-sm font-semibold leading-6 text-gray-700">{{ shortCaseContext() }}</p>
+                <p class="mt-2 max-w-4xl break-words text-sm font-semibold leading-6 text-gray-700">{{ caseContextText() }}</p>
+                @if (isCaseContextLong()) {
+                  <button class="mt-1 text-xs font-extrabold text-teal-700 hover:text-teal-900" type="button" (click)="toggleCaseContext()">
+                    {{ caseContextExpanded() ? 'Show less' : 'Read full context' }}
+                  </button>
+                }
               }
             </div>
           </div>
@@ -102,10 +122,29 @@
                       @if (itemDetail(item)) {
                         <p class="mt-0.5 break-words text-xs font-semibold leading-5 text-gray-600">{{ itemDetail(item) }}</p>
                       }
+                      @if (riskSupportLine(item) || itemSourceUrl(item)) {
+                        <div class="mt-1 flex flex-wrap items-center gap-2">
+                          @if (riskSupportLine(item)) {
+                            <span class="break-words text-[11px] font-bold text-slate-500">{{ riskSupportLine(item) }}</span>
+                          }
+                          @if (itemSourceUrl(item)) {
+                            <a class="inline-flex items-center gap-1 text-[11px] font-extrabold text-teal-700 hover:text-teal-900" [href]="itemSourceUrl(item)" target="_blank" rel="noopener noreferrer">
+                              Source
+                              <lucide-icon name="external-link" [size]="11"></lucide-icon>
+                            </a>
+                          }
+                        </div>
+                      }
                     </div>
                   </li>
                 }
               </ol>
+              @if (hiddenIssueCount() > 0 || issuesExpanded()) {
+                <button class="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-teal-700 hover:text-teal-900" type="button" (click)="toggleIssues()">
+                  {{ issuesExpanded() ? 'Show fewer issues' : '+ ' + hiddenIssueCount() + ' more issues' }}
+                  <lucide-icon [name]="issuesExpanded() ? 'chevron-up' : 'chevron-down'" [size]="13"></lucide-icon>
+                </button>
+              }
             } @else {
               <p class="mt-3 text-sm font-semibold text-gray-600">No issue found in checked material yet.</p>
             }
@@ -118,18 +157,39 @@
             </div>
             @if (lawyerChecks().length) {
               <ul class="mt-3 space-y-3">
-                @for (check of lawyerChecks(); track check.title) {
+                @for (check of lawyerChecks(); track check.stableKey || check.title) {
                   <li class="rounded-lg border p-3" [ngClass]="check.tone === 'attention' ? 'border-amber-200 bg-amber-50' : 'border-slate-100 bg-slate-50'">
-                    <p class="break-words text-sm font-extrabold leading-6 text-gray-950">{{ check.title }}</p>
-                    @if (check.detail) {
-                      <p class="mt-1 break-words text-xs font-semibold leading-5 text-gray-600">{{ check.detail }}</p>
-                    }
-                    @if (check.sourceLabel) {
-                      <p class="mt-2 break-words text-[11px] font-bold text-slate-500">{{ check.sourceLabel }}</p>
-                    }
+                    <div class="flex items-start gap-2">
+                      <lucide-icon [name]="check.kind === 'missing' ? 'file-x' : 'check'" [size]="15" class="mt-1 shrink-0" [ngClass]="check.kind === 'missing' ? 'text-amber-700' : 'text-teal-700'"></lucide-icon>
+                      <div class="min-w-0">
+                        <p class="break-words text-sm font-extrabold leading-6 text-gray-950">{{ check.title }}</p>
+                        @if (check.detail) {
+                          <p class="mt-1 break-words text-xs font-semibold leading-5 text-gray-600">{{ check.detail }}</p>
+                        }
+                        @if (check.sourceLabel || check.sourceUrl) {
+                          <div class="mt-2 flex flex-wrap items-center gap-2">
+                            @if (check.sourceLabel) {
+                              <span class="break-words text-[11px] font-bold text-slate-500">{{ check.sourceLabel }}</span>
+                            }
+                            @if (check.sourceUrl) {
+                              <a class="inline-flex items-center gap-1 text-[11px] font-extrabold text-teal-700 hover:text-teal-900" [href]="check.sourceUrl" target="_blank" rel="noopener noreferrer">
+                                Source
+                                <lucide-icon name="external-link" [size]="11"></lucide-icon>
+                              </a>
+                            }
+                          </div>
+                        }
+                      </div>
+                    </div>
                   </li>
                 }
               </ul>
+              @if (hiddenCheckCount() > 0 || checksExpanded()) {
+                <button class="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-teal-700 hover:text-teal-900" type="button" (click)="toggleChecks()">
+                  {{ checksExpanded() ? 'Show fewer checks' : '+ ' + hiddenCheckCount() + ' more checks' }}
+                  <lucide-icon [name]="checksExpanded() ? 'chevron-up' : 'chevron-down'" [size]="13"></lucide-icon>
+                </button>
+              }
             } @else {
               <p class="mt-3 text-sm font-semibold text-gray-600">No lawyer check was returned in checked material yet.</p>
             }
@@ -142,32 +202,30 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <lucide-icon name="book-open" [size]="17" class="text-teal-700"></lucide-icon>
-                  <h3 class="text-sm font-extrabold text-gray-950">Authorities that matter</h3>
+                  <h3 class="text-sm font-extrabold text-gray-950">{{ authoritySectionTitle() }}</h3>
                 </div>
                 <p class="mt-1 text-xs font-semibold text-gray-500">Verify before citing in court.</p>
               </div>
-              @if (hiddenAuthorityCount() > 0) {
-                <span class="text-xs font-bold text-slate-500">+ {{ hiddenAuthorityCount() }} more checked</span>
+              @if (hiddenAuthorityCount() > 0 || authoritiesExpanded()) {
+                <button class="inline-flex items-center gap-1 text-xs font-extrabold text-teal-700 hover:text-teal-900" type="button" (click)="toggleAuthorities()">
+                  {{ authoritiesExpanded() ? 'Show fewer' : '+ ' + hiddenAuthorityCount() + ' more checked' }}
+                  <lucide-icon [name]="authoritiesExpanded() ? 'chevron-up' : 'chevron-down'" [size]="13"></lucide-icon>
+                </button>
               }
             </div>
 
             <div class="mt-4 space-y-4">
-              @for (authority of visibleAuthorities(); track authority.title) {
+              @for (authority of visibleAuthorities(); track authority.title + '|' + (authority.citation || '')) {
                 <article class="rounded-lg border border-slate-100 bg-slate-50 p-4">
                   <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div class="min-w-0">
                       <p class="break-words text-sm font-extrabold leading-6 text-gray-950">{{ authority.title }}</p>
                       @if (authorityMeta(authority)) {
-                        <p class="mt-1 break-words text-xs font-bold text-slate-500">{{ authorityMeta(authority) }}</p>
+                        <p class="mt-1 break-words font-mono text-xs font-bold text-slate-600">{{ authorityMeta(authority) }}</p>
                       }
                     </div>
                     @if (authority.source_url) {
-                      <a
-                        class="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-teal-700 hover:text-teal-900"
-                        [href]="authority.source_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
+                      <a class="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-teal-700 hover:text-teal-900" [href]="authority.source_url" target="_blank" rel="noopener noreferrer">
                         View source
                         <lucide-icon name="external-link" [size]="12"></lucide-icon>
                       </a>
@@ -193,7 +251,7 @@
           <section class="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
             <div class="flex items-center gap-2">
               <lucide-icon name="book-open" [size]="17" class="text-teal-700"></lucide-icon>
-              <h3 class="text-sm font-extrabold text-gray-950">Authorities that matter</h3>
+              <h3 class="text-sm font-extrabold text-gray-950">Authorities to verify</h3>
             </div>
             <p class="mt-3 break-words text-sm font-semibold leading-6 text-gray-700">{{ intelligence.supporting_law }}</p>
           </section>
@@ -205,7 +263,7 @@
               <lucide-icon name="triangle-alert" [size]="17" class="text-rose-700"></lucide-icon>
               <h3 class="text-sm font-extrabold text-gray-950">Risk flags</h3>
             </div>
-            <div class="mt-4 grid gap-3 lg:grid-cols-3">
+            <div class="mt-4 grid gap-3 lg:grid-cols-2">
               @for (item of visibleRisks(); track item.stable_key || item.text) {
                 <article class="rounded-lg border p-3" [ngClass]="severityClass(item.severity)">
                   <span class="text-[11px] font-extrabold uppercase">{{ severityLabel(item.severity) }}</span>
@@ -214,14 +272,33 @@
                     <p class="mt-1 break-words text-xs font-semibold leading-5 opacity-85">{{ itemDetail(item) }}</p>
                   }
                   @if (item.why_it_matters) {
-                    <p class="mt-2 break-words text-xs font-bold leading-5 opacity-90">{{ item.why_it_matters }}</p>
+                    <div class="mt-2 rounded-md bg-white/75 px-2 py-1.5">
+                      <p class="text-[11px] font-extrabold uppercase opacity-70">Why it matters</p>
+                      <p class="mt-0.5 break-words text-xs font-extrabold leading-5">{{ item.why_it_matters }}</p>
+                    </div>
                   }
-                  @if (riskSupportLine(item)) {
-                    <p class="mt-3 break-words text-[11px] font-bold opacity-70">{{ riskSupportLine(item) }}</p>
+                  @if (riskSupportLine(item) || itemSourceUrl(item)) {
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                      @if (riskSupportLine(item)) {
+                        <span class="break-words text-[11px] font-bold opacity-70">{{ riskSupportLine(item) }}</span>
+                      }
+                      @if (itemSourceUrl(item)) {
+                        <a class="inline-flex items-center gap-1 text-[11px] font-extrabold underline-offset-2 hover:underline" [href]="itemSourceUrl(item)" target="_blank" rel="noopener noreferrer">
+                          Source
+                          <lucide-icon name="external-link" [size]="11"></lucide-icon>
+                        </a>
+                      }
+                    </div>
                   }
                 </article>
               }
             </div>
+            @if (hiddenRiskCount() > 0 || risksExpanded()) {
+              <button class="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-teal-700 hover:text-teal-900" type="button" (click)="toggleRisks()">
+                {{ risksExpanded() ? 'Show fewer risks' : '+ ' + hiddenRiskCount() + ' more risks' }}
+                <lucide-icon [name]="risksExpanded() ? 'chevron-up' : 'chevron-down'" [size]="13"></lucide-icon>
+              </button>
+            }
           </section>
         }
 

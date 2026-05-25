@@ -180,6 +180,7 @@ export interface LegalMatterIntelligenceAuthority {
   provider?: string | null;
   source_label?: string | null;
   source_url?: string | null;
+  display_rank?: number | null;
 }
 
 export interface LegalMatterIntelligenceBrief {
@@ -190,6 +191,7 @@ export interface LegalMatterIntelligenceBrief {
   refresh_reason: 'initial_import' | 'summary_enrichment' | 'court_snapshot_changed' | 'manual_research_refresh' | string;
   one_line_takeaway?: string | null;
   current_position?: string | null;
+  client_position?: string | null;
   case_overview?: string | null;
   key_issues: LegalMatterIntelligenceItem[];
   risks_to_watch: LegalMatterIntelligenceItem[];
