@@ -21,6 +21,12 @@ function chatToggleLocator(page: any) {
   return page.getByRole('button', { name: /(Show chats sidebar|Hide chats sidebar|Show chats|Hide chats)/i });
 }
 
+function queryRequest(page: any) {
+  return page.waitForRequest((request: any) =>
+    request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/v1/query')
+  );
+}
+
 test.describe('owner chat mobile drawer', () => {
   test.use({
     viewport: { width: androidLarge?.width ?? 412, height: androidLarge?.height ?? 915 },
@@ -56,7 +62,7 @@ test.describe('owner chat mobile drawer', () => {
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
 
-  test('matter selector shows matters only', async ({ page }) => {
+  test('add context opens record picker with workspace projects and active vertical records', async ({ page }) => {
     if (!ownerChatRoute) {
       throw new Error('owner_chat route is missing from responsive route matrix');
     }
@@ -68,17 +74,20 @@ test.describe('owner chat mobile drawer', () => {
     await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle').catch(() => undefined);
 
-    await page.getByRole('button', { name: /select matter/i }).click();
-    const matterPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Select matter' });
+    await page.getByRole('button', { name: /add context/i }).click();
+    const contextMenu = page.locator('app-responsive-overlay').filter({ hasText: 'Add context' });
+    await expect(contextMenu.getByRole('button', { name: /use a record/i })).toBeVisible();
 
-    await expect(matterPicker.getByRole('button', { name: /Alpha Recovery Matter/i })).toBeVisible();
-    await expect(matterPicker.getByRole('button', { name: /Bravo Injunction Matter/i })).toBeVisible();
-    await expect(matterPicker).not.toContainText('Project');
-    await expect(matterPicker).not.toContainText('Workspace');
+    await contextMenu.getByRole('button', { name: /use a record/i }).click();
+    const recordPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Select record' });
+
+    await expect(recordPicker.getByRole('button', { name: /Default Workspace With Long Project Name/i })).toBeVisible();
+    await expect(recordPicker.getByRole('button', { name: /Ramisetty Srinivasa Rao/i })).toBeVisible();
+    await expect(recordPicker.getByRole('button', { name: /Bravo Injunction Matter/i })).toBeVisible();
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
 
-  test('composer keeps matter, document, and tool selections together', async ({ page }) => {
+  test('composer keeps selected tools readable when scope switches from record to document', async ({ page }) => {
     if (!ownerChatRoute) {
       throw new Error('owner_chat route is missing from responsive route matrix');
     }
@@ -90,27 +99,189 @@ test.describe('owner chat mobile drawer', () => {
     await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle').catch(() => undefined);
 
-    await page.getByRole('button', { name: /select matter/i }).click();
-    const matterPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Select matter' });
-    await matterPicker.getByRole('button', { name: /Alpha Recovery Matter/i }).click();
-    await expect(page.getByText('Alpha Recovery Matter')).toBeVisible();
+    await page.getByRole('button', { name: /add context/i }).click();
+    await page.locator('app-responsive-overlay').filter({ hasText: 'Add context' }).getByRole('button', { name: /use a record/i }).click();
+    const recordPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Select record' });
+    await recordPicker.getByRole('button', { name: /Ramisetty Srinivasa Rao/i }).click();
+    await expect(page.getByText(/Using matter: Ramisetty Srinivasa Rao/i)).toBeVisible();
 
-    await page.getByRole('button', { name: /select tools/i }).click();
+    await page.getByRole('button', { name: /add context/i }).click();
+    await page.locator('app-responsive-overlay').filter({ hasText: 'Add context' }).getByRole('button', { name: /use tools/i }).dispatchEvent('click');
     const toolPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Select tools' });
     const documentTool = toolPicker.getByRole('button', { name: /Document Evidence Synthesizer With Long Name/i });
     await expect(documentTool).toBeEnabled();
     await documentTool.click();
     await expect(page.getByText('Document Evidence Synthesizer With Long Name')).toBeVisible();
-    await expect(page.getByText('Alpha Recovery Matter')).toBeVisible();
+    await expect(page.getByText(/Using matter: Ramisetty Srinivasa Rao/i)).toBeVisible();
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: /attach document/i }).click();
+    await page.getByRole('button', { name: /add context/i }).click();
+    await page.locator('app-responsive-overlay').filter({ hasText: 'Add context' }).getByRole('button', { name: /use a document/i }).dispatchEvent('click');
     const documentPicker = page.locator('app-responsive-overlay').filter({ hasText: 'Select document' });
     await documentPicker.getByRole('button', { name: /Strategic Operating Agreement/i }).click();
 
-    await expect(page.getByText('Alpha Recovery Matter')).toBeVisible();
+    await expect(page.getByText('Using matter: Alpha Recovery Matter')).not.toBeVisible();
     await expect(page.getByText('Document Evidence Synthesizer With Long Name')).toBeVisible();
-    await expect(page.getByText(/Strategic Operating/i)).toBeVisible();
+    await expect(page.getByTitle(/Strategic Operating Agreement/i).first()).toBeVisible();
+    expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
+  });
+
+  test('unscoped document-backed query asks before calling query endpoint', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    let queryCalls = 0;
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/v1/query')) {
+        queryCalls += 1;
+      }
+    });
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    await page.getByPlaceholder(/ask a question/i).fill('Summarize my contract risks');
+    await page.getByRole('button', { name: /send message/i }).click();
+
+    await expect(page.getByText(/Should I answer generally/i)).toBeVisible();
+    await page.waitForTimeout(150);
+    expect(queryCalls).toBe(0);
+
+    const requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /answer generally/i }).click();
+    const request = await requestPromise;
+    const payload = request.postDataJSON();
+    expect(payload.metadata?.workspace_search_intent).toBeUndefined();
+    expect(payload.active_tools || []).not.toContain('document_search');
+  });
+
+  test('editing after scope clarification clears the stale clarification', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    const composer = page.getByPlaceholder(/ask a question/i);
+    await composer.fill('Summarize my contract risks');
+    await page.getByRole('button', { name: /send message/i }).click();
+    await expect(page.getByText(/Should I answer generally/i)).toBeVisible();
+
+    await composer.fill('Give me a general business update');
+    await expect(page.getByText(/Should I answer generally/i)).not.toBeVisible();
+
+    const requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    const payload = (await requestPromise).postDataJSON();
+    expect(payload.query).toBe('Give me a general business update');
+  });
+
+  test('choose context from clarification keeps the context menu open', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    await page.getByPlaceholder(/ask a question/i).fill('Summarize my contract risks');
+    await page.getByRole('button', { name: /send message/i }).click();
+    await expect(page.getByText(/Should I answer generally/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /choose context/i }).click();
+    const contextMenu = page.locator('app-responsive-overlay').filter({ hasText: 'Add context' });
+
+    await expect(contextMenu.getByRole('button', { name: /use a document/i })).toBeVisible();
+    await expect(page.getByPlaceholder(/ask a question/i)).toHaveValue('Summarize my contract risks');
+    expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
+  });
+
+  test('workspace clarification sends explicit workspace search intent', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    await page.getByPlaceholder(/ask a question/i).fill('Summarize my contract risks');
+    await page.getByRole('button', { name: /send message/i }).click();
+    await expect(page.getByText(/Should I answer generally/i)).toBeVisible();
+
+    const requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /search workspace documents/i }).click();
+    const payload = (await requestPromise).postDataJSON();
+
+    expect(payload.metadata?.workspace_search_intent).toBe(true);
+    expect(payload.active_tools).toContain('document_search');
+  });
+
+  test('mode selector maps to response_mode', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    await page.getByRole('button', { name: /^Brief$/i }).click();
+    await page.getByPlaceholder(/ask a question/i).fill('Give me a quick business update');
+
+    const requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    const payload = (await requestPromise).postDataJSON();
+
+    expect(payload.response_mode).toBe('summary');
+  });
+});
+
+test.describe('owner chat desktop composer', () => {
+  test.use({
+    viewport: { width: 1280, height: 900 },
+    storageState: AUTH_CONTEXTS['owner-with-business'].storageStatePath,
+  });
+
+  test('add context opens as a desktop composer popover', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    await page.getByRole('button', { name: /add context/i }).click();
+    const contextMenu = page.locator('app-responsive-overlay').filter({ hasText: 'Add context' });
+
+    await expect(contextMenu.getByRole('button', { name: /use a document/i })).toBeVisible();
+    await expect(contextMenu.getByRole('button', { name: /use a record/i })).toBeVisible();
+    await expect(contextMenu.getByRole('button', { name: /search workspace documents/i })).toBeVisible();
+    await expect(contextMenu.getByRole('button', { name: /use tools/i })).toBeVisible();
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
 });

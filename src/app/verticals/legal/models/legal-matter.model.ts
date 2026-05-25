@@ -154,6 +154,10 @@ export interface LegalMatterIntelligenceItem {
   source_refs: Array<Record<string, unknown> | string>;
   stable_key?: string | null;
   resolution_status?: string | null;
+  why_it_matters?: string | null;
+  source_label?: string | null;
+  source_url?: string | null;
+  provider?: string | null;
   display_rank?: number | null;
   below_display_cap?: boolean;
   display_reason?: string | null;
@@ -167,18 +171,34 @@ export interface LegalMatterIntelligenceSource {
   url?: string | null;
 }
 
+export interface LegalMatterIntelligenceAuthority {
+  title: string;
+  citation?: string | null;
+  court?: string | null;
+  ratio?: string | null;
+  applies_to_matter?: string | null;
+  provider?: string | null;
+  source_label?: string | null;
+  source_url?: string | null;
+}
+
 export interface LegalMatterIntelligenceBrief {
   summary_id: string;
   matter_id: string;
   generated_at?: string | null;
   generation_mode: 'initial' | 'enrichment' | 'court_refresh' | string;
   refresh_reason: 'initial_import' | 'summary_enrichment' | 'court_snapshot_changed' | 'manual_research_refresh' | string;
+  one_line_takeaway?: string | null;
   current_position?: string | null;
   case_overview?: string | null;
   key_issues: LegalMatterIntelligenceItem[];
   risks_to_watch: LegalMatterIntelligenceItem[];
   lawyer_attention_points: LegalMatterIntelligenceItem[];
+  missing_materials: LegalMatterIntelligenceItem[];
+  authorities_to_verify: LegalMatterIntelligenceItem[];
+  authority_cards: LegalMatterIntelligenceAuthority[];
   supporting_law?: string | null;
+  checked_material_summary: string[];
   sources_checked: LegalMatterIntelligenceSource[];
   warnings: Array<Record<string, unknown>>;
   source_count: number;

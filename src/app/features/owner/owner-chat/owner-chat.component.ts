@@ -28,13 +28,27 @@ import { SessionService, ChatSession, ChatMessage, QueryRetrySnapshot } from '@c
 import { IdentityScopeService } from '@core/services/identity-scope.service';
 import { RecordScopeApiService } from '@core/services/record-scope-api.service';
 import { RecordScopeDescriptor } from '@core/contracts/record-scope.contract';
-import { Tool, ToolSideEffect } from '@core/models/tool.model';
+import { ResponseMode, Tool, ToolSideEffect } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 import { ConfirmDialogComponent } from '@shared/components/modals';
 import { recordScopeProviderForDomain, recordScopeProviderForKind } from '../../../verticals/vertical-manifest';
+import {
+  ChevronDown,
+  FileText,
+  Folder,
+  LucideAngularModule,
+  LucideIconProvider,
+  LUCIDE_ICONS,
+  Plus,
+  Search,
+  Send,
+  Sparkles,
+  Wrench,
+  X,
+} from 'lucide-angular';
 
 interface SelectedTool {
   tool_id: string;
@@ -45,11 +59,40 @@ interface SelectedTool {
 
 type SelectedTools = SelectedTool[];
 type RecordScopeLoadResult = { records: RecordScopeDescriptor[]; failed: boolean };
+type ComposerPanel = 'add_context' | 'tools' | 'documents' | 'records' | null;
+type AnswerProfile = 'auto' | 'brief' | 'detailed' | 'table';
+type ComposerRecommendationAction = 'ask_generally' | 'search_workspace' | 'choose_document' | 'prompt';
+
+interface AnswerProfileOption {
+  id: AnswerProfile;
+  label: string;
+  responseMode: ResponseMode;
+}
+
+interface ScopeClarification {
+  query: string;
+  reason: 'document_intent_without_scope';
+}
+
+interface ComposerRecommendation {
+  label: string;
+  action: ComposerRecommendationAction;
+  prompt?: string;
+}
+
+const WORKSPACE_DOCUMENT_SEARCH_TOOL_SLUG = 'document_search';
 
 @Component({
   selector: 'app-owner-chat',
   standalone: true,
-  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent, ResponsiveOverlayComponent, ConfirmDialogComponent],
+  imports: [FormsModule, RouterLink, MarkdownPipe, DocumentPickerComponent, ResponsiveOverlayComponent, ConfirmDialogComponent, LucideAngularModule],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({ ChevronDown, FileText, Folder, Plus, Search, Send, Sparkles, Wrench, X }),
+    },
+  ],
   templateUrl: './owner-chat.component.html',
   styleUrls: ['./owner-chat.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -73,12 +116,21 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // UI State
   queryText = '';
   showSidebar = signal(true);
-  showToolPicker = signal(false);
+  readonly activeComposerPanel = signal<ComposerPanel>(null);
+  readonly showToolPicker = computed(() => this.activeComposerPanel() === 'tools');
   isLoadingSessions = this.sessionService.isLoading;
   error = signal<string | null>(null);
   private shouldScrollToBottom = false;
   readonly recordScope = signal<RecordScopeDescriptor | null>(null);
   readonly workspaceSearchSelected = signal(false);
+  readonly answerProfile = signal<AnswerProfile>('auto');
+  readonly scopeClarification = signal<ScopeClarification | null>(null);
+  readonly answerProfiles: AnswerProfileOption[] = [
+    { id: 'auto', label: 'Auto', responseMode: 'auto' },
+    { id: 'brief', label: 'Brief', responseMode: 'summary' },
+    { id: 'detailed', label: 'Detailed', responseMode: 'detailed' },
+    { id: 'table', label: 'Table', responseMode: 'tabular' },
+  ];
   readonly recordScopeProvider = computed(() => recordScopeProviderForDomain(this.businessService.currentBusiness()?.domain));
   readonly recordScopeProviders = computed(() => {
     const providers = [
@@ -115,13 +167,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   // Document picker state
   readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
-  readonly showDocumentPicker = signal(false);
+  readonly showDocumentPicker = computed(() => this.activeComposerPanel() === 'documents');
   readonly showRetryConfirm = signal(false);
   readonly pendingRetryMessage = signal<ChatMessage | null>(null);
 
   // Record picker state
   readonly records = signal<RecordScopeDescriptor[]>([]);
-  readonly showScopePicker = signal(false);
+  readonly showScopePicker = computed(() => this.activeComposerPanel() === 'records');
   readonly recordSearchText = signal('');
   readonly isLoadingRecords = signal(false);
   readonly recordLoadError = signal<string | null>(null);
@@ -210,6 +262,38 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       { icon: '💡', text: 'What are the key trends I should know about?' },
       { icon: '🔍', text: 'Help me analyze my recent performance' },
     ];
+  });
+
+  readonly composerRecommendations = computed<ComposerRecommendation[]>(() => {
+    const recordScope = this.recordScope();
+    if (recordScope?.suggestedPrompts?.length) {
+      return recordScope.suggestedPrompts.slice(0, 3).map(prompt => ({
+        label: prompt.text,
+        action: 'prompt',
+        prompt: prompt.text,
+      }));
+    }
+
+    const document = this.selectedDocument();
+    if (document) {
+      const filename = document.filename.length > 34 ? `${document.filename.slice(0, 34)}...` : document.filename;
+      return [
+        { label: 'Summarize this document', action: 'prompt', prompt: `Summarize ${filename}` },
+        { label: 'Find key dates', action: 'prompt', prompt: `What are the key dates in ${filename}?` },
+        { label: 'List risks', action: 'prompt', prompt: `What risks should I notice in ${filename}?` },
+      ];
+    }
+
+    const recommendations: ComposerRecommendation[] = [
+      { label: 'Ask generally', action: 'ask_generally' },
+    ];
+    if (this.cachedDocFilenames().length > 0) {
+      recommendations.push(
+        { label: 'Search workspace', action: 'search_workspace' },
+        { label: 'Choose document', action: 'choose_document' },
+      );
+    }
+    return recommendations;
   });
 
   ngOnInit(): void {
@@ -320,7 +404,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   activePlaceholder(): string {
-    return 'Ask anything, or choose a document/tool/record...';
+    return 'Ask a question, draft, compare, or analyze with context...';
+  }
+
+  setAnswerProfile(profile: AnswerProfile): void {
+    this.answerProfile.set(profile);
+    this.queryInput()?.nativeElement?.focus();
   }
 
   recordSingularLabel(): string {
@@ -406,11 +495,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private withWorkspaceSearchTool(selectedSlugs: string[]): string[] {
-    const documentSearch = this.availableTools().find(tool => tool.slug === 'document_search');
-    if (!documentSearch?.available) {
-      return selectedSlugs;
-    }
-    return Array.from(new Set(['document_search', ...selectedSlugs]));
+    return Array.from(new Set([WORKSPACE_DOCUMENT_SEARCH_TOOL_SLUG, ...selectedSlugs]));
+  }
+
+  private responseModeForAnswerProfile(profile: AnswerProfile): ResponseMode {
+    return this.answerProfiles.find(option => option.id === profile)?.responseMode || 'auto';
   }
 
   private loadBusiness(): void {
@@ -683,24 +772,36 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   // Tool Selection - Toggle (add/remove)
+  toggleAddContextPanel(): void {
+    this.activeComposerPanel.set(this.activeComposerPanel() === 'add_context' ? null : 'add_context');
+  }
+
+  openComposerPanel(panel: Exclude<ComposerPanel, null>): void {
+    if (panel === 'records' && !this.hasRecordScopeProviders()) {
+      return;
+    }
+    this.activeComposerPanel.set(panel);
+    if (panel === 'records' && !this.recordsLoaded) {
+      this.loadRecordsForScope();
+    }
+    if (panel === 'documents') {
+      this.dismissDocTip();
+    }
+  }
+
   toggleToolPicker(): void {
-    const newState = !this.showToolPicker();
-    this.showToolPicker.set(newState);
-    if (newState) this.showDocumentPicker.set(false);
-    if (newState) this.showScopePicker.set(false);
+    this.activeComposerPanel.set(this.showToolPicker() ? null : 'tools');
   }
 
   toggleDocumentPicker(): void {
-    const newState = !this.showDocumentPicker();
-    this.showDocumentPicker.set(newState);
-    if (newState) this.showToolPicker.set(false);
-    if (newState) this.showScopePicker.set(false);
+    this.activeComposerPanel.set(this.showDocumentPicker() ? null : 'documents');
+    if (this.showDocumentPicker()) {
+      this.dismissDocTip();
+    }
   }
 
   closeAllPopovers(): void {
-    this.showToolPicker.set(false);
-    this.showDocumentPicker.set(false);
-    this.showScopePicker.set(false);
+    this.activeComposerPanel.set(null);
   }
 
   // ── Record Picker ──────────────────────────────────
@@ -709,12 +810,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (!this.hasRecordScopeProviders()) {
       return;
     }
-    const newState = !this.showScopePicker();
-    this.showScopePicker.set(newState);
-    if (newState) {
-      this.showToolPicker.set(false);
-      this.showDocumentPicker.set(false);
-      if (!this.recordsLoaded) this.loadRecordsForScope();
+    const nextPanel: ComposerPanel = this.showScopePicker() ? null : 'records';
+    this.activeComposerPanel.set(nextPanel);
+    if (nextPanel === 'records' && !this.recordsLoaded) {
+      this.loadRecordsForScope();
     }
   }
 
@@ -785,15 +884,20 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   selectRecordScope(record: RecordScopeDescriptor): void {
-    this.showScopePicker.set(false);
+    this.activeComposerPanel.set(null);
     this.recordScope.set(record);
     this.selectedDocument.set(null);
     this.workspaceSearchSelected.set(false);
-    setTimeout(() => this.queryInput()?.nativeElement?.focus(), 50);
+    this.scopeClarification.set(null);
+    setTimeout(() => {
+      if (!this.activeComposerPanel()) {
+        this.queryInput()?.nativeElement?.focus();
+      }
+    }, 50);
   }
 
   clearRecordScope(): void {
-    this.showScopePicker.set(false);
+    this.activeComposerPanel.set(null);
     this.clearRecordSelection();
   }
 
@@ -835,6 +939,30 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.closeAllPopovers();
   }
 
+  openDocumentContextPicker(): void {
+    this.switchComposerPanel('documents');
+  }
+
+  openRecordContextPicker(): void {
+    this.switchComposerPanel('records');
+  }
+
+  openToolContextPicker(): void {
+    this.switchComposerPanel('tools');
+  }
+
+  private switchComposerPanel(panel: Exclude<ComposerPanel, null>): void {
+    this.activeComposerPanel.set(null);
+    setTimeout(() => this.openComposerPanel(panel), 0);
+  }
+
+  selectWorkspaceSearchContext(): void {
+    this.enableWorkspaceSearch();
+    this.closeAllPopovers();
+    this.scopeClarification.set(null);
+    this.queryInput()?.nativeElement?.focus();
+  }
+
   selectTool(tool: Tool): void {
     const unavailableReason = this.toolUnavailableReason(tool);
     if (unavailableReason) {
@@ -858,6 +986,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         slug: tool.slug,
         sideEffect: tool.side_effect
       }]);
+      if (tool.slug === WORKSPACE_DOCUMENT_SEARCH_TOOL_SLUG && !this.selectedDocument() && !this.recordScope()) {
+        this.workspaceSearchSelected.set(true);
+      }
       this.error.set(null);
     }
     this.queryInput()?.nativeElement?.focus();
@@ -902,6 +1033,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.selectedDocument.set(doc);
     this.clearRecordSelection();
     this.workspaceSearchSelected.set(false);
+    this.scopeClarification.set(null);
     this.dismissDocTip();
   }
 
@@ -911,13 +1043,26 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   toggleWorkspaceSearch(): void {
     const next = !this.workspaceSearchSelected();
-    this.workspaceSearchSelected.set(next);
     if (next) {
-      this.selectedDocument.set(null);
-      this.clearRecordSelection();
+      this.enableWorkspaceSearch();
       this.closeAllPopovers();
+    } else {
+      this.clearWorkspaceSearch();
     }
     this.queryInput()?.nativeElement?.focus();
+  }
+
+  clearWorkspaceSearch(): void {
+    this.workspaceSearchSelected.set(false);
+    if (!this.selectedDocument() && !this.recordScope()) {
+      this.selectedTools.update(tools => tools.filter(tool => tool.slug !== WORKSPACE_DOCUMENT_SEARCH_TOOL_SLUG));
+    }
+  }
+
+  private enableWorkspaceSearch(): void {
+    this.workspaceSearchSelected.set(true);
+    this.selectedDocument.set(null);
+    this.clearRecordSelection();
   }
 
   /** Show onboarding tooltip for document picker — max 3 times */
@@ -943,19 +1088,106 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     try { localStorage.setItem(this.getDocTipKey(), '3'); } catch {}
   }
 
+  handleComposerRecommendation(recommendation: ComposerRecommendation): void {
+    if (recommendation.action === 'ask_generally') {
+      this.clearWorkspaceSearch();
+      this.selectedDocument.set(null);
+      this.clearRecordSelection();
+      this.queryInput()?.nativeElement?.focus();
+      return;
+    }
+    if (recommendation.action === 'search_workspace') {
+      this.selectWorkspaceSearchContext();
+      return;
+    }
+    if (recommendation.action === 'choose_document') {
+      this.openDocumentContextPicker();
+      return;
+    }
+    if (recommendation.prompt) {
+      this.useSuggestedPrompt(recommendation.prompt);
+    }
+  }
+
+  answerScopeClarificationGenerally(): void {
+    this.scopeClarification.set(null);
+    this.submitCurrentQuery({ skipScopeClarification: true });
+  }
+
+  searchWorkspaceFromClarification(): void {
+    this.scopeClarification.set(null);
+    this.submitCurrentQuery({ skipScopeClarification: true, forceWorkspaceSearch: true });
+  }
+
+  chooseContextFromClarification(): void {
+    this.scopeClarification.set(null);
+    setTimeout(() => this.openComposerPanel('add_context'), 0);
+  }
+
   onSubmit(): void {
-    if (!this.queryText.trim() || this.isActiveSessionQuerying() || !this.hasBusinessRegistered()) return;
+    this.submitCurrentQuery();
+  }
+
+  private shouldClarifyScopeBeforeSubmit(query: string): boolean {
+    if (this.selectedDocument() || this.recordScope() || this.workspaceSearchSelected()) {
+      return false;
+    }
+    if (this.cachedDocFilenames().length === 0) {
+      return false;
+    }
+    return this.looksDocumentBacked(query);
+  }
+
+  private looksDocumentBacked(query: string): boolean {
+    const normalized = query.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!normalized) {
+      return false;
+    }
+    const documentNoun = /\b(document|documents|file|files|pdf|attachment|attachments|uploaded|contract|agreement|invoice|notice|order|petition|lease|policy)\b/.test(normalized);
+    const recordNoun = /\b(record|matter|project)\b/.test(normalized);
+    const evidenceAction = /\b(summarize|summary|review|analy[sz]e|compare|extract|find|identify|list|check|draft|key date|key dates|clause|clauses|obligation|obligations|risk|risks|issue|issues)\b/.test(normalized);
+    const scopedLanguage = /\b(my|our|this|these|selected|attached|uploaded)\b/.test(normalized);
+    const asksWhatArtifactSays = /\bwhat (does|do|did) (my|our|this|the) .{0,50}\b(say|state|require|mention|include)\b/.test(normalized);
+    return asksWhatArtifactSays
+      || (documentNoun && (evidenceAction || scopedLanguage))
+      || (recordNoun && evidenceAction && scopedLanguage);
+  }
+
+  onQueryTextChanged(value: string): void {
+    this.queryText = value;
+    this.clearStaleScopeClarification();
+  }
+
+  private clearStaleScopeClarification(): void {
+    const clarification = this.scopeClarification();
+    if (clarification && clarification.query !== this.queryText.trim()) {
+      this.scopeClarification.set(null);
+    }
+  }
+
+  private submitCurrentQuery(submitOptions: { skipScopeClarification?: boolean; forceWorkspaceSearch?: boolean } = {}): void {
+    const trimmedQuery = this.queryText.trim();
+    if (!trimmedQuery || this.isActiveSessionQuerying() || !this.hasBusinessRegistered()) return;
     if (!this.businessId()) {
       this.error.set('Your workspace is still loading. Please try again in a moment.');
       return;
     }
+    if (!submitOptions.skipScopeClarification && this.shouldClarifyScopeBeforeSubmit(trimmedQuery)) {
+      this.scopeClarification.set({ query: trimmedQuery, reason: 'document_intent_without_scope' });
+      this.closeAllPopovers();
+      return;
+    }
+    if (submitOptions.forceWorkspaceSearch) {
+      this.enableWorkspaceSearch();
+    }
 
-    const userMessage = this.queryText.trim();
+    const userMessage = trimmedQuery;
     const recordScope = this.recordScope();
     const idempotencyKey = this.queryService.generateIdempotencyKey();
     this.queryText = '';
     this.resetTextareaHeight();
     this.error.set(null);
+    this.scopeClarification.set(null);
 
     // Ensure we have an active session before proceeding.
     // If none exists, create one synchronously (local-first) so the query
@@ -1013,33 +1245,34 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.shouldScrollToBottom = true;
 
     // Build options with active_tools if tools are selected
-    const options: QueryOptions = {
+    const queryOptions: QueryOptions = {
       idempotency_key: idempotencyKey,
       session_id: querySessionId,
+      responseMode: this.responseModeForAnswerProfile(this.answerProfile()),
     };
     const provider = recordScope ? this.providerForRecord(recordScope) : null;
     if (recordScope) {
-      options.record_scope = {
+      queryOptions.record_scope = {
         domain: provider?.domain || recordScope.domain || null,
         kind: recordScope.kind,
         id: recordScope.id,
       };
     }
     if (effectiveSelectedSlugs.length > 0) {
-      options.tools = effectiveSelectedSlugs;
+      queryOptions.tools = effectiveSelectedSlugs;
     }
     if (this.selectedDocument()) {
-      options.document_id = this.selectedDocument()!.document_id;
-      options.document_filenames = [this.selectedDocument()!.filename];
-      options.document_scope_origin = 'selected_document';
+      queryOptions.document_id = this.selectedDocument()!.document_id;
+      queryOptions.document_filenames = [this.selectedDocument()!.filename];
+      queryOptions.document_scope_origin = 'selected_document';
     }
-    if (this.workspaceSearchSelected() && !options.record_scope && !options.document_id) {
-      options.workspace_search_intent = true;
+    if (this.workspaceSearchSelected() && !queryOptions.record_scope && !queryOptions.document_id) {
+      queryOptions.workspace_search_intent = true;
     }
 
-    const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, options);
+    const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, queryOptions);
 
-    this.queryService.executeQuery(this.businessId(), userMessage, options)
+    this.queryService.executeQuery(this.businessId(), userMessage, queryOptions)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -1176,6 +1409,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       document_filenames: snapshot.documentFilenames,
       document_scope_origin: snapshot.documentId ? 'selected_document' : undefined,
       workspace_search_intent: snapshot.workspaceSearchIntent,
+      responseMode: snapshot.responseMode,
       session_id: snapshot.sessionId,
       idempotency_key: snapshot.idempotencyKey,
     };
@@ -1291,7 +1525,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   useSuggestedPrompt(prompt: string): void {
-    this.queryText = prompt;
+    this.onQueryTextChanged(prompt);
     this.onSubmit();
   }
 
@@ -1312,6 +1546,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       documentFilename: this.selectedDocument()?.filename || null,
       documentFilenames: [...(options.document_filenames || [])],
       workspaceSearchIntent: options.workspace_search_intent === true,
+      responseMode: options.responseMode,
       sessionId,
       idempotencyKey,
       createdAt: new Date().toISOString(),
@@ -1469,7 +1704,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const basis = String(message.contextStrategy?.actual?.answer_basis || '').trim();
     switch (basis) {
       case 'model':
-        return 'No documents consulted';
+        return 'Answered without searching your documents';
       case 'selected_document':
         return 'Answered from selected document';
       case 'selected_record_documents':
