@@ -4,12 +4,15 @@
  * authorities, risks, and checks without inferring legal truth in Angular.
  */
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import {
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Check,
   ExternalLink,
   FileText,
+  FileX,
   LoaderCircle,
   LucideAngularModule,
   LucideIconProvider,
@@ -31,9 +34,20 @@ import {
 interface LawyerCheck {
   title: string;
   detail: string;
+  kind: 'attention' | 'missing';
   tone: 'default' | 'attention';
   sourceLabel: string;
+  sourceUrl: string;
+  stableKey: string;
+  rank: number | null;
 }
+
+const STATUS_PREVIEW_LENGTH = 260;
+const CASE_CONTEXT_PREVIEW_LENGTH = 180;
+const DEFAULT_ISSUE_LIMIT = 4;
+const DEFAULT_AUTHORITY_LIMIT = 3;
+const DEFAULT_RISK_LIMIT = 3;
+const DEFAULT_CHECK_LIMIT = 5;
 
 @Component({
   selector: 'app-matter-intelligence-brief',
@@ -45,9 +59,12 @@ interface LawyerCheck {
       multi: true,
       useValue: new LucideIconProvider({
         BookOpen,
+        ChevronDown,
+        ChevronUp,
         Check,
         ExternalLink,
         FileText,
+        FileX,
         LoaderCircle,
         RefreshCw,
         Scale,
@@ -69,6 +86,12 @@ export class MatterIntelligenceBriefComponent {
   readonly refreshing = input(false);
   readonly error = input<string | null>(null);
   readonly refreshRequested = output<void>();
+  readonly statusExpanded = signal(false);
+  readonly caseContextExpanded = signal(false);
+  readonly issuesExpanded = signal(false);
+  readonly authoritiesExpanded = signal(false);
+  readonly risksExpanded = signal(false);
+  readonly checksExpanded = signal(false);
 
   readonly hasBrief = computed(() => Boolean(this.brief()));
   readonly isPending = computed(() => ['queued', 'pending'].includes(this.status()?.run_status ?? ''));
@@ -76,6 +99,7 @@ export class MatterIntelligenceBriefComponent {
   readonly hasUpdateWaiting = computed(() => {
     const refresh = this.refresh();
     return refresh?.refresh_mode === 'court_refresh_required'
+      || refresh?.refresh_mode === 'research_refresh_suggested'
       || refresh?.summary_delta_status === 'has_delta'
       || (refresh?.new_delta_count ?? 0) > 0;
   });
@@ -90,29 +114,72 @@ export class MatterIntelligenceBriefComponent {
     ].filter(Boolean);
     return parts.join(' · ') || 'Matter context';
   });
+  readonly matterTitle = computed(() => this.cleanText(this.matter()?.title));
 
   readonly currentStatus = computed(() => {
     const brief = this.brief();
     return this.cleanText(brief?.current_position || brief?.one_line_takeaway)
       || 'Current position could not be determined from the checked material.';
   });
+  readonly isCurrentStatusLong = computed(() => this.currentStatus().length > STATUS_PREVIEW_LENGTH);
+  readonly currentStatusText = computed(() => this.previewText(
+    this.currentStatus(),
+    STATUS_PREVIEW_LENGTH,
+    this.statusExpanded(),
+  ));
 
   readonly shortCaseContext = computed(() => this.cleanText(this.brief()?.case_overview));
-  readonly visibleIssues = computed(() => (this.brief()?.key_issues ?? []).slice(0, 4));
-  readonly visibleRisks = computed(() => (this.brief()?.risks_to_watch ?? []).slice(0, 3));
-  readonly visibleAuthorities = computed(() => this.authorityCards().slice(0, 3));
-  readonly hiddenAuthorityCount = computed(() => Math.max(0, this.authorityCards().length - this.visibleAuthorities().length));
-  readonly lawyerChecks = computed<LawyerCheck[]>(() => {
+  readonly isCaseContextLong = computed(() => this.shortCaseContext().length > CASE_CONTEXT_PREVIEW_LENGTH);
+  readonly caseContextText = computed(() => this.previewText(
+    this.shortCaseContext(),
+    CASE_CONTEXT_PREVIEW_LENGTH,
+    this.caseContextExpanded(),
+  ));
+  readonly clientPosition = computed(() => this.cleanText(this.brief()?.client_position));
+  readonly allIssues = computed(() => this.orderedItems(this.brief()?.key_issues ?? []));
+  readonly visibleIssues = computed(() => this.issuesExpanded() ? this.allIssues() : this.allIssues().slice(0, DEFAULT_ISSUE_LIMIT));
+  readonly hiddenIssueCount = computed(() => Math.max(0, this.allIssues().length - this.visibleIssues().length));
+  readonly allRisks = computed(() => this.orderedItems(this.brief()?.risks_to_watch ?? []));
+  readonly visibleRisks = computed(() => this.risksExpanded() ? this.allRisks() : this.allRisks().slice(0, DEFAULT_RISK_LIMIT));
+  readonly hiddenRiskCount = computed(() => Math.max(0, this.allRisks().length - this.visibleRisks().length));
+  readonly allAuthorities = computed(() => this.orderedAuthorities(this.authorityCards()));
+  readonly visibleAuthorities = computed(() => this.authoritiesExpanded() ? this.allAuthorities() : this.allAuthorities().slice(0, DEFAULT_AUTHORITY_LIMIT));
+  readonly hiddenAuthorityCount = computed(() => Math.max(0, this.allAuthorities().length - this.visibleAuthorities().length));
+  readonly authoritySectionTitle = computed(() =>
+    this.allAuthorities().some(authority => this.cleanText(authority.applies_to_matter))
+      ? 'Authorities that matter'
+      : 'Authorities to verify'
+  );
+  readonly allLawyerChecks = computed<LawyerCheck[]>(() => {
     const checks: LawyerCheck[] = [];
     for (const item of this.brief()?.lawyer_attention_points ?? []) {
-      this.addCheck(checks, item, 'default');
+      this.addCheck(checks, item, 'default', 'attention');
     }
     for (const item of this.brief()?.missing_materials ?? []) {
-      this.addCheck(checks, item, 'attention');
+      this.addCheck(checks, item, 'attention', 'missing');
     }
-    return checks.slice(0, 5);
+    return checks.sort((left, right) => this.rankSortValue(left.rank) - this.rankSortValue(right.rank));
   });
-  readonly warningMessages = computed(() => (this.brief()?.warnings ?? []).map(warning => this.warningMessage(warning)).filter(Boolean).slice(0, 2));
+  readonly lawyerChecks = computed(() => this.checksExpanded() ? this.allLawyerChecks() : this.allLawyerChecks().slice(0, DEFAULT_CHECK_LIMIT));
+  readonly hiddenCheckCount = computed(() => Math.max(0, this.allLawyerChecks().length - this.lawyerChecks().length));
+  readonly warningMessages = computed(() => {
+    const topMessage = this.topTrustNotice();
+    return (this.brief()?.warnings ?? [])
+      .map(warning => this.warningMessage(warning))
+      .filter(message => message && message !== topMessage)
+      .slice(0, 2);
+  });
+  readonly topTrustNotice = computed(() => {
+    const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
+    if (staleWarning) return this.warningMessage(staleWarning);
+    if (this.refresh()?.refresh_mode === 'court_refresh_required') {
+      return 'Court record changed after this brief. Update before relying on this memo.';
+    }
+    if (this.refresh()?.refresh_mode === 'research_refresh_suggested') {
+      return 'Authorities may need another check before citation.';
+    }
+    return '';
+  });
   readonly checkedMaterialLine = computed(() => {
     const brief = this.brief();
     if (!brief) return 'Checked material not available yet';
@@ -187,6 +254,10 @@ export class MatterIntelligenceBriefComponent {
     return this.cleanText(item.detail || '');
   }
 
+  itemSourceUrl(item: LegalMatterIntelligenceItem): string {
+    return this.cleanText(item.source_url || this.firstSourceRefUrl(item.source_refs));
+  }
+
   riskSupportLine(item: LegalMatterIntelligenceItem): string {
     return this.cleanText(item.source_label || item.provider || this.firstSourceRefLabel(item.source_refs));
   }
@@ -201,6 +272,10 @@ export class MatterIntelligenceBriefComponent {
 
   warningMessage(warning: Record<string, unknown>): string {
     return this.cleanText(warning['message'] || warning['detail'] || warning['code'] || 'Review before relying.');
+  }
+
+  warningCode(warning: Record<string, unknown>): string {
+    return this.cleanText(warning['code']);
   }
 
   severityLabel(severity: string | null | undefined): string {
@@ -233,6 +308,30 @@ export class MatterIntelligenceBriefComponent {
     this.refreshRequested.emit();
   }
 
+  toggleStatus(): void {
+    this.statusExpanded.set(!this.statusExpanded());
+  }
+
+  toggleCaseContext(): void {
+    this.caseContextExpanded.set(!this.caseContextExpanded());
+  }
+
+  toggleIssues(): void {
+    this.issuesExpanded.set(!this.issuesExpanded());
+  }
+
+  toggleAuthorities(): void {
+    this.authoritiesExpanded.set(!this.authoritiesExpanded());
+  }
+
+  toggleRisks(): void {
+    this.risksExpanded.set(!this.risksExpanded());
+  }
+
+  toggleChecks(): void {
+    this.checksExpanded.set(!this.checksExpanded());
+  }
+
   private authorityCards(): LegalMatterIntelligenceAuthority[] {
     const brief = this.brief();
     if (!brief) return [];
@@ -242,19 +341,51 @@ export class MatterIntelligenceBriefComponent {
       ratio: this.itemDetail(item),
       provider: item.provider,
       source_label: item.source_label || this.firstSourceRefLabel(item.source_refs),
-      source_url: item.source_url,
+      source_url: item.source_url || this.firstSourceRefUrl(item.source_refs),
+      display_rank: item.display_rank,
     }));
   }
 
-  private addCheck(target: LawyerCheck[], item: LegalMatterIntelligenceItem, tone: LawyerCheck['tone']): void {
+  private addCheck(
+    target: LawyerCheck[],
+    item: LegalMatterIntelligenceItem,
+    tone: LawyerCheck['tone'],
+    kind: LawyerCheck['kind'],
+  ): void {
     const title = this.itemTitle(item);
-    if (!title || target.some(check => check.title.toLowerCase() === title.toLowerCase())) return;
+    const stableKey = this.cleanText(item.stable_key);
+    const duplicate = target.some(check =>
+      stableKey ? check.stableKey === stableKey : check.title.toLowerCase() === title.toLowerCase()
+    );
+    if (!title || duplicate) return;
     target.push({
       title,
       detail: this.itemDetail(item),
+      kind,
       tone,
       sourceLabel: this.riskSupportLine(item),
+      sourceUrl: this.itemSourceUrl(item),
+      stableKey,
+      rank: item.display_rank ?? null,
     });
+  }
+
+  private orderedItems(items: LegalMatterIntelligenceItem[]): LegalMatterIntelligenceItem[] {
+    return [...items].sort((left, right) => {
+      const leftRank = left.display_rank ?? Number.MAX_SAFE_INTEGER;
+      const rightRank = right.display_rank ?? Number.MAX_SAFE_INTEGER;
+      return leftRank - rightRank;
+    });
+  }
+
+  private orderedAuthorities(authorities: LegalMatterIntelligenceAuthority[]): LegalMatterIntelligenceAuthority[] {
+    return [...authorities].sort((left, right) =>
+      this.rankSortValue(left.display_rank ?? null) - this.rankSortValue(right.display_rank ?? null)
+    );
+  }
+
+  private rankSortValue(value: number | null): number {
+    return value ?? Number.MAX_SAFE_INTEGER;
   }
 
   private firstSourceRefLabel(refs: Array<Record<string, unknown> | string> | undefined): string {
@@ -262,6 +393,17 @@ export class MatterIntelligenceBriefComponent {
     if (!first) return '';
     if (typeof first === 'string') return first;
     return this.cleanText(first['label'] || first['title'] || first['source_id'] || first['locator'] || 'Source');
+  }
+
+  private firstSourceRefUrl(refs: Array<Record<string, unknown> | string> | undefined): string {
+    const first = (refs ?? [])[0];
+    if (!first || typeof first === 'string') return '';
+    return this.cleanText(first['url'] || first['source_url']);
+  }
+
+  private previewText(text: string, limit: number, expanded: boolean): string {
+    if (expanded || text.length <= limit) return text;
+    return `${text.slice(0, limit).trim()}...`;
   }
 
   private cleanText(value: unknown): string {
