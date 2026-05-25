@@ -284,4 +284,29 @@ test.describe('owner chat desktop composer', () => {
     await expect(contextMenu.getByRole('button', { name: /use tools/i })).toBeVisible();
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
+
+  test('empty composer stays compact and grows with multiline input', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    const composer = page.getByPlaceholder(/ask a question/i);
+    await expect(page.getByRole('button', { name: /^Ask generally$/i })).not.toBeVisible();
+
+    const initialBox = await composer.boundingBox();
+    expect(initialBox?.height || 0).toBeLessThanOrEqual(72);
+
+    await composer.fill('Review the uploaded material\nList the key dates\nIdentify open risks\nSuggest next steps');
+    const grownBox = await composer.boundingBox();
+
+    expect(grownBox?.height || 0).toBeGreaterThan((initialBox?.height || 0) + 12);
+    expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
+  });
 });
