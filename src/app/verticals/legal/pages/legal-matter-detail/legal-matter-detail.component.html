@@ -199,6 +199,7 @@
           </section>
         } @else if (activeTab() === 'overview') {
           <app-matter-intelligence-brief
+            [matter]="currentMatter"
             [brief]="intelligenceBrief()"
             [status]="intelligenceStatus()"
             [refresh]="intelligenceRefresh()"

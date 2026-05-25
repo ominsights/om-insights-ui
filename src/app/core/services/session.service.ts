@@ -30,6 +30,7 @@ import {
   CacheMetadata,
   ContextStrategy,
   QueryRecordScope,
+  ResponseMode,
   ToolSideEffect
 } from '@core/models/tool.model';
 
@@ -42,6 +43,7 @@ export interface QueryRetrySnapshot {
   documentFilename?: string | null;
   documentFilenames?: string[];
   workspaceSearchIntent?: boolean;
+  responseMode?: ResponseMode;
   kbEntryIds?: string[];
   sessionId: string;
   idempotencyKey: string;

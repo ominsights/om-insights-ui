@@ -408,6 +408,61 @@
 
     <!-- Composer Area (the hero) -->
     <div class="border-t border-gray-100 bg-white relative">
+      <!-- Add Context Menu -->
+      @if (activeComposerPanel() === 'add_context') {
+        <app-responsive-overlay
+          [open]="true"
+          mode="auto"
+          labelledBy="chat-add-context-title"
+          panelClass="md:max-w-md"
+          (closed)="closeAllPopovers()"
+        >
+          <div overlayHeader class="w-full flex items-center justify-between gap-3">
+            <span id="chat-add-context-title" class="text-sm font-semibold text-gray-900">Add context</span>
+          </div>
+          <div overlayBody class="p-3">
+            <div class="space-y-1">
+              <button type="button" (click)="openDocumentContextPicker()" class="min-h-11 w-full flex items-center gap-3 rounded-lg px-3 text-left text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors">
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                  <lucide-icon name="file-text" [size]="18"></lucide-icon>
+                </span>
+                <span class="min-w-0">
+                  <span class="block font-medium">Use a document</span>
+                  <span class="block truncate text-xs text-gray-500">Answer from one selected file</span>
+                </span>
+              </button>
+              <button type="button" (click)="openRecordContextPicker()" [disabled]="!hasRecordScopeProviders()" class="min-h-11 w-full flex items-center gap-3 rounded-lg px-3 text-left text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 transition-colors">
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                  <lucide-icon name="folder" [size]="18"></lucide-icon>
+                </span>
+                <span class="min-w-0">
+                  <span class="block font-medium">Use a record</span>
+                  <span class="block truncate text-xs text-gray-500">{{ recordPickerTitle() }}</span>
+                </span>
+              </button>
+              <button type="button" (click)="selectWorkspaceSearchContext()" class="min-h-11 w-full flex items-center gap-3 rounded-lg px-3 text-left text-sm text-gray-700 hover:bg-purple-50 hover:text-purple-700 transition-colors">
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
+                  <lucide-icon name="search" [size]="18"></lucide-icon>
+                </span>
+                <span class="min-w-0">
+                  <span class="block font-medium">Search workspace documents</span>
+                  <span class="block truncate text-xs text-gray-500">Use all uploaded documents intentionally</span>
+                </span>
+              </button>
+              <button type="button" (click)="openToolContextPicker()" class="min-h-11 w-full flex items-center gap-3 rounded-lg px-3 text-left text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <lucide-icon name="wrench" [size]="18"></lucide-icon>
+                </span>
+                <span class="min-w-0">
+                  <span class="block font-medium">Use tools</span>
+                  <span class="block truncate text-xs text-gray-500">Add explicit tool capabilities</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </app-responsive-overlay>
+      }
+
       <!-- Tool Picker Popover -->
       @if (showToolPicker()) {
         <app-responsive-overlay
@@ -415,7 +470,7 @@
           mode="auto"
           labelledBy="chat-tool-picker-title"
           panelClass="md:max-w-4xl"
-          (closed)="showToolPicker.set(false)"
+          (closed)="closeAllPopovers()"
         >
           <div overlayHeader class="w-full flex items-center justify-between gap-3">
               <span id="chat-tool-picker-title" class="text-sm font-medium text-gray-700">Select tools</span>
@@ -458,7 +513,7 @@
           mode="auto"
           labelledBy="chat-document-picker-title"
           panelClass="md:max-w-4xl"
-          (closed)="showDocumentPicker.set(false)"
+          (closed)="closeAllPopovers()"
         >
           <div overlayHeader>
             <span id="chat-document-picker-title" class="text-sm font-medium text-gray-700">Select document</span>
@@ -466,8 +521,8 @@
           <div overlayBody class="overflow-hidden">
             <app-document-picker
               [visible]="true"
-              (documentSelected)="onDocumentSelected($event); showDocumentPicker.set(false)"
-              (documentRemoved)="onDocumentRemoved(); showDocumentPicker.set(false)"
+              (documentSelected)="onDocumentSelected($event); closeAllPopovers()"
+              (documentRemoved)="onDocumentRemoved(); closeAllPopovers()"
             />
           </div>
         </app-responsive-overlay>
@@ -480,7 +535,7 @@
           mode="auto"
           labelledBy="chat-record-picker-title"
           panelClass="md:max-w-4xl"
-          (closed)="showScopePicker.set(false)"
+          (closed)="closeAllPopovers()"
         >
           <div overlayHeader class="w-full flex items-center justify-between gap-3">
             <span id="chat-record-picker-title" class="text-sm font-medium text-gray-700">{{ recordPickerTitle() }}</span>
@@ -543,122 +598,134 @@
       }
 
       <!-- Composer -->
-      <div class="mx-auto px-4 sm:px-6 py-4 transition-all duration-300" [class]="showSidebar() ? 'max-w-4xl' : 'max-w-5xl'">
-        <!-- Context Chips (scope + selected tools) -->
-        <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="inline-flex max-w-full items-center gap-1 px-2 py-0.5 bg-gray-50 border border-gray-200 rounded-full text-xs text-gray-600">
-              <span class="font-semibold">Scope</span>
+      <div class="mx-auto px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-4 transition-all duration-300" [class]="showSidebar() ? 'max-w-4xl' : 'max-w-5xl'">
+        @if (composerRecommendations().length > 0) {
+          <div class="mb-2 flex flex-wrap items-center gap-1.5">
+            @for (recommendation of composerRecommendations(); track recommendation.label) {
+              <button type="button"
+                      (click)="handleComposerRecommendation(recommendation); $event.stopPropagation()"
+                      class="min-h-9 rounded-full border border-gray-200 bg-white px-3 text-xs font-medium text-gray-600 shadow-sm hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">
+                {{ recommendation.label }}
+              </button>
+            }
+          </div>
+        }
+
+        <div class="rounded-2xl border border-gray-200 bg-white p-2 shadow-sm focus-within:border-emerald-300 focus-within:ring-2 focus-within:ring-emerald-100">
+          <div class="flex flex-wrap items-center gap-1.5 px-1 pb-2">
+            <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600">
+              <lucide-icon name="sparkles" [size]="13"></lucide-icon>
               <span class="max-w-72 truncate" [title]="activeComposerScopeLabel()">{{ activeComposerScopeLabel() }}</span>
             </span>
             @if (recordScope(); as record) {
-              <span class="inline-flex max-w-full items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
-                <span class="font-semibold">{{ providerForRecord(record)?.singularLabel || record.kind }}</span>
+              <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                <span>{{ providerForRecord(record)?.singularLabel || record.kind }}</span>
                 <span class="max-w-52 truncate" [title]="record.title">{{ record.title }}</span>
-                <button type="button" (click)="clearRecordScope()" class="hover:text-blue-900" [attr.aria-label]="'Remove selected ' + (providerForRecord(record)?.singularLabel || record.kind)">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-              </span>
-            }
-            @for (tool of selectedTools(); track tool.tool_id) {
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs text-emerald-700">
-                <span class="font-semibold">Using</span>
-                {{ tool.name }}
-                <button type="button" (click)="removeSelectedTool(tool.tool_id)" class="hover:text-emerald-900" [attr.aria-label]="'Remove ' + tool.name">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                <button type="button" (click)="clearRecordScope()" class="min-h-5 min-w-5 rounded-full hover:bg-blue-100" [attr.aria-label]="'Remove selected ' + (providerForRecord(record)?.singularLabel || record.kind)">
+                  <lucide-icon name="x" [size]="12"></lucide-icon>
                 </button>
               </span>
             }
             @if (selectedDocument()) {
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-700">
-                {{ selectedDocument()!.filename.length > 25 ? selectedDocument()!.filename.substring(0, 25) + '...' : selectedDocument()!.filename }}
-                <button type="button" (click)="onDocumentRemoved()" class="hover:text-blue-900" aria-label="Remove selected document">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                <span class="max-w-52 truncate" [title]="selectedDocument()!.filename">{{ selectedDocument()!.filename }}</span>
+                <button type="button" (click)="onDocumentRemoved()" class="min-h-5 min-w-5 rounded-full hover:bg-blue-100" aria-label="Remove selected document">
+                  <lucide-icon name="x" [size]="12"></lucide-icon>
+                </button>
+              </span>
+            }
+            @if (workspaceSearchSelected()) {
+              <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700">
+                <lucide-icon name="search" [size]="13"></lucide-icon>
+                <span>Workspace search</span>
+                <button type="button" (click)="clearWorkspaceSearch()" class="min-h-5 min-w-5 rounded-full hover:bg-purple-100" aria-label="Remove workspace search">
+                  <lucide-icon name="x" [size]="12"></lucide-icon>
+                </button>
+              </span>
+            }
+            @for (tool of selectedTools(); track tool.tool_id) {
+              <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                <span class="max-w-44 truncate" [title]="tool.name">{{ tool.name }}</span>
+                <button type="button" (click)="removeSelectedTool(tool.tool_id)" class="min-h-5 min-w-5 rounded-full hover:bg-emerald-100" [attr.aria-label]="'Remove ' + tool.name">
+                  <lucide-icon name="x" [size]="12"></lucide-icon>
                 </button>
               </span>
             }
           </div>
 
-        <!-- Input Row: [tools btn] [docs btn] [record btn] [textarea] [send btn] -->
-        <div class="flex flex-wrap sm:flex-nowrap items-end gap-2">
-          <!-- Tool button -->
-          <button type="button"
-            (click)="toggleToolPicker(); $event.stopPropagation()"
-                  class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
-                  [class]="showToolPicker() || selectedTools().length > 0 ? 'bg-emerald-100 text-emerald-600' : 'hover:bg-gray-100 text-gray-400'"
-                  title="Select tools (optional)"
-                  aria-label="Select tools">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
-          </button>
-
-          <!-- Document button with onboarding tooltip -->
-          <div class="relative order-1 sm:order-none flex-shrink-0">
-            @if (showDocTip()) {
-              <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 animate-fade-in">
-                <div class="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 whitespace-nowrap shadow-lg flex items-center gap-2">
-                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                  <span>Attach a document for more accurate analysis</span>
-                  <button type="button"
-                    (click)="dismissDocTip(); $event.stopPropagation()"
-                    class="ml-1 text-gray-400 hover:text-white"
-                    aria-label="Dismiss document tip">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                  </button>
-                </div>
-                <div class="w-2 h-2 bg-gray-900 rotate-45 mx-auto -mt-1"></div>
+          @if (scopeClarification()) {
+            <div class="mb-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <p class="text-sm font-semibold text-amber-900">Should I answer generally, or use your workspace documents for a source-backed answer?</p>
+              <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+                <button type="button" (click)="answerScopeClarificationGenerally()" class="min-h-11 rounded-lg border border-amber-200 bg-white px-3 text-sm font-medium text-amber-800 hover:bg-amber-100">
+                  Answer generally
+                </button>
+                <button type="button" (click)="searchWorkspaceFromClarification()" class="min-h-11 rounded-lg bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700">
+                  Search workspace documents
+                </button>
+                <button type="button" (click)="chooseContextFromClarification()" class="min-h-11 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  Choose context
+                </button>
               </div>
-            }
-            <button type="button"
-              (click)="toggleDocumentPicker(); dismissDocTip(); $event.stopPropagation()"
-                    class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors mb-0.5"
-                    [class]="showDocumentPicker() || selectedDocument() ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-400'"
-                    title="Attach document (optional)"
-                    aria-label="Attach document">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+            </div>
+          }
+
+          @if (showDocTip()) {
+            <div class="mb-2 flex items-center justify-between gap-2 rounded-lg bg-gray-900 px-3 py-2 text-xs text-white shadow-lg">
+              <span>Attach a document for more accurate analysis</span>
+              <button type="button" (click)="dismissDocTip(); $event.stopPropagation()" class="min-h-7 min-w-7 rounded-md text-gray-300 hover:bg-white/10 hover:text-white" aria-label="Dismiss document tip">
+                <lucide-icon name="x" [size]="14"></lucide-icon>
+              </button>
+            </div>
+          }
+
+          <textarea #queryInput [ngModel]="queryText" (ngModelChange)="onQueryTextChanged($event)" (keydown)="onKeydown($event)"
+                    (input)="autoGrowTextarea($event)"
+                    (focus)="closeAllPopovers()"
+                    inputmode="text"
+                    [placeholder]="activePlaceholder()"
+                    rows="3"
+                    class="min-h-28 max-h-56 w-full resize-none overflow-y-auto rounded-xl border-0 bg-transparent px-2 py-2 text-base text-gray-900 outline-none placeholder:text-gray-400 focus:ring-0"
+                    [disabled]="isActiveSessionQuerying()"></textarea>
+
+          <div class="flex flex-col gap-2 border-t border-gray-100 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <button type="button"
+                      (click)="toggleAddContextPanel(); $event.stopPropagation()"
+                      class="min-h-11 inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-gray-700 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                      [class.border-emerald-200]="activeComposerPanel() === 'add_context'"
+                      [class.bg-emerald-50]="activeComposerPanel() === 'add_context'"
+                      aria-label="Add context"
+                      title="Add context">
+                <lucide-icon name="plus" [size]="17"></lucide-icon>
+                <span>Add context</span>
+                <lucide-icon name="chevron-down" [size]="15"></lucide-icon>
+              </button>
+
+              <div class="flex items-center gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1">
+                <span class="px-2 text-xs font-semibold text-gray-500">Mode</span>
+                @for (profile of answerProfiles; track profile.id) {
+                  <button type="button"
+                          (click)="setAnswerProfile(profile.id)"
+                          class="min-h-9 rounded-lg px-2.5 text-xs font-semibold transition-colors"
+                          [class]="answerProfile() === profile.id ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-500 hover:bg-white hover:text-gray-700'"
+                          [attr.aria-pressed]="answerProfile() === profile.id">
+                    {{ profile.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <button type="button" (click)="onSubmit()" [disabled]="!queryText.trim() || isActiveSessionQuerying()"
+                    class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200"
+                    aria-label="Send message">
+              @if (isActiveSessionQuerying()) {
+                <svg class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+              } @else {
+                <lucide-icon name="send" [size]="18"></lucide-icon>
+              }
             </button>
           </div>
-
-          <!-- Record button -->
-          <button type="button"
-            (click)="toggleScopePicker(); $event.stopPropagation()"
-                  class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
-                  [class]="showScopePicker() || isRecordScoped() ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-400'"
-                  [disabled]="!hasRecordScopeProviders()"
-                  [title]="recordPickerTitle()"
-                  [attr.aria-label]="recordPickerTitle()">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M7 4h7l3 3v13a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2z"/></svg>
-          </button>
-
-          <button type="button"
-            (click)="toggleWorkspaceSearch(); $event.stopPropagation()"
-                  class="order-1 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg transition-colors flex-shrink-0 mb-0.5"
-                  [class]="workspaceSearchSelected() ? 'bg-indigo-100 text-indigo-600' : 'hover:bg-gray-100 text-gray-400'"
-                  title="Search workspace documents"
-                  aria-label="Search workspace documents">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 18a7 7 0 110-14 7 7 0 010 14z"/></svg>
-          </button>
-
-          <!-- Textarea -->
-          <div class="order-2 sm:order-none flex-1 basis-[calc(100%-3.25rem)] sm:basis-auto min-w-0">
-          <textarea #queryInput [(ngModel)]="queryText" (keydown)="onKeydown($event)"
-                      (input)="autoGrowTextarea($event)"
-                      (focus)="closeAllPopovers()"
-                      inputmode="text"
-                      [placeholder]="activePlaceholder()"
-                      rows="1"
-                      class="w-full px-3 py-2.5 border border-gray-200 rounded-xl resize-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-base bg-gray-50 focus:bg-white transition-colors max-h-40 overflow-y-auto"
-                      [disabled]="isActiveSessionQuerying()"></textarea>
-          </div>
-
-          <!-- Send button -->
-          <button type="button" (click)="onSubmit()" [disabled]="!queryText.trim() || isActiveSessionQuerying()"
-                  class="order-3 sm:order-none min-w-11 min-h-11 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:cursor-not-allowed text-white rounded-xl transition-colors flex-shrink-0 mb-0.5"
-                  aria-label="Send message">
-            @if (isActiveSessionQuerying()) {
-              <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-            } @else {
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-            }
-          </button>
         </div>
       </div>
     </div>
