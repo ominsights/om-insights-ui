@@ -34,7 +34,7 @@ import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 import { ConfirmDialogComponent } from '@shared/components/modals';
-import { recordScopeProviderForDomain, recordScopeProviderForKind } from '../../../verticals/vertical-manifest';
+import { recordScopeProviderForDomain, recordScopeProviderForKind, recordScopeProviderForScope } from '../../../verticals/vertical-manifest';
 import {
   ChevronDown,
   FileText,
@@ -486,7 +486,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (!record) {
       return null;
     }
-    return recordScopeProviderForKind(record.kind);
+    return recordScopeProviderForScope(record.domain, record.kind);
   }
 
   recordTypeTitle(record: RecordScopeDescriptor): string {
@@ -1715,7 +1715,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   getRecordScopeCoverage(message: ChatMessage): string | null {
     const recordScope = message.structuredData?.['record_scope'] as Record<string, unknown> | undefined;
     if (recordScope) {
-      const provider = recordScopeProviderForKind(String(recordScope['kind'] || ''));
+      const provider = recordScopeProviderForScope(
+        String(recordScope['domain'] || ''),
+        String(recordScope['kind'] || ''),
+      );
       return provider?.responseCoverageLabel(recordScope) || this.genericRecordCoverageLabel(recordScope);
     }
     return null;
@@ -1723,6 +1726,15 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   getAnswerBasisLabel(message: ChatMessage): string | null {
     const basis = String(message.contextStrategy?.actual?.answer_basis || '').trim();
+    const hasRecordScope = Boolean(message.structuredData?.['record_scope']);
+    if (hasRecordScope && [
+      'selected_record_documents',
+      'selected_record_context',
+      'selected_record_mixed',
+      'no_record_context',
+    ].includes(basis)) {
+      return null;
+    }
     switch (basis) {
       case 'model':
         return 'Answered without searching your documents';
@@ -1730,12 +1742,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         return 'Answered from selected document';
       case 'selected_record_documents':
         return 'Answered from selected record documents';
+      case 'selected_record_context':
+        return 'Answered from selected record context';
+      case 'selected_record_mixed':
+        return 'Answered from selected record and linked documents';
       case 'workspace_documents':
         return 'Searched workspace documents';
       case 'external_or_tool':
         return 'Used tools or external research';
-      case 'no_linked_documents':
-        return 'No linked documents in this record';
+      case 'no_record_context':
+        return 'No usable context in this record';
       case 'documents':
         return 'Used document evidence';
       default:
@@ -1759,8 +1775,40 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   private genericRecordCoverageLabel(scopeData: Record<string, unknown>): string {
     const linkedDocuments = Number(scopeData['linked_document_count'] || 0);
-    const documentLabel = linkedDocuments === 1 ? '1 linked document' : `${linkedDocuments} linked documents`;
-    return `Answered from ${documentLabel} in this record`;
+    const skippedDocuments = Number(scopeData['skipped_unready_document_count'] || 0);
+    const sourceTypes = Array.isArray(scopeData['source_types'])
+      ? new Set(scopeData['source_types'].map(item => String(item || '').trim()).filter(Boolean))
+      : new Set<string>();
+    if (linkedDocuments === 0 && skippedDocuments > 0 && sourceTypes.has('record_documents')) {
+      return 'Linked documents are still processing';
+    }
+    const labels: string[] = [];
+    if (sourceTypes.has('record_details')) {
+      labels.push('record details');
+    }
+    if (sourceTypes.has('record_events')) {
+      labels.push('record timeline');
+    }
+    if (sourceTypes.has('record_actions')) {
+      labels.push('record actions');
+    }
+    if (linkedDocuments > 0 || sourceTypes.has('record_documents')) {
+      labels.push(linkedDocuments === 1 ? '1 linked document' : 'linked documents');
+    }
+    if (!labels.length) {
+      return 'No usable context in this record';
+    }
+    return `Answered from ${this.joinRecordCoverageLabels(labels)}`;
+  }
+
+  private joinRecordCoverageLabels(labels: string[]): string {
+    if (labels.length <= 1) {
+      return labels[0] || '';
+    }
+    if (labels.length === 2) {
+      return `${labels[0]} and ${labels[1]}`;
+    }
+    return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
   }
 
   hasLaterAssistantSuccess(message: ChatMessage): boolean {

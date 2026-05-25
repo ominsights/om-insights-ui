@@ -9,10 +9,10 @@ import type { Project } from '@core/models/business.model';
 import type { RecordScopeDescriptor, RecordScopeProvider } from '@core/contracts/record-scope.contract';
 
 const WORKSPACE_PROJECT_PROMPTS = [
+  { icon: '📌', text: 'What is this project about?' },
   { icon: '📄', text: 'Summarize the documents in this project' },
   { icon: '🔎', text: 'Which documents mention the key risks?' },
   { icon: '✅', text: 'What action items appear in this project?' },
-  { icon: '📌', text: 'What is not found in the linked project sources?' },
 ] as const;
 
 export const WORKSPACE_PROJECT_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
@@ -73,12 +73,50 @@ export const WORKSPACE_PROJECT_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
     };
   },
   coverageLabel(scope: RecordScopeDescriptor): string {
+    if (scope.linkedDocumentCount <= 0) {
+      return 'Project details and linked documents when available';
+    }
     const label = scope.linkedDocumentCount === 1 ? '1 project document' : `${scope.linkedDocumentCount} project documents`;
-    return `${label} · project-only search`;
+    return `${label} available`;
   },
   responseCoverageLabel(scopeData: Record<string, unknown>): string | null {
     const linkedDocuments = Number(scopeData['linked_document_count'] || 0);
-    const documentLabel = linkedDocuments === 1 ? '1 linked document' : `${linkedDocuments} linked documents`;
-    return `Answered from ${documentLabel} in this record`;
+    const skippedDocuments = Number(scopeData['skipped_unready_document_count'] || 0);
+    const details = Number(scopeData['record_detail_count'] || 0);
+    const sourceTypes = toStringSet(scopeData['source_types']);
+
+    if (linkedDocuments === 0 && skippedDocuments > 0 && sourceTypes.has('record_documents')) {
+      return 'Linked project documents are still processing';
+    }
+
+    const labels: string[] = [];
+    if (details > 0 || sourceTypes.has('record_details')) {
+      labels.push('project details');
+    }
+    if (linkedDocuments > 0 || sourceTypes.has('record_documents')) {
+      labels.push(linkedDocuments === 1 ? '1 linked project document' : 'linked project documents');
+    }
+
+    if (!labels.length) {
+      return 'No usable context in this project';
+    }
+    return `Answered from ${joinLabels(labels)}`;
   },
 };
+
+function toStringSet(value: unknown): Set<string> {
+  if (!Array.isArray(value)) {
+    return new Set();
+  }
+  return new Set(value.map(item => String(item || '').trim()).filter(Boolean));
+}
+
+function joinLabels(labels: string[]): string {
+  if (labels.length <= 1) {
+    return labels[0] || '';
+  }
+  if (labels.length === 2) {
+    return `${labels[0]} and ${labels[1]}`;
+  }
+  return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
+}

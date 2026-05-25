@@ -263,10 +263,12 @@ export interface ContextStrategyActual {
   tool_result_count?: number;
   scope_mode?: 'general' | 'document' | 'record' | 'workspace_search' | 'empty_record' | 'continued' | string;
   scope_source?: string | null;
-  answer_basis?: 'model' | 'selected_document' | 'selected_record_documents' | 'workspace_documents' | 'documents' | 'external_or_tool' | 'no_linked_documents' | string;
+  answer_basis?: 'model' | 'selected_document' | 'selected_record_documents' | 'selected_record_context' | 'selected_record_mixed' | 'workspace_documents' | 'documents' | 'external_or_tool' | 'no_record_context' | string;
   record_scope_domain?: string | null;
   record_scope_kind?: string | null;
   record_scope_id?: string | null;
+  record_context_source_count?: number;
+  record_context_source_types?: string[];
   document_count?: number;
   document_intent_without_scope?: boolean;
   workspace_search_intent?: boolean;

@@ -35,10 +35,11 @@ export const LEGAL_WORKSPACE_NAV_ITEMS = [
 ] as const satisfies readonly WorkspaceVerticalNavItem[];
 
 const LEGAL_MATTER_PROMPTS = [
+  { icon: '👥', text: 'Who are the parties in this matter?' },
+  { icon: '👤', text: 'Who is respondent 2?' },
   { icon: '📄', text: 'What did the last order say?' },
   { icon: '✅', text: 'What directions are still pending?' },
-  { icon: '🔎', text: 'Where are costs or compliance mentioned?' },
-  { icon: '📌', text: 'What is not found in the linked matter sources?' },
+  { icon: '🔎', text: 'What happened at the last hearing?' },
 ] as const;
 
 export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
@@ -101,18 +102,59 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
     };
   },
   coverageLabel(scope: RecordScopeDescriptor): string {
-    const label = scope.linkedDocumentCount === 1
-      ? '1 linked document'
-      : `${scope.linkedDocumentCount} linked documents`;
-    return `${label} · court timeline · verified directions`;
+    const documentLabel = scope.linkedDocumentCount === 1
+      ? '1 linked document available'
+      : scope.linkedDocumentCount > 1
+        ? `${scope.linkedDocumentCount} linked documents available`
+        : 'Matter details, timeline, and directions when available';
+    return documentLabel;
   },
   responseCoverageLabel(scopeData: Record<string, unknown>): string | null {
     const linkedDocuments = Number(scopeData['linked_document_count'] || 0);
-    const timelineEvents = Number(scopeData['timeline_event_count'] || 0);
-    const verifiedDirections = Number(scopeData['verified_obligation_count'] || 0);
-    const documentLabel = linkedDocuments === 1 ? '1 linked document' : `${linkedDocuments} linked documents`;
-    const timelineLabel = timelineEvents === 1 ? '1 court event' : `${timelineEvents} court events`;
-    const directionLabel = verifiedDirections === 1 ? '1 verified direction' : `${verifiedDirections} verified directions`;
-    return `Answered from ${documentLabel}, ${timelineLabel}, and ${directionLabel}`;
+    const skippedDocuments = Number(scopeData['skipped_unready_document_count'] || 0);
+    const details = Number(scopeData['record_detail_count'] || 0);
+    const events = Number(scopeData['event_count'] || scopeData['timeline_event_count'] || 0);
+    const actions = Number(scopeData['action_count'] || scopeData['verified_obligation_count'] || 0);
+    const sourceTypes = toStringSet(scopeData['source_types']);
+
+    if (linkedDocuments === 0 && skippedDocuments > 0 && sourceTypes.has('record_documents')) {
+      return 'Linked matter documents are still processing';
+    }
+
+    const labels: string[] = [];
+    if (details > 0 || sourceTypes.has('record_details')) {
+      labels.push('matter details');
+    }
+    if (events > 0 || sourceTypes.has('record_events')) {
+      labels.push(events === 1 ? '1 court event' : 'court timeline');
+    }
+    if (actions > 0 || sourceTypes.has('record_actions')) {
+      labels.push(actions === 1 ? '1 verified direction' : 'verified directions');
+    }
+    if (linkedDocuments > 0 || sourceTypes.has('record_documents')) {
+      labels.push(linkedDocuments === 1 ? '1 linked matter document' : 'linked matter documents');
+    }
+
+    if (!labels.length) {
+      return 'No usable context in this matter';
+    }
+    return `Answered from ${joinLabels(labels)}`;
   },
 };
+
+function toStringSet(value: unknown): Set<string> {
+  if (!Array.isArray(value)) {
+    return new Set();
+  }
+  return new Set(value.map(item => String(item || '').trim()).filter(Boolean));
+}
+
+function joinLabels(labels: string[]): string {
+  if (labels.length <= 1) {
+    return labels[0] || '';
+  }
+  if (labels.length === 2) {
+    return `${labels[0]} and ${labels[1]}`;
+  }
+  return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
+}
