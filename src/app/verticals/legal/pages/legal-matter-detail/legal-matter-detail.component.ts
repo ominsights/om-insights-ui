@@ -579,6 +579,10 @@ export class LegalMatterDetailComponent implements OnInit {
     }
     return 'Matter is up to date.';
   });
+  readonly headerActionSentence = computed(() => {
+    const sentence = this.actionSentence();
+    return sentence === 'Matter is up to date.' ? '' : sentence;
+  });
   readonly preparationActionHeading = computed(() =>
     this.hasTerminalLifecycle() ? 'What to verify next' : 'What to do before hearing'
   );

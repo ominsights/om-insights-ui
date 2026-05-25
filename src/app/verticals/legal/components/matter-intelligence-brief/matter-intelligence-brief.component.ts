@@ -7,6 +7,7 @@ import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import {
   BookOpen,
+  Brain,
   ChevronDown,
   ChevronUp,
   Check,
@@ -19,11 +20,11 @@ import {
   LUCIDE_ICONS,
   RefreshCw,
   Scale,
-  ShieldCheck,
   TriangleAlert,
 } from 'lucide-angular';
 import {
   LegalMatter,
+  LegalMatterIntelligenceChange,
   LegalMatterIntelligenceAuthority,
   LegalMatterIntelligenceBrief,
   LegalMatterIntelligenceItem,
@@ -40,6 +41,9 @@ interface LawyerCheck {
   sourceUrl: string;
   stableKey: string;
   rank: number | null;
+  stateLabel: string;
+  stateClass: string;
+  stateReason: string;
 }
 
 const STATUS_PREVIEW_LENGTH = 260;
@@ -48,6 +52,7 @@ const DEFAULT_ISSUE_LIMIT = 4;
 const DEFAULT_AUTHORITY_LIMIT = 3;
 const DEFAULT_RISK_LIMIT = 3;
 const DEFAULT_CHECK_LIMIT = 5;
+const DEFAULT_SOURCE_LIMIT = 5;
 
 @Component({
   selector: 'app-matter-intelligence-brief',
@@ -59,6 +64,7 @@ const DEFAULT_CHECK_LIMIT = 5;
       multi: true,
       useValue: new LucideIconProvider({
         BookOpen,
+        Brain,
         ChevronDown,
         ChevronUp,
         Check,
@@ -68,7 +74,6 @@ const DEFAULT_CHECK_LIMIT = 5;
         LoaderCircle,
         RefreshCw,
         Scale,
-        ShieldCheck,
         TriangleAlert,
       }),
     },
@@ -92,10 +97,18 @@ export class MatterIntelligenceBriefComponent {
   readonly authoritiesExpanded = signal(false);
   readonly risksExpanded = signal(false);
   readonly checksExpanded = signal(false);
+  readonly changesExpanded = signal(false);
+  readonly sourcesExpanded = signal(false);
 
   readonly hasBrief = computed(() => Boolean(this.brief()));
   readonly isPending = computed(() => ['queued', 'pending'].includes(this.status()?.run_status ?? ''));
-  readonly canRefresh = computed(() => Boolean(this.refresh()?.can_refresh) && !this.refreshing() && !this.loading());
+  readonly isRefreshInProgress = computed(() =>
+    this.refreshing()
+    || ['queued', 'pending'].includes(this.refresh()?.refresh_status ?? '')
+    || ['queued', 'pending'].includes(this.status()?.run_status ?? '')
+  );
+  readonly canRefresh = computed(() => Boolean(this.refresh()?.can_refresh) && !this.isRefreshInProgress() && !this.loading());
+  readonly showRefreshControl = computed(() => !this.loading() && (this.canRefresh() || this.isRefreshInProgress()));
   readonly hasUpdateWaiting = computed(() => {
     const refresh = this.refresh();
     return refresh?.refresh_mode === 'court_refresh_required'
@@ -103,6 +116,16 @@ export class MatterIntelligenceBriefComponent {
       || refresh?.summary_delta_status === 'has_delta'
       || (refresh?.new_delta_count ?? 0) > 0;
   });
+  readonly changeLog = computed(() => this.brief()?.change_log ?? []);
+  readonly changeSummary = computed(() => this.brief()?.change_summary ?? null);
+  readonly hasChangeStory = computed(() => {
+    const summary = this.changeSummary();
+    return Boolean(summary && (summary.total_changes || summary.no_safe_changes));
+  });
+  readonly visibleSources = computed(() =>
+    this.sourcesExpanded() ? (this.brief()?.sources_checked ?? []) : (this.brief()?.sources_checked ?? []).slice(0, DEFAULT_SOURCE_LIMIT)
+  );
+  readonly hiddenSourceCount = computed(() => Math.max(0, (this.brief()?.sources_checked ?? []).length - this.visibleSources().length));
 
   readonly matterLine = computed(() => {
     const matter = this.matter();
@@ -114,7 +137,6 @@ export class MatterIntelligenceBriefComponent {
     ].filter(Boolean);
     return parts.join(' · ') || 'Matter context';
   });
-  readonly matterTitle = computed(() => this.cleanText(this.matter()?.title));
 
   readonly currentStatus = computed(() => {
     const brief = this.brief();
@@ -214,12 +236,84 @@ export class MatterIntelligenceBriefComponent {
   }
 
   refreshButtonLabel(): string {
-    if (this.refreshing()) return 'Updating...';
+    if (this.isRefreshInProgress()) return 'Updating brief...';
     const refresh = this.refresh();
-    if (refresh?.refresh_mode === 'court_refresh_required') return 'Update with latest court record';
-    if (refresh?.refresh_mode === 'research_refresh_suggested') return 'Recheck authorities';
-    if (this.hasUpdateWaiting()) return 'Refresh with new material';
-    return 'Update brief';
+    if (refresh?.refresh_mode === 'court_refresh_required') return 'Update brief with latest court record';
+    if (refresh?.refresh_mode === 'research_refresh_suggested') return 'Recheck brief authorities';
+    if (this.hasUpdateWaiting()) return 'Refresh brief with new material';
+    return 'Refresh brief';
+  }
+
+  summaryStateLabel(): string {
+    if (this.loading()) return 'Checking brief';
+    if (this.isRefreshInProgress()) return 'Updating brief';
+    if (this.status()?.run_status === 'failed') return 'Brief needs retry';
+    if (!this.brief()) return 'Brief not ready';
+    return this.refreshLabel();
+  }
+
+  summaryStateClass(): string {
+    if (this.isRefreshInProgress()) return 'border-teal-200 bg-teal-50 text-teal-800';
+    if (this.status()?.run_status === 'failed') return 'border-amber-200 bg-amber-50 text-amber-800';
+    if (!this.brief()) return 'border-slate-200 bg-slate-50 text-slate-700';
+    return this.refreshChipClass();
+  }
+
+  changeStoryTitle(): string {
+    const summary = this.changeSummary();
+    if (summary?.no_safe_changes) return 'No safe summary changes found';
+    if (summary?.total_changes) {
+      return `${summary.total_changes} checked-material ${summary.total_changes === 1 ? 'change' : 'changes'} applied`;
+    }
+    return 'Summary change record';
+  }
+
+  changeStoryDetail(): string {
+    const summary = this.changeSummary();
+    if (summary?.no_safe_changes) {
+      return summary.no_safe_changes_message || 'Reviewed the new source material without changing the brief.';
+    }
+    const parts = [
+      this.countLabel(summary?.risk_changes ?? 0, 'risk'),
+      this.countLabel(summary?.attention_changes ?? 0, 'lawyer check'),
+      this.countLabel(summary?.issue_changes ?? 0, 'issue'),
+      this.countLabel(summary?.source_ref_changes ?? 0, 'source note'),
+    ].filter(Boolean);
+    const changed = parts.length ? parts.join(' · ') : 'No visible section changes';
+    const preserved = summary?.stable_sections_preserved?.length ? 'Core facts and authorities stayed preserved.' : '';
+    return [changed, preserved].filter(Boolean).join(' ');
+  }
+
+  changeSectionLabel(section: string | null | undefined): string {
+    const value = this.cleanText(section);
+    if (value === 'risk_flags') return 'Risk flags';
+    if (value === 'lawyer_attention_points') return 'Lawyer checks';
+    if (value === 'key_issues') return 'Case turns on';
+    if (value === 'source_refs') return 'Checked material';
+    if (value === 'current_status') return 'Current status';
+    return value ? value.replace(/_/g, ' ') : 'Brief';
+  }
+
+  changeOperationLabel(change: LegalMatterIntelligenceChange): string {
+    const value = this.cleanText(change.operation);
+    if (value === 'upsert') return 'Updated';
+    if (value === 'resolve') return 'Resolved';
+    if (value === 'add_ref') return 'Source added';
+    if (value === 'remove_ref') return 'Source removed';
+    return value ? value.replace(/_/g, ' ') : 'Changed';
+  }
+
+  changeSourceLine(change: LegalMatterIntelligenceChange): string {
+    return this.sourceRefLabels(change.source_refs).join(' · ');
+  }
+
+  sourceTypeLabel(type: string | null | undefined): string {
+    const value = this.cleanText(type);
+    if (value === 'court_snapshot') return 'Court record';
+    if (value === 'uploaded_document') return 'Uploaded file';
+    if (value === 'lawyer_note') return 'Lawyer note';
+    if (value === 'indian_kanoon_authority') return 'Authority';
+    return value ? value.replace(/_/g, ' ') : 'Source';
   }
 
   emptyStateText(): string {
@@ -260,6 +354,34 @@ export class MatterIntelligenceBriefComponent {
 
   riskSupportLine(item: LegalMatterIntelligenceItem): string {
     return this.cleanText(item.source_label || item.provider || this.firstSourceRefLabel(item.source_refs));
+  }
+
+  itemStateLabel(item: LegalMatterIntelligenceItem): string {
+    const state = this.itemStateKey(item);
+    if (state === 'resolved') return 'Resolved';
+    if (state === 'new') return 'New';
+    if (state === 'updated') return 'Updated';
+    if (state === 'below_cap') return 'Hidden below default view';
+    return '';
+  }
+
+  itemStateClass(item: LegalMatterIntelligenceItem): string {
+    const state = this.itemStateKey(item);
+    if (state === 'resolved') return 'border-slate-300 bg-slate-100 text-slate-700';
+    if (state === 'new') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    if (state === 'updated') return 'border-sky-200 bg-sky-50 text-sky-800';
+    if (state === 'below_cap') return 'border-slate-200 bg-white text-slate-600';
+    return '';
+  }
+
+  itemStateReason(item: LegalMatterIntelligenceItem): string {
+    return this.cleanText(item.resolved_reason || item.change_reason || item.display_reason);
+  }
+
+  hiddenRiskButtonLabel(): string {
+    const count = this.hiddenRiskCount();
+    if (this.risksExpanded()) return 'Show fewer risks';
+    return `Show ${count} more ${count === 1 ? 'risk' : 'risks'}`;
   }
 
   authorityMeta(authority: LegalMatterIntelligenceAuthority): string {
@@ -332,6 +454,14 @@ export class MatterIntelligenceBriefComponent {
     this.checksExpanded.set(!this.checksExpanded());
   }
 
+  toggleChanges(): void {
+    this.changesExpanded.set(!this.changesExpanded());
+  }
+
+  toggleSources(): void {
+    this.sourcesExpanded.set(!this.sourcesExpanded());
+  }
+
   private authorityCards(): LegalMatterIntelligenceAuthority[] {
     const brief = this.brief();
     if (!brief) return [];
@@ -367,6 +497,9 @@ export class MatterIntelligenceBriefComponent {
       sourceUrl: this.itemSourceUrl(item),
       stableKey,
       rank: item.display_rank ?? null,
+      stateLabel: this.itemStateLabel(item),
+      stateClass: this.itemStateClass(item),
+      stateReason: this.itemStateReason(item),
     });
   }
 
@@ -388,6 +521,15 @@ export class MatterIntelligenceBriefComponent {
     return value ?? Number.MAX_SAFE_INTEGER;
   }
 
+  private itemStateKey(item: LegalMatterIntelligenceItem): string {
+    const changeStatus = this.cleanText(item.change_status);
+    if (this.cleanText(item.resolution_status) === 'resolved' || changeStatus === 'resolved') return 'resolved';
+    if (changeStatus === 'new') return 'new';
+    if (changeStatus === 'updated') return 'updated';
+    if (item.below_display_cap) return 'below_cap';
+    return '';
+  }
+
   private firstSourceRefLabel(refs: Array<Record<string, unknown> | string> | undefined): string {
     const first = (refs ?? [])[0];
     if (!first) return '';
@@ -399,6 +541,16 @@ export class MatterIntelligenceBriefComponent {
     const first = (refs ?? [])[0];
     if (!first || typeof first === 'string') return '';
     return this.cleanText(first['url'] || first['source_url']);
+  }
+
+  private sourceRefLabels(refs: Array<Record<string, unknown> | string> | undefined): string[] {
+    return (refs ?? [])
+      .map(ref => {
+        if (typeof ref === 'string') return ref;
+        return this.cleanText(ref['label'] || ref['title'] || ref['source_id'] || ref['locator'] || 'Source');
+      })
+      .filter(Boolean)
+      .slice(0, 3);
   }
 
   private previewText(text: string, limit: number, expanded: boolean): string {
