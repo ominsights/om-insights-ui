@@ -188,6 +188,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   readonly showDocTip = signal(false);
   private readonly DOC_TIP_KEY = 'om_doc_tip_count';
   private docTipTimer: ReturnType<typeof setTimeout> | null = null;
+  private textareaResizeTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Session State - now from service
   sessions = this.sessionService.sessions;
@@ -305,6 +306,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       if (this.summaryCopyTimer) clearTimeout(this.summaryCopyTimer);
       if (this.docTipTimer) clearTimeout(this.docTipTimer);
       if (this.recordSearchTimer) clearTimeout(this.recordSearchTimer);
+      if (this.textareaResizeTimer) clearTimeout(this.textareaResizeTimer);
     });
     this.loadBusiness();
     this.loadSessions();
@@ -1154,6 +1156,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   onQueryTextChanged(value: string): void {
     this.queryText = value;
     this.clearStaleScopeClarification();
+    this.scheduleTextareaResize(value);
   }
 
   private clearStaleScopeClarification(): void {
@@ -1509,13 +1512,33 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   autoGrowTextarea(event: Event): void {
-    const textarea = event.target as HTMLTextAreaElement;
+    this.resizeTextareaToContent(event.target as HTMLTextAreaElement | null);
+  }
+
+  private scheduleTextareaResize(expectedQueryText = this.queryText): void {
+    if (this.textareaResizeTimer) {
+      clearTimeout(this.textareaResizeTimer);
+    }
+    this.textareaResizeTimer = setTimeout(() => {
+      this.textareaResizeTimer = null;
+      if (this.queryText !== expectedQueryText) return;
+      this.resizeTextareaToContent(this.queryInput()?.nativeElement as HTMLTextAreaElement | undefined);
+    }, 0);
+  }
+
+  private resizeTextareaToContent(textarea: HTMLTextAreaElement | null | undefined): void {
     if (!textarea) return;
     textarea.style.height = 'auto';
-    textarea.style.height = textarea.scrollHeight + 'px';
+    if (textarea.value.trim()) {
+      textarea.style.height = `${textarea.scrollHeight}px`;
+    }
   }
 
   private resetTextareaHeight(): void {
+    if (this.textareaResizeTimer) {
+      clearTimeout(this.textareaResizeTimer);
+      this.textareaResizeTimer = null;
+    }
     const el = this.queryInput()?.nativeElement;
     if (el) {
       el.style.height = 'auto';
