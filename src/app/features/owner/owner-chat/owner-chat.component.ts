@@ -284,9 +284,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       ];
     }
 
-    const recommendations: ComposerRecommendation[] = [
-      { label: 'Ask generally', action: 'ask_generally' },
-    ];
+    const recommendations: ComposerRecommendation[] = [];
     if (this.cachedDocFilenames().length > 0) {
       recommendations.push(
         { label: 'Search workspace', action: 'search_workspace' },
