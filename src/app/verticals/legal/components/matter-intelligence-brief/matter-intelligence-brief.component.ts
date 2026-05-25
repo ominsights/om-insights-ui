@@ -52,7 +52,6 @@ const DEFAULT_ISSUE_LIMIT = 4;
 const DEFAULT_AUTHORITY_LIMIT = 3;
 const DEFAULT_RISK_LIMIT = 3;
 const DEFAULT_CHECK_LIMIT = 5;
-const DEFAULT_CHANGE_LIMIT = 4;
 const DEFAULT_SOURCE_LIMIT = 5;
 
 @Component({
@@ -123,10 +122,6 @@ export class MatterIntelligenceBriefComponent {
     const summary = this.changeSummary();
     return Boolean(summary && (summary.total_changes || summary.no_safe_changes));
   });
-  readonly visibleChangeLog = computed(() =>
-    this.changesExpanded() ? this.changeLog() : this.changeLog().slice(0, DEFAULT_CHANGE_LIMIT)
-  );
-  readonly hiddenChangeCount = computed(() => Math.max(0, this.changeLog().length - this.visibleChangeLog().length));
   readonly visibleSources = computed(() =>
     this.sourcesExpanded() ? (this.brief()?.sources_checked ?? []) : (this.brief()?.sources_checked ?? []).slice(0, DEFAULT_SOURCE_LIMIT)
   );
@@ -367,7 +362,6 @@ export class MatterIntelligenceBriefComponent {
     if (state === 'new') return 'New';
     if (state === 'updated') return 'Updated';
     if (state === 'below_cap') return 'Hidden below default view';
-    if (this.hasChangeStory()) return 'Unchanged';
     return '';
   }
 
@@ -377,7 +371,6 @@ export class MatterIntelligenceBriefComponent {
     if (state === 'new') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
     if (state === 'updated') return 'border-sky-200 bg-sky-50 text-sky-800';
     if (state === 'below_cap') return 'border-slate-200 bg-white text-slate-600';
-    if (this.hasChangeStory()) return 'border-slate-200 bg-white text-slate-600';
     return '';
   }
 
