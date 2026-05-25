@@ -4,8 +4,8 @@
  */
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable } from 'rxjs';
-import { finalize, map, switchMap, tap } from 'rxjs/operators';
+import { Observable, timer } from 'rxjs';
+import { finalize, map, switchMap, take, takeWhile, tap } from 'rxjs/operators';
 import { IdentityScopeService, type IdentityScopeSnapshot } from '@core/services/identity-scope.service';
 import {
   ConfirmLegalMatterImportPayload,
@@ -17,6 +17,10 @@ import {
   LegalMatter,
   LegalMatterCheckUpdatesResult,
   LegalMatterDocumentLink,
+  LegalMatterIntelligenceBrief,
+  LegalMatterIntelligenceRefreshStatus,
+  LegalMatterIntelligenceResponse,
+  LegalMatterIntelligenceStatus,
   LegalMatterImportConfirm,
   LegalMatterImportPreview,
   LegalMatterImportPreviewResult,
@@ -52,6 +56,8 @@ export class LegalMatterStore {
   private readonly _isReadinessLoading = signal(false);
   private readonly _isPreparingReadiness = signal(false);
   private readonly _isAugmentingReadiness = signal(false);
+  private readonly _isIntelligenceLoading = signal(false);
+  private readonly _isIntelligenceRefreshing = signal(false);
   private readonly _isCheckingUpdates = signal(false);
   private readonly _isLoggingHearing = signal(false);
   private readonly _isExtractingObligations = signal(false);
@@ -59,11 +65,18 @@ export class LegalMatterStore {
   private readonly _importPreview = signal<LegalMatterImportPreview | null>(null);
   private readonly _sourceSnapshot = signal<LegalMatterSourceSnapshot | null>(null);
   private readonly _readinessPacket = signal<LegalReadinessPacket | null>(null);
+  private readonly _intelligenceBrief = signal<LegalMatterIntelligenceBrief | null>(null);
+  private readonly _intelligenceStatus = signal<LegalMatterIntelligenceStatus | null>(null);
+  private readonly _intelligenceRefresh = signal<LegalMatterIntelligenceRefreshStatus | null>(null);
+  private readonly _intelligenceError = signal<string | null>(null);
   private readonly _timeline = signal<LegalTimelineEvent[]>([]);
   private readonly _obligations = signal<LegalObligation[]>([]);
   private readonly _dismissedObligations = signal<LegalObligation[]>([]);
   private readonly _lastExtractionRun = signal<LegalObligationExtractionRun | null>(null);
   private readonly _changeSignals = signal<LegalChangeSignal[]>([]);
+  private intelligenceLoadToken = 0;
+  private intelligenceRefreshToken = 0;
+  private intelligencePollToken = 0;
 
   readonly matters = this._matters.asReadonly();
   readonly selectedMatter = this._selectedMatter.asReadonly();
@@ -77,6 +90,8 @@ export class LegalMatterStore {
   readonly isReadinessLoading = this._isReadinessLoading.asReadonly();
   readonly isPreparingReadiness = this._isPreparingReadiness.asReadonly();
   readonly isAugmentingReadiness = this._isAugmentingReadiness.asReadonly();
+  readonly isIntelligenceLoading = this._isIntelligenceLoading.asReadonly();
+  readonly isIntelligenceRefreshing = this._isIntelligenceRefreshing.asReadonly();
   readonly isCheckingUpdates = this._isCheckingUpdates.asReadonly();
   readonly isLoggingHearing = this._isLoggingHearing.asReadonly();
   readonly isExtractingObligations = this._isExtractingObligations.asReadonly();
@@ -84,6 +99,10 @@ export class LegalMatterStore {
   readonly importPreview = this._importPreview.asReadonly();
   readonly sourceSnapshot = this._sourceSnapshot.asReadonly();
   readonly readinessPacket = this._readinessPacket.asReadonly();
+  readonly intelligenceBrief = this._intelligenceBrief.asReadonly();
+  readonly intelligenceStatus = this._intelligenceStatus.asReadonly();
+  readonly intelligenceRefresh = this._intelligenceRefresh.asReadonly();
+  readonly intelligenceError = this._intelligenceError.asReadonly();
   readonly timeline = this._timeline.asReadonly();
   readonly obligations = this._obligations.asReadonly();
   readonly dismissedObligations = this._dismissedObligations.asReadonly();
@@ -162,6 +181,7 @@ export class LegalMatterStore {
         }
         this.setSelectedMatter(matter);
         this._readinessPacket.set(null);
+        this.loadMatterIntelligence(matterId);
       }),
       finalize(() => this._isSaving.set(false))
     );
@@ -199,6 +219,7 @@ export class LegalMatterStore {
         }
         this.setSelectedMatter(matter);
         this._readinessPacket.set(null);
+        this.loadMatterIntelligence(matterId);
       }),
       finalize(() => this._isSaving.set(false))
     );
@@ -220,6 +241,7 @@ export class LegalMatterStore {
         }
         this._timeline.update(timeline => timeline.map(item => item.event_id === event.event_id ? event : item));
         this._readinessPacket.set(null);
+        this.loadMatterIntelligence(matterId);
       }),
       finalize(() => this._isSaving.set(false))
     );
@@ -237,6 +259,7 @@ export class LegalMatterStore {
         }
         this._timeline.update(timeline => timeline.map(item => item.event_id === event.event_id ? event : item));
         this._readinessPacket.set(null);
+        this.loadMatterIntelligence(matterId);
       }),
       finalize(() => this._isSaving.set(false))
     );
@@ -254,6 +277,7 @@ export class LegalMatterStore {
         }
         this.setSelectedMatter(result.matter);
         this._readinessPacket.set(null);
+        this.loadMatterIntelligence(matterId);
       }),
       finalize(() => this._isCheckingUpdates.set(false))
     );
@@ -279,9 +303,18 @@ export class LegalMatterStore {
   }
 
   clearMatterDetail(): void {
+    this.intelligenceLoadToken += 1;
+    this.intelligenceRefreshToken += 1;
+    this.intelligencePollToken += 1;
     this._selectedMatter.set(null);
+    this._isIntelligenceLoading.set(false);
+    this._isIntelligenceRefreshing.set(false);
     this._sourceSnapshot.set(null);
     this._readinessPacket.set(null);
+    this._intelligenceBrief.set(null);
+    this._intelligenceStatus.set(null);
+    this._intelligenceRefresh.set(null);
+    this._intelligenceError.set(null);
     this._timeline.set([]);
     this._obligations.set([]);
     this._dismissedObligations.set([]);
@@ -384,6 +417,67 @@ export class LegalMatterStore {
         }
       },
     });
+  }
+
+  loadMatterIntelligence(matterId: string, options: { pollPending?: boolean } = { pollPending: true }): void {
+    const loadToken = ++this.intelligenceLoadToken;
+    this._isIntelligenceLoading.set(true);
+    this._intelligenceError.set(null);
+    const scope = this.identityScope.capture();
+
+    this.api.getMatterIntelligence(matterId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        if (this.intelligenceLoadToken === loadToken && this.isCurrentMatter(scope, matterId)) {
+          this._isIntelligenceLoading.set(false);
+        }
+      })
+    ).subscribe({
+      next: response => {
+        if (this.intelligenceLoadToken !== loadToken || !this.isCurrentMatter(scope, matterId)) {
+          return;
+        }
+        this.applyMatterIntelligence(response);
+        if (options.pollPending !== false && this.shouldPollMatterIntelligence(response)) {
+          this.pollMatterIntelligence(matterId, scope, ++this.intelligencePollToken);
+        }
+      },
+      error: () => {
+        if (this.intelligenceLoadToken === loadToken && this.isCurrentMatter(scope, matterId)) {
+          this._intelligenceError.set('Could not load matter intelligence brief');
+        }
+      },
+    });
+  }
+
+  refreshMatterIntelligence(matterId: string): Observable<LegalMatterIntelligenceResponse> {
+    const refreshToken = ++this.intelligenceRefreshToken;
+    this._isIntelligenceRefreshing.set(true);
+    this._intelligenceError.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.refreshMatterIntelligence(matterId).pipe(
+      tap(refresh => {
+        if (this.intelligenceRefreshToken === refreshToken && this.isCurrentMatter(scope, matterId)) {
+          this._intelligenceRefresh.set(refresh);
+        }
+      }),
+      switchMap(() => this.api.getMatterIntelligence(matterId)),
+      tap(response => {
+        if (this.intelligenceRefreshToken !== refreshToken || !this.isCurrentMatter(scope, matterId)) {
+          return;
+        }
+        this.applyMatterIntelligence(response);
+        if (this.shouldPollMatterIntelligence(response)) {
+          this.pollMatterIntelligence(matterId, scope, ++this.intelligencePollToken);
+        }
+      }),
+      finalize(() => {
+        if (this.intelligenceRefreshToken === refreshToken && this.isCurrentMatter(scope, matterId)) {
+          this._isIntelligenceRefreshing.set(false);
+        }
+      })
+    );
   }
 
   prepareReadinessPacket(matterId: string): Observable<LegalReadinessPacket> {
@@ -546,6 +640,7 @@ export class LegalMatterStore {
           return [...retained, ...result.obligation_candidates];
         });
         this._readinessPacket.set(null);
+        this.loadMatterIntelligence(matterId);
       }),
       finalize(() => this._isLoggingHearing.set(false))
     );
@@ -571,6 +666,44 @@ export class LegalMatterStore {
       }),
       finalize(() => this._isSaving.set(false))
     );
+  }
+
+  private applyMatterIntelligence(response: LegalMatterIntelligenceResponse): void {
+    this._intelligenceBrief.set(response.brief ?? null);
+    this._intelligenceStatus.set(response.status ?? null);
+    this._intelligenceRefresh.set(response.refresh ?? null);
+    this._intelligenceError.set(null);
+  }
+
+  private pollMatterIntelligence(matterId: string, scope: IdentityScopeSnapshot, pollToken: number): void {
+    timer(2500, 2500).pipe(
+      take(8),
+      switchMap(() => this.api.getMatterIntelligence(matterId)),
+      takeWhile(response =>
+        this.intelligencePollToken === pollToken &&
+        this.isCurrentMatter(scope, matterId) &&
+        this.shouldPollMatterIntelligence(response),
+        true
+      ),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: response => {
+        if (this.intelligencePollToken === pollToken && this.isCurrentMatter(scope, matterId)) {
+          this.applyMatterIntelligence(response);
+        }
+      },
+      error: () => {
+        if (this.intelligencePollToken === pollToken && this.isCurrentMatter(scope, matterId)) {
+          this._intelligenceError.set('Matter intelligence refresh is still pending');
+        }
+      },
+    });
+  }
+
+  private shouldPollMatterIntelligence(response: LegalMatterIntelligenceResponse): boolean {
+    const runStatus = response.status?.run_status;
+    const refreshStatus = response.refresh?.refresh_status;
+    return runStatus === 'queued' || runStatus === 'pending' || refreshStatus === 'queued' || refreshStatus === 'pending';
   }
 
   private isCurrentMatter(scope: IdentityScopeSnapshot, matterId: string): boolean {

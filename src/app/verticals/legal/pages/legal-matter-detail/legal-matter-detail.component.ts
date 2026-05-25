@@ -38,6 +38,7 @@ import {
   X,
 } from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
+import { MatterIntelligenceBriefComponent } from '../../components/matter-intelligence-brief/matter-intelligence-brief.component';
 import {
   CLIENT_ROLE_OPTIONS,
   COURT_TYPE_OPTIONS,
@@ -186,7 +187,7 @@ interface PreparationWarning {
 @Component({
   selector: 'app-legal-matter-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, NgTemplateOutlet, SlicePipe, LucideAngularModule, LegalMatterFormComponent, ConfirmDialogComponent],
+  imports: [FormsModule, RouterLink, NgClass, NgTemplateOutlet, SlicePipe, LucideAngularModule, LegalMatterFormComponent, MatterIntelligenceBriefComponent, ConfirmDialogComponent],
   providers: [
     {
       provide: LUCIDE_ICONS,
@@ -238,9 +239,15 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly sourceSnapshot = this.store.sourceSnapshot;
   readonly isSourceSnapshotLoading = this.store.isSourceSnapshotLoading;
   readonly readinessPacket = this.store.readinessPacket;
+  readonly intelligenceBrief = this.store.intelligenceBrief;
+  readonly intelligenceStatus = this.store.intelligenceStatus;
+  readonly intelligenceRefresh = this.store.intelligenceRefresh;
+  readonly intelligenceError = this.store.intelligenceError;
   readonly isReadinessLoading = this.store.isReadinessLoading;
   readonly isPreparingReadiness = this.store.isPreparingReadiness;
   readonly isAugmentingReadiness = this.store.isAugmentingReadiness;
+  readonly isIntelligenceLoading = this.store.isIntelligenceLoading;
+  readonly isIntelligenceRefreshing = this.store.isIntelligenceRefreshing;
   readonly isCheckingUpdates = this.store.isCheckingUpdates;
   readonly isLoggingHearing = this.store.isLoggingHearing;
   readonly isExtractingObligations = this.store.isExtractingObligations;
@@ -949,6 +956,7 @@ export class LegalMatterDetailComponent implements OnInit {
             this.hydrateDocumentLinks(matter);
             this.store.loadMatterWorkflows(matter.matter_id);
             this.store.loadLatestReadinessPacket(matter.matter_id);
+            this.store.loadMatterIntelligence(matter.matter_id);
             this.prefetchSourceSnapshot(matter);
           }),
           catchError(error => {
@@ -1011,6 +1019,7 @@ export class LegalMatterDetailComponent implements OnInit {
         this.hydrateDocumentLinks(matter);
         this.store.loadMatterWorkflows(matter.matter_id);
         this.store.loadLatestReadinessPacket(matter.matter_id);
+        this.store.loadMatterIntelligence(matter.matter_id);
         this.prefetchSourceSnapshot(matter);
       }),
       catchError(error => {
@@ -1210,6 +1219,47 @@ export class LegalMatterDetailComponent implements OnInit {
         matter_id: matter.matter_id,
         matter_title: matter.title,
         linked_documents: matter.linked_document_ids?.length ?? 0,
+      },
+    });
+  }
+
+  refreshMatterIntelligence(): void {
+    const matter = this.matter();
+    if (!matter) {
+      return;
+    }
+    if (this.blockPlanLockedMatter(matter)) {
+      return;
+    }
+
+    this.store.refreshMatterIntelligence(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        const status = response.status.run_status;
+        const refresh = response.refresh;
+        if (status === 'queued' || status === 'pending' || refresh.refresh_status === 'queued' || refresh.refresh_status === 'pending') {
+          this.toast.info({
+            title: 'Brief refresh started',
+            message: 'Matter intelligence will update when the source-backed refresh completes.',
+          });
+          return;
+        }
+        if (refresh.refresh_mode === 'no_new_sources') {
+          this.toast.info({
+            title: 'Brief already current',
+            message: 'No new source material was found for this matter.',
+          });
+          return;
+        }
+        this.toast.success({
+          title: 'Brief updated',
+          message: 'Matter intelligence has been refreshed from the latest available sources.',
+        });
+      },
+      error: () => {
+        this.toast.error({
+          title: 'Could not refresh brief',
+          message: 'Check source material and try again.',
+        });
       },
     });
   }

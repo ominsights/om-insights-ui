@@ -6,6 +6,7 @@
  */
 
 import type { RecordScopeProvider } from '@core/contracts/record-scope.contract';
+import { WORKSPACE_PROJECT_RECORD_SCOPE_PROVIDER } from '@core/records/workspace-project-record-scope.provider';
 import { LEGAL_MATTER_RECORD_SCOPE_PROVIDER, LEGAL_WORKSPACE_NAV_ITEMS } from './legal/legal.manifest';
 
 export type WorkspaceVerticalNavSection = `vertical.${string}` | 'documents' | 'tools' | 'insights';
@@ -28,6 +29,7 @@ export const WORKSPACE_VERTICAL_NAV_ITEMS = [
 ] as const satisfies readonly WorkspaceVerticalNavItem[];
 
 export const RECORD_SCOPE_PROVIDERS = [
+  WORKSPACE_PROJECT_RECORD_SCOPE_PROVIDER,
   LEGAL_MATTER_RECORD_SCOPE_PROVIDER,
 ] as const satisfies readonly RecordScopeProvider[];
 
@@ -48,4 +50,13 @@ export function recordScopeProviderForDomain(domain: string | null | undefined):
   }
 
   return RECORD_SCOPE_PROVIDERS.find(provider => provider.domain === domain) || null;
+}
+
+export function recordScopeProviderForKind(kind: string | null | undefined): RecordScopeProvider | null {
+  const normalized = String(kind || '').trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+
+  return RECORD_SCOPE_PROVIDERS.find(provider => provider.kind === normalized) || null;
 }

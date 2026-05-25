@@ -65,13 +65,12 @@ export interface QueryOptions {
   debug?: boolean;
   record_scope?: QueryRecordScope; // Generic user-selected record boundary; BS resolves trusted scope.
   document_id?: string;    // Scope retrieval to a single document's chunks
-  matter_id?: string;      // Compatibility selector while older clients/BS contracts are in flight
-  project_id?: string;     // Compatibility selector while older clients/BS contracts are in flight
   session_id?: string;     // Override session ID for backend persistence
   idempotency_key?: string; // Reused for explicit user retry of the same request
   document_filenames?: string[];  // Explicitly selected document filenames; not a passive uploaded-doc inventory
   document_scope_origin?: 'selected_document' | 'document_chat' | 'explicit_user_selection';
   kb_entry_ids?: string[]; // Knowledge Base entries to inject into this query
+  workspace_search_intent?: boolean; // Explicit user intent to search all workspace documents.
 }
 
 @Injectable({
@@ -134,9 +133,6 @@ export class QueryService {
     const scope = this.identityScope.capture();
     this._isQuerying.set(true);
 
-    // Get user_id from auth service for per-user session isolation
-    const userId = this.authService.currentUser()?.id;
-
     const responseMode = this.normalizeResponseMode(options?.responseMode);
     const metadata: Record<string, unknown> = {};
     if (options?.kb_entry_ids?.length) {
@@ -144,6 +140,9 @@ export class QueryService {
     }
     if (options?.document_id) {
       metadata['document_scope_origin'] = options.document_scope_origin || 'selected_document';
+    }
+    if (options?.workspace_search_intent === true) {
+      metadata['workspace_search_intent'] = true;
     }
     const scopedDocumentFilenames = options?.document_id
       ? options.document_filenames?.filter(name => !!name?.trim())
@@ -154,15 +153,10 @@ export class QueryService {
 
     const request: QueryRequest = {
       request_id: this.generateRequestId(),
-      business_id: businessId,
-      user_id: userId,
       session_id: options?.session_id || this._currentSessionId() || this.generateSessionId(),
       idempotency_key: options?.idempotency_key || this.generateIdempotencyKey(),
       query,
       record_scope: options?.record_scope,
-      matter_id: options?.matter_id,
-      project_id: options?.project_id,
-      domain: this.getBusinessDomain(),
       active_tools: options?.tools,
       document_filenames: scopedDocumentFilenames?.length ? scopedDocumentFilenames : undefined,
       response_mode: responseMode,
@@ -357,14 +351,6 @@ export class QueryService {
       return crypto.randomUUID();
     }
     return `idem_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
-  }
-
-  /**
-   * Get the business domain from the cached business object.
-   * Falls back to 'all' if business not loaded yet.
-   */
-  private getBusinessDomain(): string {
-    return this.businessService.currentBusiness()?.domain || 'all';
   }
 
   private normalizeResponseMode(mode?: ResponseMode): ResponseMode {

@@ -39,10 +39,9 @@ export interface QueryRetrySnapshot {
   selectedToolSideEffects: ToolSideEffect[];
   recordScope?: QueryRecordScope | null;
   documentId?: string | null;
-  matterId?: string | null;
-  projectId?: string | null;
   documentFilename?: string | null;
   documentFilenames?: string[];
+  workspaceSearchIntent?: boolean;
   kbEntryIds?: string[];
   sessionId: string;
   idempotencyKey: string;
@@ -156,7 +155,7 @@ export class SessionService {
 
   /**
    * Load sessions from Backend, with local storage fallback.
-   * Excludes scoped chat sessions (doc_chat_*, matter_chat_*, and project_chat_*) from the Ask AI sidebar.
+   * Excludes scoped chat sessions from the general Ask AI sidebar.
    */
   loadSessions(options: SessionLoadOptions = {}): Observable<ChatSession[]> {
     const allCachedSessions = this._sessions();
@@ -299,7 +298,8 @@ export class SessionService {
     return !!sessionId && (
       sessionId.startsWith('doc_chat_') ||
       sessionId.startsWith('matter_chat_') ||
-      sessionId.startsWith('project_chat_')
+      sessionId.startsWith('project_chat_') ||
+      sessionId.startsWith('record_chat_')
     );
   }
 

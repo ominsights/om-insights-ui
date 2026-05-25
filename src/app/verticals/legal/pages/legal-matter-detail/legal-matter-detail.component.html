@@ -198,6 +198,16 @@
             />
           </section>
         } @else if (activeTab() === 'overview') {
+          <app-matter-intelligence-brief
+            [brief]="intelligenceBrief()"
+            [status]="intelligenceStatus()"
+            [refresh]="intelligenceRefresh()"
+            [loading]="isIntelligenceLoading()"
+            [refreshing]="isIntelligenceRefreshing()"
+            [error]="intelligenceError()"
+            (refreshRequested)="refreshMatterIntelligence()"
+          />
+
           @if (newChangeSignals().length) {
             <section class="rounded-lg border border-amber-200 bg-amber-50 p-4 sm:p-5">
               <div class="flex items-start gap-3">

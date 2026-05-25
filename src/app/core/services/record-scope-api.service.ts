@@ -35,11 +35,13 @@ export class RecordScopeApiService {
     }
 
     return this.http
-      .get<ApiResponse<Record<string, unknown>>>(`${this.apiUrl}${provider.api.path}`, { params: httpParams })
+      .get<ApiResponse<Record<string, unknown> | unknown[]>>(`${this.apiUrl}${provider.api.path}`, { params: httpParams })
       .pipe(
         map(response => {
           const data = response.data || {};
-          const rawRecords = data[provider.api.listKey];
+          const rawRecords = Array.isArray(data)
+            ? data
+            : (data as Record<string, unknown>)[provider.api.listKey];
           const records = Array.isArray(rawRecords)
             ? rawRecords
                 .map(record => provider.toDescriptor(record))
@@ -48,7 +50,7 @@ export class RecordScopeApiService {
 
           return {
             records,
-            total: this.readTotal(data),
+            total: Array.isArray(data) ? records.length : this.readTotal(data as Record<string, unknown>),
           };
         })
       );

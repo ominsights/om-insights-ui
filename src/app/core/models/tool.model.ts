@@ -228,14 +228,8 @@ export interface QueryRecordScope {
 
 export interface QueryRequest {
   request_id: string;
-  business_id: string;
   query: string;
   record_scope?: QueryRecordScope;
-  matter_id?: string;
-  project_id?: string;
-  domain?: string;
-  tier?: 'free' | 'pro' | 'enterprise';
-  user_id?: string;
   session_id?: string;
   conversation_id?: string;
   active_tools?: string[];
@@ -267,6 +261,16 @@ export interface ContextStrategyActual {
   tools_skipped?: boolean;
   tool_calls_count?: number;
   tool_result_count?: number;
+  scope_mode?: 'general' | 'document' | 'record' | 'workspace_search' | 'empty_record' | 'continued' | string;
+  scope_source?: string | null;
+  answer_basis?: 'model' | 'selected_document' | 'selected_record_documents' | 'workspace_documents' | 'documents' | 'external_or_tool' | 'no_linked_documents' | string;
+  record_scope_domain?: string | null;
+  record_scope_kind?: string | null;
+  record_scope_id?: string | null;
+  document_count?: number;
+  document_intent_without_scope?: boolean;
+  workspace_search_intent?: boolean;
+  broad_document_search_allowed?: boolean;
 }
 
 export interface ContextStrategy {
@@ -336,7 +340,7 @@ export interface QueryResponseData {
   cache?: CacheMetadata;
   debug_logs?: unknown[];
   context_strategy?: ContextStrategy;
-  matter_scope?: Record<string, unknown>;
+  record_scope?: Record<string, unknown>;
   // Legacy compatibility while older backend responses are still in flight.
   cache_hit?: boolean;
   cache_tier?: string | null;

@@ -353,7 +353,7 @@
           <a
             class="block rounded-lg border bg-white p-4 sm:p-5 transition"
             [ngClass]="[
-              matter.unreviewed_change_signal_count > 0 ? 'border-amber-300' : 'border-gray-200',
+              matter.unreviewed_change_signal_count > 0 || hasMatterIntelligenceAttention(matter) ? 'border-amber-300' : 'border-gray-200',
               'hover:border-emerald-300 hover:shadow-sm'
             ]"
             [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
@@ -374,6 +374,12 @@
                     <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
                       <lucide-icon name="bell" [size]="13"></lucide-icon>
                       {{ changeSignalLabel(matter) }}
+                    </span>
+                  }
+                  @if (matterIntelligenceBadge(matter); as intelligenceBadge) {
+                    <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="intelligenceBadge.className">
+                      <lucide-icon [name]="intelligenceBadge.icon" [size]="13"></lucide-icon>
+                      {{ intelligenceBadge.label }}
                     </span>
                   }
                 </div>
