@@ -161,6 +161,12 @@ export interface LegalMatterIntelligenceItem {
   display_rank?: number | null;
   below_display_cap?: boolean;
   display_reason?: string | null;
+  change_status?: 'new' | 'updated' | 'resolved' | string | null;
+  change_reason?: string | null;
+  changed_at?: string | null;
+  resolved_at?: string | null;
+  resolved_reason?: string | null;
+  resolved_source_refs?: Array<Record<string, unknown> | string>;
 }
 
 export interface LegalMatterIntelligenceSource {
@@ -183,6 +189,25 @@ export interface LegalMatterIntelligenceAuthority {
   display_rank?: number | null;
 }
 
+export interface LegalMatterIntelligenceChange {
+  section: string;
+  operation?: string | null;
+  stable_key?: string | null;
+  reason?: string | null;
+  source_refs: Array<Record<string, unknown> | string>;
+}
+
+export interface LegalMatterIntelligenceChangeSummary {
+  total_changes: number;
+  risk_changes: number;
+  attention_changes: number;
+  issue_changes: number;
+  source_ref_changes: number;
+  no_safe_changes: boolean;
+  no_safe_changes_message?: string | null;
+  stable_sections_preserved: string[];
+}
+
 export interface LegalMatterIntelligenceBrief {
   summary_id: string;
   matter_id: string;
@@ -202,6 +227,8 @@ export interface LegalMatterIntelligenceBrief {
   supporting_law?: string | null;
   checked_material_summary: string[];
   sources_checked: LegalMatterIntelligenceSource[];
+  change_log: LegalMatterIntelligenceChange[];
+  change_summary: LegalMatterIntelligenceChangeSummary;
   warnings: Array<Record<string, unknown>>;
   source_count: number;
 }
