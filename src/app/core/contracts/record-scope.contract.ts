@@ -13,6 +13,7 @@ export interface RecordScopePrompt {
 export interface RecordScopeDescriptor {
   kind: 'matter' | 'project' | 'engagement' | string;
   id: string;
+  domain?: string | null;
   title: string;
   linkedDocumentCount: number;
   suggestedPrompts: RecordScopePrompt[];
@@ -28,8 +29,6 @@ export interface RecordScopeListResult {
   records: RecordScopeDescriptor[];
   total?: number;
 }
-
-export type RecordScopeQueryOptionKey = 'matter_id' | 'project_id';
 
 export interface RecordScopeQuery {
   kind: RecordScopeDescriptor['kind'];
@@ -52,11 +51,6 @@ export interface RecordScopeProvider {
   searchPlaceholder: string;
   emptySearchLabel: string;
   loadErrorLabel: string;
-  /**
-   * Compatibility selector for older Business Service contracts. New record
-   * scopes should use the generic record_scope payload.
-   */
-  legacyQueryOptionKey?: RecordScopeQueryOptionKey;
   routeParams: RecordScopeRouteParams;
   api: {
     path: string;

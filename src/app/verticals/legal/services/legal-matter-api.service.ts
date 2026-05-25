@@ -21,6 +21,8 @@ import {
   LogLegalHearingOutcomePayload,
   LegalMatter,
   LegalMatterCheckUpdatesResult,
+  LegalMatterIntelligenceRefreshStatus,
+  LegalMatterIntelligenceResponse,
   LegalDashboardSummary,
   LegalMatterImportConfirm,
   LegalMatterImportPreviewResult,
@@ -135,6 +137,18 @@ export class LegalMatterApiService {
     return this.http
       .get<ApiResponse<{ source_snapshot: LegalMatterSourceSnapshot }>>(`${this.apiUrl}/matters/${matterId}/source-snapshot`)
       .pipe(map(response => response.data.source_snapshot));
+  }
+
+  getMatterIntelligence(matterId: string): Observable<LegalMatterIntelligenceResponse> {
+    return this.http
+      .get<ApiResponse<LegalMatterIntelligenceResponse>>(`${this.apiUrl}/matters/${matterId}/intelligence-brief/latest`)
+      .pipe(map(response => response.data));
+  }
+
+  refreshMatterIntelligence(matterId: string): Observable<LegalMatterIntelligenceRefreshStatus> {
+    return this.http
+      .post<ApiResponse<LegalMatterIntelligenceRefreshStatus>>(`${this.apiUrl}/matters/${matterId}/intelligence-brief/refresh`, {})
+      .pipe(map(response => response.data));
   }
 
   listTimeline(matterId: string): Observable<LegalTimelineEvent[]> {

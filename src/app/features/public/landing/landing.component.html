@@ -12,7 +12,7 @@
 
     <div class="hidden items-center gap-7 text-sm font-semibold text-slate-600 md:flex">
       <a href="#readiness" class="transition-colors hover:text-emerald-700">Readiness</a>
-      <a href="#features" class="transition-colors hover:text-emerald-700">Ask AI</a>
+      <a href="#features" class="transition-colors hover:text-emerald-700">Intelligence</a>
       <a href="#trust" class="transition-colors hover:text-emerald-700">Security</a>
       <a href="#workflow" class="transition-colors hover:text-emerald-700">Workflow</a>
       <a href="#pricing" class="transition-colors hover:text-emerald-700">Pricing</a>
@@ -24,11 +24,14 @@
           Go to Dashboard
         </a>
       } @else {
+        <a href="#early-access" class="hidden font-semibold text-slate-700 transition-colors hover:text-emerald-700 lg:inline-flex">
+          Request demo
+        </a>
         <a routerLink="/login" class="hidden font-semibold text-slate-700 transition-colors hover:text-emerald-700 sm:inline-flex">
           Sign in
         </a>
-        <a routerLink="/register" class="btn-primary btn-md">
-          Start Free
+        <a href="#early-access" class="btn-primary btn-md">
+          Get Access
         </a>
       }
     </div>
@@ -48,19 +51,19 @@
       <div class="max-w-4xl">
         <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-4 py-2 text-sm font-bold text-emerald-800 shadow-sm">
           <span class="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500"></span>
-          Built for Indian litigation teams preparing for the next date
+          Litigation intelligence for Indian lawyers preparing for court
         </div>
 
         <h1 class="max-w-5xl text-4xl font-black leading-[1.05] tracking-tight text-slate-950 sm:text-5xl lg:text-7xl">
-          Never walk into court<br class="hidden sm:block"> unprepared again.
+          Upload your case.<br class="hidden sm:block"> Get court-ready faster.
         </h1>
 
         <p class="mt-6 max-w-3xl text-lg leading-8 text-slate-600 sm:text-xl">
-          Paste a CNR, link your case papers, and see what is ready, missing, or changed before the next date. Then ask focused questions and use research aids with sources beside every answer.
+          OmInsights turns FIRs, pleadings, orders, CNR records, and chamber notes into a preparation view: case facts, relevant sections, judgments to review, missing documents, and procedural risks before the next date.
         </p>
 
         <p class="mt-3 text-sm font-semibold text-slate-500">
-          Your first matter is free. One missed direction costs more than trying OmInsights.
+          Never walk into court unprepared again. Your first matter is free.
         </p>
 
         <div class="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -70,13 +73,13 @@
               <lucide-icon name="arrow-right" [size]="20" class="transition-transform group-hover:translate-x-1"></lucide-icon>
             </a>
           } @else {
-            <a routerLink="/register" class="btn-primary btn-lg group justify-center">
-              Start Matter Readiness
+            <a href="#early-access" class="btn-primary btn-lg group justify-center">
+              Get Early Access
               <lucide-icon name="arrow-right" [size]="20" class="transition-transform group-hover:translate-x-1"></lucide-icon>
             </a>
           }
           <a href="#workflow" class="btn-secondary btn-lg justify-center">
-            See the Workflow
+            See How It Works
           </a>
         </div>
       </div>
@@ -85,11 +88,11 @@
         <div class="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.14)]">
           <div class="flex items-center justify-between border-b border-slate-200 bg-slate-950 px-5 py-4 text-white sm:px-6">
             <div>
-              <p class="text-sm font-semibold text-emerald-300">OmInsights Matter Desk</p>
-              <p class="mt-1 text-xs text-slate-300">OS/1234/2024 - Next hearing readiness</p>
+              <p class="text-sm font-semibold text-emerald-300">OmInsights Litigation Intelligence Desk</p>
+              <p class="mt-1 text-xs text-slate-300">State v. Arjun Rao - FIR and next-date preparation</p>
             </div>
             <span class="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-200">
-              3 sources linked
+              5 prep signals
             </span>
           </div>
 
@@ -97,8 +100,8 @@
             <div class="border-b border-slate-200 bg-slate-50 p-5 sm:p-6 lg:border-b-0 lg:border-r">
               <div class="mb-5 flex items-center justify-between">
                 <div>
-                  <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Court record</p>
-                  <h2 class="mt-1 text-xl font-black text-slate-950">CNR imported</h2>
+                  <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Uploaded case</p>
+                  <h2 class="mt-1 text-xl font-black text-slate-950">FIR + orders linked</h2>
                 </div>
                 <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-700">
                   <lucide-icon name="scale" [size]="24"></lucide-icon>
@@ -107,28 +110,28 @@
 
               <dl class="space-y-3 text-sm">
                 <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
-                  <dt class="font-semibold text-slate-600">Next date</dt>
-                  <dd class="font-black text-slate-950">12 Jun 2026</dd>
+                  <dt class="font-semibold text-slate-600">Case type</dt>
+                  <dd class="font-black text-slate-950">Criminal matter</dd>
                 </div>
                 <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
-                  <dt class="font-semibold text-slate-600">Stage</dt>
-                  <dd class="font-black text-slate-950">Arguments</dd>
+                  <dt class="font-semibold text-slate-600">Sections to verify</dt>
+                  <dd class="font-black text-slate-950">IPC 498A, 406</dd>
                 </div>
                 <div class="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                  <dt class="font-semibold text-amber-800">Change since refresh</dt>
-                  <dd class="font-black text-amber-900">New order</dd>
+                  <dt class="font-semibold text-amber-800">Preparation risk</dt>
+                  <dd class="font-black text-amber-900">Proof gap</dd>
                 </div>
               </dl>
 
               <div class="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
-                <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Ask about this matter</p>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Focused preparation question</p>
                 <p class="mt-2 text-sm font-semibold leading-6 text-slate-900">
-                  "What should I check before the next date?"
+                  "What should I verify before arguing bail?"
                 </p>
                 <div class="mt-4 flex flex-wrap gap-2">
-                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Court business</span>
+                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">FIR facts</span>
                   <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Order PDF</span>
-                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Research aid</span>
+                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Judgments</span>
                 </div>
               </div>
             </div>
@@ -136,10 +139,10 @@
             <div class="p-5 sm:p-6">
               <div class="mb-5 flex items-center justify-between">
                 <div>
-                  <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Readiness packet</p>
-                  <h2 class="mt-1 text-xl font-black text-slate-950">Before the next date</h2>
+                  <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Court preparation</p>
+                  <h2 class="mt-1 text-xl font-black text-slate-950">Before the next hearing</h2>
                 </div>
-                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-black text-amber-800">Review needed</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-black text-amber-800">2 items to verify</span>
               </div>
 
               <div class="space-y-3">
@@ -162,8 +165,8 @@
               <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white">
                 <div class="flex items-center justify-between gap-4">
                   <div>
-                    <p class="text-sm font-black">Packet can be generated</p>
-                    <p class="mt-1 text-xs leading-5 text-slate-300">AI suggestions stay separate until a lawyer reviews them.</p>
+                    <p class="text-sm font-black">Readiness packet can be generated</p>
+                    <p class="mt-1 text-xs leading-5 text-slate-300">Facts, law to verify, and risk signals stay visible for lawyer review.</p>
                   </div>
                   <lucide-icon name="file-check-2" [size]="30" class="text-emerald-300"></lucide-icon>
                 </div>
@@ -189,30 +192,30 @@
     <div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
       <div class="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-end">
         <div>
-          <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">The product promise</p>
+          <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">The preparation promise</p>
           <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
-            Your junior missed a direction.<br class="hidden lg:block"> The system should not.
+            Understand the file before you plan the argument.
           </h2>
           <p class="mt-5 text-lg leading-8 text-slate-600">
-            OmInsights keeps the next date, court business, papers, open directions, and lawyer review in one place. Ask AI and research aids help you move faster, but the matter-readiness view remains the source of truth.
+            OmInsights organizes case papers, court facts, legal issues, research leads, open directions, and missing proof in one preparation flow. The point is simple: know what to check before court.
           </p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-3">
           <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
             <lucide-icon name="search-check" [size]="28" class="text-emerald-700"></lucide-icon>
-            <h3 class="mt-4 font-black text-slate-950">Inspect</h3>
-            <p class="mt-2 text-sm leading-6 text-emerald-900">See court facts, papers, and sources before relying on an answer.</p>
+            <h3 class="mt-4 font-black text-slate-950">Understand</h3>
+            <p class="mt-2 text-sm leading-6 text-emerald-900">See case facts, parties, documents, and stage without searching across files.</p>
           </div>
           <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
             <lucide-icon name="clipboard-check" [size]="28" class="text-amber-700"></lucide-icon>
-            <h3 class="mt-4 font-black text-slate-950">Review</h3>
-            <p class="mt-2 text-sm leading-6 text-amber-900">Directions and AI suggestions wait for lawyer sign-off.</p>
+            <h3 class="mt-4 font-black text-slate-950">Verify</h3>
+            <p class="mt-2 text-sm leading-6 text-amber-900">Check sections, citations, judgments, and suggested issues before relying on them.</p>
           </div>
           <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5">
             <lucide-icon name="circle-alert" [size]="28" class="text-rose-700"></lucide-icon>
             <h3 class="mt-4 font-black text-slate-950">Resolve</h3>
-            <p class="mt-2 text-sm leading-6 text-rose-900">Missing proof and stale court data are visible before hearing day.</p>
+            <p class="mt-2 text-sm leading-6 text-rose-900">Spot missing documents, procedural gaps, and stale updates before hearing day.</p>
           </div>
         </div>
       </div>
@@ -225,10 +228,10 @@
         <div>
           <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-300">Why this is different</p>
           <h2 class="mt-4 text-3xl font-black tracking-tight sm:text-5xl">
-            Built for cautious lawyers, not AI hype.
+            Built for legal practice, not demos.
           </h2>
           <p class="mt-5 text-lg leading-8 text-slate-300">
-            OmInsights does not ask you to trust an unknown answer. It shows court facts, your papers, source-backed answers, and what still needs your review before you walk into court.
+            OmInsights does not ask you to rely on an unverified answer. It shows the case record, linked papers, preparation signals, and what still needs lawyer review before court.
           </p>
         </div>
 
@@ -256,7 +259,7 @@
       <div class="max-w-3xl">
         <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">Core capabilities</p>
         <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
-          Readiness first. AI and tools where they save time.
+          Case understanding, legal intelligence, and court readiness in one flow.
         </h2>
       </div>
 
@@ -277,12 +280,12 @@
   <section id="workflow" class="bg-slate-50 py-20 sm:py-24">
     <div class="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
       <div class="mx-auto max-w-3xl text-center">
-        <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">The beta path</p>
+        <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-700">How it works</p>
         <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
-          One CNR to hearing-ready in under 10 minutes.
+          From case file to hearing-ready packet.
         </h2>
         <p class="mt-5 text-lg leading-8 text-slate-600">
-          No setup. Paste a CNR, see the matter, link your papers, ask what to check, and review the packet before court.
+          Start with the documents you already have. OmInsights helps you understand the case, verify the law, resolve gaps, and prepare for the next date.
         </p>
       </div>
 
@@ -313,7 +316,7 @@
           Start with one matter. Pay only when it earns its place.
         </h2>
         <p class="mt-5 text-lg leading-8 text-slate-600">
-          Built for practical chambers: prove time saved on a real file before upgrading to more matters, Ask AI questions, packets, and storage.
+          Built for practical chambers: prove preparation value on a real file before upgrading to more matters, focused questions, packets, and storage.
         </p>
       </div>
 
@@ -344,33 +347,139 @@
                 }
               </ul>
 
-              <a routerLink="/register" class="btn-secondary btn-md mt-7 w-full justify-center">
+              <a href="#early-access" class="btn-secondary btn-md mt-7 w-full justify-center">
                 Choose {{ plan.display_name }}
               </a>
             </article>
           }
         </div>
       } @else {
-        <div class="mx-auto mt-12 max-w-2xl rounded-[20px] border border-slate-200 bg-slate-50 p-8 text-center">
-          <h3 class="text-xl font-black text-slate-950">Beta pricing is being finalized</h3>
-          <p class="mt-3 text-slate-600">Create an account to join the first legal matter-readiness cohort.</p>
-          <a routerLink="/register" class="btn-primary btn-md mt-6 justify-center">Join the Beta</a>
+        <div class="mt-14 grid gap-5 md:grid-cols-3">
+          @for (plan of fallbackPricingPlans; track plan.name) {
+            <article
+              class="relative rounded-[20px] border bg-white p-6 shadow-sm"
+              [class.border-emerald-500]="plan.recommended"
+              [class.shadow-xl]="plan.recommended"
+              [class.border-slate-200]="!plan.recommended"
+            >
+              @if (plan.recommended) {
+                <span class="absolute -top-3 left-5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-black text-white">Most useful</span>
+              }
+
+              <h3 class="text-xl font-black text-slate-950">{{ plan.name }}</h3>
+              <p class="mt-2 min-h-12 text-sm leading-6 text-slate-600">{{ plan.promise }}</p>
+              <p class="mt-6 text-3xl font-black text-slate-950">{{ plan.price }}</p>
+              <p class="mt-1 text-sm font-semibold text-slate-500">{{ plan.note }}</p>
+
+              <ul class="mt-6 space-y-3">
+                @for (highlight of plan.highlights; track highlight) {
+                  <li class="flex items-start gap-3 text-sm text-slate-700">
+                    <lucide-icon name="check" [size]="18" class="mt-0.5 flex-shrink-0 text-emerald-600"></lucide-icon>
+                    <span>{{ highlight }}</span>
+                  </li>
+                }
+              </ul>
+
+              <a href="#early-access" class="btn-secondary btn-md mt-7 w-full justify-center">
+                {{ plan.cta }}
+              </a>
+            </article>
+          }
         </div>
       }
     </div>
   </section>
 
-  <section class="bg-slate-950 px-5 py-16 text-white sm:px-6">
-    <div class="mx-auto flex max-w-7xl flex-col gap-8 rounded-[28px] border border-white/10 bg-white/[0.06] p-7 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
-      <div class="max-w-3xl">
+  <section id="early-access" class="bg-slate-950 px-5 py-16 text-white sm:px-6">
+    <div class="mx-auto grid max-w-7xl gap-8 rounded-[28px] border border-white/10 bg-white/[0.06] p-7 sm:p-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+      <div>
         <p class="text-sm font-black uppercase tracking-[0.2em] text-emerald-300">Try it on a real matter</p>
-        <h2 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Stop preparing for hearings from memory and scattered PDFs.</h2>
-        <p class="mt-4 text-slate-300">OmInsights helps lawyers prepare faster without losing control of facts, sources, client papers, or professional judgment. Your first matter is free.</p>
+        <h2 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Never walk into court unprepared again.</h2>
+        <p class="mt-4 text-slate-300">OmInsights helps lawyers understand the case, verify legal issues, find missing work, and walk into court with a source-backed preparation packet. Your first matter is free.</p>
+        <div class="mt-7 flex flex-col gap-3 sm:flex-row">
+          @if (isLoggedIn()) {
+            <a [routerLink]="dashboardLink()" class="btn-primary btn-lg justify-center">Open Workspace</a>
+          } @else {
+            <a routerLink="/register" class="btn-secondary btn-lg justify-center border-white/20 bg-white/10 text-white hover:bg-white/15">Already invited?</a>
+          }
+          <a href="mailto:hello@ominsights.in" class="btn-secondary btn-lg justify-center border-white/20 bg-white/10 text-white hover:bg-white/15">
+            Contact us
+          </a>
+        </div>
       </div>
+
       @if (isLoggedIn()) {
-        <a [routerLink]="dashboardLink()" class="btn-primary btn-lg justify-center">Open Workspace</a>
+        <div class="rounded-[24px] border border-white/10 bg-white p-6 text-slate-950 shadow-2xl">
+          <h3 class="text-2xl font-black">Your workspace is ready.</h3>
+          <p class="mt-3 text-sm leading-6 text-slate-600">Open the product to continue preparing matters with the same litigation intelligence workflow.</p>
+          <a [routerLink]="dashboardLink()" class="btn-primary btn-lg mt-6 w-full justify-center">
+            Open Workspace
+            <lucide-icon name="arrow-right" [size]="20"></lucide-icon>
+          </a>
+        </div>
       } @else {
-        <a routerLink="/register" class="btn-primary btn-lg justify-center">Create Legal Workspace</a>
+        <div class="rounded-[24px] border border-white/10 bg-white p-6 text-slate-950 shadow-2xl">
+          <h3 class="text-2xl font-black">Request your walkthrough</h3>
+          <p class="mt-3 text-sm leading-6 text-slate-600">Tell us where to reach you. We will show the court-preparation flow on a realistic matter and help you start early access.</p>
+
+          <form class="mt-6 space-y-4" novalidate (submit)="submitLeadRequest($event)">
+            <label class="block text-sm font-bold text-slate-700">
+              Full name
+              <input name="full_name" type="text" autocomplete="name" placeholder="Your name" required class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100">
+            </label>
+            <label class="block text-sm font-bold text-slate-700">
+              Work email
+              <input name="email" type="email" autocomplete="email" placeholder="name@chamber.com" required class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100">
+            </label>
+            <label class="block text-sm font-bold text-slate-700">
+              Phone number
+              <input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" value="+91 " required class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100">
+            </label>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <label class="block text-sm font-bold text-slate-700">
+                Your role
+                <select name="role" required class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100">
+                  <option value="">Select role</option>
+                  <option>Advocate</option>
+                  <option>Senior advocate</option>
+                  <option>Chamber owner</option>
+                  <option>Law firm partner</option>
+                  <option>Legal operations</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label class="block text-sm font-bold text-slate-700">
+                Chamber / firm
+                <input name="firm" type="text" autocomplete="organization" placeholder="Chamber or firm name" required class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100">
+              </label>
+            </div>
+            <label class="hidden" aria-hidden="true">
+              Website
+              <input name="website" type="text" tabindex="-1" autocomplete="off">
+            </label>
+
+            <button type="submit" class="btn-primary btn-lg w-full justify-center disabled:cursor-not-allowed disabled:opacity-60" [disabled]="leadFormSubmitting()">
+              @if (leadFormSubmitting()) {
+                Submitting...
+              } @else {
+                Request Early Access
+                <lucide-icon name="arrow-right" [size]="20"></lucide-icon>
+              }
+            </button>
+            <p class="text-xs leading-5 text-slate-500">By requesting access you agree to be contacted about OmInsights. No spam.</p>
+            @if (leadFormMessage().text) {
+              <p
+                class="text-sm font-semibold"
+                role="status"
+                aria-live="polite"
+                [class.text-emerald-700]="leadFormMessage().tone === 'success'"
+                [class.text-rose-700]="leadFormMessage().tone === 'error'"
+              >
+                {{ leadFormMessage().text }}
+              </p>
+            }
+          </form>
+        </div>
       }
     </div>
   </section>
@@ -378,10 +487,10 @@
 
 <footer class="border-t border-slate-200 bg-white py-8">
   <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 text-sm text-slate-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-    <p>&copy; 2026 OmInsights. Matter readiness for document-heavy professional work.</p>
+    <p>&copy; 2026 OmInsights. Litigation intelligence for court preparation.</p>
     <div class="flex flex-wrap gap-5">
       <a routerLink="/login" class="font-semibold text-slate-600 hover:text-emerald-700">Sign in</a>
-      <a routerLink="/register" class="font-semibold text-slate-600 hover:text-emerald-700">Start free</a>
+      <a routerLink="/register" class="font-semibold text-slate-600 hover:text-emerald-700">Get access</a>
     </div>
   </div>
 </footer>

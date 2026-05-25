@@ -47,6 +47,12 @@ import { LegalMatterStore } from '../../stores/legal-matter.store';
 type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
 type DateFilter = 'all' | LegalMatterListDateFilter;
 
+interface MatterIntelligenceBadge {
+  label: string;
+  icon: 'check' | 'circle-alert';
+  className: string;
+}
+
 const DATE_FILTER_OPTIONS: { value: DateFilter; label: string }[] = [
   { value: 'all', label: 'All dates' },
   { value: 'today', label: 'Today' },
@@ -569,6 +575,31 @@ export class LegalMatterListComponent implements OnInit {
       return '1 new court update';
     }
     return `${count} new court updates`;
+  }
+
+  hasMatterIntelligenceAttention(matter: LegalMatter): boolean {
+    return matter.summary_delta_status === 'has_delta' || (matter.pending_summary_delta_count ?? 0) > 0;
+  }
+
+  matterIntelligenceBadge(matter: LegalMatter): MatterIntelligenceBadge | null {
+    const pendingCount = matter.pending_summary_delta_count ?? 0;
+    if (this.hasMatterIntelligenceAttention(matter)) {
+      return {
+        icon: 'circle-alert',
+        label: pendingCount > 0
+          ? `${pendingCount} brief update${pendingCount === 1 ? '' : 's'}`
+          : 'Refresh suggested',
+        className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+      };
+    }
+    if (matter.last_summary_enrichment_at && matter.summary_delta_status === 'clean') {
+      return {
+        icon: 'check',
+        label: 'Brief current',
+        className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+      };
+    }
+    return null;
   }
 
   private foundImportItems(preview: LegalMatterImportPreview): string[] {

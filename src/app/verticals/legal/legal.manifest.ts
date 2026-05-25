@@ -50,7 +50,6 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
   searchPlaceholder: 'Search matters',
   emptySearchLabel: 'No matters found.',
   loadErrorLabel: 'Matters could not be loaded.',
-  legacyQueryOptionKey: 'matter_id',
   routeParams: {
     id: 'matter_id',
     title: 'matter_title',
@@ -65,7 +64,7 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
     defaultPageSize: 25,
   },
   suggestedPrompts: [...LEGAL_MATTER_PROMPTS],
-  responseScopeKey: 'matter_scope',
+  responseScopeKey: 'record_scope',
   toDescriptor(record: unknown): RecordScopeDescriptor | null {
     const matter = record as Partial<LegalMatter> | null;
     const id = typeof matter?.matter_id === 'string' ? matter.matter_id.trim() : '';
@@ -77,6 +76,7 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
     const linkedDocumentIds = matter?.linked_document_ids;
 
     return {
+      domain: 'legal',
       kind: 'matter',
       id,
       title,
@@ -92,6 +92,7 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
 
     const rawCount = Number(getParam('linked_documents') || 0);
     return {
+      domain: 'legal',
       kind: 'matter',
       id,
       title: (getParam('matter_title') || 'this matter').trim() || 'this matter',

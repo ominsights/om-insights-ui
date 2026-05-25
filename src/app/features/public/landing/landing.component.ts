@@ -1,9 +1,10 @@
 /**
  * Landing Page Component
- * Marketing landing page for OmInsights
+ * Public Legal landing page. It positions OmInsights as litigation intelligence
+ * for court preparation while keeping Legal GTM copy outside authenticated Shell surfaces.
  */
 
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { PlanConfig } from '@core/models/subscription.model';
@@ -27,6 +28,27 @@ import {
   SearchCheck,
   ShieldCheck,
 } from 'lucide-angular';
+
+interface FallbackPricingPlan {
+  name: string;
+  promise: string;
+  price: string;
+  note: string;
+  highlights: string[];
+  cta: string;
+  recommended?: boolean;
+}
+
+type LeadFormTone = 'success' | 'error' | '';
+
+const LEAD_FORM_ENDPOINT = 'https://docs.google.com/forms/d/e/1FAIpQLScEwR41A03jGxikXqxtWz4mdYCtBhimOJ1J6vubNaqjoh2x-Q/formResponse';
+const LEAD_FORM_FIELD_MAP = {
+  full_name: 'entry.1659241752',
+  email: 'entry.1597987213',
+  phone: 'entry.13752114',
+  role: 'entry.715056374',
+  firm: 'entry.1343436238',
+} as const;
 
 @Component({
   selector: 'app-landing',
@@ -66,6 +88,35 @@ export class LandingComponent {
   dashboardLink = computed(() => this.isAdmin() ? '/admin/dashboard' : '/my/dashboard');
   plans = this.subscriptionService.plans;
   publicPlans = computed(() => this.plans().filter(plan => plan.is_active));
+  leadFormSubmitting = signal(false);
+  leadFormMessage = signal<{ text: string; tone: LeadFormTone }>({ text: '', tone: '' });
+  fallbackPricingPlans: FallbackPricingPlan[] = [
+    {
+      name: 'Free',
+      promise: 'Try OmInsights on one real matter.',
+      price: 'No card needed',
+      note: 'Start with one file',
+      highlights: ['1 active matter', 'Limited focused questions', 'Source-linked packet preview'],
+      cta: 'Start Free',
+    },
+    {
+      name: 'Professional',
+      promise: 'Use readiness and legal intelligence across regular matters.',
+      price: 'Beta access',
+      note: 'Best for active practice',
+      highlights: ['More active matters', 'Higher focused-question limits', 'Hearing packets and refresh signals'],
+      cta: 'Request Access',
+      recommended: true,
+    },
+    {
+      name: 'Chambers',
+      promise: 'Share heavier usage across a small chamber.',
+      price: 'Talk to us',
+      note: 'For small teams',
+      highlights: ['Shared workspace', 'Expanded storage', 'Priority onboarding'],
+      cta: 'Join Waitlist',
+    },
+  ];
 
   constructor() {
     this.subscriptionService.loadPlans().subscribe({ error: () => undefined });
@@ -73,41 +124,41 @@ export class LandingComponent {
 
   heroStats = [
     {
-      label: 'Next-date clarity',
-      value: 'Less chasing',
-      description: 'Court record, business, parties, timeline, and next date stay in one inspectable matter file.'
+      label: 'Case understanding',
+      value: 'File to facts',
+      description: 'Parties, allegations, dates, stage, and linked papers are organized into one inspectable matter view.'
     },
     {
-      label: 'Ask AI and research aids',
-      value: 'Save prep time',
-      description: 'Ask focused questions over your matter and papers. Use answers as a starting point, not blind advice.'
+      label: 'Legal intelligence',
+      value: 'Law to verify',
+      description: 'Relevant sections, issues, citations, and judgments are surfaced for lawyer review before taking a position.'
     },
     {
-      label: 'Client data',
-      value: 'Private workspace',
-      description: 'Your chamber files stay scoped to your workspace and are never used to train public AI models.'
+      label: 'Court readiness',
+      value: 'Risks surfaced',
+      description: 'Missing documents, open directions, stale court data, and procedural gaps are visible before the next date.'
     }
   ];
 
   readinessChecks = [
     {
       status: 'Ready',
-      title: 'Court timeline imported',
-      detail: 'CNR record, parties, status, and next date are visible.',
+      title: 'Case bundle understood',
+      detail: 'FIR, pleadings, orders, court record, and hearing dates are organized.',
       tone: 'bg-emerald-50 text-emerald-800 border-emerald-200',
       dot: 'bg-emerald-500'
     },
     {
       status: 'Review',
-      title: 'Order obligations need sign-off',
-      detail: 'Two AI-extracted directions are marked unreviewed.',
+      title: 'Sections and citations to verify',
+      detail: 'Relevant provisions and supporting judgments are ready for lawyer review.',
       tone: 'bg-amber-50 text-amber-800 border-amber-200',
       dot: 'bg-amber-500'
     },
     {
       status: 'Missing',
-      title: 'Proof document not linked',
-      detail: 'Affidavit draft is referenced but not attached to the matter.',
+      title: 'Procedural gap flagged',
+      detail: 'Proof affidavit is referenced but not linked to the matter file.',
       tone: 'bg-rose-50 text-rose-800 border-rose-200',
       dot: 'bg-rose-500'
     }
@@ -116,38 +167,38 @@ export class LandingComponent {
   features = [
     {
       icon: 'search-check',
-      title: 'Matter Readiness Desk',
-      description: 'One view for court status, next date, business, linked papers, open directions, and missing proof.',
+      title: 'Case Understanding',
+      description: 'Turn FIRs, pleadings, orders, notices, and notes into a matter view lawyers can inspect quickly.',
       iconClass: 'bg-emerald-50 text-emerald-700 border-emerald-100'
     },
     {
       icon: 'clipboard-check',
-      title: 'Ask AI With Sources',
-      description: 'Ask what is pending, what changed, or what to check next. Answers stay grounded in your matter and papers.',
+      title: 'Legal Intelligence',
+      description: 'Surface sections, issues, citations, and supporting judgments to verify before argument or drafting.',
       iconClass: 'bg-amber-50 text-amber-700 border-amber-100'
     },
     {
       icon: 'file-search',
-      title: 'Research And Drafting Aids',
-      description: 'Use focused tools for legal research, document review, and preparation notes before you take a position.',
+      title: 'Court Readiness Checks',
+      description: 'See missing documents, open directions, stale updates, and proof gaps before the next hearing.',
       iconClass: 'bg-sky-50 text-sky-700 border-sky-100'
     },
     {
       icon: 'refresh-cw',
-      title: 'Court Change Signals',
-      description: 'Refresh a matter and see new dates, orders, status changes, court business, and stale readiness warnings.',
+      title: 'Procedural Awareness',
+      description: 'Track next dates, court business, status changes, orders, and risk signals in the same matter flow.',
       iconClass: 'bg-slate-100 text-slate-800 border-slate-200'
     },
     {
       icon: 'file-check-2',
-      title: 'Hearing Readiness Packet',
-      description: 'A short pre-hearing brief with facts, timeline, open work, linked documents, and review status.',
+      title: 'Hearing Packet',
+      description: 'Build a short pre-court packet with facts, timeline, law to verify, open work, and linked sources.',
       iconClass: 'bg-indigo-50 text-indigo-700 border-indigo-100'
     },
     {
       icon: 'folder-lock',
-      title: 'Private Chamber Workspace',
-      description: 'Your matters, papers, and client information stay scoped to your workspace and are not used to train public AI.',
+      title: 'Private Knowledge Workspace',
+      description: 'Keep matters, papers, research notes, and client information scoped to your chamber workspace.',
       iconClass: 'bg-rose-50 text-rose-700 border-rose-100'
     }
   ];
@@ -155,36 +206,36 @@ export class LandingComponent {
   steps = [
     {
       number: 1,
-      title: 'Import the matter',
-      description: 'Paste a CNR and inspect the court record preview before anything is saved.',
+      title: 'Upload or import the case',
+      description: 'Add FIRs, pleadings, orders, notices, notes, or paste a CNR to start from the real matter record.',
       icon: 'file-search'
     },
     {
       number: 2,
-      title: 'Link the real file',
-      description: 'Attach pleadings, orders, affidavits, notices, and notes to the matter they belong to.',
+      title: 'Review the intelligence',
+      description: 'Check case type, facts, sections, judgments to review, missing documents, and procedural risks.',
       icon: 'folder-plus'
     },
     {
       number: 3,
-      title: 'Ask, research, review',
-      description: 'Ask focused questions, use research aids, resolve missing proof, and generate the hearing packet.',
+      title: 'Prepare before court',
+      description: 'Resolve gaps, ask focused questions, capture prep notes, and generate a hearing-ready packet.',
       icon: 'notebook-pen'
     }
   ];
 
   trustPrinciples = [
     {
-      label: 'Answers come with sources',
-      detail: 'Ask about the matter and see where the answer came from: court history, linked papers, or saved notes.'
+      label: 'Facts stay inspectable',
+      detail: 'Court history, uploaded papers, notes, and sources remain visible beside the preparation output.'
     },
     {
       label: 'Lawyer judgment stays final',
-      detail: 'AI suggestions, obligations, and summaries stay clearly marked until you review them.'
+      detail: 'Sections, citations, risk signals, and summaries stay clearly marked for lawyer review.'
     },
     {
-      label: 'Private by default',
-      detail: 'Your case papers stay in your workspace. We do not use your client data to train public AI models.'
+      label: 'Chamber data stays scoped',
+      detail: 'Your case papers and client material stay inside your workspace and are not used to train public AI models.'
     }
   ];
 
@@ -215,7 +266,7 @@ export class LandingComponent {
       case 'starter':
         return 'Prepare your first few active matters.';
       case 'professional':
-        return 'Use readiness, Ask AI, and research aids across regular matters.';
+        return 'Use readiness, legal intelligence, and focused questions across regular matters.';
       case 'chambers':
         return 'Share heavier usage across a small chamber.';
       default:
@@ -227,7 +278,7 @@ export class LandingComponent {
     const limits = plan.limits;
     return [
       this.countLabel(limits['active_matters'], 'active matter', 'active matters'),
-      `${this.aiActionsLabel(limits)} Ask AI questions`,
+      `${this.aiActionsLabel(limits)} focused questions`,
       `${this.countLabel(limits['hearing_packets_monthly'], 'hearing packet', 'hearing packets')}/month`,
       `${this.storageLabel(limits['storage_bytes'])} storage`,
     ];
@@ -235,6 +286,53 @@ export class LandingComponent {
 
   isRecommended(plan: PlanConfig): boolean {
     return plan.plan_code === 'professional';
+  }
+
+  async submitLeadRequest(event: Event): Promise<void> {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement | null;
+    if (!form) {
+      return;
+    }
+
+    this.setLeadFormMessage('', '');
+
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+
+    const formData = new FormData(form);
+    const normalizedPhone = this.normalizedIndianPhone(formData);
+    if (!normalizedPhone) {
+      this.setLeadFormMessage('Please enter a valid phone number with +91.', 'error');
+      return;
+    }
+    formData.set('phone', normalizedPhone);
+
+    if (String(formData.get('website') || '').trim()) {
+      this.handleLeadFormSuccess(form);
+      return;
+    }
+
+    const payload = new URLSearchParams();
+    for (const [localName, googleField] of Object.entries(LEAD_FORM_FIELD_MAP)) {
+      payload.append(googleField, String(formData.get(localName) || '').trim());
+    }
+
+    this.leadFormSubmitting.set(true);
+    try {
+      await fetch(LEAD_FORM_ENDPOINT, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: payload,
+      });
+      this.handleLeadFormSuccess(form);
+    } catch {
+      this.setLeadFormMessage('We could not submit the request. Please email hello@ominsights.in and we will schedule it manually.', 'error');
+    } finally {
+      this.leadFormSubmitting.set(false);
+    }
   }
 
   private aiActionsLabel(limits: Record<string, number | boolean>): string {
@@ -269,5 +367,24 @@ export class LandingComponent {
   private countLabel(value: number | boolean | undefined, singular: string, plural: string): string {
     const amount = this.limitLabel(value);
     return amount === '1' ? `${amount} ${singular}` : `${amount} ${plural}`;
+  }
+
+  private normalizedIndianPhone(formData: FormData): string | null {
+    const rawPhone = String(formData.get('phone') || '').trim();
+    const phoneDigits = rawPhone.replace(/\D/g, '');
+    const nationalPhone = phoneDigits.startsWith('91') ? phoneDigits.slice(2) : phoneDigits;
+    if (nationalPhone.length < 10) {
+      return null;
+    }
+    return `+91 ${nationalPhone}`;
+  }
+
+  private handleLeadFormSuccess(form: HTMLFormElement): void {
+    form.reset();
+    this.setLeadFormMessage("You're on the list. We'll reach out shortly to schedule your walkthrough.", 'success');
+  }
+
+  private setLeadFormMessage(text: string, tone: LeadFormTone): void {
+    this.leadFormMessage.set({ text, tone });
   }
 }

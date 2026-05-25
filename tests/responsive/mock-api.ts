@@ -140,6 +140,9 @@ function legalMatters(state: RouteState): any[] {
       linked_document_links: [],
       tags: ['civil'],
       unreviewed_change_signal_count: 1,
+      pending_summary_delta_count: 2,
+      last_summary_enrichment_at: '2026-05-01T11:15:00Z',
+      summary_delta_status: 'has_delta',
       is_active: true,
       created_at: '2026-04-20T10:00:00Z',
       updated_at: '2026-05-01T10:00:00Z',
@@ -165,11 +168,105 @@ function legalMatters(state: RouteState): any[] {
       linked_document_links: [],
       tags: ['writ'],
       unreviewed_change_signal_count: 0,
+      pending_summary_delta_count: 0,
+      last_summary_enrichment_at: '2026-05-02T11:15:00Z',
+      summary_delta_status: 'clean',
       is_active: true,
       created_at: '2026-04-21T10:00:00Z',
       updated_at: '2026-05-02T10:00:00Z',
     },
   ];
+}
+
+function legalMatterIntelligence(matterId: string, state: RouteState): Record<string, unknown> | null {
+  const matter = legalMatters(state).find(item => item.matter_id === matterId);
+  if (!matter) return null;
+  if (matterId === 'matter_bravo') {
+    return {
+      brief: null,
+      status: {
+        run_status: 'none',
+        latest_summary_id: null,
+        active_summary_id: null,
+        failure_reason: null,
+        updated_at: null,
+      },
+      refresh: {
+        refresh_status: 'no_new_sources',
+        latest_summary_id: null,
+        summary_id: null,
+        base_summary_id: null,
+        new_source_count: 0,
+        new_source_types: [],
+        can_refresh: false,
+        refresh_mode: 'no_new_sources',
+        summary_delta_status: 'clean',
+        court_signal_count: 0,
+        highest_signal_severity: null,
+        new_delta_count: 0,
+      },
+    };
+  }
+  return {
+    brief: {
+      summary_id: 'summary_alpha_latest',
+      matter_id: matterId,
+      generated_at: '2026-05-01T11:15:00Z',
+      generation_mode: 'enrichment',
+      refresh_reason: 'court_snapshot_changed',
+      current_position: 'Plaintiff has been directed to file objections. The matter is listed for orders on 14 May 2026.',
+      case_overview: 'Civil injunction matter with one current order PDF linked and a fresh court-date signal from eCourts.',
+      key_issues: [
+        { text: 'Whether interim protection should continue until objections are decided.', source_refs: ['order_alpha_001'], stable_key: 'issue_interim_protection' },
+        { text: 'Whether the defendant has completed appearance and service objections.', source_refs: ['event_alpha_latest'], stable_key: 'issue_service' },
+      ],
+      risks_to_watch: [
+        {
+          text: 'Objections filing direction may be missed before the orders date.',
+          label: 'Filing direction',
+          detail: 'Verify the last order and filing status before relying on readiness.',
+          severity: 'high',
+          source_refs: ['order_alpha_001'],
+          stable_key: 'risk_objections',
+        },
+      ],
+      lawyer_attention_points: [
+        { text: 'Check whether objections were filed and acknowledged.', source_refs: ['order_alpha_001'], stable_key: 'attention_objections' },
+        { text: 'Carry the latest order and pleading set for the next listing.', source_refs: ['doc_001', 'doc_002'], stable_key: 'attention_file' },
+      ],
+      supporting_law: 'Order XXXIX Rules 1 and 2 CPC appear in the court record. Verify applicability against pleadings before citing.',
+      sources_checked: [
+        { label: 'Order dated 01 May 2026', type: 'court_order', source_id: 'order_alpha_001', locator: 'eCourts order metadata' },
+        { label: 'Alpha Recovery pleading bundle', type: 'uploaded_document', source_id: 'doc_001', locator: 'linked document' },
+      ],
+      warnings: [
+        { code: 'verify_order_pdf', message: 'Review the original court order PDF before relying on extracted directions.' },
+      ],
+      source_count: 2,
+    },
+    status: {
+      run_status: 'completed',
+      latest_summary_id: 'summary_alpha_latest',
+      active_summary_id: 'summary_alpha_latest',
+      failure_reason: null,
+      completed_at: '2026-05-01T11:15:00Z',
+      updated_at: '2026-05-01T11:15:00Z',
+    },
+    refresh: {
+      refresh_status: 'court_refresh_required',
+      latest_summary_id: 'summary_alpha_latest',
+      summary_id: 'summary_alpha_latest',
+      base_summary_id: 'summary_alpha_latest',
+      new_source_count: 2,
+      new_source_types: ['court_signal', 'court_order'],
+      can_refresh: true,
+      refresh_mode: 'court_refresh_required',
+      summary_delta_status: 'has_delta',
+      court_signal_count: 1,
+      highest_signal_severity: 'critical',
+      new_delta_count: 2,
+    },
+  };
 }
 
 function legalTimelineEvents(): any[] {
@@ -550,6 +647,32 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     const legalMatterSourceSnapshotMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/source-snapshot$/);
     if (legalMatterSourceSnapshotMatch) {
       await respond(route, 200, ok({ source_snapshot: legalSourceSnapshot() }));
+      return;
+    }
+
+    const legalMatterIntelligenceMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/intelligence-brief\/latest$/);
+    if (legalMatterIntelligenceMatch) {
+      const intelligence = legalMatterIntelligence(legalMatterIntelligenceMatch[1], state);
+      await respond(route, intelligence ? 200 : 404, intelligence ? ok(intelligence) : ok({ message: 'Matter not found' }));
+      return;
+    }
+
+    const legalMatterIntelligenceRefreshMatch = pathname.match(/^\/businesses\/me\/verticals\/legal\/matters\/([^/]+)\/intelligence-brief\/refresh$/);
+    if (method === 'POST' && legalMatterIntelligenceRefreshMatch) {
+      await respond(route, 200, ok({
+        refresh_status: 'queued',
+        latest_summary_id: 'summary_alpha_latest',
+        summary_id: 'summary_alpha_latest',
+        base_summary_id: 'summary_alpha_latest',
+        new_source_count: 2,
+        new_source_types: ['court_signal', 'court_order'],
+        can_refresh: false,
+        refresh_mode: 'court_refresh_required',
+        summary_delta_status: 'has_delta',
+        court_signal_count: 1,
+        highest_signal_severity: 'critical',
+        new_delta_count: 2,
+      }));
       return;
     }
 

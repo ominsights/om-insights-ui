@@ -18,7 +18,8 @@ import { Component, DestroyRef, inject, signal, computed, OnInit, ElementRef, vi
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs/operators';
+import { forkJoin, of } from 'rxjs';
+import { catchError, finalize, map } from 'rxjs/operators';
 import { QueryOptions, QueryService } from '@core/services/query.service';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
@@ -33,7 +34,7 @@ import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 import { ConfirmDialogComponent } from '@shared/components/modals';
-import { recordScopeProviderForDomain } from '../../../verticals/vertical-manifest';
+import { recordScopeProviderForDomain, recordScopeProviderForKind } from '../../../verticals/vertical-manifest';
 
 interface SelectedTool {
   tool_id: string;
@@ -43,12 +44,7 @@ interface SelectedTool {
 }
 
 type SelectedTools = SelectedTool[];
-
-interface ProjectChatScope {
-  projectId: string;
-  title: string;
-  documentCount: number;
-}
+type RecordScopeLoadResult = { records: RecordScopeDescriptor[]; failed: boolean };
 
 @Component({
   selector: 'app-owner-chat',
@@ -82,11 +78,26 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   error = signal<string | null>(null);
   private shouldScrollToBottom = false;
   readonly recordScope = signal<RecordScopeDescriptor | null>(null);
-  readonly projectScope = signal<ProjectChatScope | null>(null);
+  readonly workspaceSearchSelected = signal(false);
   readonly recordScopeProvider = computed(() => recordScopeProviderForDomain(this.businessService.currentBusiness()?.domain));
+  readonly recordScopeProviders = computed(() => {
+    const providers = [
+      recordScopeProviderForKind('project'),
+      this.recordScopeProvider(),
+    ].filter((provider): provider is NonNullable<typeof provider> => !!provider);
+    const seen = new Set<string>();
+    return providers.filter(provider => {
+      const key = `${provider.domain}:${provider.kind}`.toLowerCase();
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  });
+  readonly hasRecordScopeProviders = computed(() => this.recordScopeProviders().length > 0);
   readonly isProviderRecordScoped = computed(() => !!this.recordScope());
-  readonly isProjectScoped = computed(() => !!this.projectScope());
-  readonly isRecordScoped = computed(() => this.isProviderRecordScoped() || this.isProjectScoped());
+  readonly isRecordScoped = computed(() => this.isProviderRecordScoped());
 
   // Per-session query tracking — allows concurrent queries across sessions
   private readonly queryingSessionIds = signal<Set<string>>(new Set());
@@ -183,14 +194,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (recordScope) {
       return recordScope.suggestedPrompts;
     }
-    if (this.projectScope()) {
-      return [
-        { icon: '📄', text: 'Summarize the documents in this project' },
-        { icon: '🔎', text: 'Which documents mention the key risks?' },
-        { icon: '✅', text: 'What action items appear in this project?' },
-        { icon: '📌', text: 'What is not found in the linked project sources?' },
-      ];
-    }
     const docs = this.cachedDocFilenames();
     if (docs.length > 0) {
       const firstDoc = docs[0].length > 30 ? docs[0].substring(0, 30) + '...' : docs[0];
@@ -248,29 +251,33 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   private applyRecordScopeFromParams(params: ParamMap): boolean {
     const provider = this.recordScopeProvider();
+    const projectProvider = recordScopeProviderForKind('project');
     const projectId = (params.get('project_id') || '').trim();
     const previousScopeKey = this.recordScopeKey();
     const providerScope = provider?.descriptorFromRouteParam(name => params.get(name)) || null;
     if (providerScope) {
       this.recordScope.set(providerScope);
-      this.projectScope.set(null);
+      this.selectedDocument.set(null);
+      this.workspaceSearchSelected.set(false);
       return previousScopeKey !== this.recordScopeKey();
     }
     if (projectId) {
-      const rawCount = Number(params.get('project_documents') || 0);
-      this.projectScope.set({
-        projectId,
+      this.recordScope.set(projectProvider?.descriptorFromRouteParam(name => params.get(name)) || {
+        domain: 'workspace',
+        kind: 'project',
+        id: projectId,
         title: (params.get('project_title') || 'this project').trim() || 'this project',
-        documentCount: Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 0,
+        linkedDocumentCount: Number(params.get('project_documents') || 0) || 0,
+        suggestedPrompts: [],
       });
-      this.recordScope.set(null);
+      this.selectedDocument.set(null);
+      this.workspaceSearchSelected.set(false);
       return previousScopeKey !== this.recordScopeKey();
     }
     if (!previousScopeKey) {
       return false;
     }
     this.recordScope.set(null);
-    this.projectScope.set(null);
     this.showSidebar.set(true);
     return true;
   }
@@ -278,11 +285,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private clearGenericScopeSelections(): void {
     this.selectedTools.set([]);
     this.selectedDocument.set(null);
+    this.workspaceSearchSelected.set(false);
   }
 
   private clearRecordSelection(): void {
     this.recordScope.set(null);
-    this.projectScope.set(null);
     const params = this.route.snapshot.queryParamMap;
     const provider = this.recordScopeProvider();
     const hasProviderScopeParam = provider ? params.has(provider.routeParams.id) : false;
@@ -301,8 +308,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (record) {
       return `${record.kind}:${record.id}`;
     }
-    const project = this.projectScope();
-    return project ? `project:${project.projectId}` : null;
+    return null;
   }
 
   activeScopeTitle(): string {
@@ -314,11 +320,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   activePlaceholder(): string {
-    return `Ask anything, or choose a document/tool/${this.recordSingularLabel()}...`;
+    return 'Ask anything, or choose a document/tool/record...';
   }
 
   recordSingularLabel(): string {
-    return this.recordScopeProvider()?.singularLabel || 'record';
+    const providers = this.recordScopeProviders();
+    return providers.length === 1 ? providers[0].singularLabel : 'record';
   }
 
   recordSingularTitleLabel(): string {
@@ -327,19 +334,23 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   recordPluralLabel(): string {
-    return this.recordScopeProvider()?.pluralLabel || 'records';
+    const providers = this.recordScopeProviders();
+    return providers.length === 1 ? providers[0].pluralLabel : 'records';
   }
 
   recordPickerTitle(): string {
-    return this.recordScopeProvider()?.pickerTitle || 'Select record';
+    const providers = this.recordScopeProviders();
+    return providers.length === 1 ? providers[0].pickerTitle : 'Select record';
   }
 
   recordSearchPlaceholder(): string {
-    return this.recordScopeProvider()?.searchPlaceholder || 'Search records';
+    const providers = this.recordScopeProviders();
+    return providers.length === 1 ? providers[0].searchPlaceholder : 'Search records';
   }
 
   recordEmptySearchLabel(): string {
-    return this.recordScopeProvider()?.emptySearchLabel || 'No records found.';
+    const providers = this.recordScopeProviders();
+    return providers.length === 1 ? providers[0].emptySearchLabel : 'No records found.';
   }
 
   activeScopeChip(): string {
@@ -347,25 +358,59 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (record) {
       return record.title;
     }
-    const project = this.projectScope();
-    if (project) {
-      return project.title;
+    if (this.workspaceSearchSelected()) {
+      return 'Workspace documents';
     }
-    return 'Workspace scope';
+    return 'General chat';
   }
 
   activeScopeCoverageLabel(): string {
     const record = this.recordScope();
     if (record) {
-      return this.recordScopeProvider()?.coverageLabel(record)
+      return this.providerForRecord(record)?.coverageLabel(record)
         || `${record.linkedDocumentCount} linked records`;
     }
-    const project = this.projectScope();
-    if (project) {
-      const label = project.documentCount === 1 ? '1 project document' : `${project.documentCount} project documents`;
-      return `${label} · project-only search`;
+    if (this.workspaceSearchSelected()) {
+      return 'Workspace document search is explicit';
     }
-    return 'Workspace documents and selected tools';
+    return 'No document search unless requested';
+  }
+
+  activeComposerScopeLabel(): string {
+    const document = this.selectedDocument();
+    if (document) {
+      return `Using document: ${document.filename}`;
+    }
+    const record = this.recordScope();
+    if (record) {
+      const provider = this.providerForRecord(record);
+      const label = provider?.singularLabel || record.kind || 'record';
+      return `Using ${label}: ${record.title}`;
+    }
+    if (this.workspaceSearchSelected()) {
+      return 'Searching workspace documents';
+    }
+    return 'Asking generally';
+  }
+
+  providerForRecord(record: RecordScopeDescriptor | null): ReturnType<typeof recordScopeProviderForKind> {
+    if (!record) {
+      return null;
+    }
+    return recordScopeProviderForKind(record.kind);
+  }
+
+  recordTypeTitle(record: RecordScopeDescriptor): string {
+    const label = this.providerForRecord(record)?.singularLabel || record.kind || 'record';
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
+  private withWorkspaceSearchTool(selectedSlugs: string[]): string[] {
+    const documentSearch = this.availableTools().find(tool => tool.slug === 'document_search');
+    if (!documentSearch?.available) {
+      return selectedSlugs;
+    }
+    return Array.from(new Set(['document_search', ...selectedSlugs]));
   }
 
   private loadBusiness(): void {
@@ -376,6 +421,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       next: (business) => {
         if (business?.business_id) {
           this.businessId.set(business.business_id);
+          this.recordsLoaded = false;
+          this.records.set([]);
           this.applyRecordScopeFromParams(this.route.snapshot.queryParamMap);
           // Load document filenames for context-aware tool selection (fire-and-forget)
           this.businessService.getDocuments(1, 20).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -659,7 +706,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // ── Record Picker ──────────────────────────────────
 
   toggleScopePicker(): void {
-    if (!this.recordScopeProvider()) {
+    if (!this.hasRecordScopeProviders()) {
       return;
     }
     const newState = !this.showScopePicker();
@@ -678,8 +725,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadRecordsForScope(options: { forceRefresh?: boolean } = {}): void {
-    const provider = this.recordScopeProvider();
-    if (!provider) {
+    const providers = this.recordScopeProviders();
+    if (!providers.length) {
       this.records.set([]);
       this.recordsLoaded = true;
       return;
@@ -690,22 +737,31 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const requestId = ++this.recordSearchRequestId;
     this.isLoadingRecords.set(true);
     this.recordLoadError.set(null);
-    this.recordScopeApi.listRecords(provider, {
-      q: this.recordSearchText().trim() || undefined,
-      page: 1,
-      pageSize: provider.api.defaultPageSize,
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => {
+    const query = this.recordSearchText().trim() || undefined;
+    forkJoin(providers.map(provider =>
+      this.recordScopeApi.listRecords(provider, {
+        q: query,
+        page: 1,
+        pageSize: provider.api.defaultPageSize,
+      }).pipe(
+        map(response => ({ records: response.records || [], failed: false })),
+        catchError(() => of({ records: [], failed: true }))
+      )
+    )).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (responses: RecordScopeLoadResult[]) => {
         if (requestId !== this.recordSearchRequestId) return;
-        this.records.set(this.uniqueRecords(response.records || []));
+        this.records.set(this.uniqueRecords(responses.flatMap(response => response.records)));
         this.recordsLoaded = true;
+        if (responses.length > 0 && responses.every(response => response.failed)) {
+          this.recordLoadError.set('Records could not be loaded.');
+        }
         this.isLoadingRecords.set(false);
       },
       error: () => {
         if (requestId !== this.recordSearchRequestId) return;
         this.records.set([]);
         this.recordsLoaded = true;
-        this.recordLoadError.set(provider.loadErrorLabel);
+        this.recordLoadError.set('Records could not be loaded.');
         this.isLoadingRecords.set(false);
       }
     });
@@ -730,8 +786,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   selectRecordScope(record: RecordScopeDescriptor): void {
     this.showScopePicker.set(false);
-    this.projectScope.set(null);
     this.recordScope.set(record);
+    this.selectedDocument.set(null);
+    this.workspaceSearchSelected.set(false);
     setTimeout(() => this.queryInput()?.nativeElement?.focus(), 50);
   }
 
@@ -822,12 +879,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (record && record.linkedDocumentCount > 0) {
       return true;
     }
-
-    const project = this.projectScope();
-    if (project && project.documentCount > 0) {
-      return true;
-    }
-
     return !!this.selectedDocument();
   }
 
@@ -849,11 +900,24 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   onDocumentSelected(doc: { document_id: string; filename: string }): void {
     this.selectedDocument.set(doc);
+    this.clearRecordSelection();
+    this.workspaceSearchSelected.set(false);
     this.dismissDocTip();
   }
 
   onDocumentRemoved(): void {
     this.selectedDocument.set(null);
+  }
+
+  toggleWorkspaceSearch(): void {
+    const next = !this.workspaceSearchSelected();
+    this.workspaceSearchSelected.set(next);
+    if (next) {
+      this.selectedDocument.set(null);
+      this.clearRecordSelection();
+      this.closeAllPopovers();
+    }
+    this.queryInput()?.nativeElement?.focus();
   }
 
   /** Show onboarding tooltip for document picker — max 3 times */
@@ -888,7 +952,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     const userMessage = this.queryText.trim();
     const recordScope = this.recordScope();
-    const projectScope = this.projectScope();
     const idempotencyKey = this.queryService.generateIdempotencyKey();
     this.queryText = '';
     this.resetTextareaHeight();
@@ -919,13 +982,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const querySessionId = this.activeSessionId()!;
     this.queryingSessionIds.update(ids => { const next = new Set(ids); next.add(querySessionId); return next; });
     const selectedSlugs = this.selectedTools().map(t => t.slug);
+    const effectiveSelectedSlugs = this.workspaceSearchSelected()
+      ? this.withWorkspaceSearchTool(selectedSlugs)
+      : selectedSlugs;
 
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}`,
       role: 'user',
       content: userMessage,
       timestamp: new Date(),
-      selectedTools: selectedSlugs,
+      selectedTools: effectiveSelectedSlugs,
       idempotencyKey
     };
 
@@ -951,31 +1017,24 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       idempotency_key: idempotencyKey,
       session_id: querySessionId,
     };
-    const provider = this.recordScopeProvider();
-    if (recordScope && provider) {
+    const provider = recordScope ? this.providerForRecord(recordScope) : null;
+    if (recordScope) {
       options.record_scope = {
-        domain: provider.domain,
+        domain: provider?.domain || recordScope.domain || null,
         kind: recordScope.kind,
         id: recordScope.id,
       };
-      if (provider.legacyQueryOptionKey) {
-        options[provider.legacyQueryOptionKey] = recordScope.id;
-      }
-    } else if (projectScope) {
-      options.record_scope = {
-        domain: 'workspace',
-        kind: 'project',
-        id: projectScope.projectId,
-      };
-      options.project_id = projectScope.projectId;
     }
-    if (selectedSlugs.length > 0) {
-      options.tools = selectedSlugs;
+    if (effectiveSelectedSlugs.length > 0) {
+      options.tools = effectiveSelectedSlugs;
     }
     if (this.selectedDocument()) {
       options.document_id = this.selectedDocument()!.document_id;
       options.document_filenames = [this.selectedDocument()!.filename];
       options.document_scope_origin = 'selected_document';
+    }
+    if (this.workspaceSearchSelected() && !options.record_scope && !options.document_id) {
+      options.workspace_search_intent = true;
     }
 
     const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, options);
@@ -991,7 +1050,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       next: (response) => {
         const normalized = this.queryService.normalizeResponse(response, {
           query: userMessage,
-          selectedTools: selectedSlugs
+          selectedTools: effectiveSelectedSlugs
         });
         // Update the specific session that initiated this query (not necessarily the active one)
         this.updateSession(querySessionId, session => ({
@@ -1114,10 +1173,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       tools: snapshot.selectedTools,
       record_scope: snapshot.recordScope || undefined,
       document_id: snapshot.documentId || undefined,
-      matter_id: snapshot.matterId || undefined,
-      project_id: snapshot.projectId || undefined,
       document_filenames: snapshot.documentFilenames,
       document_scope_origin: snapshot.documentId ? 'selected_document' : undefined,
+      workspace_search_intent: snapshot.workspaceSearchIntent,
       session_id: snapshot.sessionId,
       idempotency_key: snapshot.idempotencyKey,
     };
@@ -1251,10 +1309,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         : [],
       recordScope: options.record_scope ? { ...options.record_scope } : null,
       documentId: options.document_id || null,
-      matterId: options.matter_id || null,
-      projectId: options.project_id || null,
       documentFilename: this.selectedDocument()?.filename || null,
       documentFilenames: [...(options.document_filenames || [])],
+      workspaceSearchIntent: options.workspace_search_intent === true,
       sessionId,
       idempotencyKey,
       createdAt: new Date().toISOString(),
@@ -1400,20 +1457,54 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   getRecordScopeCoverage(message: ChatMessage): string | null {
-    const provider = this.recordScopeProvider();
-    const providerScope = provider
-      ? message.structuredData?.[provider.responseScopeKey] as Record<string, unknown> | undefined
-      : undefined;
-    if (provider && providerScope) {
-      return provider.responseCoverageLabel(providerScope);
-    }
-    const projectScope = message.structuredData?.['project_scope'] as Record<string, unknown> | undefined;
-    if (projectScope) {
-      const linkedDocuments = Number(projectScope['linked_document_count'] || 0);
-      const documentLabel = linkedDocuments === 1 ? '1 project document' : `${linkedDocuments} project documents`;
-      return `Answered from ${documentLabel} in this project`;
+    const recordScope = message.structuredData?.['record_scope'] as Record<string, unknown> | undefined;
+    if (recordScope) {
+      const provider = recordScopeProviderForKind(String(recordScope['kind'] || ''));
+      return provider?.responseCoverageLabel(recordScope) || this.genericRecordCoverageLabel(recordScope);
     }
     return null;
+  }
+
+  getAnswerBasisLabel(message: ChatMessage): string | null {
+    const basis = String(message.contextStrategy?.actual?.answer_basis || '').trim();
+    switch (basis) {
+      case 'model':
+        return 'No documents consulted';
+      case 'selected_document':
+        return 'Answered from selected document';
+      case 'selected_record_documents':
+        return 'Answered from selected record documents';
+      case 'workspace_documents':
+        return 'Searched workspace documents';
+      case 'external_or_tool':
+        return 'Used tools or external research';
+      case 'no_linked_documents':
+        return 'No linked documents in this record';
+      case 'documents':
+        return 'Used document evidence';
+      default:
+        return null;
+    }
+  }
+
+  shouldShowScopeNudge(message: ChatMessage): boolean {
+    const actual = message.contextStrategy?.actual;
+    if (!actual?.document_intent_without_scope || actual.workspace_search_intent) {
+      return false;
+    }
+    if (actual.scope_mode === 'continued') {
+      return false;
+    }
+    if (this.getMessageSources(message).length > 0) {
+      return false;
+    }
+    return this.cachedDocFilenames().length > 0 && actual.answer_basis === 'model';
+  }
+
+  private genericRecordCoverageLabel(scopeData: Record<string, unknown>): string {
+    const linkedDocuments = Number(scopeData['linked_document_count'] || 0);
+    const documentLabel = linkedDocuments === 1 ? '1 linked document' : `${linkedDocuments} linked documents`;
+    return `Answered from ${documentLabel} in this record`;
   }
 
   hasLaterAssistantSuccess(message: ChatMessage): boolean {
