@@ -8,6 +8,9 @@ import { RESPONSIVE_VIEWPORTS } from './viewports';
 const args = parseResponsiveArgs();
 const ownerChatRoute = RESPONSIVE_ROUTES.find(route => route.slug === 'owner_chat');
 const androidLarge = RESPONSIVE_VIEWPORTS.find(viewport => viewport.name === 'android-large');
+// Single-row composer textarea is about 56px with current padding; keep a generous
+// ceiling so this catches expanded empty states without tying the test to pixels.
+const COMPACT_TEXTAREA_MAX_HEIGHT = 72;
 
 async function overflowAmount(page: any): Promise<number> {
   return page.evaluate(() => {
@@ -301,12 +304,40 @@ test.describe('owner chat desktop composer', () => {
     await expect(page.getByRole('button', { name: /^Ask generally$/i })).not.toBeVisible();
 
     const initialBox = await composer.boundingBox();
-    expect(initialBox?.height || 0).toBeLessThanOrEqual(72);
+    expect(initialBox?.height || 0).toBeLessThanOrEqual(COMPACT_TEXTAREA_MAX_HEIGHT);
 
     await composer.fill('Review the uploaded material\nList the key dates\nIdentify open risks\nSuggest next steps');
     const grownBox = await composer.boundingBox();
 
     expect(grownBox?.height || 0).toBeGreaterThan((initialBox?.height || 0) + 12);
+    expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
+  });
+
+  test('multiline composer collapses after submit', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    const composer = page.getByPlaceholder(/ask a question/i);
+    const initialBox = await composer.boundingBox();
+
+    await composer.fill('Give me a quick business update\nInclude priorities\nKeep it brief\nSuggest the next action');
+    const grownBox = await composer.boundingBox();
+    expect(grownBox?.height || 0).toBeGreaterThan((initialBox?.height || 0) + 12);
+
+    const requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    await requestPromise;
+
+    await expect(composer).toHaveValue('');
+    await expect.poll(async () => (await composer.boundingBox())?.height || 0).toBeLessThanOrEqual(COMPACT_TEXTAREA_MAX_HEIGHT);
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
 });
