@@ -23,7 +23,7 @@
       
       <!-- Sessions List -->
       <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-1">
-        @if (isLoadingSessions() && sessions().length === 0) {
+        @if (isLoadingSessions() && sidebarSessions().length === 0) {
           <!-- Skeleton loading state -->
           @for (i of [1, 2, 3, 4]; track i) {
             <div class="rounded-xl px-4 py-3 animate-pulse">
@@ -32,7 +32,7 @@
             </div>
           }
         }
-        @for (session of sessions(); track trackBySessionId($index, session)) {
+        @for (session of sidebarSessions(); track trackBySessionId($index, session)) {
           <div class="rounded-xl transition-all group"
                [class]="activeSessionId() === session.id ? 'bg-emerald-50 border border-emerald-200' : 'hover:bg-gray-50'">
             <button type="button" (click)="selectSession(session.id)"

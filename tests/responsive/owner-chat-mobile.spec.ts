@@ -90,6 +90,69 @@ test.describe('owner chat mobile drawer', () => {
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
 
+  test('route-scoped matter chat keeps record scope across follow-up turns', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(`${ownerChatRoute.path}?matter_id=matter_alpha&matter_title=Alpha%20Recovery%20Matter&linked_documents=0`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await expect(page.getByText(/Using matter: Alpha Recovery Matter/i)).toBeVisible();
+
+    const composer = page.getByPlaceholder(/ask a question/i);
+    await composer.fill('Who is respondent 2?');
+    let requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    let payload = (await requestPromise).postDataJSON();
+
+    expect(payload.session_id).toBe('record_chat_legal_matter_matter_alpha');
+    expect(payload.record_scope).toEqual({ domain: 'legal', kind: 'matter', id: 'matter_alpha' });
+    await expect(page.getByText(/Using matter: Alpha Recovery Matter/i)).toBeVisible();
+    await expect(page).toHaveURL(/matter_id=matter_alpha/);
+
+    await composer.fill('What about respondent 1?');
+    requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    payload = (await requestPromise).postDataJSON();
+
+    expect(payload.session_id).toBe('record_chat_legal_matter_matter_alpha');
+    expect(payload.record_scope).toEqual({ domain: 'legal', kind: 'matter', id: 'matter_alpha' });
+  });
+
+  test('clearing route-scoped matter returns the next submit to general chat', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    await page.goto(`${ownerChatRoute.path}?matter_id=matter_alpha&matter_title=Alpha%20Recovery%20Matter&linked_documents=0`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await expect(page.getByText(/Using matter: Alpha Recovery Matter/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /remove selected matter/i }).click();
+    await expect(page.getByText(/Using matter: Alpha Recovery Matter/i)).not.toBeVisible();
+    await expect(page).not.toHaveURL(/matter_id=/);
+
+    await page.getByPlaceholder(/ask a question/i).fill('Give me a general update');
+    const requestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    const payload = (await requestPromise).postDataJSON();
+
+    expect(payload.record_scope).toBeUndefined();
+    expect(String(payload.session_id || '')).not.toContain('record_chat_legal_matter_matter_alpha');
+  });
+
   test('composer keeps selected tools readable when scope switches from record to document', async ({ page }) => {
     if (!ownerChatRoute) {
       throw new Error('owner_chat route is missing from responsive route matrix');
