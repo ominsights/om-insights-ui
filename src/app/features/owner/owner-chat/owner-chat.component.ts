@@ -30,11 +30,17 @@ import { RecordScopeApiService } from '@core/services/record-scope-api.service';
 import { RecordScopeDescriptor } from '@core/contracts/record-scope.contract';
 import { ResponseMode, Tool, ToolSideEffect } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
+import { AskAiActiveScope, isScopedChatSessionId, recordScopeRouteQueryParams, scopedRecordChatSessionId } from './ask-ai-scope-session';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
 import { ConfirmDialogComponent } from '@shared/components/modals';
-import { recordScopeProviderForDomain, recordScopeProviderForKind, recordScopeProviderForScope } from '../../../verticals/vertical-manifest';
+import {
+  RECORD_SCOPE_PROVIDERS,
+  recordScopeProviderForDomain,
+  recordScopeProviderForKind,
+  recordScopeProviderForScope,
+} from '../../../verticals/vertical-manifest';
 import {
   ChevronDown,
   FileText,
@@ -193,6 +199,21 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Session State - now from service
   sessions = this.sessionService.sessions;
   activeSessionId = signal<string | null>(null);
+  readonly sidebarSessions = computed(() => this.sessions().filter(session => !isScopedChatSessionId(session.id)));
+  readonly activeAskAiScope = computed<AskAiActiveScope>(() => {
+    const document = this.selectedDocument();
+    if (document) {
+      return { mode: 'document', document };
+    }
+    const record = this.recordScope();
+    if (record) {
+      return { mode: 'record', record };
+    }
+    if (this.workspaceSearchSelected()) {
+      return { mode: 'workspace_search' };
+    }
+    return { mode: 'general' };
+  });
   
   // Edit Session State
   editingSessionId = signal<string | null>(null);
@@ -334,28 +355,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private applyRecordScopeFromParams(params: ParamMap): boolean {
-    const provider = this.recordScopeProvider();
-    const projectProvider = recordScopeProviderForKind('project');
-    const projectId = (params.get('project_id') || '').trim();
     const previousScopeKey = this.recordScopeKey();
-    const providerScope = provider?.descriptorFromRouteParam(name => params.get(name)) || null;
+    const providerScope = this.recordScopeFromRouteParams(params);
     if (providerScope) {
       this.recordScope.set(providerScope);
       this.selectedDocument.set(null);
       this.workspaceSearchSelected.set(false);
-      return previousScopeKey !== this.recordScopeKey();
-    }
-    if (projectId) {
-      this.recordScope.set(projectProvider?.descriptorFromRouteParam(name => params.get(name)) || {
-        domain: 'workspace',
-        kind: 'project',
-        id: projectId,
-        title: (params.get('project_title') || 'this project').trim() || 'this project',
-        linkedDocumentCount: Number(params.get('project_documents') || 0) || 0,
-        suggestedPrompts: [],
-      });
-      this.selectedDocument.set(null);
-      this.workspaceSearchSelected.set(false);
+      this.activateRecordScopedSession(providerScope, { hydrate: true });
       return previousScopeKey !== this.recordScopeKey();
     }
     if (!previousScopeKey) {
@@ -363,36 +369,108 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     }
     this.recordScope.set(null);
     this.showSidebar.set(true);
+    if (isScopedChatSessionId(this.activeSessionId())) {
+      this.activateFirstGeneralSessionOrReset();
+    }
     return true;
   }
 
-  private clearGenericScopeSelections(): void {
+  private clearTransientComposerSelections(): void {
     this.selectedTools.set([]);
-    this.selectedDocument.set(null);
-    this.workspaceSearchSelected.set(false);
   }
 
-  private clearRecordSelection(): void {
+  private clearRecordSelection(options: { updateRoute?: boolean; activateGeneral?: boolean } = {}): void {
+    const updateRoute = options.updateRoute ?? true;
+    const activateGeneral = options.activateGeneral ?? true;
     this.recordScope.set(null);
-    const params = this.route.snapshot.queryParamMap;
-    const provider = this.recordScopeProvider();
-    const hasProviderScopeParam = provider ? params.has(provider.routeParams.id) : false;
-    if (hasProviderScopeParam || params.has('project_id')) {
+    this.scopeClarification.set(null);
+    if (updateRoute && this.routeHasRecordScopeParams()) {
       void this.router.navigate(['/my/chat'], { replaceUrl: true });
+    }
+    if (activateGeneral && isScopedChatSessionId(this.activeSessionId())) {
+      this.activateFirstGeneralSessionOrReset();
     }
   }
 
-  private clearComposerSelections(): void {
-    this.clearGenericScopeSelections();
-    this.clearRecordSelection();
+  private routeHasRecordScopeParams(): boolean {
+    const params = this.route.snapshot.queryParamMap;
+    return RECORD_SCOPE_PROVIDERS.some(provider => params.has(provider.routeParams.id));
+  }
+
+  private recordScopeFromRouteParams(params: ParamMap): RecordScopeDescriptor | null {
+    for (const provider of RECORD_SCOPE_PROVIDERS) {
+      const descriptor = provider.descriptorFromRouteParam(name => params.get(name));
+      if (descriptor) {
+        return descriptor;
+      }
+    }
+    return null;
   }
 
   private recordScopeKey(): string | null {
     const record = this.recordScope();
     if (record) {
-      return `${record.kind}:${record.id}`;
+      return `${record.domain || ''}:${record.kind}:${record.id}`;
     }
     return null;
+  }
+
+  private recordScopedSessionTitle(record: RecordScopeDescriptor): string {
+    return `${this.recordTypeTitle(record)}: ${record.title}`;
+  }
+
+  private activateRecordScopedSession(
+    record: RecordScopeDescriptor,
+    options: { hydrate?: boolean; updateRoute?: boolean } = {},
+  ): void {
+    const sessionId = scopedRecordChatSessionId(record, this.providerForRecord(record));
+    this.ensureLocalScopedSession(sessionId, this.recordScopedSessionTitle(record));
+    this.activeSessionId.set(sessionId);
+    this.queryService.setSessionId(sessionId);
+    if (options.updateRoute) {
+      this.writeRecordScopeToRoute(record);
+    }
+    if (options.hydrate !== false) {
+      this.hydrateSession(sessionId);
+    }
+  }
+
+  private ensureLocalScopedSession(sessionId: string, title: string): void {
+    if (this.sessions().some(session => session.id === sessionId)) {
+      return;
+    }
+    const now = new Date();
+    this.sessionService.updateLocalSession({
+      id: sessionId,
+      title,
+      messages: [],
+      createdAt: now,
+      updatedAt: now,
+      isHydrated: false,
+    }, false, { persist: false, broadcast: false });
+  }
+
+  private writeRecordScopeToRoute(record: RecordScopeDescriptor): void {
+    const provider = this.providerForRecord(record);
+    if (!provider) {
+      return;
+    }
+    void this.router.navigate(['/my/chat'], {
+      queryParams: recordScopeRouteQueryParams(record, provider),
+      replaceUrl: true,
+    });
+  }
+
+  private activateFirstGeneralSessionOrReset(): void {
+    const firstGeneral = this.sidebarSessions()[0];
+    if (firstGeneral) {
+      this.activeSessionId.set(firstGeneral.id);
+      this.queryService.setSessionId(firstGeneral.id);
+      this.hydrateSession(firstGeneral.id);
+      return;
+    }
+    this.activeSessionId.set(null);
+    this.queryService.newSession();
   }
 
   activeScopeTitle(): string {
@@ -466,17 +544,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   activeComposerScopeLabel(): string {
-    const document = this.selectedDocument();
-    if (document) {
-      return `Using document: ${document.filename}`;
+    const scope = this.activeAskAiScope();
+    if (scope.mode === 'document') {
+      return `Using document: ${scope.document.filename}`;
     }
-    const record = this.recordScope();
-    if (record) {
-      const provider = this.providerForRecord(record);
-      const label = provider?.singularLabel || record.kind || 'record';
-      return `Using ${label}: ${record.title}`;
+    if (scope.mode === 'record') {
+      const provider = this.providerForRecord(scope.record);
+      const label = provider?.singularLabel || scope.record.kind || 'record';
+      return `Using ${label}: ${scope.record.title}`;
     }
-    if (this.workspaceSearchSelected()) {
+    if (scope.mode === 'workspace_search') {
       return 'Searching workspace documents';
     }
     return 'Asking generally';
@@ -578,6 +655,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private loadSessionList(): void {
     this.sessionService.loadSessions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (sessions) => {
+        const routeRecordScope = this.recordScope();
+        if (routeRecordScope) {
+          this.activateRecordScopedSession(routeRecordScope, { hydrate: true });
+          this.markAskAiFmp();
+          setTimeout(() => this.scrollToBottom(), 50);
+          return;
+        }
         if (sessions.length > 0) {
           this.activeSessionId.set(sessions[0].id);
           this.queryService.setSessionId(sessions[0].id);
@@ -597,6 +681,12 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         }
       },
       error: () => {
+        const routeRecordScope = this.recordScope();
+        if (routeRecordScope) {
+          this.activateRecordScopedSession(routeRecordScope, { hydrate: true });
+          this.markAskAiFmp();
+          return;
+        }
         this.activeSessionId.set(null);
         this.queryService.newSession();
         this.markAskAiFmp();
@@ -620,8 +710,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   createNewSession(): void {
     if (this.isRecordScoped()) {
-      this.clearRecordSelection();
+      this.clearRecordSelection({ activateGeneral: false });
     }
+    this.selectedDocument.set(null);
+    this.workspaceSearchSelected.set(false);
     this.createWorkspaceSession();
   }
 
@@ -657,6 +749,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   selectSession(sessionId: string): void {
+    if (this.recordScope()) {
+      this.clearRecordSelection({ activateGeneral: false });
+    }
+    this.selectedDocument.set(null);
+    this.workspaceSearchSelected.set(false);
     this.activeSessionId.set(sessionId);
     this.queryService.setSessionId(sessionId);
     this.error.set(null);
@@ -678,7 +775,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.sessionService.deleteSession(sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (this.activeSessionId() === sessionId) {
-          const remaining = this.sessions();
+          const remaining = this.sidebarSessions();
           if (remaining.length > 0) {
             this.activeSessionId.set(remaining[0].id);
             this.queryService.setSessionId(remaining[0].id);
@@ -889,6 +986,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.selectedDocument.set(null);
     this.workspaceSearchSelected.set(false);
     this.scopeClarification.set(null);
+    this.activateRecordScopedSession(record, { hydrate: true, updateRoute: true });
     setTimeout(() => {
       if (!this.activeComposerPanel()) {
         this.queryInput()?.nativeElement?.focus();
@@ -1092,6 +1190,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (recommendation.action === 'ask_generally') {
       this.clearWorkspaceSearch();
       this.selectedDocument.set(null);
+      this.selectedTools.set([]);
       this.clearRecordSelection();
       this.queryInput()?.nativeElement?.focus();
       return;
@@ -1193,6 +1292,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     // Ensure we have an active session before proceeding.
     // If none exists, create one synchronously (local-first) so the query
     // can fire immediately. The backend save happens in the background.
+    if (recordScope) {
+      this.activateRecordScopedSession(recordScope, { hydrate: false });
+    } else if (isScopedChatSessionId(this.activeSessionId())) {
+      this.activateFirstGeneralSessionOrReset();
+    }
     if (!this.activeSessionId()) {
       const now = new Date();
       const fallbackSessionId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -1272,6 +1376,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     }
 
     const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, queryOptions);
+    let handled = false;
 
     this.queryService.executeQuery(this.businessId(), userMessage, queryOptions)
       .pipe(
@@ -1282,6 +1387,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       )
       .subscribe({
       next: (response) => {
+        handled = true;
         const normalized = this.queryService.normalizeResponse(response, {
           query: userMessage,
           selectedTools: effectiveSelectedSlugs
@@ -1317,10 +1423,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         }
         // Clear the composer only if the response belongs to the active session.
         if (this.activeSessionId() === querySessionId) {
-          this.clearComposerSelections();
+          this.clearTransientComposerSelections();
         }
       },
       error: (err) => {
+        handled = true;
         const normalizedError = this.queryService.normalizeError(err);
         this.updateSession(querySessionId, session => ({
           ...session,
@@ -1340,6 +1447,22 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         // Only show error if user is still on the session that errored
         if (this.activeSessionId() === querySessionId) {
           this.error.set(normalizedError.message);
+        }
+      },
+      complete: () => {
+        if (handled) {
+          return;
+        }
+        const message = 'The request was cancelled before it completed.';
+        this.replaceLoadingAssistantMessage(querySessionId, {
+          content: message,
+          isError: true,
+          retrySnapshot,
+          idempotencyKey,
+        });
+        this.saveSession(querySessionId);
+        if (this.activeSessionId() === querySessionId) {
+          this.error.set(message);
         }
       }
     });
@@ -1418,6 +1541,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const retryStartMark = `ask_ai.retry.start.${retryPerfSuffix}`;
     const retryEndMark = `ask_ai.retry.end.${retryPerfSuffix}`;
     this.markPerf(retryStartMark);
+    let handled = false;
 
     this.queryService.executeQuery(this.businessId(), snapshot.query, options)
       .pipe(
@@ -1428,6 +1552,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       )
       .subscribe({
         next: (response) => {
+          handled = true;
           this.markPerf(retryEndMark);
           this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
           const normalized = this.queryService.normalizeResponse(response, {
@@ -1464,6 +1589,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           }
         },
         error: (err) => {
+          handled = true;
           this.markPerf(retryEndMark);
           this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
           const normalizedError = this.queryService.normalizeError(err);
@@ -1485,6 +1611,32 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       this.saveSession(sessionId);
       if (this.activeSessionId() === sessionId) {
         this.error.set(normalizedError.message);
+      }
+    },
+    complete: () => {
+      if (handled) {
+        return;
+      }
+      this.markPerf(retryEndMark);
+      this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
+      const messageText = 'The retry was cancelled before it completed.';
+      this.updateSession(sessionId, session => ({
+        ...session,
+        messages: session.messages.map(m =>
+          m.id === message.id ? {
+            ...m,
+            content: messageText,
+            timestamp: new Date(),
+            isLoading: false,
+            isError: true,
+            retrySnapshot: snapshot,
+          } : m
+        ),
+        updatedAt: new Date()
+      }));
+      this.saveSession(sessionId);
+      if (this.activeSessionId() === sessionId) {
+        this.error.set(messageText);
       }
     }
   });
@@ -1619,6 +1771,32 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       const updated = updater(session);
       this.sessionService.updateLocalSession(updated, moveToTop);
     }
+  }
+
+  private replaceLoadingAssistantMessage(
+    sessionId: string,
+    replacement: {
+      content: string;
+      isError?: boolean;
+      retrySnapshot?: QueryRetrySnapshot;
+      idempotencyKey?: string;
+      traceId?: string;
+    },
+  ): void {
+    this.updateSession(sessionId, session => ({
+      ...session,
+      messages: session.messages.map(message => message.isLoading ? {
+        id: `msg_${Date.now()}_${replacement.isError ? 'error' : 'response'}`,
+        role: 'assistant' as const,
+        content: replacement.content,
+        timestamp: new Date(),
+        isError: replacement.isError,
+        retrySnapshot: replacement.retrySnapshot,
+        idempotencyKey: replacement.idempotencyKey,
+        traceId: replacement.traceId,
+      } : message),
+      updatedAt: new Date(),
+    }));
   }
 
   private getDocTipKey(): string {
