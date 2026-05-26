@@ -961,7 +961,6 @@ export class LegalMatterDetailComponent implements OnInit {
             this.store.loadMatterWorkflows(matter.matter_id);
             this.store.loadLatestReadinessPacket(matter.matter_id);
             this.store.loadMatterIntelligence(matter.matter_id);
-            this.prefetchSourceSnapshot(matter);
           }),
           catchError(error => {
             const message = this.detailLoadErrorMessage(error);
@@ -1024,7 +1023,6 @@ export class LegalMatterDetailComponent implements OnInit {
         this.store.loadMatterWorkflows(matter.matter_id);
         this.store.loadLatestReadinessPacket(matter.matter_id);
         this.store.loadMatterIntelligence(matter.matter_id);
-        this.prefetchSourceSnapshot(matter);
       }),
       catchError(error => {
         const message = this.detailLoadErrorMessage(error);
@@ -3184,18 +3182,6 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Search result';
     }
     return 'Import baseline';
-  }
-
-  private prefetchSourceSnapshot(matter: LegalMatter): void {
-    if (!matter.import_snapshot_id && !matter.last_refresh_snapshot_id) {
-      this.store.clearSourceSnapshot();
-      return;
-    }
-
-    this.store.loadSourceSnapshot(matter.matter_id).pipe(
-      catchError(() => EMPTY),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
   }
 
   private toCourtOrderRecord(

@@ -237,7 +237,10 @@ export interface LegalMatterIntelligenceStatus {
   run_status: LegalMatterIntelligenceRunStatus;
   latest_summary_id?: string | null;
   active_summary_id?: string | null;
+  active_run_status?: LegalMatterIntelligenceRunStatus | null;
   failure_reason?: string | null;
+  refresh_failure_reason?: string | null;
+  refresh_failed_at?: string | null;
   queued_at?: string | null;
   started_at?: string | null;
   completed_at?: string | null;

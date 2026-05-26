@@ -1376,6 +1376,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     }
 
     const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, queryOptions);
+    const requestBusinessId = this.businessId();
     let handled = false;
 
     this.queryService.executeQuery(this.businessId(), userMessage, queryOptions)
@@ -1388,6 +1389,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       .subscribe({
       next: (response) => {
         handled = true;
+        if (this.businessId() !== requestBusinessId) {
+          return;
+        }
         const normalized = this.queryService.normalizeResponse(response, {
           query: userMessage,
           selectedTools: effectiveSelectedSlugs
@@ -1428,6 +1432,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       },
       error: (err) => {
         handled = true;
+        if (this.businessId() !== requestBusinessId) {
+          return;
+        }
         const normalizedError = this.queryService.normalizeError(err);
         this.updateSession(querySessionId, session => ({
           ...session,
@@ -1541,6 +1548,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const retryStartMark = `ask_ai.retry.start.${retryPerfSuffix}`;
     const retryEndMark = `ask_ai.retry.end.${retryPerfSuffix}`;
     this.markPerf(retryStartMark);
+    const requestBusinessId = this.businessId();
     let handled = false;
 
     this.queryService.executeQuery(this.businessId(), snapshot.query, options)
@@ -1553,6 +1561,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       .subscribe({
         next: (response) => {
           handled = true;
+          if (this.businessId() !== requestBusinessId) {
+            return;
+          }
           this.markPerf(retryEndMark);
           this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
           const normalized = this.queryService.normalizeResponse(response, {
@@ -1590,6 +1601,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         },
         error: (err) => {
           handled = true;
+          if (this.businessId() !== requestBusinessId) {
+            return;
+          }
           this.markPerf(retryEndMark);
           this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
           const normalizedError = this.queryService.normalizeError(err);

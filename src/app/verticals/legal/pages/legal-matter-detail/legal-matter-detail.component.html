@@ -129,10 +129,11 @@
     </div>
 
     <div class="mb-4 border-b border-gray-200">
-      <nav class="flex gap-2 overflow-x-auto" aria-label="Matter sections">
+      <nav class="flex gap-2 overflow-x-auto" role="tablist" aria-label="Matter sections">
         <button
           class="tab-button"
           type="button"
+          role="tab"
           [class.active]="activeTab() === 'overview'"
           [attr.aria-selected]="activeTab() === 'overview'"
           (click)="setTab('overview')"
@@ -143,6 +144,7 @@
         <button
           class="tab-button"
           type="button"
+          role="tab"
           [class.active]="activeTab() === 'timeline'"
           [attr.aria-selected]="activeTab() === 'timeline'"
           (click)="setTab('timeline')"
@@ -154,6 +156,7 @@
         <button
           class="tab-button"
           type="button"
+          role="tab"
           [class.active]="activeTab() === 'obligations'"
           [attr.aria-selected]="activeTab() === 'obligations'"
           (click)="setTab('obligations')"
@@ -169,6 +172,7 @@
         <button
           class="tab-button"
           type="button"
+          role="tab"
           [class.active]="activeTab() === 'readiness'"
           [attr.aria-selected]="activeTab() === 'readiness'"
           (click)="setTab('readiness')"
@@ -506,16 +510,47 @@
                 @for (document of matterProjectDocuments(); track document.id) {
                   <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
                     <div class="flex items-start justify-between gap-3">
-                      <div class="min-w-0">
-                        <p class="font-semibold text-sm text-gray-900 truncate" [title]="document.name">{{ document.name }}</p>
-                        <p class="text-xs text-gray-500 mt-1 truncate">{{ document.projectName }}</p>
+                      <label class="flex min-w-0 flex-1 items-start gap-2">
+                        <input
+                          type="checkbox"
+                          class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                          [checked]="isLinked(document.id)"
+                          (change)="onDocumentToggle(document.id, $event)"
+                          [attr.aria-label]="'Link ' + document.name + ' to matter'"
+                        />
+                        <span class="min-w-0">
+                          <span class="block truncate font-semibold text-sm text-gray-900" [title]="document.name">{{ document.name }}</span>
+                          <span class="mt-1 block truncate text-xs text-gray-500">{{ document.projectName }}</span>
+                        </span>
+                      </label>
+                      <div class="flex shrink-0 flex-col items-end gap-2">
+                        <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
+                          {{ document.status }}
+                        </span>
+                        <select
+                          class="max-w-36 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                          [ngModel]="documentRole(document.id)"
+                          (ngModelChange)="setDocumentRole(document.id, $event)"
+                          [disabled]="isSaving() || !isLinked(document.id)"
+                          [attr.aria-label]="'Document role for ' + document.name"
+                        >
+                          @for (option of documentRoleOptions; track option.value) {
+                            <option [value]="option.value">{{ option.label }}</option>
+                          }
+                        </select>
                       </div>
-                      <span class="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600">
-                        {{ document.status }}
-                      </span>
                     </div>
                   </div>
                 }
+              </div>
+              <div class="flex justify-end">
+                <button class="btn-primary btn-sm w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="saveDocumentLinks()">
+                  @if (isSaving()) {
+                    Saving...
+                  } @else {
+                    Save document links
+                  }
+                </button>
               </div>
             }
           </section>

@@ -70,6 +70,10 @@ __pycache__/
 /tests/responsive/.tmp/
 /tests/responsive/test-results/
 /tests/responsive/playwright-report/
+/tests/verticals/legal/matter-confidence/.auth/
+/tests/verticals/legal/matter-confidence/test-results/
+/tests/verticals/legal/matter-confidence/playwright-report/
+/evidence/
 
 # Local patch/review tool state
 /.clawpatch/

@@ -21,6 +21,7 @@ import {
 import { DocumentSearchResponse } from '@core/models/document.model';
 import { environment } from '@env';
 import { WORKSPACE_CACHE_TTL_MS } from '@core/constants/cache.constants';
+import { AuthService } from './auth.service';
 import { IdentityScopeService, IdentityScopeSnapshot } from './identity-scope.service';
 
 interface CacheOptions {
@@ -118,6 +119,7 @@ export interface BusinessAnalytics {
 export class BusinessService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
+  private readonly authService = inject(AuthService);
   private readonly identityScope = inject(IdentityScopeService);
 
   // Cached business data
@@ -248,6 +250,11 @@ export class BusinessService {
    * Handles multiple response formats from backend for robustness
    */
   getMyBusiness(options: CacheOptions = {}): Observable<Business | null> {
+    if (!this.authService.isAuthenticated()) {
+      this._currentBusiness.set(null);
+      this._isLoading.set(false);
+      return of(null);
+    }
     const cachedBusiness = this._currentBusiness();
     if (!options.forceRefresh && cachedBusiness) {
       return of(cachedBusiness);

@@ -194,6 +194,9 @@ export class MatterIntelligenceBriefComponent {
   readonly topTrustNotice = computed(() => {
     const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
     if (staleWarning) return this.warningMessage(staleWarning);
+    if (this.status()?.refresh_failure_reason) {
+      return 'The existing brief is still available. The latest refresh could not safely read new material, so try again before relying on the update.';
+    }
     if (this.refresh()?.refresh_mode === 'court_refresh_required') {
       return 'Court record changed after this brief. Update before relying on this memo.';
     }

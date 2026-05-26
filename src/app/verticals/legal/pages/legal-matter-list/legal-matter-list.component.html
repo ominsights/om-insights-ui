@@ -134,6 +134,11 @@
                 <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
                   Snapshot {{ preview.snapshot_id.slice(0, 8) }}
                 </span>
+                @if (preview.matter.cnr_number) {
+                  <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700">
+                    CNR {{ preview.matter.cnr_number }}
+                  </span>
+                }
               </div>
               <h3 class="text-base font-extrabold text-gray-900 truncate" [title]="preview.matter.title || ''">
                 {{ preview.matter.title || preview.matter.cnr_number || 'Imported matter' }}
@@ -385,6 +390,9 @@
                 </div>
                 <h2 class="text-lg font-extrabold text-gray-900 truncate" [title]="matter.title">{{ matter.title }}</h2>
                 <p class="text-sm text-gray-600 mt-1 truncate" [title]="matter.court_name">{{ matter.court_name }}</p>
+                @if (secondaryCaseLabel(matter); as caseLabel) {
+                  <p class="text-xs font-semibold text-gray-500 mt-1 truncate" [title]="caseLabel">{{ caseLabel }}</p>
+                }
                 <p class="text-sm text-gray-500 mt-1">
                   {{ matter.client_name }}
                   @if (matter.opponent_name) {

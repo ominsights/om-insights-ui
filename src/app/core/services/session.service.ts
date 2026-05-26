@@ -162,9 +162,6 @@ export class SessionService {
   loadSessions(options: SessionLoadOptions = {}): Observable<ChatSession[]> {
     const allCachedSessions = this._sessions();
     const cachedSessions = this.nonScopedSessions(allCachedSessions);
-    if (cachedSessions.length !== allCachedSessions.length) {
-      this._sessions.set(cachedSessions);
-    }
     if (!options.forceRefresh && cachedSessions.length > 0 && this.hasFreshSessionCache()) {
       this._isLoading.set(false);
       return of(cachedSessions);
@@ -194,7 +191,7 @@ export class SessionService {
       map(sessions => sessions.slice(0, 20)),
       map(sessions => {
         if (this.identityScope.isCurrent(scope)) {
-          this._sessions.set(sessions);
+          this._sessions.set(this.withPreservedScopedSessions(sessions));
           this._sessionsFetchedAt = Date.now();
         }
         return sessions;
@@ -203,7 +200,7 @@ export class SessionService {
         console.error('SessionService: Failed to load sessions from backend, falling back to localStorage', err?.status, err?.message);
         const local = this.nonScopedSessions(this.loadFromLocalStorage());
         if (this.identityScope.isCurrent(scope)) {
-          this._sessions.set(local);
+          this._sessions.set(this.withPreservedScopedSessions(local));
           this._sessionsFetchedAt = Date.now();
         }
         return of(local);
@@ -238,7 +235,13 @@ export class SessionService {
     this.markSessionHydrating(sessionId, true);
     this.markPerf('ask_ai.session_hydration.start');
 
-    const request$ = this.http.get<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sessionId}`).pipe(
+    const params = this.isScopedChatSession(sessionId)
+      ? new HttpParams().set('allow_missing_scoped', 'true')
+      : undefined;
+    const request$ = this.http.get<{success: boolean, session: any}>(
+      `${this.apiUrl}/sessions/${sessionId}`,
+      params ? { params } : {}
+    ).pipe(
       timeout(SESSION_HYDRATE_TIMEOUT_MS),
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => {
@@ -293,7 +296,13 @@ export class SessionService {
   }
 
   private isExpectedMissingScopedSession(sessionId: string, err: unknown): boolean {
-    return this.isScopedChatSession(sessionId) && (err as { status?: number } | null)?.status === 404;
+    if (!this.isScopedChatSession(sessionId)) {
+      return false;
+    }
+    const error = err as { message?: string; name?: string; status?: number } | null;
+    return error?.status === 404
+      || error?.name === 'TimeoutError'
+      || /timeout/i.test(error?.message || '');
   }
 
   private isScopedChatSession(sessionId: string | undefined | null): boolean {
@@ -307,6 +316,17 @@ export class SessionService {
 
   private nonScopedSessions(sessions: ChatSession[]): ChatSession[] {
     return sessions.filter(session => !this.isScopedChatSession(session.id) && !session.documentId);
+  }
+
+  private scopedSessions(sessions: ChatSession[]): ChatSession[] {
+    return sessions.filter(session => this.isScopedChatSession(session.id) || !!session.documentId);
+  }
+
+  private withPreservedScopedSessions(nonScopedSessions: ChatSession[]): ChatSession[] {
+    const nextIds = new Set(nonScopedSessions.map(session => session.id));
+    const scoped = this.scopedSessions(this._sessions())
+      .filter(session => !nextIds.has(session.id));
+    return [...nonScopedSessions, ...scoped];
   }
 
   /**
@@ -545,6 +565,9 @@ export class SessionService {
     this._sessions.update(sessions => {
       const idx = sessions.findIndex(s => s.id === uiSession.id);
       if (idx >= 0) {
+        if (this.shouldPreserveInFlightSession(sessions[idx], uiSession)) {
+          return sessions;
+        }
         if (moveToTop) {
           const others = sessions.filter(s => s.id !== uiSession.id);
           return [uiSession, ...others];
@@ -564,6 +587,12 @@ export class SessionService {
         this.publishSessionEvent('updated', uiSession.id);
       }
     }
+  }
+
+  private shouldPreserveInFlightSession(existing: ChatSession, incoming: ChatSession): boolean {
+    const existingMessages = existing.messages || [];
+    const incomingMessages = incoming.messages || [];
+    return existingMessages.some(message => message.isLoading) && incomingMessages.length < existingMessages.length;
   }
 
   incrementMessageCount(sessionId: string, delta: number = 1): void {
@@ -808,7 +837,7 @@ export class SessionService {
     const localSessions = this.nonScopedSessions(this.loadFromLocalStorage())
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .slice(0, 20);
-    this._sessions.set(localSessions);
+    this._sessions.set(this.withPreservedScopedSessions(localSessions));
   }
 
   private publishSessionEvent(type: SessionEventType, sessionId?: string): void {
