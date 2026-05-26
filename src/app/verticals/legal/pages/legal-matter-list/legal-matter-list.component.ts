@@ -306,6 +306,12 @@ export class LegalMatterListComponent implements OnInit {
       this.toast.error({ title: 'CNR required', message: 'Enter a CNR number to import a matter.' });
       return;
     }
+    if (!/^[A-Z0-9]{16}$/.test(cnrNumber)) {
+      const message = 'Enter the 16-character CNR exactly as shown on the court record.';
+      this.importError.set(message);
+      this.toast.error({ title: 'Check CNR number', message });
+      return;
+    }
     if (refreshIfMissing) {
       this.cancelImportPolling();
     }
@@ -567,6 +573,22 @@ export class LegalMatterListComponent implements OnInit {
       return `CNR ${matter.cnr_number}`;
     }
     return matter.case_number || matter.case_type || this.courtTypeLabel(matter);
+  }
+
+  secondaryCaseLabel(matter: LegalMatter): string | null {
+    const primary = new Set([
+      matter.cnr_number,
+      matter.case_number,
+      matter.case_type,
+    ].filter(Boolean).map(value => String(value).trim().toLowerCase()));
+    const parts: string[] = [];
+    if (matter.filing_number && !primary.has(matter.filing_number.trim().toLowerCase())) {
+      parts.push(`Filing ${matter.filing_number}`);
+    }
+    if (matter.registration_number && !primary.has(matter.registration_number.trim().toLowerCase())) {
+      parts.push(`Reg ${matter.registration_number}`);
+    }
+    return parts.length ? parts.join(' · ') : null;
   }
 
   changeSignalLabel(matter: LegalMatter): string {

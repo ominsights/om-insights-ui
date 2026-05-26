@@ -7,6 +7,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
 import { workspaceVerticalNavForDomain, type WorkspaceVerticalNavSection } from '../../../verticals/vertical-manifest';
@@ -147,6 +148,7 @@ const ICON_PATHS: Record<string, string[]> = {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BusinessWorkspaceComponent implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly businessService = inject(BusinessService);
   private readonly domainCatalog = inject(DomainCatalogService);
   private readonly destroyRef = inject(DestroyRef);
@@ -192,6 +194,9 @@ export class BusinessWorkspaceComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (!this.authService.isAuthenticated()) {
+      return;
+    }
     this.businessService.getMyBusiness().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.workspaceLoadError.set(null),
       error: error => this.workspaceLoadError.set(this.workspaceLoadErrorMessage(error)),
@@ -210,6 +215,9 @@ export class BusinessWorkspaceComponent implements OnInit {
   onNavClick(): void { this.mobileSidebarOpen.set(false); }
 
   retryWorkspaceLoad(): void {
+    if (!this.authService.isAuthenticated()) {
+      return;
+    }
     this.workspaceLoadError.set(null);
     this.businessService.getMyBusiness({ forceRefresh: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.workspaceLoadError.set(null),

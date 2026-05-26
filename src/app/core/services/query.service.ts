@@ -9,7 +9,7 @@
 import { Injectable, inject, signal, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { catchError, finalize, takeUntil, tap } from 'rxjs/operators';
+import { catchError, finalize, tap } from 'rxjs/operators';
 import { environment } from '@env';
 import {
   QueryRequest,
@@ -170,7 +170,6 @@ export class QueryService {
       `${this.apiUrl}/query`,
       request
     ).pipe(
-      takeUntil(this.identityScope.cancelWhenChanged(scope)),
       // Do not auto-retry POST /query.
       // The current tool surface is read-heavy, but future tools may trigger
       // external side effects. Retrying without request-level idempotency would

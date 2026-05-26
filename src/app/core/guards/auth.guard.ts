@@ -17,8 +17,7 @@ export const authGuard: CanActivateFn = () => {
     return true;
   }
   
-  router.navigate(['/login']);
-  return false;
+  return router.createUrlTree(['/login']);
 };
 
 /**
@@ -34,11 +33,10 @@ export const guestGuard: CanActivateFn = () => {
   
   // Redirect to appropriate dashboard
   if (authService.isAdmin()) {
-    router.navigate(['/admin/dashboard']);
+    return router.createUrlTree(['/admin/dashboard']);
   } else {
-    router.navigate(['/my/dashboard']);
+    return router.createUrlTree(['/my/dashboard']);
   }
-  return false;
 };
 
 /**
@@ -52,8 +50,7 @@ export const adminGuard: CanActivateFn = () => {
     return true;
   }
   
-  router.navigate(['/my/dashboard']);
-  return false;
+  return router.createUrlTree(['/my/dashboard']);
 };
 
 /**
@@ -68,9 +65,8 @@ export const businessOwnerGuard: CanActivateFn = () => {
   }
   
   if (authService.isAdmin()) {
-    router.navigate(['/admin/dashboard']);
+    return router.createUrlTree(['/admin/dashboard']);
   } else {
-    router.navigate(['/login']);
+    return router.createUrlTree(['/login']);
   }
-  return false;
 };
