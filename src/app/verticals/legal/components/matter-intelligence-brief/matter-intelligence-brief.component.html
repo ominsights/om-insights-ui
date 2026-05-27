@@ -29,7 +29,7 @@
                   Updating brief...
                 } @else {
                   <lucide-icon name="triangle-alert" [size]="13"></lucide-icon>
-                  {{ canRefresh() ? 'Update brief: ' + refreshLabel() : 'Brief update: ' + refreshLabel() }}
+                  {{ updateWaitingButtonLabel() }}
                 }
               </button>
             }

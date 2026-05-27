@@ -121,6 +121,11 @@ export class MatterIntelligenceBriefComponent {
       || refresh?.summary_delta_status === 'has_delta'
       || (refresh?.new_delta_count ?? 0) > 0;
   });
+  readonly hasPendingDocumentEvidence = computed(() =>
+    (this.brief()?.warnings ?? []).some(warning =>
+      this.warningCode(warning) === 'LEGAL_SUMMARY_DELTA_DOCUMENT_EVIDENCE_NOT_COVERED'
+    )
+  );
   readonly changeLog = computed(() => this.brief()?.change_log ?? []);
   readonly changeSummary = computed(() => this.brief()?.change_summary ?? null);
   readonly hasChangeStory = computed(() => {
@@ -192,21 +197,28 @@ export class MatterIntelligenceBriefComponent {
   readonly warningMessages = computed(() => {
     const topMessage = this.topTrustNotice();
     return (this.brief()?.warnings ?? [])
+      .filter(warning => !(this.status()?.refresh_failure_reason && this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE'))
       .map(warning => this.warningMessage(warning))
       .filter(message => message && message !== topMessage)
       .slice(0, 2);
   });
   readonly topTrustNotice = computed(() => {
-    const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
-    if (staleWarning) return this.warningMessage(staleWarning);
+    if (this.isRefreshInProgress()) {
+      return 'Refreshing this brief from checked material. The existing brief stays visible until the update is ready.';
+    }
     if (this.status()?.refresh_failure_reason) {
       return 'The existing brief is still available. The latest refresh could not safely read new material, so try again before relying on the update.';
     }
+    const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
+    if (staleWarning) return this.warningMessage(staleWarning);
     if (this.hasCourtRecordDelta()) {
       return 'Court record changed after this brief. Update before relying on this memo.';
     }
     if (this.refresh()?.refresh_mode === 'research_refresh_suggested') {
       return 'Authorities may need another check before citation.';
+    }
+    if (this.hasPendingDocumentEvidence()) {
+      return 'One linked document is saved, but its searchable text was not available. This brief reflects the checked material; retry after document processing finishes.';
     }
     if (this.refresh()?.summary_delta_status === 'has_delta') {
       return 'New matter material was added after this brief. Update before relying on this memo.';
@@ -240,6 +252,10 @@ export class MatterIntelligenceBriefComponent {
     if (refresh.refresh_mode === 'research_refresh_suggested') {
       return 'Authorities may need review';
     }
+    if (this.hasPendingDocumentEvidence()) {
+      return this.countLabel(refresh.new_delta_count || refresh.new_source_count, 'document waiting for searchable text')
+        || 'Document text pending';
+    }
     if (refresh.summary_delta_status === 'has_delta') {
       return this.countLabel(refresh.new_delta_count || refresh.new_source_count, 'new material') || 'New material available';
     }
@@ -252,8 +268,15 @@ export class MatterIntelligenceBriefComponent {
     if (refresh?.refresh_mode === 'initial_retry_required') return 'Retry brief';
     if (this.hasCourtRecordDelta()) return 'Update brief with latest court record';
     if (refresh?.refresh_mode === 'research_refresh_suggested') return 'Recheck brief authorities';
+    if (this.hasPendingDocumentEvidence()) return 'Retry missing document text';
     if (this.hasUpdateWaiting()) return 'Refresh brief with new material';
     return 'Refresh brief';
+  }
+
+  updateWaitingButtonLabel(): string {
+    if (this.isRefreshInProgress()) return 'Updating brief...';
+    const prefix = this.hasPendingDocumentEvidence() ? 'Retry brief: ' : 'Update brief: ';
+    return `${this.canRefresh() ? prefix : 'Brief update: '}${this.refreshLabel()}`;
   }
 
   summaryStateLabel(): string {
@@ -405,6 +428,9 @@ export class MatterIntelligenceBriefComponent {
   }
 
   warningMessage(warning: Record<string, unknown>): string {
+    if (this.warningCode(warning) === 'LEGAL_SUMMARY_DELTA_DOCUMENT_EVIDENCE_NOT_COVERED') {
+      return 'One linked document is not searchable yet, so it was not used in this refresh.';
+    }
     return this.cleanText(warning['message'] || warning['detail'] || warning['code'] || 'Review before relying.');
   }
 

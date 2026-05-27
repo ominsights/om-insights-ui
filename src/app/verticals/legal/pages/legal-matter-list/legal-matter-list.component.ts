@@ -43,6 +43,8 @@ import {
   isLegalMatterImportPreview,
 } from '../../models/legal-matter.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
+import { buildLegalCourtDateDisplay } from '../../utils/court-date-display.util';
+import { buildLegalImportPreviewOrderDisplay } from '../../utils/import-preview-display.util';
 
 type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
 type DateFilter = 'all' | LegalMatterListDateFilter;
@@ -201,6 +203,18 @@ export class LegalMatterListComponent implements OnInit {
     this.importClientRole.set(role as LegalClientRole);
   }
 
+  updateCnrInput(value: string): void {
+    const nextValue = value.toUpperCase();
+    this.cnrInput.set(nextValue);
+    this.importError.set(null);
+
+    const previewCnr = this.importPreview()?.matter.cnr_number?.trim().toUpperCase();
+    if (previewCnr && previewCnr !== nextValue.trim()) {
+      this.cancelImportPolling();
+      this.store.clearImportPreview();
+    }
+  }
+
   applyFilters(): void {
     const query = this.searchQuery().trim();
     const status = this.statusFilter();
@@ -289,7 +303,7 @@ export class LegalMatterListComponent implements OnInit {
       case 'create_legal_matter':
         return 'You have already made one matter active. Add the next case when your practice needs another hearing-ready file.';
       case 'generate_hearing_packet':
-        return 'Your next hearing packet should not wait until the night before court.';
+        return 'Your next listing packet should not wait until the night before court.';
       case 'query':
         return 'Your research rhythm is working. Upgrade to keep asking without waiting for the next reset.';
       case 'upload_document':
@@ -302,6 +316,8 @@ export class LegalMatterListComponent implements OnInit {
   previewImport(refreshIfMissing = true, pollCount = 0, pollToken?: number): void {
     const cnrNumber = this.cnrInput().trim().toUpperCase();
     this.importError.set(null);
+    this.importRefreshStatus.set(null);
+    this.store.clearImportPreview();
     if (!cnrNumber) {
       this.toast.error({ title: 'CNR required', message: 'Enter a CNR number to import a matter.' });
       return;
@@ -409,10 +425,25 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   matterDateChipClass(matter: LegalMatter): string {
-    if (matter.status === 'disposed') {
-      return 'bg-slate-50 text-slate-700 border-slate-200';
+    const display = buildLegalCourtDateDisplay(matter);
+    if (display.kind === 'past_listed' || display.kind === 'listed_today') {
+      return 'bg-rose-50 text-rose-700 border-rose-200';
     }
-    return this.dateChipClass(matter.next_date);
+    if (display.kind === 'listed_after_disposal' || display.kind === 'past_listed_after_disposal') {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
+    if (display.kind === 'listed_while_stayed' || display.kind === 'past_listed_while_stayed') {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
+    if (display.kind === 'case_status') {
+      return matter.status === 'stayed'
+        ? 'bg-amber-50 text-amber-800 border-amber-200'
+        : 'bg-slate-50 text-slate-700 border-slate-200';
+    }
+    if (display.kind === 'last_heard' || display.kind === 'awaiting_listing') {
+      return 'bg-gray-50 text-gray-600 border-gray-200';
+    }
+    return this.dateChipClass(display.date);
   }
 
   statusChipClass(status: LegalMatterStatus): string {
@@ -496,10 +527,30 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   matterRelativeDateLabel(matter: LegalMatter): string {
-    if (matter.status === 'disposed') {
-      return matter.next_date ? this.formatDate(matter.next_date) : 'No listed date';
+    const display = buildLegalCourtDateDisplay(matter);
+    if (!display.date) {
+      return display.hasTerminalLifecycle || matter.status === 'disposed' ? 'No listed date' : 'No date';
     }
-    return this.relativeDateLabel(matter.next_date);
+    if (
+      display.kind === 'past_listed'
+      || display.kind === 'past_listed_after_disposal'
+      || display.kind === 'past_listed_while_stayed'
+    ) {
+      const daysAgo = Math.abs(display.listedDeltaDays ?? 0);
+      return daysAgo > 0 ? `Listed ${daysAgo} day(s) ago` : this.formatDate(display.date);
+    }
+    if (display.dateField === 'last_hearing_date' || display.hasTerminalLifecycle || matter.status === 'disposed') {
+      return this.formatDate(display.date);
+    }
+    return this.relativeDateLabel(display.date);
+  }
+
+  matterDateTitle(matter: LegalMatter): string {
+    const display = buildLegalCourtDateDisplay(matter);
+    if (!display.date) {
+      return display.label;
+    }
+    return `${display.label}: ${this.formatDate(display.date)}`;
   }
 
   relativeDateColorClass(dateValue: string | null | undefined): string {
@@ -519,10 +570,17 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   matterDateTextClass(matter: LegalMatter): string {
-    if (matter.status === 'disposed') {
+    const display = buildLegalCourtDateDisplay(matter);
+    if (display.kind === 'listed_after_disposal' || display.kind === 'past_listed_after_disposal') {
+      return 'text-amber-800';
+    }
+    if (display.kind === 'listed_while_stayed' || display.kind === 'past_listed_while_stayed') {
+      return 'text-amber-800';
+    }
+    if (display.kind === 'case_status') {
       return 'text-slate-700';
     }
-    return this.relativeDateColorClass(matter.next_date);
+    return this.relativeDateColorClass(display.date);
   }
 
   dateFilterClass(filter: DateFilter): string {
@@ -549,16 +607,16 @@ export class LegalMatterListComponent implements OnInit {
 
   emptyMatterMessage(): string {
     if (this.dateFilter() === 'today') {
-      return 'Today uses the matter next hearing/listed date. Clear the date filter to see the full matter list.';
+      return 'Today uses the matter listed date. Clear the date filter to see the full matter list.';
     }
     if (this.dateFilter() === 'week') {
-      return 'This week uses matters with a next hearing/listed date in the next seven days.';
+      return 'This week uses matters with a listed date in the next seven days.';
     }
     if (this.dateFilter() === 'this_month') {
-      return 'This month uses matters with a next hearing/listed date from today through month end.';
+      return 'This month uses matters with a listed date from today through month end.';
     }
     if (this.dateFilter() === 'next_month') {
-      return 'Next month uses matters with a next hearing/listed date in the next calendar month.';
+      return 'Next month uses matters with a listed date in the next calendar month.';
     }
     return this.hasActiveFilters()
       ? 'Adjust the search, status, or date filter to see more matters.'
@@ -580,16 +638,25 @@ export class LegalMatterListComponent implements OnInit {
     const title = preview.matter.title || preview.matter.cnr_number || 'case';
     const court = preview.matter.court_name || 'court';
     const timelineCount = preview.timeline_events.length;
-    const orderCount = preview.orders.length;
-    const nextDate = preview.matter.next_date ? this.formatDate(preview.matter.next_date) : 'not available';
-    return `Found case "${title}" at "${court}". Imported ${timelineCount} hearing dates, ${orderCount} court orders. Next hearing: ${nextDate}.`;
+    const orderText = this.previewOrderSummary(preview);
+    const courtDate = this.previewCourtDateLine(preview.matter) || 'No listed date reported';
+    return `Found case "${title}" at "${court}". Imported ${timelineCount} hearing dates, ${orderText}. ${courtDate}.`;
   }
 
   matterDateLabel(matter: LegalMatter): string {
-    if (matter.status === 'disposed') {
-      return matter.next_date ? 'Listed after disposal' : 'Disposed';
+    return buildLegalCourtDateDisplay(matter).label;
+  }
+
+  previewCourtDateLine(matter: { status?: string | null; next_date?: string | null; last_hearing_date?: string | null }): string | null {
+    const display = buildLegalCourtDateDisplay(matter);
+    if (display.date) {
+      return `${display.label} ${this.formatDate(display.date)}`;
     }
-    return 'Next';
+    return null;
+  }
+
+  previewOrderCount(preview: LegalMatterImportPreview): number {
+    return buildLegalImportPreviewOrderDisplay(preview).count;
   }
 
   primaryCaseLabel(matter: LegalMatter): string {
@@ -660,13 +727,14 @@ export class LegalMatterListComponent implements OnInit {
       found.push('parties');
     }
     if (preview.matter.next_date) {
-      found.push('next date');
+      found.push('listed date');
     }
     if (preview.timeline_events.length) {
       found.push(`${preview.timeline_events.length} timeline event${preview.timeline_events.length === 1 ? '' : 's'}`);
     }
-    if (preview.orders.length) {
-      found.push(`${preview.orders.length} order${preview.orders.length === 1 ? '' : 's'}`);
+    const orderDisplay = buildLegalImportPreviewOrderDisplay(preview);
+    if (orderDisplay.foundLabel) {
+      found.push(orderDisplay.foundLabel);
     }
     return found.length ? found : ['court response'];
   }
@@ -683,12 +751,16 @@ export class LegalMatterListComponent implements OnInit {
       missing.push('respondent');
     }
     if (!preview.matter.next_date) {
-      missing.push('next date');
+      missing.push('listed date');
     }
-    if (!preview.orders.length) {
+    if (buildLegalImportPreviewOrderDisplay(preview).missingDetails) {
       missing.push('orders');
     }
     return missing;
+  }
+
+  private previewOrderSummary(preview: LegalMatterImportPreview): string {
+    return buildLegalImportPreviewOrderDisplay(preview).summary;
   }
 
   private needsReviewImportItems(preview: LegalMatterImportPreview): string[] {

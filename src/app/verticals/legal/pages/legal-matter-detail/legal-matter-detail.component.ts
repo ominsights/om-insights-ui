@@ -65,6 +65,7 @@ import {
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 import { ConfirmDialogComponent } from '@shared/components/modals';
 import { readableDocumentIssue } from '@shared/utils/document-issue.util';
+import { buildLegalCourtDateDisplay, courtDateDeltaDays, type LegalCourtDateDisplay } from '../../utils/court-date-display.util';
 
 type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
@@ -131,6 +132,13 @@ interface SourceSnapshotSummary {
   obligationCount: number;
   changeSignalCount: number;
   trustState: string;
+}
+
+interface HeroCourtDateState {
+  label: string;
+  value: string;
+  detail: string;
+  source: string;
 }
 
 interface CaseDiaryItem {
@@ -280,10 +288,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   readonly daysUntilNextDate = computed(() => {
     const matter = this.matter();
-    if (!matter?.next_date) return null;
-    const next = new Date(`${matter.next_date}T00:00:00`).getTime();
-    if (Number.isNaN(next)) return null;
-    return Math.ceil((next - Date.now()) / 86_400_000);
+    return courtDateDeltaDays(matter?.next_date);
   });
 
   readonly caseLifecycle = computed(() => this.matter()?.case_lifecycle ?? null);
@@ -308,83 +313,119 @@ export class LegalMatterDetailComponent implements OnInit {
     return 'normal';
   });
 
-  readonly heroBannerDateLabel = computed(() => {
+  readonly heroCourtDateState = computed<HeroCourtDateState>(() => {
     const matter = this.matter();
     const lifecycle = this.caseLifecycle();
-    if (this.terminalLifecycleHasListing()) return 'Listed after disposal';
-    if (this.hasTerminalLifecycle() || lifecycle?.state === 'stayed' || matter?.status === 'disposed') return 'Case status';
-    const days = this.daysUntilNextDate();
-    if (days !== null && days < 0) return 'Last hearing';
-    if (matter?.status === 'stayed' && days === null) return 'Status';
-    return 'Next hearing';
+
+    if (!matter) {
+      return {
+        label: 'Case status',
+        value: 'Loading',
+        detail: 'Loading court facts.',
+        source: '',
+      };
+    }
+
+    const display = buildLegalCourtDateDisplay(matter);
+    return {
+      label: display.label,
+      value: this.heroCourtDateValue(display, matter, lifecycle),
+      detail: this.heroCourtDateDetail(display, matter, lifecycle),
+      source: this.heroCourtDateSource(matter, display),
+    };
   });
-  readonly heroDateSourceLabel = computed(() => {
-    const matter = this.matter();
-    if (!matter || ((this.hasTerminalLifecycle() || matter.status === 'disposed') && !matter.next_date)) {
+
+  readonly heroBannerDateLabel = computed(() => this.heroCourtDateState().label);
+  readonly heroDateSourceLabel = computed(() => this.heroCourtDateState().source);
+  readonly heroBannerDateValue = computed(() => this.heroCourtDateState().value);
+  readonly nextDateLabel = computed(() => this.heroCourtDateState().detail);
+
+  private heroCourtDateValue(
+    display: LegalCourtDateDisplay,
+    matter: LegalMatter,
+    lifecycle: LegalMatter['case_lifecycle'],
+  ): string {
+    if (display.dateField === 'next_date') {
+      return this.heroListedDateValue(matter, display.date);
+    }
+    if (display.dateField === 'last_hearing_date') {
+      return this.formatDate(display.date);
+    }
+    if (display.hasTerminalLifecycle || matter.status === 'disposed') {
+      return this.lifecycleHeadline(lifecycle);
+    }
+    if (display.hasStayedLifecycle || matter.status === 'stayed') {
+      return 'Stayed';
+    }
+    return 'No date reported';
+  }
+
+  private heroCourtDateDetail(
+    display: LegalCourtDateDisplay,
+    matter: LegalMatter,
+    lifecycle: LegalMatter['case_lifecycle'],
+  ): string {
+    const days = display.listedDeltaDays;
+    switch (display.kind) {
+      case 'past_listed_after_disposal':
+        return `${this.lifecycleHeadline(lifecycle)}; court record still has an old listed date. Verify whether any IA, compliance, or restoration step survived disposal.`;
+      case 'listed_after_disposal':
+        return `${this.lifecycleHeadline(lifecycle)}; court record still shows a listing. Verify pending IA/application before preparation.`;
+      case 'past_listed_while_stayed':
+        return `Case is stayed, but the provider still reports an old listed date ${Math.abs(days ?? 0)} day(s) ago. Verify if the stay was vacated or the listing changed.`;
+      case 'listed_while_stayed':
+        return 'Case is stayed, but court record still shows a listing. Verify stay status before preparation.';
+      case 'past_listed':
+        return this.pastListedDateDetail(matter, days ?? 0);
+      case 'listed_today':
+        return 'Court record lists this matter today. Confirm cause list/item number before court.';
+      case 'next_listed':
+        if (days === 1) {
+          return 'Court record lists this matter tomorrow. Prepare the file and check the cause list.';
+        }
+        return days !== null ? `Court record lists this matter in ${days} days.` : 'Next listing per court record.';
+      case 'case_status':
+        return display.hasStayedLifecycle || matter.status === 'stayed'
+          ? 'Case stayed. Monitor for stay vacation or fresh listing.'
+          : this.lifecycleDetail(lifecycle);
+      case 'last_heard':
+        return 'No next listed date is reported. Sync eCourts or check the cause list before relying.';
+      case 'awaiting_listing':
+        return 'No next listed or last hearing date is reported by the court provider.';
+    }
+  }
+
+  private heroListedDateValue(matter: LegalMatter, listedDate: string | null): string {
+    const providerPurpose = this.meaningfulPurpose(matter.current_purpose || matter.court_stage);
+    const purpose = providerPurpose || this.latestMeaningfulHearingPurpose(listedDate);
+    return purpose ? `${this.formatDate(listedDate)} (${purpose})` : this.formatDate(listedDate);
+  }
+
+  private heroCourtDateSource(matter: LegalMatter | null | undefined, display: LegalCourtDateDisplay): string {
+    if (!matter) {
       return '';
     }
-    return this.nextDateSourceLabel(matter.next_date_source || (matter.next_date ? 'ecourts_india' : ''));
-  });
+    if (!display.date) {
+      return '';
+    }
+    const source = display.dateField === 'next_date'
+      ? matter.next_date_source || 'ecourts_india'
+      : matter.provider || matter.import_provider || '';
+    return this.nextDateSourceLabel(source);
+  }
 
-  readonly heroBannerDateValue = computed(() => {
-    const matter = this.matter();
-    const lifecycle = this.caseLifecycle();
-    if ((this.hasTerminalLifecycle() || matter?.status === 'disposed') && matter?.next_date) {
-      const purpose = this.heroHearingPurpose();
-      return purpose ? `${this.formatDate(matter.next_date)} (${purpose})` : this.formatDate(matter.next_date);
+  private pastListedDateDetail(matter: LegalMatter, days: number): string {
+    if (this.hasSyncFailure(matter)) {
+      return `Last known listed date was ${Math.abs(days)} day(s) ago. Last court check failed; retry before relying.`;
     }
-    if (this.hasTerminalLifecycle() || matter?.status === 'disposed') return this.lifecycleHeadline(lifecycle);
-    if (lifecycle?.state === 'stayed' || (matter?.status === 'stayed' && !matter.next_date)) return 'Stayed';
-    if (!matter?.next_date) return 'Pending';
-    const purpose = this.heroHearingPurpose();
-    return purpose ? `${this.formatDate(matter.next_date)} (${purpose})` : this.formatDate(matter.next_date);
-  });
-
-  readonly heroHearingPurpose = computed(() => {
-    const matter = this.matter();
-    if (!matter?.next_date) return null;
-    const providerPurpose = this.meaningfulPurpose(matter.current_purpose || matter.court_stage);
-    if (providerPurpose) return providerPurpose;
-    return this.latestMeaningfulHearingPurpose(matter.next_date);
-  });
-
-  readonly nextDateLabel = computed(() => {
-    const matter = this.matter();
-    const lifecycle = this.caseLifecycle();
-    if (this.hasTerminalLifecycle() || matter?.status === 'disposed') {
-      if (matter?.next_date) {
-        const headline = this.lifecycleHeadline(lifecycle);
-        const days = this.daysUntilNextDate();
-        const listing = days === 0
-          ? 'listed today'
-          : days === 1
-            ? 'listed tomorrow'
-            : days !== null && days > 1
-              ? `listed in ${days} days`
-              : 'still listed';
-        return `${headline}; court record is ${listing}. Verify pending IA/application.`;
-      }
-      return this.lifecycleDetail(lifecycle);
+    if (matter.last_synced_at && this.syncAgeDays(matter) <= 1) {
+      return `Court provider still reports a listed date ${Math.abs(days)} day(s) ago. Verify the latest cause list or registry update before preparation.`;
     }
-    const days = this.daysUntilNextDate();
-    if (days === null) {
-      return lifecycle?.state === 'stayed' || matter?.status === 'stayed'
-        ? 'Case stayed. Monitor for stay vacation or fresh listing.'
-        : 'Awaiting next listing';
+    if (days < -180) {
+      return 'Court record has an old listed date. Sync eCourts or verify disposal/restoration status before preparation.';
     }
-    if ((lifecycle?.state === 'stayed' || matter?.status === 'stayed') && days < 0) return `Case stayed (last listed ${Math.abs(days)} day(s) ago)`;
-    if (matter && this.hasSyncFailure(matter) && days < 0) {
-      return `Last known listing was ${Math.abs(days)} day(s) ago. Last court check failed; retry before relying.`;
-    }
-    if (matter?.last_synced_at && this.syncAgeDays(matter) <= 1 && days < 0) {
-      return `Court provider still reports a listed date ${Math.abs(days)} day(s) ago. Verify the latest listing before preparation.`;
-    }
-    if (days < -180) return 'Last known hearing was over 6 months ago. Court record may be stale or disposed.';
-    if (days < 0) return `Hearing was ${Math.abs(days)} day(s) ago`;
-    if (days === 0) return 'Hearing is TODAY';
-    if (days === 1) return 'Hearing is TOMORROW';
-    return `Hearing in ${days} days`;
-  });
+    return `Court record listed this matter ${Math.abs(days)} day(s) ago. Verify the latest listing before preparation.`;
+  }
 
   readonly courtSyncShort = computed(() => {
     const matter = this.matter();
@@ -559,15 +600,15 @@ export class LegalMatterDetailComponent implements OnInit {
       lifecycle?.state === 'active' &&
       lifecycle.urgency === 'watch' &&
       lifecycle.next_action &&
-      !lifecycle.next_action.toLowerCase().startsWith('no next hearing date')
+      !/^no next (?:hearing|listed) date/.test(lifecycle.next_action.toLowerCase())
     ) {
       return lifecycle.next_action;
     }
     if (unreviewedCount > 0) {
-      return `${unreviewedCount} new court direction(s) found. Review them before your hearing.`;
+      return `${unreviewedCount} new court direction(s) found. Review them before court.`;
     }
     if (days !== null && days < -180) {
-      return 'Last known hearing is over 6 months old. Sync eCourts or check if the matter was disposed.';
+      return 'Last known listed date is over 6 months old. Sync eCourts or check if the matter was disposed.';
     }
     if (days !== null && days <= 7 && days >= 0) {
       const obligationsWithoutProof = this.obligations().filter(
@@ -580,10 +621,10 @@ export class LegalMatterDetailComponent implements OnInit {
       }
     }
     if (days !== null && days <= 1 && days >= 0 && !this.readinessPacket()) {
-      return 'Your hearing is tomorrow. Generate a readiness packet now.';
+      return 'Matter is listed tomorrow. Generate a readiness packet now.';
     }
     if (days === null) {
-      return 'No next hearing date is in the court record. Sync eCourts or verify listing before relying.';
+      return 'No next listed date is in the court record. Sync eCourts or verify listing before relying.';
     }
     if (syncAge > 7) {
       return `Court data last checked ${syncAge} days ago. Sync before relying on this.`;
@@ -672,12 +713,13 @@ export class LegalMatterDetailComponent implements OnInit {
       this.diaryItem('Opp. advocate', this.listOrDash(matter.respondent_advocates)),
     ];
 
+    const courtDateItem = this.caseDiaryCourtDateItem(matter);
     const dateItems: CaseDiaryItem[] = [
       this.diaryItem('Filed', this.formatDate(matter.filing_date)),
       this.diaryItem('Registered', this.formatDate(matter.registration_date)),
       this.diaryItem('First heard', this.formatDate(matter.first_hearing_date)),
       this.diaryItem('Last heard', this.formatDate(matter.last_hearing_date)),
-      this.diaryItem('Next listed', this.formatDate(matter.next_date), this.courtPurposeLabel(matter)),
+      ...(courtDateItem ? [courtDateItem] : []),
     ];
 
     const progressItems: CaseDiaryItem[] = [
@@ -1605,7 +1647,7 @@ export class LegalMatterDetailComponent implements OnInit {
     return delta >= 0 && delta <= days;
   }
 
-  private latestMeaningfulHearingPurpose(nextDate: string): string | null {
+  private latestMeaningfulHearingPurpose(nextDate: string | null | undefined): string | null {
     const events = [...this.timeline()].reverse();
     const matchedEvent = events.find(event => event.next_hearing_date === nextDate) ?? events[0];
     if (!matchedEvent) return null;
@@ -2252,6 +2294,22 @@ export class LegalMatterDetailComponent implements OnInit {
     };
   }
 
+  private caseDiaryCourtDateItem(matter: LegalMatter): CaseDiaryItem | null {
+    const display = buildLegalCourtDateDisplay(matter);
+    if (!display.date) {
+      return null;
+    }
+    const purpose = display.dateField === 'next_date' ? this.courtPurposeLabel(matter) : '';
+    const staleHint = display.listedDeltaDays !== null && display.listedDeltaDays < 0
+      ? 'Already passed; verify latest cause list or registry update.'
+      : '';
+    return this.diaryItem(
+      display.label,
+      this.formatDate(display.date),
+      [purpose, staleHint].filter(Boolean).join(' · '),
+    );
+  }
+
   private judgeBenchLabel(matter: LegalMatter): string {
     const courtContext = this.asRecord(this.normalizedSourcePayload()['court_context']);
     return [
@@ -2276,8 +2334,29 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   private listOrDash(values: string[] | null | undefined): string {
-    const filtered = (values ?? []).map(value => value.trim()).filter(Boolean);
+    const filtered = (values ?? [])
+      .map(value => value.trim())
+      .filter(value => value && !this.isProviderPlaceholderValue(value));
     return filtered.length ? filtered.slice(0, 3).join(', ') : '-';
+  }
+
+  private isProviderPlaceholderValue(value: string): boolean {
+    const normalized = value.trim().toUpperCase().replace(/_/g, ' ');
+    if (!normalized || !/[A-Z0-9]/.test(normalized)) {
+      return true;
+    }
+    const compact = normalized.replace(/[^A-Z0-9]/g, '');
+    return [
+      'NA',
+      'NIL',
+      'NONE',
+      'NULL',
+      'UNKNOWN',
+      'NOTAVAILABLE',
+      'NOTAPPLICABLE',
+      'NOTKNOWN',
+      'UNAVAILABLE',
+    ].includes(compact);
   }
 
   private hearingCountLabel(matter: LegalMatter): string {
@@ -2288,9 +2367,12 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   private orderCountDisplayLabel(matter: LegalMatter): string {
-    const count = typeof matter.order_count === 'number' && matter.order_count > 0
-      ? matter.order_count
-      : this.courtOrderRecords().length;
+    if (typeof matter.order_count === 'number') {
+      return matter.order_count === 0
+        ? 'No court orders'
+        : this.countLabel(matter.order_count, 'order') || '-';
+    }
+    const count = this.courtOrderRecords().length;
     return this.countLabel(count, 'order') || '-';
   }
 
@@ -2427,14 +2509,6 @@ export class LegalMatterDetailComponent implements OnInit {
     return this.formatDate(dateValue);
   }
 
-  matterDateLabel(matter: LegalMatter): string {
-    if (matter.case_lifecycle?.state && matter.case_lifecycle.state !== 'active') {
-      if (matter.next_date) return 'Listed';
-      return 'Status';
-    }
-    return matter.status === 'disposed' ? 'Status' : 'Next';
-  }
-
   matterLimitationLabel(matter: LegalMatter): string {
     return matter.limitation_date ? this.formatDate(matter.limitation_date) : 'Not set';
   }
@@ -2508,7 +2582,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Provider refresh did not complete. Try again before relying on readiness facts.';
     }
     if (!matter.last_synced_at) {
-      return 'Run a court check before the next hearing prep.';
+      return 'Run a court check before hearing preparation.';
     }
     const ageDays = this.syncAgeDays(matter);
     if (!Number.isFinite(ageDays)) {
@@ -2971,10 +3045,10 @@ export class LegalMatterDetailComponent implements OnInit {
     }
     const days = this.daysUntilNextDate();
     if (!this.hasTerminalLifecycle() && days !== null && days < -180) {
-      addWarning('Last known hearing was over 6 months ago. Court record may be stale or disposed.', 2);
+      addWarning('Last known listed date was over 6 months ago. Court record may be stale or disposed.', 2);
     }
     if (!this.hasTerminalLifecycle() && !matter?.next_date) {
-      addWarning('No next hearing date found in court record.', 4);
+      addWarning('No next listed date found in court record.', 4);
     }
     if (matter && !this.hasSyncFailure(matter) && this.syncAgeDays(matter) >= 7) {
       addWarning(`Court data has not been checked in ${this.syncAgeDays(matter)} days.`, 5);
@@ -3772,12 +3846,12 @@ export class LegalMatterDetailComponent implements OnInit {
 
   changeSignalLabel(changeSignal: LegalChangeSignal): string {
     const labels: Record<string, string> = {
-      next_date_changed: 'Hearing date updated',
-      next_date_cleared: 'Hearing date unavailable',
+      next_date_changed: 'Listed date updated',
+      next_date_cleared: 'Listed date unavailable',
       status_changed: 'Case status changed',
       stage_changed: 'Stage updated',
       purpose_changed: 'Purpose updated',
-      last_hearing_changed: 'Last hearing updated',
+      last_hearing_changed: 'Last completed hearing updated',
       last_business_changed: 'Court business updated',
       bench_changed: 'Bench updated',
       new_timeline_events: 'New hearing history',
@@ -3856,7 +3930,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return dateValue ? this.hearingDateChangeSummary(dateValue) : 'Hearing date changed';
     }
     if (changeSignal.change_kind === 'next_date_cleared') {
-      return 'Provider no longer reports a next hearing date';
+      return 'Provider no longer reports a listed date';
     }
     if (changeSignal.change_kind === 'new_timeline_events') {
       const count = this.signalCountValue(changeSignal.new_value);
@@ -3872,7 +3946,7 @@ export class LegalMatterDetailComponent implements OnInit {
     }
     if (changeSignal.change_kind === 'last_hearing_changed') {
       const dateValue = this.signalStringValue(changeSignal.new_value);
-      return dateValue ? this.formatDate(dateValue) : 'Last hearing changed';
+      return dateValue ? this.formatDate(dateValue) : 'Last completed hearing changed';
     }
     if (changeSignal.change_kind === 'last_business_changed') {
       const value = this.signalStringValue(changeSignal.new_value);
@@ -3908,7 +3982,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (delta === 0) {
       return `Listed today: ${formatted}`;
     }
-    return `Next hearing: ${formatted}`;
+    return `Next listed: ${formatted}`;
   }
 
   markCourtUpdatesReviewed(): void {

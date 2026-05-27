@@ -39,6 +39,9 @@ import {
 } from '../models/legal-matter.model';
 import { LegalMatterApiService } from '../services/legal-matter-api.service';
 
+const INTELLIGENCE_POLL_INTERVAL_MS = 5000;
+const INTELLIGENCE_POLL_ATTEMPTS = 48;
+
 @Injectable()
 export class LegalMatterStore {
   private readonly api = inject(LegalMatterApiService);
@@ -329,6 +332,7 @@ export class LegalMatterStore {
   previewImportFromCnr(payload: ImportLegalMatterPreviewPayload): Observable<LegalMatterImportPreviewResult> {
     this._isImporting.set(true);
     this._error.set(null);
+    this._importPreview.set(null);
     const scope = this.identityScope.capture();
 
     return this.api.previewImportFromCnr(payload).pipe(
@@ -695,8 +699,9 @@ export class LegalMatterStore {
   }
 
   private pollMatterIntelligence(matterId: string, scope: IdentityScopeSnapshot, pollToken: number): void {
-    timer(2500, 2500).pipe(
-      take(8),
+    let lastResponse: LegalMatterIntelligenceResponse | null = null;
+    timer(INTELLIGENCE_POLL_INTERVAL_MS, INTELLIGENCE_POLL_INTERVAL_MS).pipe(
+      take(INTELLIGENCE_POLL_ATTEMPTS),
       switchMap(() => this.api.getMatterIntelligence(matterId)),
       takeWhile(response =>
         this.intelligencePollToken === pollToken &&
@@ -707,6 +712,7 @@ export class LegalMatterStore {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: response => {
+        lastResponse = response;
         if (this.intelligencePollToken === pollToken && this.isCurrentMatter(scope, matterId)) {
           this.applyMatterIntelligence(response);
         }
@@ -714,6 +720,16 @@ export class LegalMatterStore {
       error: () => {
         if (this.intelligencePollToken === pollToken && this.isCurrentMatter(scope, matterId)) {
           this._intelligenceError.set('Matter intelligence refresh is still pending');
+        }
+      },
+      complete: () => {
+        if (
+          lastResponse &&
+          this.intelligencePollToken === pollToken &&
+          this.isCurrentMatter(scope, matterId) &&
+          this.shouldPollMatterIntelligence(lastResponse)
+        ) {
+          this._intelligenceError.set('Matter intelligence is taking longer than expected. The existing brief is still available; retry in a minute.');
         }
       },
     });
