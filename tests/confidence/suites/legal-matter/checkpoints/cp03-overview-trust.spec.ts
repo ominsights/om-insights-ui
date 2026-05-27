@@ -62,6 +62,12 @@ test.describe('CP3 matter overview trust gate', () => {
     await expect(page.locator('body')).toContainText('Latest court business');
     await expect(page.locator('body')).toContainText(businessAnchor(detailMatter.last_business_text));
     await expect(page.locator('body')).toContainText('Checked today');
+    const heroBanner = page.locator('.hero-date-banner');
+    await expect(heroBanner).toBeVisible();
+    if (isPastDate(detailMatter.next_date) && detailMatter.status === 'active') {
+      await expect(heroBanner).toContainText(/Past listed date/i);
+      await expect(heroBanner).not.toContainText(/Last hearing/i);
+    }
 
     if (detailMatter.status === 'active' && detailMatter.case_lifecycle?.state === 'active') {
       await expect(page.locator('body')).not.toContainText(/Compromised|Disposed on/i);
@@ -112,6 +118,16 @@ function formatDateForUi(value: string): string {
     weekday: 'short',
     year: 'numeric',
   });
+}
+
+function isPastDate(value: string | null | undefined): boolean {
+  if (!value) {
+    return false;
+  }
+  const target = new Date(`${value}T00:00:00`).getTime();
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return Number.isFinite(target) && target < today;
 }
 
 function titleCase(value: string): string {
