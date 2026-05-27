@@ -16,6 +16,7 @@ import { environment } from '@env';
 import { ToastService } from '@core/services/toast.service';
 import { AuthService } from '@core/services/auth.service';
 import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-overlay.component';
+import { readableDocumentIssue } from '@shared/utils/document-issue.util';
 
 interface UploadingFile {
   file: File;
@@ -78,11 +79,17 @@ interface DocumentStatusResponse {
             </p>
 
             @if (errorCount() > 0) {
-              <div class="mb-6 p-3 rounded-lg bg-red-50 border border-red-100">
-                <p class="text-sm text-red-700">
+              <div class="mb-6 space-y-3 rounded-lg border border-red-100 bg-red-50 p-3 text-left">
+                <p class="text-sm font-semibold text-red-800">
                   {{ errorCount() }} file{{ errorCount() > 1 ? 's' : '' }} failed to upload.
                   You can try again later.
                 </p>
+                @for (item of failedFiles(); track item.file.name) {
+                  <div class="rounded-md bg-white/70 px-3 py-2">
+                    <p class="text-sm font-semibold text-gray-900 break-words">{{ item.file.name }}</p>
+                    <p class="mt-0.5 text-xs font-medium text-red-700">{{ readableDocumentIssue(item) }}</p>
+                  </div>
+                }
               </div>
             }
 
@@ -279,6 +286,7 @@ export class DocumentUploadModalComponent {
   successCount = computed(() => this.files().filter(f => f.status === 'success').length);
   processingCount = computed(() => this.files().filter(f => f.status === 'processing').length);
   errorCount = computed(() => this.files().filter(f => f.status === 'error').length);
+  failedFiles = computed(() => this.files().filter(f => f.status === 'error'));
   completionTitle = computed(() => {
     if (this.processingCount() > 0) return 'Processing Started';
     if (this.errorCount() > 0 && this.successCount() === 0) return 'Upload Failed';
@@ -473,6 +481,10 @@ export class DocumentUploadModalComponent {
       default:
         return 'Waiting to upload.';
     }
+  }
+
+  readableDocumentIssue(item: UploadingFile): string {
+    return readableDocumentIssue(item.error, item.file.name);
   }
   
   private uploadFile(item: UploadingFile): Promise<{document_id: string; filename: string; url: string}> {

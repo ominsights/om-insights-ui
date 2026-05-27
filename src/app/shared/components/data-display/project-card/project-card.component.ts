@@ -5,6 +5,7 @@
 import { Component, input, output, signal } from '@angular/core';
 
 import { Project } from '@core/models/business.model';
+import { readableDocumentIssue } from '@shared/utils/document-issue.util';
 
 @Component({
   selector: 'app-project-card',
@@ -56,5 +57,39 @@ export class ProjectCardComponent {
   onDeleteProject(event: Event) {
     event.stopPropagation();
     this.deleteProject.emit(this.project().id);
+  }
+
+  isDocumentReady(doc: Project['documents'][number]): boolean {
+    return ['ready', 'completed', 'processed'].includes(this.normalizeStatus(doc.status));
+  }
+
+  documentStatusLabel(doc: Project['documents'][number]): string {
+    const status = this.normalizeStatus(doc.status);
+    if (this.isDocumentReady(doc)) return 'Ready';
+    if (['uploaded', 'processing', 'queued', 'pending'].includes(status)) return 'Processing';
+    if (['failed', 'error'].includes(status)) return 'Needs attention';
+    return 'Unknown';
+  }
+
+  documentStatusClass(doc: Project['documents'][number]): string {
+    const status = this.normalizeStatus(doc.status);
+    if (this.isDocumentReady(doc)) return 'bg-emerald-50 text-emerald-700 border-emerald-100';
+    if (['uploaded', 'processing', 'queued', 'pending'].includes(status)) return 'bg-amber-50 text-amber-700 border-amber-100';
+    return 'bg-rose-50 text-rose-700 border-rose-100';
+  }
+
+  documentAttentionMessage(doc: Project['documents'][number]): string {
+    return readableDocumentIssue(doc.processingError, doc.name);
+  }
+
+  documentActionTitle(doc: Project['documents'][number], action: 'preview' | 'chat'): string {
+    if (this.isDocumentReady(doc)) {
+      return action === 'preview' ? 'Preview enriched document' : 'Chat with document';
+    }
+    return this.documentAttentionMessage(doc);
+  }
+
+  private normalizeStatus(status: string | undefined): string {
+    return (status || 'ready').toLowerCase().trim();
   }
 }

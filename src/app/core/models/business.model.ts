@@ -345,6 +345,13 @@ export interface Project {
   icon?: string;
   tags?: string[];
   isDefault?: boolean;
-  documents: Array<{id: string; name: string; size: string; uploadedAt: string}>;
+  documents: Array<{
+    id: string;
+    name: string;
+    size: string;
+    uploadedAt: string;
+    status?: string;
+    processingError?: string | null;
+  }>;
   updatedAt?: string;
 }

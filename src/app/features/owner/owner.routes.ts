@@ -98,6 +98,10 @@ export const OWNER_ROUTES: Routes = [
         loadComponent: () => import('./business-workspace/views/workspace-subscription/workspace-subscription.component').then(m => m.WorkspaceSubscriptionComponent),
         title: 'Plan & Usage | OmInsights',
       },
+      {
+        path: '**',
+        redirectTo: '',
+      },
     ],
   },
 
@@ -122,5 +126,9 @@ export const OWNER_ROUTES: Routes = [
     path: 'settings/subscription',
     redirectTo: 'business/subscription',
     pathMatch: 'full',
+  },
+  {
+    path: '**',
+    redirectTo: 'dashboard',
   },
 ];

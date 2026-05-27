@@ -64,6 +64,7 @@ export type LegalMatterIntelligenceRefreshMode =
   | 'no_new_sources'
   | 'enrichment'
   | 'court_refresh_required'
+  | 'initial_retry_required'
   | 'research_refresh_suggested';
 export type LegalMatterSummaryDeltaStatus = 'clean' | 'has_delta' | string;
 export type LegalReadinessSourceType =
@@ -126,6 +127,7 @@ export interface LegalMatter {
   provider?: string | null;
   imported_at?: string | null;
   last_synced_at?: string | null;
+  last_sync_failed_at?: string | null;
   sync_status?: string | null;
   pending_summary_delta_count?: number;
   last_summary_enrichment_at?: string | null;
@@ -450,6 +452,7 @@ export interface LegalDashboardMatterSummary {
   next_date?: string | null;
   hearing_purpose?: string | null;
   status?: string | null;
+  sync_status?: string | null;
   lifecycle_state?: LegalCaseLifecycleState | null;
   action_label: string;
   last_synced_at?: string | null;
@@ -483,9 +486,12 @@ export interface LegalDashboardSummary {
   disposed_needing_action_count: number;
   today: LegalDashboardMatterSummary[];
   this_week: LegalDashboardMatterSummary[];
+  upcoming: LegalDashboardMatterSummary[];
+  stale_listings: LegalDashboardMatterSummary[];
   overdue_obligations: LegalDashboardObligationSummary[];
   unreviewed_obligations: LegalDashboardObligationSummary[];
   court_updates: LegalDashboardMatterSummary[];
+  stale_listing_count: number;
   overdue_obligation_count: number;
   unreviewed_count: number;
   court_updates_count: number;

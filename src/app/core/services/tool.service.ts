@@ -116,7 +116,7 @@ export class ToolService {
       this._customToolBusinessTier.set(null);
       this._customToolAuthoringEnabled.set(environment.features.customToolAuthoring);
       this.clearResponseCaches();
-    }, { allowSignalWrites: true });
+    });
   }
 
   // ============================================================================
@@ -160,7 +160,7 @@ export class ToolService {
         }
       }),
       catchError(error => {
-        console.error('Failed to load tool catalog:', error);
+        console.error('Tool catalog unavailable:', this.safeErrorSummary(error));
         throw error;
       }),
       finalize(() => {
@@ -231,7 +231,7 @@ export class ToolService {
         }
       }),
       catchError(error => {
-        console.error('Failed to load custom tools:', error);
+        console.error('Custom tools unavailable:', this.safeErrorSummary(error));
         throw error;
       }),
       map(response => response.data),
@@ -633,6 +633,11 @@ export class ToolService {
 
   private canWrite(scope: IdentityScopeSnapshot, cacheGeneration: number): boolean {
     return this.identityScope.isCurrent(scope) && this._cacheGeneration === cacheGeneration;
+  }
+
+  private safeErrorSummary(error: unknown): string {
+    const status = (error as { status?: unknown } | null)?.status;
+    return status ? `status ${status}` : 'request failed';
   }
 
   /**

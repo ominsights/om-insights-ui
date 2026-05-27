@@ -93,13 +93,33 @@
                 </div>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-gray-900 text-sm break-words">{{ doc.name }}</p>
-                  <p class="text-xs text-gray-500 break-words">{{ doc.size }} • {{ doc.uploadedAt }}</p>
+                  <p class="text-xs text-gray-500 break-words">
+                    {{ doc.size }} • {{ doc.uploadedAt }}
+                    <span class="ml-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold" [class]="documentStatusClass(doc)">
+                      {{ documentStatusLabel(doc) }}
+                    </span>
+                  </p>
+                  @if (!isDocumentReady(doc)) {
+                    <p class="mt-1 text-xs font-medium text-rose-700">{{ documentAttentionMessage(doc) }}</p>
+                  }
                 </div>
                 <div class="flex flex-shrink-0 items-center gap-1 opacity-100">
-                  <button type="button" (click)="onPreview(doc.id, doc.name, $event)" class="min-w-11 min-h-11 inline-flex items-center justify-center text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Preview Enriched Document" aria-label="Preview document">
+                  <button
+                    type="button"
+                    (click)="onPreview(doc.id, doc.name, $event)"
+                    class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-gray-400 transition-colors disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:bg-blue-50 enabled:hover:text-blue-600"
+                    [disabled]="!isDocumentReady(doc)"
+                    [title]="documentActionTitle(doc, 'preview')"
+                    [attr.aria-label]="documentActionTitle(doc, 'preview')">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                   </button>
-                  <button type="button" (click)="onChat(doc.id, doc.name, $event)" class="min-w-11 min-h-11 inline-flex items-center justify-center text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Chat" aria-label="Chat with document">
+                  <button
+                    type="button"
+                    (click)="onChat(doc.id, doc.name, $event)"
+                    class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-gray-400 transition-colors disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:bg-emerald-50 enabled:hover:text-emerald-600"
+                    [disabled]="!isDocumentReady(doc)"
+                    [title]="documentActionTitle(doc, 'chat')"
+                    [attr.aria-label]="documentActionTitle(doc, 'chat')">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
                   </button>
                   <button type="button" (click)="onDelete(doc.id, $event)" class="min-w-11 min-h-11 inline-flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete" aria-label="Delete document">

@@ -9,6 +9,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { filter, forkJoin, map, switchMap, take, timeout, timer } from 'rxjs';
 import { PlanCode, PlanConfig, PendingPlanChange } from '@core/models/subscription.model';
 import { EnterpriseInquiryRequest, InvoiceRecord, PaymentRecord } from '@core/models/payment.model';
+import { AuthService } from '@core/services/auth.service';
 import { PaymentService } from '@core/services/payment.service';
 import { RazorpayCheckoutService } from '@core/services/razorpay-checkout.service';
 import { SubscriptionService } from '@core/services/subscription.service';
@@ -29,6 +30,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly paymentService = inject(PaymentService);
   private readonly razorpayCheckout = inject(RazorpayCheckoutService);
+  private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -210,12 +212,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   }
 
   private isSelfServeCheckoutEnabled(plan: PlanConfig): boolean {
-    if (typeof plan.self_serve_checkout_enabled === 'boolean') {
-      return plan.self_serve_checkout_enabled;
-    }
-
-    // One-deploy-back compatibility only; Business Service still validates checkout policy.
-    return !['free', 'enterprise'].includes(plan.plan_code) && Number(plan.price_annual_inr || 0) > 0;
+    return plan.self_serve_checkout_enabled === true;
   }
 
   startCheckout(plan: PlanConfig): void {
@@ -312,7 +309,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
   }
 
   private async openCheckout(plan: PlanConfig, checkoutOptions: Parameters<RazorpayCheckoutService['open']>[0]): Promise<void> {
-    const result = await this.razorpayCheckout.open(checkoutOptions);
+    const result = await this.razorpayCheckout.open(this.checkoutOptionsWithPrefill(checkoutOptions));
     this.checkoutPlan.set(null);
     if (result.status === 'unavailable') {
       this.toast.error({ title: 'Checkout could not open', message: 'Razorpay checkout script could not be loaded.' });
@@ -351,6 +348,28 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
           });
         },
       });
+  }
+
+  private checkoutOptionsWithPrefill(
+    checkoutOptions: Parameters<RazorpayCheckoutService['open']>[0]
+  ): Parameters<RazorpayCheckoutService['open']>[0] {
+    const user = this.authService.currentUser();
+    const prefill: Record<string, unknown> = {
+      ...(checkoutOptions.prefill ?? {}),
+    };
+    if (user?.name && !prefill['name']) {
+      prefill['name'] = user.name;
+    }
+    if (user?.email && !prefill['email']) {
+      prefill['email'] = user.email;
+    }
+    if (user?.phone && !prefill['contact']) {
+      prefill['contact'] = user.phone;
+    }
+    return {
+      ...checkoutOptions,
+      prefill,
+    };
   }
 
   private requestDowngrade(plan: PlanConfig): void {

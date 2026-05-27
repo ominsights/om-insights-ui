@@ -42,7 +42,7 @@ export class IdentityScopeService {
       this._scopeKey.set(nextKey);
       this._scopeVersion.update(version => version + 1);
       this.scopeChangedSubject.next(this.capture());
-    }, { allowSignalWrites: true });
+    });
   }
 
   capture(): IdentityScopeSnapshot {

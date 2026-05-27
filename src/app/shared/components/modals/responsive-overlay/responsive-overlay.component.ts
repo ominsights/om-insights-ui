@@ -28,7 +28,7 @@ export class ResponsiveOverlayComponent {
   @Output() closed = new EventEmitter<ResponsiveOverlayCloseEvent>();
 
   get shellClass(): string {
-    const base = 'fixed z-80 flex pointer-events-none';
+    const base = 'fixed z-[80] flex pointer-events-none';
     if (this.mode === 'modal') {
       return `${base} inset-0 items-center justify-center p-4 sm:p-6`;
     }
@@ -64,4 +64,3 @@ export class ResponsiveOverlayComponent {
     }
   }
 }
-

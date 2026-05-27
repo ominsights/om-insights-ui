@@ -104,7 +104,9 @@ export class WorkspaceOverviewComponent implements OnInit {
             id: d.document_id || d.id,
             name: d.filename || d.name,
             size: '',
-            uploadedAt: d.created_at || ''
+            uploadedAt: d.created_at || '',
+            status: d.status || d.processing_status || 'ready',
+            processingError: d.processing_error || d.processingError || null
           }))
         }));
         this.projects.set(mapped);

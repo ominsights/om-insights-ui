@@ -142,7 +142,7 @@ export class LegalMatterFormComponent {
       const matter = this.matter();
       this.form.set(matter ? matterToForm(matter) : emptyForm());
       this.submitted.set(false);
-    }, { allowSignalWrites: true });
+    });
   }
 
   updateField<K extends keyof LegalMatterFormValue>(field: K, value: LegalMatterFormValue[K]): void {

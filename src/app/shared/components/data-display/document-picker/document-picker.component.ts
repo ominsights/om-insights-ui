@@ -80,7 +80,7 @@ export class DocumentPickerComponent {
         this.hasRequestedRecentDocuments = true;
         queueMicrotask(() => this.loadRecentDocuments());
       }
-    }, { allowSignalWrites: true });
+    });
 
     // Debounced search
     this.searchSubject.pipe(

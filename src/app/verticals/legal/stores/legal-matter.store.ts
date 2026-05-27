@@ -17,6 +17,7 @@ import {
   LegalMatter,
   LegalMatterCheckUpdatesResult,
   LegalMatterDocumentLink,
+  LegalMatterDocumentRole,
   LegalMatterIntelligenceBrief,
   LegalMatterIntelligenceRefreshStatus,
   LegalMatterIntelligenceResponse,
@@ -61,6 +62,7 @@ export class LegalMatterStore {
   private readonly _isCheckingUpdates = signal(false);
   private readonly _isLoggingHearing = signal(false);
   private readonly _isExtractingObligations = signal(false);
+  private readonly _isWorkflowsLoading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _importPreview = signal<LegalMatterImportPreview | null>(null);
   private readonly _sourceSnapshot = signal<LegalMatterSourceSnapshot | null>(null);
@@ -95,6 +97,7 @@ export class LegalMatterStore {
   readonly isCheckingUpdates = this._isCheckingUpdates.asReadonly();
   readonly isLoggingHearing = this._isLoggingHearing.asReadonly();
   readonly isExtractingObligations = this._isExtractingObligations.asReadonly();
+  readonly isWorkflowsLoading = this._isWorkflowsLoading.asReadonly();
   readonly error = this._error.asReadonly();
   readonly importPreview = this._importPreview.asReadonly();
   readonly sourceSnapshot = this._sourceSnapshot.asReadonly();
@@ -240,6 +243,7 @@ export class LegalMatterStore {
           return;
         }
         this._timeline.update(timeline => timeline.map(item => item.event_id === event.event_id ? event : item));
+        this.applyTimelineDocumentLinkToMatter(matterId, payload.document_id, payload.role ?? 'order');
         this._readinessPacket.set(null);
         this.loadMatterIntelligence(matterId);
       }),
@@ -309,6 +313,7 @@ export class LegalMatterStore {
     this._selectedMatter.set(null);
     this._isIntelligenceLoading.set(false);
     this._isIntelligenceRefreshing.set(false);
+    this._isWorkflowsLoading.set(false);
     this._sourceSnapshot.set(null);
     this._readinessPacket.set(null);
     this._intelligenceBrief.set(null);
@@ -359,16 +364,26 @@ export class LegalMatterStore {
 
   loadMatterWorkflows(matterId: string): void {
     const scope = this.identityScope.capture();
+    this._isWorkflowsLoading.set(true);
+    let pendingRequests = 3;
+    const finish = (): void => {
+      pendingRequests -= 1;
+      if (pendingRequests <= 0 && this.isCurrentMatter(scope, matterId)) {
+        this._isWorkflowsLoading.set(false);
+      }
+    };
     this.api.listTimeline(matterId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: timeline => {
         if (this.isCurrentMatter(scope, matterId)) {
           this._timeline.set(timeline);
         }
+        finish();
       },
       error: () => {
         if (this.isCurrentMatter(scope, matterId)) {
           this._timeline.set([]);
         }
+        finish();
       },
     });
     this.api.listObligations(matterId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -376,12 +391,14 @@ export class LegalMatterStore {
         if (this.isCurrentMatter(scope, matterId)) {
           this.setObligationLists(obligations);
         }
+        finish();
       },
       error: () => {
         if (this.isCurrentMatter(scope, matterId)) {
           this._obligations.set([]);
           this._dismissedObligations.set([]);
         }
+        finish();
       },
     });
     this.api.listChangeSignals(matterId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -389,11 +406,13 @@ export class LegalMatterStore {
         if (this.isCurrentMatter(scope, matterId)) {
           this._changeSignals.set(changeSignals);
         }
+        finish();
       },
       error: () => {
         if (this.isCurrentMatter(scope, matterId)) {
           this._changeSignals.set([]);
         }
+        finish();
       },
     });
   }
@@ -718,6 +737,29 @@ export class LegalMatterStore {
         return matters.map(item => item.matter_id === matter.matter_id ? matter : item);
       }
       return options.upsertList ? [matter, ...matters] : matters;
+    });
+  }
+
+  private applyTimelineDocumentLinkToMatter(
+    matterId: string,
+    documentId: string,
+    role: LegalMatterDocumentRole
+  ): void {
+    const matter = this._selectedMatter();
+    if (!matter || matter.matter_id !== matterId) {
+      return;
+    }
+    const linkedDocumentLinks = matter.linked_document_links ?? [];
+    if (linkedDocumentLinks.some(link => link.document_id === documentId)) {
+      return;
+    }
+    this.setSelectedMatter({
+      ...matter,
+      linked_document_ids: [...new Set([...(matter.linked_document_ids ?? []), documentId])],
+      linked_document_links: [
+        ...linkedDocumentLinks,
+        { document_id: documentId, role },
+      ],
     });
   }
 

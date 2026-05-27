@@ -153,7 +153,7 @@ export class BusinessService {
       this._currentBusiness.set(null);
       this.clearWorkspaceCaches();
       this._isLoading.set(false);
-    }, { allowSignalWrites: true });
+    });
   }
 
   // ============================================================================

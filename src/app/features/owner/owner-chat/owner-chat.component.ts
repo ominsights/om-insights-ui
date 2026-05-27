@@ -24,13 +24,21 @@ import { QueryOptions, QueryService } from '@core/services/query.service';
 import { BusinessService } from '@core/services/business.service';
 import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
+import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { SessionService, ChatSession, ChatMessage, QueryRetrySnapshot } from '@core/services/session.service';
 import { IdentityScopeService } from '@core/services/identity-scope.service';
 import { RecordScopeApiService } from '@core/services/record-scope-api.service';
 import { RecordScopeDescriptor } from '@core/contracts/record-scope.contract';
+import { KBEntry } from '@core/models';
 import { ResponseMode, Tool, ToolSideEffect } from '@core/models/tool.model';
 import { getToolIcon } from '@core/utils/tool-icon.util';
-import { AskAiActiveScope, isScopedChatSessionId, recordScopeRouteQueryParams, scopedRecordChatSessionId } from './ask-ai-scope-session';
+import {
+  AskAiActiveScope,
+  isHiddenSidebarChatSessionId,
+  isScopedChatSessionId,
+  recordScopeRouteQueryParams,
+  scopedRecordChatSessionId,
+} from './ask-ai-scope-session';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
 import { ResponsiveOverlayComponent } from '@shared/components/modals/responsive-overlay/responsive-overlay.component';
@@ -42,6 +50,7 @@ import {
   recordScopeProviderForScope,
 } from '../../../verticals/vertical-manifest';
 import {
+  BookOpen,
   ChevronDown,
   FileText,
   Folder,
@@ -65,7 +74,7 @@ interface SelectedTool {
 
 type SelectedTools = SelectedTool[];
 type RecordScopeLoadResult = { records: RecordScopeDescriptor[]; failed: boolean };
-type ComposerPanel = 'add_context' | 'tools' | 'documents' | 'records' | null;
+type ComposerPanel = 'add_context' | 'tools' | 'documents' | 'records' | 'knowledge' | null;
 type AnswerProfile = 'auto' | 'brief' | 'detailed' | 'table';
 type ComposerRecommendationAction = 'ask_generally' | 'search_workspace' | 'choose_document' | 'prompt';
 
@@ -96,7 +105,7 @@ const WORKSPACE_DOCUMENT_SEARCH_TOOL_SLUG = 'document_search';
     {
       provide: LUCIDE_ICONS,
       multi: true,
-      useValue: new LucideIconProvider({ ChevronDown, FileText, Folder, Plus, Search, Send, Sparkles, Wrench, X }),
+      useValue: new LucideIconProvider({ BookOpen, ChevronDown, FileText, Folder, Plus, Search, Send, Sparkles, Wrench, X }),
     },
   ],
   templateUrl: './owner-chat.component.html',
@@ -113,6 +122,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   private readonly businessService = inject(BusinessService);
   private readonly authService = inject(AuthService);
   private readonly toolService = inject(ToolService);
+  private readonly knowledgeBaseService = inject(KnowledgeBaseService);
   private readonly sessionService = inject(SessionService);
   private readonly identityScope = inject(IdentityScopeService);
   private readonly recordScopeApi = inject(RecordScopeApiService);
@@ -171,6 +181,15 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   readonly getToolIcon = getToolIcon;
   readonly Math = Math;
 
+  // Knowledge Base selector state
+  readonly knowledgeEntries = signal<KBEntry[]>([]);
+  readonly selectedKnowledgeEntries = signal<KBEntry[]>([]);
+  readonly knowledgeLoading = signal(false);
+  readonly knowledgeLoadError = signal<string | null>(null);
+  readonly showKnowledgePicker = computed(() => this.activeComposerPanel() === 'knowledge');
+  readonly selectableKnowledgeEntries = computed(() => this.knowledgeEntries().filter(entry => entry.is_active));
+  readonly selectedKnowledgeEntryIds = computed(() => this.selectedKnowledgeEntries().map(entry => entry.entry_id));
+
   // Document picker state
   readonly selectedDocument = signal<{ document_id: string; filename: string } | null>(null);
   readonly showDocumentPicker = computed(() => this.activeComposerPanel() === 'documents');
@@ -199,7 +218,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   // Session State - now from service
   sessions = this.sessionService.sessions;
   activeSessionId = signal<string | null>(null);
-  readonly sidebarSessions = computed(() => this.sessions().filter(session => !isScopedChatSessionId(session.id)));
+  readonly sidebarSessions = computed(() => this.sessions().filter(session => !isHiddenSidebarChatSessionId(session.id)));
   readonly activeAskAiScope = computed<AskAiActiveScope>(() => {
     const document = this.selectedDocument();
     if (document) {
@@ -377,6 +396,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   private clearTransientComposerSelections(): void {
     this.selectedTools.set([]);
+    this.selectedKnowledgeEntries.set([]);
   }
 
   private clearRecordSelection(options: { updateRoute?: boolean; activateGeneral?: boolean } = {}): void {
@@ -597,6 +617,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             ),
             error: () => {} // Non-critical — tool selection works without it
           });
+          this.loadKnowledgeEntries();
         }
       }
     });
@@ -608,7 +629,36 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     this.toolService.getToolCatalog().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.checkForPreSelectedTool(),
-      error: (err) => console.error('Failed to load tools:', err)
+      error: (err) => console.error('Tools unavailable:', this.safeErrorSummary(err))
+    });
+  }
+
+  private loadKnowledgeEntries(): void {
+    const user = this.authService.currentUser();
+    if (!user?.business_id) return;
+
+    this.knowledgeLoading.set(true);
+    this.knowledgeLoadError.set(null);
+    this.knowledgeBaseService.listEntries({
+      is_active: true,
+      page: 1,
+      page_size: 25,
+      sort_by: 'priority',
+      sort_order: 'desc',
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.knowledgeLoading.set(false)),
+      catchError((err) => {
+        this.knowledgeLoadError.set('Firm guidance is unavailable right now.');
+        console.error('Knowledge guidance unavailable:', this.safeErrorSummary(err));
+        return of({ items: [], total: 0, page: 1, page_size: 25 });
+      })
+    ).subscribe(result => {
+      const entries = result.items || [];
+      this.knowledgeEntries.set(entries);
+      this.selectedKnowledgeEntries.update(selected =>
+        selected.filter(entry => entries.some(current => current.entry_id === entry.entry_id))
+      );
     });
   }
 
@@ -884,6 +934,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (panel === 'documents') {
       this.dismissDocTip();
     }
+    if (panel === 'knowledge' && this.knowledgeEntries().length === 0 && !this.knowledgeLoading()) {
+      this.loadKnowledgeEntries();
+    }
   }
 
   toggleToolPicker(): void {
@@ -1049,6 +1102,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.switchComposerPanel('tools');
   }
 
+  openKnowledgeContextPicker(): void {
+    this.switchComposerPanel('knowledge');
+  }
+
   private switchComposerPanel(panel: Exclude<ComposerPanel, null>): void {
     this.activeComposerPanel.set(null);
     setTimeout(() => this.openComposerPanel(panel), 0);
@@ -1125,6 +1182,31 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   removeSelectedTool(toolId: string): void {
     this.selectedTools.update(tools => tools.filter(t => t.tool_id !== toolId));
+  }
+
+  toggleKnowledgeEntry(entry: KBEntry): void {
+    const current = this.selectedKnowledgeEntries();
+    if (current.some(item => item.entry_id === entry.entry_id)) {
+      this.selectedKnowledgeEntries.set(current.filter(item => item.entry_id !== entry.entry_id));
+      return;
+    }
+    this.selectedKnowledgeEntries.set([...current, entry]);
+  }
+
+  isKnowledgeEntrySelected(entry: KBEntry): boolean {
+    return this.selectedKnowledgeEntries().some(item => item.entry_id === entry.entry_id);
+  }
+
+  clearSelectedKnowledge(): void {
+    this.selectedKnowledgeEntries.set([]);
+  }
+
+  removeSelectedKnowledgeEntry(entryId: string): void {
+    this.selectedKnowledgeEntries.update(entries => entries.filter(entry => entry.entry_id !== entryId));
+  }
+
+  knowledgeEntryKindLabel(entry: KBEntry): string {
+    return String(entry.entry_type || 'guidance').replace(/[_-]+/g, ' ');
   }
 
   onDocumentSelected(doc: { document_id: string; filename: string }): void {
@@ -1374,6 +1456,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (this.workspaceSearchSelected() && !queryOptions.record_scope && !queryOptions.document_id) {
       queryOptions.workspace_search_intent = true;
     }
+    const kbEntryIds = this.selectedKnowledgeEntryIds();
+    if (kbEntryIds.length > 0) {
+      queryOptions.kb_entry_ids = kbEntryIds;
+    }
 
     const retrySnapshot = this.buildRetrySnapshot(userMessage, querySessionId, idempotencyKey, queryOptions);
     const requestBusinessId = this.businessId();
@@ -1451,9 +1537,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           updatedAt: new Date()
         }));
         this.saveSession(querySessionId);
-        // Only show error if user is still on the session that errored
         if (this.activeSessionId() === querySessionId) {
-          this.error.set(normalizedError.message);
+          this.error.set(null);
         }
       },
       complete: () => {
@@ -1469,7 +1554,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
         });
         this.saveSession(querySessionId);
         if (this.activeSessionId() === querySessionId) {
-          this.error.set(message);
+          this.error.set(null);
         }
       }
     });
@@ -1541,6 +1626,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       document_scope_origin: snapshot.documentId ? 'selected_document' : undefined,
       workspace_search_intent: snapshot.workspaceSearchIntent,
       responseMode: snapshot.responseMode,
+      kb_entry_ids: snapshot.kbEntryIds,
       session_id: snapshot.sessionId,
       idempotency_key: snapshot.idempotencyKey,
     };
@@ -1624,7 +1710,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       }));
       this.saveSession(sessionId);
       if (this.activeSessionId() === sessionId) {
-        this.error.set(normalizedError.message);
+        this.error.set(null);
       }
     },
     complete: () => {
@@ -1650,7 +1736,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       }));
       this.saveSession(sessionId);
       if (this.activeSessionId() === sessionId) {
-        this.error.set(messageText);
+        this.error.set(null);
       }
     }
   });
@@ -1734,6 +1820,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       documentFilenames: [...(options.document_filenames || [])],
       workspaceSearchIntent: options.workspace_search_intent === true,
       responseMode: options.responseMode,
+      kbEntryIds: [...(options.kb_entry_ids || [])],
       sessionId,
       idempotencyKey,
       createdAt: new Date().toISOString(),
@@ -2001,6 +2088,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       return `${labels[0]} and ${labels[1]}`;
     }
     return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
+  }
+
+  private safeErrorSummary(error: unknown): string {
+    const status = (error as { status?: unknown } | null)?.status;
+    return status ? `status ${status}` : 'request failed';
   }
 
   hasLaterAssistantSuccess(message: ChatMessage): boolean {

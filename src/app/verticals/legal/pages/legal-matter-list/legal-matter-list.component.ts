@@ -408,6 +408,13 @@ export class LegalMatterListComponent implements OnInit {
     return 'bg-gray-50 text-gray-500 border-gray-200';
   }
 
+  matterDateChipClass(matter: LegalMatter): string {
+    if (matter.status === 'disposed') {
+      return 'bg-slate-50 text-slate-700 border-slate-200';
+    }
+    return this.dateChipClass(matter.next_date);
+  }
+
   statusChipClass(status: LegalMatterStatus): string {
     if (status === 'active') {
       return 'bg-teal-200/80 text-teal-900 border-teal-400';
@@ -488,6 +495,13 @@ export class LegalMatterListComponent implements OnInit {
     return this.formatDate(dateValue);
   }
 
+  matterRelativeDateLabel(matter: LegalMatter): string {
+    if (matter.status === 'disposed') {
+      return matter.next_date ? this.formatDate(matter.next_date) : 'No listed date';
+    }
+    return this.relativeDateLabel(matter.next_date);
+  }
+
   relativeDateColorClass(dateValue: string | null | undefined): string {
     if (!dateValue) return 'text-gray-500';
     const today = new Date();
@@ -502,6 +516,13 @@ export class LegalMatterListComponent implements OnInit {
     if (days <= 7) return 'text-amber-700';
     if (days <= 30) return 'text-emerald-700';
     return 'text-gray-600';
+  }
+
+  matterDateTextClass(matter: LegalMatter): string {
+    if (matter.status === 'disposed') {
+      return 'text-slate-700';
+    }
+    return this.relativeDateColorClass(matter.next_date);
   }
 
   dateFilterClass(filter: DateFilter): string {
@@ -565,7 +586,10 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   matterDateLabel(matter: LegalMatter): string {
-    return matter.status === 'disposed' ? 'Listed' : 'Next';
+    if (matter.status === 'disposed') {
+      return matter.next_date ? 'Listed after disposal' : 'Disposed';
+    }
+    return 'Next';
   }
 
   primaryCaseLabel(matter: LegalMatter): string {
