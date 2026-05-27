@@ -12,6 +12,7 @@ import { ToastService } from '@core/services/toast.service';
 import { DocumentUploadModalComponent } from '@shared/components/modals/document-upload-modal/document-upload-modal.component';
 import { DocumentChatModalComponent } from '@shared/components/modals/document-chat-modal/document-chat-modal.component';
 import { ConfirmDialogComponent } from '@shared/components/modals';
+import { readableDocumentIssue } from '@shared/utils/document-issue.util';
 
 interface FlatDocument {
   id: string;
@@ -21,6 +22,7 @@ interface FlatDocument {
   size: string;
   uploadedAt: string;
   status: string;
+  processingError?: string | null;
 }
 
 @Component({
@@ -84,7 +86,8 @@ export class WorkspaceDocumentsComponent implements OnInit {
               projectId: p.id,
               size: this.formatSize(d.size_bytes || 0),
               uploadedAt: this.formatDate(d.created_at),
-              status: this.normalizeStatus(d.status || d.processing_status || 'ready')
+              status: this.normalizeStatus(d.status || d.processing_status || 'ready'),
+              processingError: d.processing_error || d.processingError || null
             });
           }
         }
@@ -175,6 +178,10 @@ export class WorkspaceDocumentsComponent implements OnInit {
 
   canChat(doc: FlatDocument): boolean {
     return this.isReadyStatus(doc.status);
+  }
+
+  documentAttentionMessage(doc: FlatDocument): string {
+    return readableDocumentIssue(doc.processingError, doc.name);
   }
 
   getStatusLabel(status: string): string {

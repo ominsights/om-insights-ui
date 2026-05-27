@@ -123,9 +123,9 @@ export class LegalDashboardComponent implements OnInit {
         route: '/my/business/vertical/legal/matters',
       },
       {
-        label: 'Overdue',
-        value: summary?.overdue_obligation_count ?? 0,
-        tone: summary?.overdue_obligation_count ? 'rose' : 'slate',
+        label: 'Past dates',
+        value: summary?.stale_listing_count ?? 0,
+        tone: summary?.stale_listing_count ? 'rose' : 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
@@ -163,12 +163,28 @@ export class LegalDashboardComponent implements OnInit {
       id: `${item.matter_id}:court-updates`,
       label: 'Court update',
       title: item.title,
-      detail: 'Court changes are waiting for review before matter facts are updated.',
-      meta: item.last_synced_at ? `Checked ${this.formatDateTime(item.last_synced_at)}` : 'Needs review',
+      detail: 'Court changes were detected. Review them before relying on refreshed matter facts.',
+      meta: 'Needs review',
       icon: 'bell',
       matterId: item.matter_id,
       tone: 'amber' as const,
       sort: 20 + index,
+    }));
+
+    const staleListings = summary.stale_listings.map((item, index) => ({
+      id: `${item.matter_id}:stale-listing`,
+      label: 'Past listed date',
+      title: item.title,
+      detail: item.sync_status === 'provider_unavailable'
+        ? `Court record still shows ${this.formatDate(item.next_date)}. Last check failed, so retry sync before relying on this listing.`
+        : `Court provider still shows ${this.formatDate(item.next_date)}. Verify the latest cause list or registry update before preparation.`,
+      meta: item.sync_status === 'provider_unavailable'
+        ? 'Last check failed'
+        : (item.last_synced_at ? `Checked ${this.formatDateTime(item.last_synced_at)}` : 'Needs sync'),
+      icon: 'calendar-days',
+      matterId: item.matter_id,
+      tone: 'rose' as const,
+      sort: 30 + index,
     }));
 
     const suggestions = summary.unreviewed_obligations.map((item, index) => ({
@@ -180,15 +196,15 @@ export class LegalDashboardComponent implements OnInit {
       icon: 'list-checks',
       matterId: item.matter_id,
       tone: 'amber' as const,
-      sort: 40 + index,
+      sort: 50 + index,
     }));
 
-    return [...overdue, ...updates, ...suggestions]
+    return [...overdue, ...updates, ...staleListings, ...suggestions]
       .sort((first, second) => first.sort - second.sort)
       .slice(0, 5);
   });
 
-  readonly upcomingHearings = computed(() => this.summary()?.this_week.slice(0, 5) ?? []);
+  readonly upcomingHearings = computed(() => this.summary()?.upcoming.slice(0, 5) ?? []);
 
   readonly nextPriority = computed<DashboardPriority>(() => {
     const summary = this.summary();

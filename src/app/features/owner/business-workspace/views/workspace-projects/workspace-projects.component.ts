@@ -111,7 +111,9 @@ export class WorkspaceProjectsComponent implements OnInit {
             id: d.document_id || d.id,
             name: d.filename || d.name,
             size: this.formatFileSize(d.size_bytes || d.size),
-            uploadedAt: this.formatDate(d.created_at || d.uploadedAt)
+            uploadedAt: this.formatDate(d.created_at || d.uploadedAt),
+            status: d.status || d.processing_status || 'ready',
+            processingError: d.processing_error || d.processingError || null
           }))
         }));
         mapped.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));

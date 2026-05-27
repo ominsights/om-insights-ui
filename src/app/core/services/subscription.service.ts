@@ -44,7 +44,7 @@ export class SubscriptionService {
       this._plans.set([]);
       this._isLoading.set(false);
       this.planChangedSubject.next(null);
-    }, { allowSignalWrites: true });
+    });
   }
 
   loadSnapshot(): Observable<SubscriptionSnapshot | null> {

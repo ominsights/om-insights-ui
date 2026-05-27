@@ -108,7 +108,7 @@ export class QueryService {
       this._queryHistory.set([]);
       this._currentSessionId.set('');
       this._isQuerying.set(false);
-    }, { allowSignalWrites: true });
+    });
   }
 
   /**

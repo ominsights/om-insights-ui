@@ -20,6 +20,14 @@ export function isScopedChatSessionId(sessionId: string | null | undefined): boo
   return !!sessionId && SCOPED_CHAT_SESSION_PREFIXES.some(prefix => sessionId.startsWith(prefix));
 }
 
+export function isHiddenSidebarChatSessionId(sessionId: string | null | undefined): boolean {
+  return !!sessionId && (
+    sessionId.startsWith('doc_chat_') ||
+    sessionId.startsWith('matter_chat_') ||
+    sessionId.startsWith('project_chat_')
+  );
+}
+
 export function scopedRecordChatSessionId(
   record: RecordScopeDescriptor,
   provider: RecordScopeProvider | null,

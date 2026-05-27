@@ -64,6 +64,7 @@ import {
 } from '../../models/legal-matter.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 import { ConfirmDialogComponent } from '@shared/components/modals';
+import { readableDocumentIssue } from '@shared/utils/document-issue.util';
 
 type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
@@ -74,6 +75,7 @@ interface MatterDocument {
   projectId: string;
   projectName: string;
   status: string;
+  processingError?: string | null;
   uploadedAt: string;
 }
 
@@ -100,6 +102,8 @@ interface RawProjectDocument {
   filename?: string;
   name?: string;
   status?: string;
+  processing_error?: string | null;
+  processingError?: string | null;
   created_at?: string;
   uploadedAt?: string;
 }
@@ -251,6 +255,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly isCheckingUpdates = this.store.isCheckingUpdates;
   readonly isLoggingHearing = this.store.isLoggingHearing;
   readonly isExtractingObligations = this.store.isExtractingObligations;
+  readonly isWorkflowsLoading = this.store.isWorkflowsLoading;
   readonly lastExtractionRun = this.store.lastExtractionRun;
   readonly documentRoleOptions = DOCUMENT_ROLE_OPTIONS;
 
@@ -368,6 +373,12 @@ export class LegalMatterDetailComponent implements OnInit {
         : 'Awaiting next listing';
     }
     if ((lifecycle?.state === 'stayed' || matter?.status === 'stayed') && days < 0) return `Case stayed (last listed ${Math.abs(days)} day(s) ago)`;
+    if (matter && this.hasSyncFailure(matter) && days < 0) {
+      return `Last known listing was ${Math.abs(days)} day(s) ago. Last court check failed; retry before relying.`;
+    }
+    if (matter?.last_synced_at && this.syncAgeDays(matter) <= 1 && days < 0) {
+      return `Court provider still reports a listed date ${Math.abs(days)} day(s) ago. Verify the latest listing before preparation.`;
+    }
     if (days < -180) return 'Last known hearing was over 6 months ago. Court record may be stale or disposed.';
     if (days < 0) return `Hearing was ${Math.abs(days)} day(s) ago`;
     if (days === 0) return 'Hearing is TODAY';
@@ -600,14 +611,9 @@ export class LegalMatterDetailComponent implements OnInit {
     const generatedMs = this.parseBackendDateTimeMs(packet.generated_at);
     if (Number.isNaN(generatedMs)) return false;
     const matter = this.matter();
-    const matterTimestamps = [
-      matter?.updated_at,
-      matter?.last_synced_at,
-    ];
-    const hasNewerMatterFacts = matterTimestamps.some(timestamp => {
-      const timestampMs = this.parseBackendDateTimeMs(timestamp);
-      return !Number.isNaN(timestampMs) && timestampMs > generatedMs;
-    });
+    const hasMatterSourceDelta =
+      matter?.summary_delta_status === 'has_delta' ||
+      Number(matter?.pending_summary_delta_count || 0) > 0;
     const timeline = this.timeline();
     const obligations = this.obligations();
     const hasNewerTimeline = timeline.some(e => {
@@ -618,7 +624,7 @@ export class LegalMatterDetailComponent implements OnInit {
       const createdMs = this.parseBackendDateTimeMs(o.created_at);
       return !Number.isNaN(createdMs) && createdMs > generatedMs;
     });
-    return hasNewerMatterFacts || hasNewerTimeline || hasNewerObligations;
+    return hasMatterSourceDelta || hasNewerTimeline || hasNewerObligations;
   });
   readonly readinessUrgencyBanner = computed(() => {
     const days = this.daysUntilNextDate();
@@ -993,6 +999,7 @@ export class LegalMatterDetailComponent implements OnInit {
               projectId,
               projectName: project.name,
               status: document.status ?? '',
+              processingError: document.processing_error ?? document.processingError ?? null,
               uploadedAt: document.created_at ?? document.uploadedAt ?? '',
             });
           }
@@ -1143,7 +1150,7 @@ export class LegalMatterDetailComponent implements OnInit {
         if (result.status === 'provider_unavailable') {
           this.toast.warning({
             title: 'Court check unavailable',
-            message: result.message || 'The matter was marked checked, but provider refresh is unavailable.',
+            message: result.message || 'Provider refresh is unavailable. Last successful court check is still shown on the matter.',
           });
           return;
         }
@@ -1425,11 +1432,14 @@ export class LegalMatterDetailComponent implements OnInit {
       if (select) select.value = '';
       return;
     }
+    const role = this.documentRole(documentId) || 'other';
     this.store.linkTimelineDocument(matter.matter_id, event.event_id, {
       document_id: documentId,
-      role: this.documentRole(documentId) || 'other',
+      role,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.linkedDocumentIds.update(current => new Set([...current, documentId]));
+        this.documentRoles.update(roles => ({ ...roles, [documentId]: role }));
         this.toast.success({
           title: 'File linked to hearing',
           message: `${this.documentName(documentId)} is now part of this hearing audit trail.`,
@@ -2124,6 +2134,29 @@ export class LegalMatterDetailComponent implements OnInit {
 
   documentRoleLabel(role: LegalMatterDocumentRole | string | null | undefined): string {
     return labelForOption(DOCUMENT_ROLE_OPTIONS, role ?? 'other') || 'Other';
+  }
+
+  isMatterDocumentReady(document: MatterDocument): boolean {
+    return this.isProcessedDocumentStatus(document.status);
+  }
+
+  matterDocumentStatusLabel(document: MatterDocument): string {
+    const normalized = String(document.status || '').trim().toLowerCase();
+    if (this.isMatterDocumentReady(document)) return 'Ready';
+    if (['uploaded', 'processing', 'queued', 'pending'].includes(normalized)) return 'Processing';
+    if (['failed', 'error'].includes(normalized)) return 'Needs attention';
+    return 'Unknown';
+  }
+
+  matterDocumentStatusClass(document: MatterDocument): string {
+    const normalized = String(document.status || '').trim().toLowerCase();
+    if (this.isMatterDocumentReady(document)) return 'border-emerald-100 bg-emerald-50 text-emerald-700';
+    if (['uploaded', 'processing', 'queued', 'pending'].includes(normalized)) return 'border-amber-100 bg-amber-50 text-amber-700';
+    return 'border-rose-100 bg-rose-50 text-rose-700';
+  }
+
+  matterDocumentIssue(document: MatterDocument): string {
+    return readableDocumentIssue(document.processingError, document.name);
   }
 
   matterTypeLabel(matter: LegalMatter): string {
@@ -3455,6 +3488,24 @@ export class LegalMatterDetailComponent implements OnInit {
     return this.documents().find(document => document.id === documentId)?.name || 'Selected file';
   }
 
+  isDocumentRequiredByWorkflow(documentId: string): boolean {
+    return this.documentWorkflowUsageLabel(documentId) !== null;
+  }
+
+  documentWorkflowUsageLabel(documentId: string): string | null {
+    const timelineEvents = this.timeline();
+    if (timelineEvents.some(event => (event.note_document_ids ?? []).includes(documentId))) {
+      return 'Hearing note';
+    }
+    if (timelineEvents.some(event => this.timelineLinkedDocumentIds(event).includes(documentId))) {
+      return 'Hearing link';
+    }
+    if (this.obligations().some(obligation => (obligation.proof_document_ids ?? []).includes(documentId))) {
+      return 'Proof link';
+    }
+    return null;
+  }
+
   obligationProofStatusHint(obligation: LegalObligation): string {
     const proofIds = obligation.proof_document_ids ?? [];
     if (!proofIds.length) {
@@ -3802,7 +3853,7 @@ export class LegalMatterDetailComponent implements OnInit {
   changeSignalSummary(changeSignal: LegalChangeSignal): string {
     if (changeSignal.change_kind === 'next_date_changed') {
       const dateValue = this.signalStringValue(changeSignal.new_value);
-      return dateValue ? `Next hearing: ${this.formatDate(dateValue)}` : 'Next hearing changed';
+      return dateValue ? this.hearingDateChangeSummary(dateValue) : 'Hearing date changed';
     }
     if (changeSignal.change_kind === 'next_date_cleared') {
       return 'Provider no longer reports a next hearing date';
@@ -3843,6 +3894,21 @@ export class LegalMatterDetailComponent implements OnInit {
       return count ? this.countLabel(count, 'record')! : (changeSignal.description || 'Provider returned new legal context');
     }
     return changeSignal.description || changeSignal.title;
+  }
+
+  private hearingDateChangeSummary(dateValue: string): string {
+    const formatted = this.formatDate(dateValue);
+    const delta = this.calendarDayDelta(dateValue);
+    if (delta === null) {
+      return `Listed date: ${formatted}`;
+    }
+    if (delta < 0) {
+      return `Listed date: ${formatted}. Already passed; verify latest listing.`;
+    }
+    if (delta === 0) {
+      return `Listed today: ${formatted}`;
+    }
+    return `Next hearing: ${formatted}`;
   }
 
   markCourtUpdatesReviewed(): void {
@@ -4046,6 +4112,18 @@ export class LegalMatterDetailComponent implements OnInit {
     return new Date(hasTimezone ? raw : `${raw}Z`).getTime();
   }
 
+  private calendarDayDelta(dateValue: string | null | undefined): number | null {
+    if (!dateValue) {
+      return null;
+    }
+    const targetMs = this.parseBackendDateTimeMs(dateValue);
+    const todayMs = this.parseBackendDateTimeMs(this.todayIso());
+    if (Number.isNaN(targetMs) || Number.isNaN(todayMs)) {
+      return null;
+    }
+    return Math.round((targetMs - todayMs) / 86_400_000);
+  }
+
   private titleCase(value: string | null | undefined): string {
     if (!value) {
       return '-';
@@ -4061,7 +4139,7 @@ export class LegalMatterDetailComponent implements OnInit {
       : undefined;
 
     if (status === 0) {
-      return 'Business Service is unreachable. Keep this tab open and retry after the connection is restored.';
+      return 'Matter details did not load. Keep this tab open and retry in a moment.';
     }
     if (status === 404) {
       return 'This matter could not be found for the current workspace.';

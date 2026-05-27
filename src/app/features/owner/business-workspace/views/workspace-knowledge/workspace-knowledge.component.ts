@@ -328,9 +328,9 @@ export function checkTypePattern(content: string, entryType: string): boolean {
             
             <div class="mt-auto pt-4 border-t border-gray-50 flex items-center justify-between">
               <div class="flex items-center gap-3 text-xs text-gray-400">
-                <span class="flex items-center gap-1" title="Estimated AI Tokens">
+                <span class="flex items-center gap-1" title="Entry length">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                  {{ entry.token_count }} tks
+                  {{ entryLengthLabel(entry) }}
                 </span>
                 <span class="flex items-center gap-1">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -663,6 +663,17 @@ export class WorkspaceKnowledgeComponent implements OnInit {
       preferences: 'Preferences',
     };
     return map[type] || type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  entryLengthLabel(entry: KBEntry): string {
+    const tokenCount = entry.token_count || 0;
+    if (tokenCount >= 600) {
+      return 'Detailed note';
+    }
+    if (tokenCount >= 150) {
+      return 'Medium note';
+    }
+    return 'Short note';
   }
 
   getBadgeColor(type: string): string {

@@ -402,8 +402,8 @@
               </div>
 
               <div class="flex flex-col sm:flex-row lg:flex-col gap-2 lg:items-end shrink-0">
-                <span class="inline-flex items-center justify-center rounded-full border px-3 py-1.5 text-xs font-bold" [ngClass]="dateChipClass(matter.next_date)" [title]="formatDate(matter.next_date)">
-                  <span [ngClass]="relativeDateColorClass(matter.next_date)">{{ matterDateLabel(matter) }}: {{ relativeDateLabel(matter.next_date) }}</span>
+                <span class="inline-flex items-center justify-center rounded-full border px-3 py-1.5 text-xs font-bold" [ngClass]="matterDateChipClass(matter)" [title]="formatDate(matter.next_date)">
+                  <span [ngClass]="matterDateTextClass(matter)">{{ matterDateLabel(matter) }}: {{ matterRelativeDateLabel(matter) }}</span>
                 </span>
                 <div class="flex items-center gap-2">
                   <span class="inline-flex items-center justify-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-600">

@@ -59,6 +59,9 @@
                 {{ getStatusLabel(doc.status) }}
               </span>
             </p>
+            @if (!canChat(doc)) {
+              <p class="mt-1 text-xs font-medium text-rose-700">{{ documentAttentionMessage(doc) }}</p>
+            }
           </div>
           <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
             <button
