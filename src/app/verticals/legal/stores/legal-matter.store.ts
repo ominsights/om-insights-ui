@@ -345,6 +345,21 @@ export class LegalMatterStore {
     );
   }
 
+  checkImportRefresh(refreshSnapshotId: string): Observable<LegalMatterImportPreviewResult> {
+    this._isImporting.set(true);
+    this._error.set(null);
+    const scope = this.identityScope.capture();
+
+    return this.api.checkImportRefresh(refreshSnapshotId).pipe(
+      tap(result => {
+        if (this.identityScope.isCurrent(scope)) {
+          this._importPreview.set(isLegalMatterImportPreview(result) ? result : null);
+        }
+      }),
+      finalize(() => this._isImporting.set(false))
+    );
+  }
+
   confirmImportFromCnr(payload: ConfirmLegalMatterImportPayload): Observable<LegalMatterImportConfirm> {
     this._isImporting.set(true);
     this._error.set(null);

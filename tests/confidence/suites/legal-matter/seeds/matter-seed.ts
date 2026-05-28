@@ -15,13 +15,28 @@ export async function ensurePrimaryMatter(token: string, checkpoint: string): Pr
   }
 
   const preview = await apiRequest('/businesses/me/verticals/legal/matters/import-cnr/preview', {
-    body: { cnr_number: state.primaryCnr, refresh_if_missing: true },
+    body: { cnr_number: state.primaryCnr },
     checkpoint,
     method: 'POST',
     name: 'primary-matter-bootstrap-preview',
     token,
   });
-  const snapshotId = preview?.data?.snapshot_id || preview?.snapshot_id;
+  let previewData = preview?.data || preview;
+  for (let attempt = 0; previewData?.status !== 'ready' && previewData?.refresh_snapshot_id && attempt < 4; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, Math.min(previewData.retry_after_seconds || 10, 30) * 1000));
+    const checked = await apiRequest(
+      `/businesses/me/verticals/legal/matters/import-cnr/preview/${previewData.refresh_snapshot_id}`,
+      {
+        body: {},
+        checkpoint,
+        method: 'POST',
+        name: 'primary-matter-bootstrap-preview-check',
+        token,
+      }
+    );
+    previewData = checked?.data || checked;
+  }
+  const snapshotId = previewData?.snapshot_id;
   if (!snapshotId) {
     throw new Error(`Could not bootstrap primary matter; preview returned no snapshot_id.`);
   }

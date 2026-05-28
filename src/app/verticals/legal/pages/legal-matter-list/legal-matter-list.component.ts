@@ -33,6 +33,7 @@ import {
   CreateLegalMatterPayload,
   LegalClientRole,
   LegalMatter,
+  LegalMatterImportCandidate,
   LegalMatterImportRefreshStatus,
   LegalMatterImportPreview,
   LegalMatterListDateFilter,
@@ -110,12 +111,41 @@ export class LegalMatterListComponent implements OnInit {
   readonly clientRoleOptions = CLIENT_ROLE_OPTIONS;
   readonly dateFilterOptions = DATE_FILTER_OPTIONS;
   readonly importRefreshMaxPolls = 3;
+  readonly importRefreshStartedAt = signal<number | null>(null);
+  readonly importRefreshElapsedSeconds = signal(0);
+  readonly importPollingPaused = signal(false);
+  private readonly activeImportRefreshSnapshotId = signal<string | null>(null);
   private importPollToken = 0;
 
   readonly hasActiveFilters = computed(() => Boolean(
     this.searchQuery().trim() || this.statusFilter() || this.dateFilter() !== 'all'
   ));
-  readonly activeMatterUsage = computed(() => this.subscriptionSnapshot()?.entitlements['active_matters'] ?? null);
+  readonly activeMatterUsage = computed(() => this.subscriptionSnapshot()?.entitlements?.['active_matters'] ?? null);
+  readonly importRefreshTimingHint = computed(() => {
+    const refresh = this.importRefreshStatus();
+    if (!refresh) {
+      return null;
+    }
+
+    const maxWaitSeconds = refresh.max_wait_seconds || 30;
+    const elapsedSeconds = this.importRefreshElapsedSeconds();
+    const elapsedPrefix = elapsedSeconds > 0
+      ? `Elapsed ${this.formatElapsedSeconds(elapsedSeconds)}. `
+      : '';
+
+    if (refresh.status === 'refreshing') {
+      const nextStep = this.importPollingPaused()
+        ? 'Automatic checks paused. Use Check now to continue this same refresh.'
+        : `Usually takes 10-${maxWaitSeconds} seconds. You can review the court match while we check.`;
+      return `${elapsedPrefix}${nextStep}`;
+    }
+
+    if (refresh.status === 'refresh_timeout' && refresh.refresh_snapshot_id) {
+      return 'Use Check now to continue this same refresh.';
+    }
+
+    return null;
+  });
   readonly importPreviewReadiness = computed(() => {
     const preview = this.importPreview();
     if (!preview) {
@@ -146,6 +176,17 @@ export class LegalMatterListComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    timer(0, 1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const refreshStartedAt = this.importRefreshStartedAt();
+      if (!refreshStartedAt || !this.importRefreshStatus()) {
+        if (this.importRefreshElapsedSeconds() !== 0) {
+          this.importRefreshElapsedSeconds.set(0);
+        }
+        return;
+      }
+      this.importRefreshElapsedSeconds.set(Math.max(0, Math.floor((Date.now() - refreshStartedAt) / 1000)));
+    });
+
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.searchQuery.set(params.get('q') ?? '');
       const requestedStatus = params.get('status') as LegalMatterStatus | null;
@@ -209,7 +250,8 @@ export class LegalMatterListComponent implements OnInit {
     this.importError.set(null);
 
     const previewCnr = this.importPreview()?.matter.cnr_number?.trim().toUpperCase();
-    if (previewCnr && previewCnr !== nextValue.trim()) {
+    const refreshCnr = this.importRefreshStatus()?.cnr_number?.trim().toUpperCase();
+    if ((previewCnr && previewCnr !== nextValue.trim()) || (refreshCnr && refreshCnr !== nextValue.trim())) {
       this.cancelImportPolling();
       this.store.clearImportPreview();
     }
@@ -313,7 +355,7 @@ export class LegalMatterListComponent implements OnInit {
     }
   }
 
-  previewImport(refreshIfMissing = true, pollCount = 0, pollToken?: number): void {
+  previewImport(): void {
     const cnrNumber = this.cnrInput().trim().toUpperCase();
     this.importError.set(null);
     this.importRefreshStatus.set(null);
@@ -328,22 +370,20 @@ export class LegalMatterListComponent implements OnInit {
       this.toast.error({ title: 'Check CNR number', message });
       return;
     }
-    if (refreshIfMissing) {
-      this.cancelImportPolling();
-    }
-    const activePollToken = pollToken ?? this.importPollToken;
+    this.cancelImportPolling();
+    const activePollToken = this.importPollToken;
 
-    this.store.previewImportFromCnr({ cnr_number: cnrNumber, refresh_if_missing: refreshIfMissing }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.store.previewImportFromCnr({ cnr_number: cnrNumber }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         if (!isLegalMatterImportPreview(result)) {
-          this.handleImportRefreshStatus(result, cnrNumber, pollCount, activePollToken);
+          this.handleImportRefreshStatus(result, activePollToken);
           return;
         }
         this.importRefreshStatus.set(null);
         this.cnrInput.set(result.matter.cnr_number ?? cnrNumber);
         this.importError.set(null);
         this.toast.success({
-          title: pollCount > 0 ? 'Court record found after refresh' : 'Court record found',
+          title: 'Latest court record ready',
           message: 'Review the imported matter before saving.',
         });
       },
@@ -357,11 +397,13 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   checkImportNow(): void {
-    if (!this.cnrInput().trim()) {
+    const refreshSnapshotId = this.importRefreshStatus()?.refresh_snapshot_id;
+    if (!refreshSnapshotId) {
       return;
     }
     this.importPollToken += 1;
-    this.previewImport(false, 1, this.importPollToken);
+    this.importPollingPaused.set(false);
+    this.checkImportRefresh(refreshSnapshotId, 1, this.importPollToken);
   }
 
   confirmImport(): void {
@@ -655,6 +697,32 @@ export class LegalMatterListComponent implements OnInit {
     return null;
   }
 
+  importCandidateTitle(candidate: LegalMatterImportCandidate): string {
+    return candidate.title || candidate.cnr_number || 'Court match';
+  }
+
+  importCandidateParties(candidate: LegalMatterImportCandidate): string {
+    const petitioner = candidate.petitioners?.[0] || 'Petitioner not available';
+    const respondent = candidate.respondents?.[0];
+    return respondent ? `${petitioner} vs ${respondent}` : petitioner;
+  }
+
+  importCandidateCourtLine(candidate: LegalMatterImportCandidate): string {
+    const parts = [
+      candidate.court_name || candidate.court_code,
+      candidate.case_type || candidate.case_number,
+      candidate.status,
+    ].filter(Boolean);
+    return parts.length ? parts.join(' · ') : 'Court details are being checked';
+  }
+
+  importCandidateDateLine(candidate: LegalMatterImportCandidate): string | null {
+    if (!candidate.next_hearing_date) {
+      return null;
+    }
+    return `Candidate next date ${candidate.next_hearing_date}`;
+  }
+
   previewOrderCount(preview: LegalMatterImportPreview): number {
     return buildLegalImportPreviewOrderDisplay(preview).count;
   }
@@ -774,54 +842,126 @@ export class LegalMatterListComponent implements OnInit {
     return needsReview;
   }
 
+  private checkImportRefresh(refreshSnapshotId: string, pollCount: number, pollToken: number): void {
+    this.store.checkImportRefresh(refreshSnapshotId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        if (!isLegalMatterImportPreview(result)) {
+          this.handleImportRefreshStatus(result, pollToken, pollCount);
+          return;
+        }
+        this.importRefreshStatus.set(null);
+        this.cnrInput.set(result.matter.cnr_number ?? this.cnrInput().trim().toUpperCase());
+        this.importError.set(null);
+        this.toast.success({
+          title: 'Latest court record ready',
+          message: 'Review the imported matter before saving.',
+        });
+      },
+      error: error => {
+        this.importRefreshStatus.set(null);
+        const message = this.importFailureMessage(error);
+        this.importError.set(message);
+        this.toast.error({ title: 'Import failed', message });
+      },
+    });
+  }
+
   private handleImportRefreshStatus(
     refreshStatus: LegalMatterImportRefreshStatus,
-    cnrNumber: string,
-    pollCount: number,
-    pollToken: number
+    pollToken: number,
+    pollCount = 0
   ): void {
     this.store.clearImportPreview();
     this.importRefreshStatus.set(refreshStatus);
     this.importError.set(null);
-    this.cnrInput.set(refreshStatus.cnr_number || cnrNumber);
+    this.cnrInput.set(refreshStatus.cnr_number || this.cnrInput().trim().toUpperCase());
+    this.trackImportRefreshStatus(refreshStatus);
 
-    if (pollCount === 0 && refreshStatus.status === 'refresh_requested') {
+    if (pollCount === 0 && refreshStatus.status === 'refreshing') {
       this.toast.info({
-        title: 'Court record refresh started',
+        title: refreshStatus.candidate ? 'Court match found' : 'Checking latest court record',
         message: refreshStatus.message || 'We will check again shortly.',
       });
     }
 
-    if (pollCount >= this.importRefreshMaxPolls) {
+    if (refreshStatus.status !== 'refreshing') {
+      this.importPollingPaused.set(false);
+      const title = refreshStatus.status === 'provider_unavailable'
+        ? 'Court data unavailable'
+        : refreshStatus.status === 'not_found_after_refresh'
+          ? 'Court record not found'
+          : 'Court data still refreshing';
+      this.toast.warning({ title, message: refreshStatus.message });
+      return;
+    }
+
+    if (!refreshStatus.refresh_snapshot_id) {
       const message = 'We are still waiting for court data. Try again in a minute.';
-      this.importRefreshStatus.set(null);
       this.importError.set(message);
       this.toast.warning({ title: 'Court data still refreshing', message });
       return;
     }
 
+    if (pollCount >= this.importRefreshMaxPolls) {
+      this.importPollingPaused.set(true);
+      this.toast.warning({
+        title: 'Court data still refreshing',
+        message: 'Automatic checks paused. Use Check now to continue this same refresh.',
+      });
+      return;
+    }
+
+    this.importPollingPaused.set(false);
     this.scheduleImportPoll(
-      refreshStatus.cnr_number || cnrNumber,
+      refreshStatus.refresh_snapshot_id,
       refreshStatus.retry_after_seconds || 10,
       pollCount + 1,
       pollToken
     );
   }
 
-  private scheduleImportPoll(cnrNumber: string, retryAfterSeconds: number, pollCount: number, pollToken: number): void {
+  private scheduleImportPoll(refreshSnapshotId: string, retryAfterSeconds: number, pollCount: number, pollToken: number): void {
     const delayMs = Math.min(Math.max(retryAfterSeconds, 1), 30) * 1000;
     timer(delayMs).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (pollToken !== this.importPollToken || !this.showImportPanel()) {
         return;
       }
-      this.cnrInput.set(cnrNumber);
-      this.previewImport(false, pollCount, pollToken);
+      this.checkImportRefresh(refreshSnapshotId, pollCount, pollToken);
     });
   }
 
   private cancelImportPolling(): void {
     this.importPollToken += 1;
     this.importRefreshStatus.set(null);
+    this.importRefreshStartedAt.set(null);
+    this.importRefreshElapsedSeconds.set(0);
+    this.importPollingPaused.set(false);
+    this.activeImportRefreshSnapshotId.set(null);
+  }
+
+  private trackImportRefreshStatus(refreshStatus: LegalMatterImportRefreshStatus): void {
+    const refreshSnapshotId = refreshStatus.refresh_snapshot_id ?? null;
+    if (!refreshSnapshotId) {
+      this.importRefreshStartedAt.set(null);
+      this.importRefreshElapsedSeconds.set(0);
+      this.activeImportRefreshSnapshotId.set(null);
+      return;
+    }
+    if (this.activeImportRefreshSnapshotId() !== refreshSnapshotId) {
+      this.activeImportRefreshSnapshotId.set(refreshSnapshotId);
+      this.importRefreshStartedAt.set(Date.now());
+      this.importRefreshElapsedSeconds.set(0);
+      this.importPollingPaused.set(false);
+    }
+  }
+
+  private formatElapsedSeconds(seconds: number): string {
+    if (seconds < 60) {
+      return `${seconds}s`;
+    }
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return remainingSeconds ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
   }
 
   private importFailureMessage(error: unknown): string {
