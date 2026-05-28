@@ -294,40 +294,29 @@ export interface LegalProviderWarning {
   trust_state: LegalTrustState;
 }
 
-export interface LegalMatterImportDraft {
-  provider: string;
-  provider_request_id?: string | null;
-  cnr_number?: string | null;
-  court_type: LegalCourtType;
-  court_name?: string | null;
-  case_type?: string | null;
-  case_type_full?: string | null;
-  case_number?: string | null;
-  filing_number?: string | null;
-  registration_number?: string | null;
-  status?: string | null;
-  stage?: string | null;
-  current_purpose?: string | null;
-  title?: string | null;
+export interface LegalCourtRecordFacts {
+  cnr_number: string;
+  case_status: string;
+  case_status_label?: string | null;
   petitioners: string[];
   respondents: string[];
-  advocates: string[];
-  respondent_advocates?: string[];
-  acts_sections: string[];
-  next_date?: string | null;
+  case_type: string;
+  case_type_label?: string | null;
+  court_name?: string | null;
+  court_code: string;
+  filing_number: string;
+  registration_date: string;
+  registration_number?: string | null;
+  case_number?: string | null;
   filing_date?: string | null;
-  registration_date?: string | null;
-  decision_date?: string | null;
   first_hearing_date?: string | null;
   last_hearing_date?: string | null;
-  last_business_text?: string | null;
-  provider_data_modified_at?: string | null;
-  case_duration_days?: number | null;
-  hearing_count?: number | null;
-  order_count?: number | null;
-  district?: string | null;
-  state?: string | null;
-  judges?: string[];
+  decision_date?: string | null;
+  next_date?: string | null;
+  advocates: string[];
+  judges: string[];
+  title?: string | null;
+  // Import workflow metadata, not top-line court facts.
   source_warnings: LegalProviderWarning[];
   raw_snapshot_id?: string | null;
   trust_state: LegalTrustState;
@@ -555,15 +544,13 @@ export interface LegalMatterImportPreview {
   snapshot_id: string;
   snapshot_expires_at: string;
   provider: string;
-  matter: LegalMatterImportDraft;
+  checked_at: string;
+  court_record_facts: LegalCourtRecordFacts;
   timeline_events: LegalTimelineEvent[];
   orders: LegalCourtOrderDraft[];
   obligation_candidates: LegalObligation[];
   change_signals: LegalChangeSignal[];
   warnings: LegalProviderWarning[];
-  provider_transport: Record<string, unknown>;
-  quality: Record<string, unknown>;
-  source_index: Record<string, unknown>;
 }
 
 export interface LegalMatterImportCandidate {
@@ -623,6 +610,9 @@ export interface LegalMatterSourceSnapshot {
   retained_until?: string | null;
   warnings: LegalProviderWarning[];
   source_refs: LegalReadinessSource[];
+  source_index?: Record<string, unknown>;
+  provider_transport?: Record<string, unknown>;
+  quality?: Record<string, unknown>;
   normalized_payload: Record<string, unknown>;
   raw_payload?: unknown;
 }
