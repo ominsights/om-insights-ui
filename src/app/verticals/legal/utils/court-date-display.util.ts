@@ -1,5 +1,13 @@
 import type { LegalCaseLifecycleState, LegalMatterStatus } from '../models/legal-matter.model';
 
+const LEGAL_COURT_TIME_ZONE = 'Asia/Kolkata';
+const LEGAL_COURT_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: LEGAL_COURT_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export type LegalCourtDateDisplayKind =
   | 'next_listed'
   | 'listed_today'
@@ -31,7 +39,7 @@ export interface LegalCourtDateDisplay {
 
 export function buildLegalCourtDateDisplay(
   matter: LegalCourtDateRecord | null | undefined,
-  todayIso = legalLocalTodayIso(),
+  todayIso = legalCourtTodayIso(),
 ): LegalCourtDateDisplay {
   const status = normalizedCourtDateText(matter?.status);
   const lifecycleState = normalizedCourtDateText(matter?.case_lifecycle?.state);
@@ -90,7 +98,7 @@ export function buildLegalCourtDateDisplay(
   return courtDateDisplay('awaiting_listing', 'Awaiting listing', null, null, null, terminal, stayed);
 }
 
-export function courtDateDeltaDays(dateValue: string | null | undefined, todayIso = legalLocalTodayIso()): number | null {
+export function courtDateDeltaDays(dateValue: string | null | undefined, todayIso = legalCourtTodayIso()): number | null {
   const targetMs = legalDateOnlyUtcMs(dateValue);
   const todayMs = legalDateOnlyUtcMs(todayIso);
   if (targetMs === null || todayMs === null) {
@@ -99,11 +107,18 @@ export function courtDateDeltaDays(dateValue: string | null | undefined, todayIs
   return Math.round((targetMs - todayMs) / 86_400_000);
 }
 
-export function legalLocalTodayIso(): string {
-  const today = new Date();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${today.getFullYear()}-${month}-${day}`;
+export function legalCourtTodayIso(): string {
+  return legalCourtDateIsoFromDate(new Date());
+}
+
+export function legalCourtDateIsoFromDate(date: Date): string {
+  // eCourts date fields are Indian court dates, so "today" must follow IST even
+  // when the lawyer or agent is using the app from another timezone.
+  const parts = LEGAL_COURT_DATE_FORMATTER.formatToParts(date);
+  const year = parts.find(part => part.type === 'year')?.value;
+  const month = parts.find(part => part.type === 'month')?.value;
+  const day = parts.find(part => part.type === 'day')?.value;
+  return year && month && day ? `${year}-${month}-${day}` : date.toISOString().slice(0, 10);
 }
 
 function courtDateDisplay(

@@ -28,6 +28,7 @@ import {
   LegalDashboardSummary,
 } from '../../models/legal-matter.model';
 import { LegalMatterApiService } from '../../services/legal-matter-api.service';
+import { legalCourtDateIsoFromDate, legalCourtTodayIso } from '../../utils/court-date-display.util';
 
 type DashboardTone = 'rose' | 'amber' | 'blue' | 'emerald';
 
@@ -61,11 +62,6 @@ interface LegalAttentionItem {
   matterId: string;
   tone: 'rose' | 'amber' | 'blue';
   sort: number;
-}
-
-function todayIso(): string {
-  const today = new Date();
-  return new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
 }
 
 @Component({
@@ -366,8 +362,8 @@ export class LegalDashboardComponent implements OnInit {
     if (Number.isNaN(parsed.getTime())) {
       return dateValue;
     }
-    const today = todayIso();
-    const dateIso = parsed.toISOString().slice(0, 10);
+    const today = legalCourtTodayIso();
+    const dateIso = legalCourtDateIsoFromDate(parsed);
     if (dateIso === today) {
       return 'today';
     }

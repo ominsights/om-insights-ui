@@ -65,7 +65,12 @@ import {
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 import { ConfirmDialogComponent } from '@shared/components/modals';
 import { readableDocumentIssue } from '@shared/utils/document-issue.util';
-import { buildLegalCourtDateDisplay, courtDateDeltaDays, type LegalCourtDateDisplay } from '../../utils/court-date-display.util';
+import {
+  buildLegalCourtDateDisplay,
+  courtDateDeltaDays,
+  legalCourtTodayIso,
+  type LegalCourtDateDisplay,
+} from '../../utils/court-date-display.util';
 
 type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
@@ -2483,14 +2488,10 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!dateValue) {
       return 'No date';
     }
-    const today = new Date();
-    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
-    const target = new Date(`${dateValue}T00:00:00`).getTime();
-    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
-    if (Number.isNaN(target)) {
+    const days = courtDateDeltaDays(dateValue);
+    if (days === null) {
       return dateValue;
     }
-    const days = Math.round((target - todayMs) / 86_400_000);
     if (days < -1) {
       return `${Math.abs(days)} days overdue`;
     }
@@ -4276,7 +4277,7 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   private todayIso(): string {
-    return new Date().toISOString().slice(0, 10);
+    return legalCourtTodayIso();
   }
 
   private isDocumentRole(value: string): value is LegalMatterDocumentRole {
