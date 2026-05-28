@@ -57,7 +57,10 @@ export type LegalMatterCheckUpdatesStatus =
   | 'no_changes'
   | 'no_cnr'
   | 'provider_unavailable'
-  | 'refresh_requested';
+  | 'refresh_requested'
+  | 'refreshing'
+  | 'refresh_timeout'
+  | 'not_found_after_refresh';
 export type LegalTimelineImportance = 'normal' | 'important' | 'critical';
 export type LegalMatterIntelligenceRunStatus = 'none' | 'queued' | 'pending' | 'completed' | 'failed';
 export type LegalMatterIntelligenceRefreshMode =
@@ -129,6 +132,11 @@ export interface LegalMatter {
   last_synced_at?: string | null;
   last_sync_failed_at?: string | null;
   sync_status?: string | null;
+  last_diffed_court_snapshot_id?: string | null;
+  last_court_source_diff_base_snapshot_id?: string | null;
+  last_court_source_diff_at?: string | null;
+  last_court_source_diff_count?: number;
+  last_material_court_source_diff_count?: number;
   pending_summary_delta_count?: number;
   last_summary_enrichment_at?: string | null;
   summary_delta_status?: LegalMatterSummaryDeltaStatus;
@@ -369,7 +377,23 @@ export interface LegalMatterCheckUpdatesResult {
   created_obligation_count: number;
   created_change_signal_count: number;
   changed: boolean;
+  source_diff_count?: number;
+  material_source_diff_count?: number;
+  quiet_source_diff_count?: number;
+  noise_filtered_count?: number;
+  diff_base_snapshot_id?: string | null;
+  refresh_summary?: LegalCourtRefreshSummary | null;
   warnings: LegalProviderWarning[];
+}
+
+export interface LegalCourtRefreshSummary {
+  headline: string;
+  material_changes: number;
+  review_signal_count: number;
+  last_checked?: string | null;
+  fresh_as_of: string;
+  diff_base_snapshot_id?: string | null;
+  fresh_snapshot_id?: string | null;
 }
 
 export interface LegalCourtOrderDraft {
@@ -608,7 +632,13 @@ export interface LegalMatterSourceSnapshot {
   stored: boolean;
   created_at: string;
   updated_at: string;
-  expires_at: string;
+  expires_at?: string | null;
+  raw_payload_hash?: string | null;
+  source_view_version?: string | null;
+  source_view_hash?: string | null;
+  source_diff_summary?: Record<string, unknown>;
+  retention_state?: string | null;
+  compacted_at?: string | null;
   raw_snapshot_id?: string | null;
   retained_until?: string | null;
   warnings: LegalProviderWarning[];
