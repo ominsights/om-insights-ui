@@ -3857,10 +3857,7 @@ export class LegalMatterDetailComponent implements OnInit {
       next_date_changed: 'Listed date updated',
       next_date_cleared: 'Listed date unavailable',
       status_changed: 'Case status changed',
-      stage_changed: 'Stage updated',
-      purpose_changed: 'Purpose updated',
       last_hearing_changed: 'Last completed hearing updated',
-      last_business_changed: 'Court business updated',
       bench_changed: 'Bench updated',
       new_timeline_events: 'New hearing history',
       new_order_records: 'New court orders',
@@ -3910,23 +3907,20 @@ export class LegalMatterDetailComponent implements OnInit {
       status_changed: 2,
       new_order_records: 3,
       new_order_pdf_available: 4,
-      last_business_changed: 5,
       last_hearing_changed: 6,
       new_timeline_events: 7,
       new_application_records: 8,
       process_service_update: 9,
       registry_defect_update: 10,
-      stage_changed: 20,
-      purpose_changed: 21,
-      bench_changed: 22,
-      cause_list_update: 23,
-      notice_update: 24,
-      filed_document_update: 25,
-      connected_matter_update: 26,
-      lower_court_context_update: 27,
-      caveat_update: 28,
-      criminal_context_update: 29,
-      provider_analysis_update: 30,
+      bench_changed: 20,
+      cause_list_update: 21,
+      notice_update: 22,
+      filed_document_update: 23,
+      connected_matter_update: 24,
+      lower_court_context_update: 25,
+      caveat_update: 26,
+      criminal_context_update: 27,
+      provider_analysis_update: 28,
       provider_warnings: 50,
     };
     return priorities[changeSignal.change_kind] ?? 99;
@@ -3948,17 +3942,9 @@ export class LegalMatterDetailComponent implements OnInit {
       const status = this.signalStringValue(changeSignal.new_value);
       return status ? `Status: ${this.titleCase(status)}` : 'Case status changed';
     }
-    if (changeSignal.change_kind === 'stage_changed' || changeSignal.change_kind === 'purpose_changed') {
-      const value = this.signalStringValue(changeSignal.new_value);
-      return value ? this.titleCase(value) : 'Court listing changed';
-    }
     if (changeSignal.change_kind === 'last_hearing_changed') {
       const dateValue = this.signalStringValue(changeSignal.new_value);
       return dateValue ? this.formatDate(dateValue) : 'Last completed hearing changed';
-    }
-    if (changeSignal.change_kind === 'last_business_changed') {
-      const value = this.signalStringValue(changeSignal.new_value);
-      return value ? this.shortTimelineText(value, 120) : 'Latest business changed';
     }
     if (changeSignal.change_kind === 'bench_changed') {
       return 'Judge or bench changed';
