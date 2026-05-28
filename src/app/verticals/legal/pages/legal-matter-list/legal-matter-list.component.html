@@ -175,115 +175,76 @@
       @if (importPreview(); as preview) {
         <div class="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-4">
           <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-3">Latest court record ready</p>
-          <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2 mb-2">
-                <span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                  Refreshed
-                </span>
-                <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
-                  Snapshot {{ preview.snapshot_id.slice(0, 8) }}
-                </span>
-                @if (preview.matter.cnr_number) {
-                  <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700">
-                    CNR {{ preview.matter.cnr_number }}
+          @if (preview.court_record_facts; as facts) {
+            <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                  <span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                    Refreshed
                   </span>
-                }
-              </div>
-              <h3 class="text-base font-extrabold text-gray-900 truncate" [title]="preview.matter.title || ''">
-                {{ preview.matter.title || preview.matter.cnr_number || 'Imported matter' }}
-              </h3>
-              <p class="text-sm text-gray-600 mt-1">
-                {{ preview.matter.court_name || 'Court not available' }}
-                @if (preview.matter.status) {
-                  <span> · {{ preview.matter.status }}</span>
-                }
-                @if (previewCourtDateLine(preview.matter); as dateLine) {
-                  <span> · {{ dateLine }}</span>
-                }
-              </p>
-              <p class="text-sm text-gray-500 mt-1">
-                {{ preview.matter.petitioners[0] || 'Petitioner not available' }}
-                @if (preview.matter.respondents[0]) {
-                  <span> vs {{ preview.matter.respondents[0] }}</span>
-                }
-              </p>
-            </div>
-            <div class="grid grid-cols-3 gap-2 shrink-0 text-center">
-              <div class="rounded-lg border border-gray-200 bg-white px-3 py-2">
-                <p class="text-lg font-extrabold text-gray-900">{{ preview.timeline_events.length }}</p>
-                <p class="text-[11px] font-semibold uppercase text-gray-500">Events</p>
-              </div>
-              <div class="rounded-lg border border-gray-200 bg-white px-3 py-2">
-                <p class="text-lg font-extrabold text-gray-900">{{ previewOrderCount(preview) }}</p>
-                <p class="text-[11px] font-semibold uppercase text-gray-500">Orders</p>
-              </div>
-              <div class="rounded-lg border border-gray-200 bg-white px-3 py-2">
-                <p class="text-lg font-extrabold text-gray-900">{{ preview.obligation_candidates.length }}</p>
-                <p class="text-[11px] font-semibold uppercase text-gray-500">Order reviews</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-4 grid grid-cols-1 md:grid-cols-[1fr_220px] gap-3 md:items-end">
-            <div>
-              <p class="text-sm font-bold text-gray-900">Confirm your client side</p>
-              <p class="text-sm text-gray-600 mt-1">
-                Court records list both sides. Choose the side you represent before saving this matter.
-              </p>
-            </div>
-            <label>
-              <span class="sr-only">Client role</span>
-              <select class="input" [ngModel]="importClientRole()" (ngModelChange)="updateImportClientRole($event)">
-                @for (option of clientRoleOptions; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-            </label>
-          </div>
-
-          @if (importPreviewReadiness(); as readiness) {
-            @if (importNaturalLanguageSummary(); as nlSummary) {
-              <p class="mt-4 text-sm font-semibold text-gray-800 leading-relaxed">{{ nlSummary }}</p>
-            }
-            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                <p class="text-sm font-bold text-emerald-900">Found</p>
-                <ul class="mt-2 space-y-1">
-                  @for (item of readiness.found; track item) {
-                    <li class="flex items-center gap-2 text-sm text-emerald-800">
-                      <lucide-icon name="check" [size]="14"></lucide-icon>
-                      {{ item }}
-                    </li>
+                  <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
+                    Snapshot {{ preview.snapshot_id.slice(0, 8) }}
+                  </span>
+                  @if (facts.cnr_number) {
+                    <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700">
+                      CNR {{ facts.cnr_number }}
+                    </span>
                   }
-                </ul>
-              </div>
-              <div class="rounded-lg border border-gray-200 bg-white p-3">
-                <p class="text-sm font-bold text-gray-900">Missing</p>
-                @if (readiness.missing.length) {
-                  <ul class="mt-2 space-y-1">
-                    @for (item of readiness.missing; track item) {
-                      <li class="flex items-center gap-2 text-sm text-gray-600">
-                        <lucide-icon name="minus" [size]="14"></lucide-icon>
-                        {{ item }}
-                      </li>
+                </div>
+                <h3 class="text-base font-extrabold text-gray-900 truncate" [title]="facts.title || facts.cnr_number">
+                  {{ facts.title || facts.cnr_number || 'Imported matter' }}
+                </h3>
+                <p class="text-sm text-gray-600 mt-1">
+                  @if (facts.court_name || facts.court_code) {
+                    <span>{{ facts.court_name || facts.court_code }}</span>
+                  }
+                  @if (facts.case_status_label || facts.case_status) {
+                    <span> · {{ facts.case_status_label || facts.case_status }}</span>
+                  }
+                  @if (facts.next_date) {
+                    <span> · Next listed date {{ formatDate(facts.next_date) }}</span>
+                  }
+                </p>
+                @if (facts.petitioners[0]) {
+                  <p class="text-sm text-gray-500 mt-1">
+                    {{ facts.petitioners[0] }}
+                    @if (facts.respondents[0]) {
+                      <span> vs {{ facts.respondents[0] }}</span>
                     }
-                  </ul>
-                } @else {
-                  <p class="text-sm text-gray-600 mt-2">No critical gaps detected.</p>
+                  </p>
                 }
               </div>
-              <div class="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                <p class="text-sm font-bold text-amber-900">Needs review</p>
-                <ul class="mt-2 space-y-1">
-                  @for (item of readiness.needsReview; track item) {
-                    <li class="flex items-center gap-2 text-sm text-amber-800">
-                      <lucide-icon name="circle-alert" [size]="14"></lucide-icon>
-                      {{ item }}
-                    </li>
-                  }
-                </ul>
+              <div class="grid grid-cols-3 gap-2 shrink-0 text-center">
+                <div class="rounded-lg border border-gray-200 bg-white px-3 py-2">
+                  <p class="text-lg font-extrabold text-gray-900">{{ preview.timeline_events.length }}</p>
+                  <p class="text-[11px] font-semibold uppercase text-gray-500">Events</p>
+                </div>
+                <div class="rounded-lg border border-gray-200 bg-white px-3 py-2">
+                  <p class="text-lg font-extrabold text-gray-900">{{ previewOrderCount(preview) }}</p>
+                  <p class="text-[11px] font-semibold uppercase text-gray-500">Orders</p>
+                </div>
+                <div class="rounded-lg border border-gray-200 bg-white px-3 py-2">
+                  <p class="text-lg font-extrabold text-gray-900">{{ preview.obligation_candidates.length }}</p>
+                  <p class="text-[11px] font-semibold uppercase text-gray-500">Order reviews</p>
+                </div>
               </div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-[1fr_220px] gap-3 md:items-end">
+              <div>
+                <p class="text-sm font-bold text-gray-900">Review before saving</p>
+                <p class="text-sm text-gray-600 mt-1">
+                  Court records list both sides. Choose the side you represent before saving this matter.
+                </p>
+              </div>
+              <label>
+                <span class="sr-only">Client role</span>
+                <select class="input" [ngModel]="importClientRole()" (ngModelChange)="updateImportClientRole($event)">
+                  @for (option of clientRoleOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </label>
             </div>
           }
 

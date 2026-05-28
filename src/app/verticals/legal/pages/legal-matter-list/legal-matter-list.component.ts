@@ -20,7 +20,6 @@ import {
   LucideAngularModule,
   LucideIconProvider,
   LUCIDE_ICONS,
-  Minus,
   Plus,
   Search,
   X,
@@ -73,7 +72,7 @@ const DATE_FILTER_VALUES = new Set<DateFilter>(DATE_FILTER_OPTIONS.map(option =>
     {
       provide: LUCIDE_ICONS,
       multi: true,
-      useValue: new LucideIconProvider({ Bell, Check, CircleAlert, Download, LoaderCircle, Minus, Plus, Search, X }),
+      useValue: new LucideIconProvider({ Bell, Check, CircleAlert, Download, LoaderCircle, Plus, Search, X }),
     },
   ],
   templateUrl: './legal-matter-list.component.html',
@@ -146,20 +145,9 @@ export class LegalMatterListComponent implements OnInit {
 
     return null;
   });
-  readonly importPreviewReadiness = computed(() => {
-    const preview = this.importPreview();
-    if (!preview) {
-      return null;
-    }
-    return {
-      found: this.foundImportItems(preview),
-      missing: this.missingImportItems(preview),
-      needsReview: this.needsReviewImportItems(preview),
-    };
-  });
   readonly duplicateImportMatter = computed(() => {
     const preview = this.importPreview();
-    const cnrNumber = preview?.matter.cnr_number?.trim().toUpperCase();
+    const cnrNumber = preview?.court_record_facts.cnr_number?.trim().toUpperCase();
     if (!cnrNumber) {
       return null;
     }
@@ -249,7 +237,7 @@ export class LegalMatterListComponent implements OnInit {
     this.cnrInput.set(nextValue);
     this.importError.set(null);
 
-    const previewCnr = this.importPreview()?.matter.cnr_number?.trim().toUpperCase();
+    const previewCnr = this.importPreview()?.court_record_facts.cnr_number?.trim().toUpperCase();
     const refreshCnr = this.importRefreshStatus()?.cnr_number?.trim().toUpperCase();
     if ((previewCnr && previewCnr !== nextValue.trim()) || (refreshCnr && refreshCnr !== nextValue.trim())) {
       this.cancelImportPolling();
@@ -380,7 +368,7 @@ export class LegalMatterListComponent implements OnInit {
           return;
         }
         this.importRefreshStatus.set(null);
-        this.cnrInput.set(result.matter.cnr_number ?? cnrNumber);
+        this.cnrInput.set(result.court_record_facts.cnr_number ?? cnrNumber);
         this.importError.set(null);
         this.toast.success({
           title: 'Latest court record ready',
@@ -674,27 +662,8 @@ export class LegalMatterListComponent implements OnInit {
     return `Synced ${ageDays}d ago`;
   }
 
-  importNaturalLanguageSummary(): string | null {
-    const preview = this.importPreview();
-    if (!preview) return null;
-    const title = preview.matter.title || preview.matter.cnr_number || 'case';
-    const court = preview.matter.court_name || 'court';
-    const timelineCount = preview.timeline_events.length;
-    const orderText = this.previewOrderSummary(preview);
-    const courtDate = this.previewCourtDateLine(preview.matter) || 'No listed date reported';
-    return `Found case "${title}" at "${court}". Imported ${timelineCount} hearing dates, ${orderText}. ${courtDate}.`;
-  }
-
   matterDateLabel(matter: LegalMatter): string {
     return buildLegalCourtDateDisplay(matter).label;
-  }
-
-  previewCourtDateLine(matter: { status?: string | null; next_date?: string | null; last_hearing_date?: string | null }): string | null {
-    const display = buildLegalCourtDateDisplay(matter);
-    if (display.date) {
-      return `${display.label} ${this.formatDate(display.date)}`;
-    }
-    return null;
   }
 
   importCandidateTitle(candidate: LegalMatterImportCandidate): string {
@@ -783,65 +752,6 @@ export class LegalMatterListComponent implements OnInit {
     return null;
   }
 
-  private foundImportItems(preview: LegalMatterImportPreview): string[] {
-    const found: string[] = [];
-    if (preview.matter.cnr_number) {
-      found.push('CNR');
-    }
-    if (preview.matter.court_name) {
-      found.push('court');
-    }
-    if (preview.matter.petitioners.length || preview.matter.respondents.length) {
-      found.push('parties');
-    }
-    if (preview.matter.next_date) {
-      found.push('listed date');
-    }
-    if (preview.timeline_events.length) {
-      found.push(`${preview.timeline_events.length} timeline event${preview.timeline_events.length === 1 ? '' : 's'}`);
-    }
-    const orderDisplay = buildLegalImportPreviewOrderDisplay(preview);
-    if (orderDisplay.foundLabel) {
-      found.push(orderDisplay.foundLabel);
-    }
-    return found.length ? found : ['court response'];
-  }
-
-  private missingImportItems(preview: LegalMatterImportPreview): string[] {
-    const missing: string[] = [];
-    if (!preview.matter.court_name) {
-      missing.push('court name');
-    }
-    if (!preview.matter.petitioners.length) {
-      missing.push('petitioner');
-    }
-    if (!preview.matter.respondents.length) {
-      missing.push('respondent');
-    }
-    if (!preview.matter.next_date) {
-      missing.push('listed date');
-    }
-    if (buildLegalImportPreviewOrderDisplay(preview).missingDetails) {
-      missing.push('orders');
-    }
-    return missing;
-  }
-
-  private previewOrderSummary(preview: LegalMatterImportPreview): string {
-    return buildLegalImportPreviewOrderDisplay(preview).summary;
-  }
-
-  private needsReviewImportItems(preview: LegalMatterImportPreview): string[] {
-    const needsReview = ['all imported fields'];
-    if (preview.obligation_candidates.length) {
-      needsReview.push(`${preview.obligation_candidates.length} order review${preview.obligation_candidates.length === 1 ? '' : 's'}`);
-    }
-    if (preview.warnings.length) {
-      needsReview.push(`${preview.warnings.length} provider warning${preview.warnings.length === 1 ? '' : 's'}`);
-    }
-    return needsReview;
-  }
-
   private checkImportRefresh(refreshSnapshotId: string, pollCount: number, pollToken: number): void {
     this.store.checkImportRefresh(refreshSnapshotId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
@@ -850,7 +760,7 @@ export class LegalMatterListComponent implements OnInit {
           return;
         }
         this.importRefreshStatus.set(null);
-        this.cnrInput.set(result.matter.cnr_number ?? this.cnrInput().trim().toUpperCase());
+        this.cnrInput.set(result.court_record_facts.cnr_number ?? this.cnrInput().trim().toUpperCase());
         this.importError.set(null);
         this.toast.success({
           title: 'Latest court record ready',
