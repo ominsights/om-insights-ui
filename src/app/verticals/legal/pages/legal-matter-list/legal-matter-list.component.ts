@@ -43,7 +43,7 @@ import {
   isLegalMatterImportPreview,
 } from '../../models/legal-matter.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
-import { buildLegalCourtDateDisplay } from '../../utils/court-date-display.util';
+import { buildLegalCourtDateDisplay, courtDateDeltaDays } from '../../utils/court-date-display.util';
 import { buildLegalImportPreviewOrderDisplay } from '../../utils/import-preview-display.util';
 
 type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
@@ -433,16 +433,14 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   dateTone(dateValue: string | null | undefined): DateTone {
-    if (!dateValue) {
+    const days = courtDateDeltaDays(dateValue);
+    if (days === null) {
       return 'none';
     }
-
-    const today = new Date();
-    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
-    if (dateValue < todayIso) {
+    if (days < 0) {
       return 'overdue';
     }
-    if (dateValue === todayIso) {
+    if (days === 0) {
       return 'today';
     }
     return 'upcoming';
@@ -535,14 +533,10 @@ export class LegalMatterListComponent implements OnInit {
     if (!dateValue) {
       return 'No date';
     }
-    const today = new Date();
-    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
-    const target = new Date(`${dateValue}T00:00:00`).getTime();
-    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
-    if (Number.isNaN(target)) {
+    const days = courtDateDeltaDays(dateValue);
+    if (days === null) {
       return dateValue;
     }
-    const days = Math.round((target - todayMs) / 86_400_000);
     if (days < -1) {
       return `${Math.abs(days)} days overdue`;
     }
@@ -593,12 +587,8 @@ export class LegalMatterListComponent implements OnInit {
 
   relativeDateColorClass(dateValue: string | null | undefined): string {
     if (!dateValue) return 'text-gray-500';
-    const today = new Date();
-    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0, 10);
-    const target = new Date(`${dateValue}T00:00:00`).getTime();
-    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
-    if (Number.isNaN(target)) return 'text-gray-500';
-    const days = Math.round((target - todayMs) / 86_400_000);
+    const days = courtDateDeltaDays(dateValue);
+    if (days === null) return 'text-gray-500';
     if (days < 0) return 'text-rose-700 font-bold';
     if (days === 0) return 'text-rose-700 font-bold';
     if (days === 1) return 'text-amber-700';
