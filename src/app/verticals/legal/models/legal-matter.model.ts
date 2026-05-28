@@ -561,17 +561,37 @@ export interface LegalMatterImportPreview {
   obligation_candidates: LegalObligation[];
   change_signals: LegalChangeSignal[];
   warnings: LegalProviderWarning[];
+  provider_transport: Record<string, unknown>;
+  quality: Record<string, unknown>;
+  source_index: Record<string, unknown>;
+}
+
+export interface LegalMatterImportCandidate {
+  cnr_number?: string | null;
+  title?: string | null;
+  court_name?: string | null;
+  court_code?: string | null;
+  case_type?: string | null;
+  case_number?: string | null;
+  status?: string | null;
+  next_hearing_date?: string | null;
+  filing_date?: string | null;
+  registration_number?: string | null;
+  petitioners: string[];
+  respondents: string[];
+  judges: string[];
 }
 
 export interface LegalMatterImportRefreshStatus {
-  status: 'refresh_requested' | 'refresh_pending' | 'not_found_after_refresh';
+  status: 'refreshing' | 'refresh_timeout' | 'not_found_after_refresh' | 'provider_unavailable';
   cnr_number: string;
   provider: string;
   message: string;
   checked_at: string;
   retry_after_seconds: number;
   max_wait_seconds: number;
-  snapshot_id?: string | null;
+  refresh_snapshot_id?: string | null;
+  candidate?: LegalMatterImportCandidate | null;
   warnings: LegalProviderWarning[];
 }
 
@@ -708,7 +728,6 @@ export type UpdateLegalMatterPayload = Partial<LegalMatterFormPayload>;
 
 export interface ImportLegalMatterPreviewPayload {
   cnr_number: string;
-  refresh_if_missing?: boolean;
 }
 
 export interface ConfirmLegalMatterImportPayload {
@@ -810,5 +829,5 @@ export function labelForOption<T extends string>(options: readonly SelectOption<
 export function isLegalMatterImportPreview(
   result: LegalMatterImportPreviewResult
 ): result is LegalMatterImportPreview {
-  return result.status === 'ready' || ('snapshot_id' in result && 'matter' in result);
+  return result.status === 'ready';
 }

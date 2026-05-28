@@ -81,6 +81,12 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data));
   }
 
+  checkImportRefresh(refreshSnapshotId: string): Observable<LegalMatterImportPreviewResult> {
+    return this.http
+      .post<ApiResponse<LegalMatterImportPreviewResult>>(`${this.apiUrl}/matters/import-cnr/preview/${refreshSnapshotId}`, {})
+      .pipe(map(response => response.data));
+  }
+
   confirmImportFromCnr(payload: ConfirmLegalMatterImportPayload): Observable<LegalMatterImportConfirm> {
     return this.http
       .post<ApiResponse<LegalMatterImportConfirm>>(`${this.apiUrl}/matters/import-cnr/confirm`, payload)

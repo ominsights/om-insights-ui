@@ -29,7 +29,7 @@ test.describe('CP2 matter import and create gate', () => {
     await expect(cnrInput).toBeVisible();
 
     await cnrInput.fill('NOTACNR');
-    await page.getByRole('button', { name: /^Preview$/i }).click();
+    await page.getByRole('button', { name: /^Preview Import$/i }).click();
     await expect(
       page.getByRole('alert').filter({ hasText: /No court record|could not be imported|Check/i }).first()
     ).toBeVisible({ timeout: 45_000 });
@@ -39,7 +39,7 @@ test.describe('CP2 matter import and create gate', () => {
     await page.getByRole('button', { name: /Import CNR/i }).first().click();
     cnrInput = page.getByPlaceholder(/Enter CNR number/i);
     await cnrInput.fill(state.primaryCnr);
-    await page.getByRole('button', { name: /^Preview$/i }).click();
+    await page.getByRole('button', { name: /^Preview Import$/i }).click();
     await waitForImportPreview(page);
     await expect(page.locator('body')).toContainText(state.primaryCnr);
     await screenshotEvidence(page, checkpoint, 'cnr-preview.png');
@@ -90,7 +90,7 @@ test.describe('CP2 matter import and create gate', () => {
     await page.waitForLoadState('networkidle').catch(() => undefined);
     await page.getByRole('button', { name: /Import CNR/i }).first().click();
     await page.getByPlaceholder(/Enter CNR number/i).fill(state.primaryCnr);
-    await page.getByRole('button', { name: /^Preview$/i }).click();
+    await page.getByRole('button', { name: /^Preview Import$/i }).click();
     await waitForImportPreview(page);
     await expect(page.locator('body')).toContainText(/already in your matters/i);
     await expect(page.getByRole('button', { name: /Save imported matter/i })).toBeDisabled();
@@ -106,7 +106,7 @@ async function waitForImportPreview(page: any): Promise<void> {
     if (/We are still waiting for court data|Court data still refreshing|Import failed/i.test(bodyText)) {
       throw new Error(bodyText.slice(0, 800));
     }
-    expect(bodyText).toMatch(/What we found|This CNR is already in your matters/i);
+    expect(bodyText).toMatch(/Latest court record ready|This CNR is already in your matters/i);
   }).toPass({ intervals: [3_000, 5_000, 10_000], timeout: 120_000 });
 }
 
