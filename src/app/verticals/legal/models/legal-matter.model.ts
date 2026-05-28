@@ -316,6 +316,7 @@ export interface LegalCourtRecordFacts {
   advocates: string[];
   judges: string[];
   title?: string | null;
+  // Import workflow metadata, not top-line court facts.
   source_warnings: LegalProviderWarning[];
   raw_snapshot_id?: string | null;
   trust_state: LegalTrustState;
