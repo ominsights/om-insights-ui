@@ -1201,15 +1201,22 @@ export class LegalMatterDetailComponent implements OnInit {
           });
           return;
         }
-        if (result.status === 'refresh_requested') {
+        if (result.status === 'refresh_requested' || result.status === 'refreshing') {
           this.toast.info({
             title: 'Court refresh started',
             message: result.message || 'Court record is being refreshed. Try again in 10-30 seconds.',
           });
           return;
         }
+        if (result.status === 'refresh_timeout' || result.status === 'not_found_after_refresh') {
+          this.toast.warning({
+            title: 'Court refresh checked',
+            message: result.message || 'Fresh court record is not available yet.',
+          });
+          return;
+        }
         this.toast.success({
-          title: result.changed ? 'Court updates found' : 'No provider update found',
+          title: result.changed ? 'Court updates found' : 'Court record checked',
           message: result.changed
             ? this.courtUpdateSummary(result)
             : this.noCourtUpdateMessage(result),
@@ -4006,6 +4013,9 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   private courtUpdateSummary(result: LegalMatterCheckUpdatesResult): string {
+    if (result.refresh_summary?.headline) {
+      return result.refresh_summary.headline;
+    }
     if (result.created_change_signal_count) {
       return this.countLabel(result.created_change_signal_count, 'court update')!;
     }
@@ -4017,6 +4027,12 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   private noCourtUpdateMessage(result: LegalMatterCheckUpdatesResult): string {
+    if (result.refresh_summary?.headline) {
+      return result.refresh_summary.headline;
+    }
+    if (result.message) {
+      return result.message;
+    }
     const providerModifiedAt = result.matter.provider_data_modified_at;
     if (providerModifiedAt) {
       return `Provider data last updated: ${this.formatDateTime(providerModifiedAt)}. If you expected newer activity, registry upload may still be pending. Try again tomorrow.`;
