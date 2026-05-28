@@ -294,6 +294,9 @@ export interface LegalProviderWarning {
   trust_state: LegalTrustState;
 }
 
+// Lean BS-owned court truth for import preview. The UI may hide nulls and let
+// lawyers choose the represented side, but it must not enrich these fields from
+// raw provider labels or local inference.
 export interface LegalCourtRecordFacts {
   cnr_number: string;
   case_status: string;
@@ -722,8 +725,7 @@ export interface ImportLegalMatterPreviewPayload {
 
 export interface ConfirmLegalMatterImportPayload {
   snapshot_id: string;
-  matter?: CreateLegalMatterPayload;
-  client_role?: LegalClientRole;
+  client_role: LegalClientRole;
 }
 
 export interface ReviewLegalObligationPayload {
