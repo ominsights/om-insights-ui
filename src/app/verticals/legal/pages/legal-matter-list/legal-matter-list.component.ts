@@ -63,6 +63,14 @@ const DATE_FILTER_OPTIONS: { value: DateFilter; label: string }[] = [
   { value: 'next_month', label: 'Next month' },
 ];
 const DATE_FILTER_VALUES = new Set<DateFilter>(DATE_FILTER_OPTIONS.map(option => option.value));
+// eCourts CNRs are 16 characters. Provider examples and our corpus show a
+// 6-character court establishment code, then a 6-digit case number and year.
+const LEGAL_CNR_PATTERN = /^[A-Z]{4}[A-Z0-9]{2}\d{10}$/;
+const LEGAL_CNR_VALIDATION_MESSAGE = 'Enter a valid 16-character CNR: four letters, two court-code characters, then ten digits.';
+
+function normalizeCnrInput(value: string | null | undefined): string {
+  return String(value ?? '').toUpperCase().replace(/\s+/g, '');
+}
 
 @Component({
   selector: 'app-legal-matter-list',
@@ -189,7 +197,7 @@ export class LegalMatterListComponent implements OnInit {
         this.openImportPanel();
         const cnr = params.get('cnr');
         if (cnr) {
-          this.cnrInput.set(cnr.trim().toUpperCase());
+          this.cnrInput.set(normalizeCnrInput(cnr));
         }
       }
 
@@ -233,7 +241,7 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   updateCnrInput(value: string): void {
-    const nextValue = value.toUpperCase();
+    const nextValue = normalizeCnrInput(value);
     this.cnrInput.set(nextValue);
     this.importError.set(null);
 
@@ -344,7 +352,7 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   previewImport(): void {
-    const cnrNumber = this.cnrInput().trim().toUpperCase();
+    const cnrNumber = normalizeCnrInput(this.cnrInput());
     this.importError.set(null);
     this.importRefreshStatus.set(null);
     this.store.clearImportPreview();
@@ -352,8 +360,8 @@ export class LegalMatterListComponent implements OnInit {
       this.toast.error({ title: 'CNR required', message: 'Enter a CNR number to import a matter.' });
       return;
     }
-    if (!/^[A-Z0-9]{16}$/.test(cnrNumber)) {
-      const message = 'Enter the 16-character CNR exactly as shown on the court record.';
+    if (!LEGAL_CNR_PATTERN.test(cnrNumber)) {
+      const message = LEGAL_CNR_VALIDATION_MESSAGE;
       this.importError.set(message);
       this.toast.error({ title: 'Check CNR number', message });
       return;
