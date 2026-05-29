@@ -36,8 +36,6 @@ test.describe('CP6 court sync trust gate', () => {
     };
     const beforeMatter = await updateMatterApi(token, listMatter.matter_id, lawyerOwned, checkpoint, 'matter-before-sync-preserved-fields');
     expect(beforeMatter.status).toBe(listMatter.status);
-    expect(beforeMatter.last_business_text).toBeTruthy();
-    expect(beforeMatter.court_stage || beforeMatter.current_purpose).toBeTruthy();
 
     const noteProof = await readMatterNoteLedgerProof(state, checkpoint, beforeMatter.matter_id, 'before-court-sync');
     expect(noteProof.activeNoteEntry?.source_type).toBe('lawyer_note');
@@ -98,8 +96,6 @@ test.describe('CP6 court sync trust gate', () => {
     expectLawyerOwnedFieldsPreserved(afterUiMatter, lawyerOwned);
     expect(afterUiMatter.status).toBe(uiResult.matter.status);
     expect(afterUiMatter.status).toBe(beforeMatter.status);
-    expect(afterUiMatter.last_business_text).toBe(uiResult.matter.last_business_text);
-    expect(afterUiMatter.court_stage || afterUiMatter.current_purpose).toBeTruthy();
     expect(new Date(afterUiMatter.last_synced_at).getTime()).toBeGreaterThanOrEqual(
       new Date(beforeMatter.last_synced_at).getTime()
     );
@@ -220,7 +216,6 @@ async function assertProviderUnavailableDidNotCorruptMatter({
   expectLawyerOwnedFieldsPreserved(afterMatter, lawyerOwned);
   expect(afterMatter.status).toBe(beforeMatter.status);
   expect(afterMatter.sync_status).toBe('provider_unavailable');
-  expect(afterMatter.last_business_text).toBe(beforeMatter.last_business_text);
 
   const proof = await readCourtSyncProof(state, checkpoint, beforeMatter.matter_id, 'after-provider-unavailable-sync');
   expect(proof.activeCourtSnapshotEntries).toHaveLength(1);

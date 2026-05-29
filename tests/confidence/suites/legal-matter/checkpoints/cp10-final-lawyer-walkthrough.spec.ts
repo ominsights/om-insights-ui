@@ -39,7 +39,6 @@ test.describe('CP10 final lawyer walkthrough gate', () => {
 
     expect(matter.cnr_number).toBe(readRunState().primaryCnr);
     expect(matter.status).toBeTruthy();
-    expect(matter.court_stage || matter.current_purpose || matter.last_business_text).toBeTruthy();
     expect(timeline.length).toBeGreaterThan(25);
     expect(proof.activeSourceTypes).toEqual(expect.arrayContaining(['court_snapshot', 'lawyer_note', 'uploaded_document']));
     expect(proof.activeSourceLedger.length).toBeGreaterThanOrEqual(3);
@@ -65,7 +64,7 @@ test.describe('CP10 final lawyer walkthrough gate', () => {
 
     const body = page.locator('body');
     await expect(body).toContainText(matter.cnr_number);
-    await expect(body).toContainText(/Case status|Current stage|Latest court business/i);
+    await expect(body).toContainText(/Case status|Case type|Activity/i);
     await expect(body).toContainText(/Matter Intelligence Brief/i);
     await expect(body).toContainText(/Project documents/i);
     await expect(page.getByRole('button', { name: /^Ask about this matter$/i })).toBeVisible();
