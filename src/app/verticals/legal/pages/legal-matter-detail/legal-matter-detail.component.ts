@@ -362,7 +362,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (display.hasStayedLifecycle || matter.status === 'stayed') {
       return 'Stayed';
     }
-    return 'No date reported';
+    return 'Listing not shown';
   }
 
   private heroCourtDateDetail(
@@ -2493,7 +2493,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   relativeDateLabel(dateValue: string | null | undefined): string {
     if (!dateValue) {
-      return 'No date';
+      return 'Date not shown';
     }
     const days = courtDateDeltaDays(dateValue);
     if (days === null) {

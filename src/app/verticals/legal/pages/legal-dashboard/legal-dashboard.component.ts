@@ -160,7 +160,7 @@ export class LegalDashboardComponent implements OnInit {
       label: 'Court update',
       title: item.title,
       detail: 'Court changes were detected. Review them before relying on refreshed matter facts.',
-      meta: 'Needs review',
+      meta: 'Review before relying',
       icon: 'bell',
       matterId: item.matter_id,
       tone: 'amber' as const,
@@ -339,7 +339,7 @@ export class LegalDashboardComponent implements OnInit {
 
   formatDate(dateValue: string | null | undefined): string {
     if (!dateValue) {
-      return 'No date';
+      return 'Date not shown';
     }
 
     try {
