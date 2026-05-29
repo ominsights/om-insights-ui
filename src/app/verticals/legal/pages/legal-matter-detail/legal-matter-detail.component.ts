@@ -351,7 +351,7 @@ export class LegalMatterDetailComponent implements OnInit {
     lifecycle: LegalMatter['case_lifecycle'],
   ): string {
     if (display.dateField === 'next_date') {
-      return this.heroListedDateValue(matter, display.date);
+      return this.heroListedDateValue(display.date);
     }
     if (display.dateField === 'last_hearing_date') {
       return this.formatDate(display.date);
@@ -400,10 +400,8 @@ export class LegalMatterDetailComponent implements OnInit {
     }
   }
 
-  private heroListedDateValue(matter: LegalMatter, listedDate: string | null): string {
-    const providerPurpose = this.meaningfulPurpose(matter.current_purpose || matter.court_stage);
-    const purpose = providerPurpose || this.latestMeaningfulHearingPurpose(listedDate);
-    return purpose ? `${this.formatDate(listedDate)} (${purpose})` : this.formatDate(listedDate);
+  private heroListedDateValue(listedDate: string | null): string {
+    return this.formatDate(listedDate);
   }
 
   private heroCourtDateSource(matter: LegalMatter | null | undefined, display: LegalCourtDateDisplay): string {
@@ -704,11 +702,10 @@ export class LegalMatterDetailComponent implements OnInit {
     const courtItems: CaseDiaryItem[] = [
       this.diaryItem('Court', matter.court_name || '-', [
         matter.court_type ? this.courtTypeLabel(matter) : '',
-        matter.court_stage ? this.titleCase(matter.court_stage) : '',
       ].filter(Boolean).join(' · ')),
       this.diaryItem('Before', this.judgeBenchLabel(matter)),
       this.diaryItem('Case no.', matter.case_number || '-', matter.cnr_number ? `CNR ${matter.cnr_number}` : ''),
-      this.diaryItem('Under', this.legalProvisionLabel(matter)),
+      this.diaryItem('Case type', this.caseTypeTopLineLabel(matter)),
     ];
 
     const partyItems: CaseDiaryItem[] = [
@@ -727,18 +724,16 @@ export class LegalMatterDetailComponent implements OnInit {
       ...(courtDateItem ? [courtDateItem] : []),
     ];
 
-    const progressItems: CaseDiaryItem[] = [
-      this.diaryItem('Stage', this.courtStageLabel(matter)),
+    const activityItems: CaseDiaryItem[] = [
       this.diaryItem('Hearings', this.hearingCountLabel(matter)),
       this.diaryItem('Orders', this.orderCountDisplayLabel(matter)),
-      this.diaryItem('Duration', this.caseDurationLabel(matter)),
     ];
 
     return [
       { title: 'Court', items: courtItems },
       { title: 'Parties', items: partyItems },
       { title: 'Key dates', items: dateItems },
-      { title: 'Progress', items: progressItems },
+      { title: 'Activity', items: activityItems },
     ].map(section => ({
       ...section,
       items: section.items.filter(item => item.value && item.value !== '-'),
@@ -1663,26 +1658,6 @@ export class LegalMatterDetailComponent implements OnInit {
     return delta >= 0 && delta <= days;
   }
 
-  private latestMeaningfulHearingPurpose(nextDate: string | null | undefined): string | null {
-    const events = [...this.timeline()].reverse();
-    const matchedEvent = events.find(event => event.next_hearing_date === nextDate) ?? events[0];
-    if (!matchedEvent) return null;
-    return this.meaningfulPurpose(matchedEvent.title) || this.meaningfulPurpose(matchedEvent.description);
-  }
-
-  private meaningfulPurpose(value: string | null | undefined): string | null {
-    const text = (value || '').trim();
-    if (!text) return null;
-    const normalized = text.toLowerCase();
-    if (!['hearing', 'court hearing', 'notice', 'order', 'orders'].includes(normalized) && text.length <= 40) {
-      return this.titleCase(text);
-    }
-    const match = normalized.match(/\bfor\s+(arguments?|evidence|orders?|steps|compliance|filing|reply|counter|written statement|ws|cross[-\s]?examination|chief[-\s]?examination)\b/);
-    if (!match?.[1]) return null;
-    const label = match[1].replace(/\s+/g, ' ');
-    return label === 'ws' ? 'Written statement' : this.titleCase(label);
-  }
-
   timelineMonthGroup(events: LegalTimelineEvent[]): TimelineMonthGroup[] {
     const groups: TimelineMonthGroup[] = [];
     const monthMap = new Map<string, LegalTimelineEvent[]>();
@@ -2294,14 +2269,6 @@ export class LegalMatterDetailComponent implements OnInit {
     return labelForOption(CLIENT_ROLE_OPTIONS, matter.client_role);
   }
 
-  courtStageLabel(matter: LegalMatter): string {
-    return matter.current_purpose || matter.court_stage || '-';
-  }
-
-  courtPurposeLabel(matter: LegalMatter): string {
-    return matter.current_purpose || matter.court_stage || '';
-  }
-
   private diaryItem(label: string, value: string | null | undefined, hint = ''): CaseDiaryItem {
     return {
       label,
@@ -2315,14 +2282,13 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!display.date) {
       return null;
     }
-    const purpose = display.dateField === 'next_date' ? this.courtPurposeLabel(matter) : '';
     const staleHint = display.listedDeltaDays !== null && display.listedDeltaDays < 0
       ? 'Already passed; verify latest cause list or registry update.'
       : '';
     return this.diaryItem(
       display.label,
       this.formatDate(display.date),
-      [purpose, staleHint].filter(Boolean).join(' · '),
+      staleHint,
     );
   }
 
@@ -2335,18 +2301,8 @@ export class LegalMatterDetailComponent implements OnInit {
     ].filter(value => value && value !== '-').join(' · ') || '-';
   }
 
-  private legalProvisionLabel(matter: LegalMatter): string {
-    const provisionRecords = this.asArray(this.normalizedSourcePayload()['legal_provisions'])
-      .map(item => this.asRecord(item))
-      .map(item => this.asString(item['raw_text']) || [
-        this.asString(item['act_name']),
-        this.asString(item['provision_reference']),
-      ].filter(Boolean).join(' '))
-      .filter(Boolean);
-    const provisionLabel = this.listOrDash(matter.acts_sections?.length ? matter.acts_sections : provisionRecords);
-    return provisionLabel !== '-'
-      ? provisionLabel
-      : matter.case_type_full || matter.case_type || '-';
+  private caseTypeTopLineLabel(matter: LegalMatter): string {
+    return matter.case_type_full || matter.case_type || '-';
   }
 
   private listOrDash(values: string[] | null | undefined): string {
@@ -2375,35 +2331,13 @@ export class LegalMatterDetailComponent implements OnInit {
     ].includes(compact);
   }
 
-  private hearingCountLabel(matter: LegalMatter): string {
-    if (typeof matter.hearing_count === 'number' && matter.hearing_count > 0) {
-      return this.countLabel(matter.hearing_count, 'hearing') || '-';
-    }
+  private hearingCountLabel(_matter: LegalMatter): string {
     return this.countLabel(this.timeline().length, 'hearing') || '-';
   }
 
-  private orderCountDisplayLabel(matter: LegalMatter): string {
-    if (typeof matter.order_count === 'number') {
-      return matter.order_count === 0
-        ? 'No court orders'
-        : this.countLabel(matter.order_count, 'order') || '-';
-    }
+  private orderCountDisplayLabel(_matter: LegalMatter): string {
     const count = this.courtOrderRecords().length;
     return this.countLabel(count, 'order') || '-';
-  }
-
-  private caseDurationLabel(matter: LegalMatter): string {
-    if (typeof matter.case_duration_days !== 'number' || matter.case_duration_days <= 0) {
-      return '-';
-    }
-    if (matter.case_duration_days >= 365) {
-      const years = Math.floor(matter.case_duration_days / 365);
-      const remainingDays = matter.case_duration_days % 365;
-      return remainingDays
-        ? `${years} year${years === 1 ? '' : 's'} ${remainingDays} days`
-        : `${years} year${years === 1 ? '' : 's'}`;
-    }
-    return `${matter.case_duration_days} days`;
   }
 
   private pushEvidenceItem(items: LegalContextItem[], label: string, payloadKey: string, attention = false): void {
@@ -2468,15 +2402,6 @@ export class LegalMatterDetailComponent implements OnInit {
       return this.formatDateTime(matter.provider_data_modified_at);
     }
     return this.formatDateTime(matter.last_synced_at);
-  }
-
-  latestCourtBusinessLine(matter: LegalMatter): string | null {
-    const businessText = (matter.last_business_text || '').trim();
-    if (!businessText) {
-      return null;
-    }
-    const prefix = matter.last_hearing_date ? `${this.formatDate(matter.last_hearing_date)} - ` : '';
-    return `${prefix}${businessText}`;
   }
 
   formatDate(dateValue: string | null | undefined): string {
@@ -3271,11 +3196,10 @@ export class LegalMatterDetailComponent implements OnInit {
     const respondents = this.asStringArray(matter['respondents']);
     const courtName = this.asString(matter['court_name']) || 'Court not available';
     const status = this.asString(matter['status']);
-    const stage = this.asString(matter['current_purpose']) || this.asString(matter['court_stage']) || this.asString(matter['stage']);
 
     return {
       title: this.asString(matter['title']) || this.matter()?.title || 'Imported matter',
-      courtLine: [courtName, status, stage].filter(Boolean).join(' · '),
+      courtLine: [courtName, status].filter(Boolean).join(' · '),
       partiesLine: [petitioners[0], respondents[0]].filter(Boolean).join(' vs ') || '-',
       snapshotKind: this.sourceSnapshotKindLabel(snapshot),
       cnrNumber: this.asString(matter['cnr_number']) || '-',

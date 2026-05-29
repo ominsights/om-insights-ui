@@ -147,7 +147,6 @@ export class MatterIntelligenceBriefComponent {
     if (!matter) return 'Matter context';
     const parts = [
       this.cleanText(matter.case_type_full || matter.case_type),
-      (matter.acts_sections || []).slice(0, 2).join(', '),
       this.cleanText(matter.court_name),
     ].filter(Boolean);
     return parts.join(' · ') || 'Matter context';

@@ -463,7 +463,7 @@ export class LegalMatterListComponent implements OnInit {
   matterDateChipClass(matter: LegalMatter): string {
     const display = buildLegalCourtDateDisplay(matter);
     if (display.kind === 'past_listed' || display.kind === 'listed_today') {
-      return 'bg-rose-50 text-rose-700 border-rose-200';
+      return 'bg-amber-50 text-amber-800 border-amber-200';
     }
     if (display.kind === 'listed_after_disposal' || display.kind === 'past_listed_after_disposal') {
       return 'bg-amber-50 text-amber-800 border-amber-200';
