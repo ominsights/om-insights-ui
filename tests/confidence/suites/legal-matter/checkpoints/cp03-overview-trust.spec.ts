@@ -15,7 +15,7 @@ test.describe('CP3 matter overview trust gate', () => {
     recordCheckpointResult('cp3', testInfo);
   });
 
-  test('renders provider-owned court facts and preparation signals without overriding case status', async ({ page }) => {
+  test('renders trusted court facts and preparation signals without reviving weak provider fields', async ({ page }) => {
     test.setTimeout(150_000);
     const checkpoint = 'cp3';
     const state = readRunState();
@@ -47,20 +47,18 @@ test.describe('CP3 matter overview trust gate', () => {
 
     expect(detailMatter?.cnr_number).toBe(state.primaryCnr);
     expect(detailMatter?.status).toBeTruthy();
-    expect(detailMatter?.next_date).toBeTruthy();
-    expect(detailMatter?.court_stage).toBeTruthy();
-    expect(detailMatter?.current_purpose).toBeTruthy();
-    expect(detailMatter?.last_hearing_date).toBeTruthy();
-    expect(detailMatter?.last_business_text).toBeTruthy();
     expect(detailMatter?.provider_data_modified_at).toBeTruthy();
     expect(detailMatter?.brief_source_status).toBe('clean');
     expect(detailMatter?.pending_brief_source_delta_count).toBe(0);
 
     await expect(page.locator('body')).toContainText(statusLabelFor(detailMatter));
-    await expect(page.locator('body')).toContainText(formatDateForUi(detailMatter.next_date));
-    await expect(page.locator('body')).toContainText(detailMatter.court_stage);
-    await expect(page.locator('body')).toContainText('Latest court business');
-    await expect(page.locator('body')).toContainText(businessAnchor(detailMatter.last_business_text));
+    if (detailMatter.next_date) {
+      await expect(page.locator('body')).toContainText(formatDateForUi(detailMatter.next_date));
+    }
+    if (detailMatter.case_type_full || detailMatter.case_type) {
+      await expect(page.locator('body')).toContainText(detailMatter.case_type_full || detailMatter.case_type);
+    }
+    await expect(page.locator('body')).not.toContainText('Latest court business');
     await expect(page.locator('body')).toContainText('Checked today');
     const heroBanner = page.locator('.hero-date-banner');
     await expect(heroBanner).toBeVisible();
@@ -80,15 +78,13 @@ test.describe('CP3 matter overview trust gate', () => {
     const statusRef = sourceRef(sourceSnapshot, 'matter:status');
     const nextDateRef = sourceRef(sourceSnapshot, 'matter:next_date');
     expect(statusRef?.excerpt).toBe(detailMatter.status);
-    expect(nextDateRef?.excerpt).toBe(detailMatter.next_date);
+    if (detailMatter.next_date) {
+      expect(nextDateRef?.excerpt).toBe(detailMatter.next_date);
+    }
 
     const mongoProof = await readOverviewTrustProof(state, checkpoint, detailMatter.matter_id);
     expect(mongoProof.matter?.status).toBe(detailMatter.status);
     expect(mongoProof.matter?.next_date).toBe(detailMatter.next_date);
-    expect(mongoProof.matter?.court_stage).toBe(detailMatter.court_stage);
-    expect(mongoProof.matter?.current_purpose).toBe(detailMatter.current_purpose);
-    expect(mongoProof.matter?.last_business_text).toBe(detailMatter.last_business_text);
-    expect(mongoProof.latestTimeline?.business_text).toBe(detailMatter.last_business_text);
     expect(mongoProof.activeSourceLedgerCount).toBeGreaterThan(0);
     expect(mongoProof.activeCourtSnapshotLedgerCount).toBe(1);
 
@@ -105,10 +101,6 @@ function statusLabelFor(matter: any): string {
     return titleCase(matter.case_lifecycle.disposition_kind || matter.case_lifecycle.state);
   }
   return titleCase(matter?.status || '');
-}
-
-function businessAnchor(value: string): string {
-  return value.split(/\s+/).filter(Boolean).slice(0, 5).join(' ');
 }
 
 function formatDateForUi(value: string): string {

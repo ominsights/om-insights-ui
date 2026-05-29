@@ -96,8 +96,6 @@ export interface LegalMatter {
   cnr_number?: string | null;
   filing_number?: string | null;
   registration_number?: string | null;
-  court_stage?: string | null;
-  current_purpose?: string | null;
   client_name: string;
   client_role: LegalClientRole;
   opponent_name?: string | null;
@@ -105,7 +103,6 @@ export interface LegalMatter {
   respondents: string[];
   advocates?: string[];
   respondent_advocates?: string[];
-  acts_sections?: string[];
   next_date?: string | null;
   limitation_date?: string | null;
   filing_date?: string | null;
@@ -113,7 +110,6 @@ export interface LegalMatter {
   decision_date?: string | null;
   first_hearing_date?: string | null;
   last_hearing_date?: string | null;
-  last_business_text?: string | null;
   provider_data_modified_at?: string | null;
   linked_project_id?: string | null;
   linked_document_ids: string[];
@@ -144,9 +140,6 @@ export interface LegalMatter {
   unreviewed_change_signal_count: number;
   latest_change_signal_at?: string | null;
   case_lifecycle?: LegalCaseLifecycleSignal | null;
-  case_duration_days?: number | null;
-  hearing_count?: number | null;
-  order_count?: number | null;
   district?: string | null;
   state?: string | null;
   judges?: string[];
