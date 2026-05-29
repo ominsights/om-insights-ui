@@ -216,7 +216,7 @@
             [loading]="isIntelligenceLoading()"
             [refreshing]="isIntelligenceRefreshing()"
             [error]="intelligenceError()"
-            (refreshRequested)="refreshMatterIntelligence()"
+            (refreshRequested)="refreshMatterIntelligence($event)"
           />
 
           @if (newChangeSignals().length) {

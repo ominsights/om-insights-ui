@@ -1286,7 +1286,7 @@ export class LegalMatterDetailComponent implements OnInit {
     });
   }
 
-  refreshMatterIntelligence(): void {
+  refreshMatterIntelligence(event: { includeResearch?: boolean } = {}): void {
     const matter = this.matter();
     if (!matter) {
       return;
@@ -1295,14 +1295,18 @@ export class LegalMatterDetailComponent implements OnInit {
       return;
     }
 
-    this.store.refreshMatterIntelligence(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.store.refreshMatterIntelligence(matter.matter_id, {
+      include_research: Boolean(event.includeResearch),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         const status = response.status.run_status;
         const refresh = response.refresh;
         if (status === 'queued' || status === 'pending' || refresh.refresh_status === 'queued' || refresh.refresh_status === 'pending') {
           this.toast.info({
             title: 'Brief refresh started',
-            message: 'Matter intelligence will update when the source-backed refresh completes.',
+            message: event.includeResearch
+              ? 'Matter intelligence will update after the research-backed refresh completes.'
+              : 'Matter intelligence will update when the source-backed refresh completes.',
           });
           return;
         }
@@ -3522,7 +3526,7 @@ export class LegalMatterDetailComponent implements OnInit {
     return orderRecord?.orderUrl || null;
   }
 
-  // --- Enhancement 3: Timeline enrichment helpers ---
+  // --- Timeline note helpers ---
   timelineDotClass(event: LegalTimelineEvent): string {
     const latest = this.latestTimelineEventKeys().has(this.timelineEventKey(event)) ? ' is-latest' : '';
     if (event.importance === 'critical' || this.isDisposalEvent(event)) return `has-critical${latest}`;

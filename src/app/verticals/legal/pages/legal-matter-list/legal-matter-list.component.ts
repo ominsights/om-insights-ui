@@ -748,7 +748,7 @@ export class LegalMatterListComponent implements OnInit {
         className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
       };
     }
-    if (matter.last_summary_enrichment_at && matter.brief_source_status === 'clean') {
+    if (matter.last_intelligence_brief_refreshed_at && matter.brief_source_status === 'clean') {
       return {
         icon: 'check',
         label: 'Brief current',

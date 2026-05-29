@@ -90,7 +90,7 @@ export class MatterIntelligenceBriefComponent {
   readonly loading = input(false);
   readonly refreshing = input(false);
   readonly error = input<string | null>(null);
-  readonly refreshRequested = output<void>();
+  readonly refreshRequested = output<{ includeResearch?: boolean }>();
   readonly statusExpanded = signal(false);
   readonly caseContextExpanded = signal(false);
   readonly issuesExpanded = signal(false);
@@ -108,16 +108,19 @@ export class MatterIntelligenceBriefComponent {
     || ['queued', 'pending'].includes(this.status()?.run_status ?? '')
   );
   readonly canRefresh = computed(() => Boolean(this.refresh()?.can_refresh) && !this.isRefreshInProgress() && !this.loading());
+  readonly showResearchRefreshOption = computed(() =>
+    Boolean(this.refresh()?.research_recommendation?.show_option)
+    && !this.isRefreshInProgress()
+    && !this.loading()
+  );
   readonly showRefreshControl = computed(() => !this.loading() && (this.canRefresh() || this.isRefreshInProgress()));
   readonly hasCourtRecordDelta = computed(() => {
     const refresh = this.refresh();
-    return refresh?.refresh_mode === 'court_refresh_required'
-      || (refresh?.brief_source_status === 'refresh_required' && (refresh?.court_signal_count ?? 0) > 0);
+    return refresh?.brief_source_status === 'refresh_required' && (refresh?.court_signal_count ?? 0) > 0;
   });
   readonly hasUpdateWaiting = computed(() => {
     const refresh = this.refresh();
     return this.hasCourtRecordDelta()
-      || refresh?.refresh_mode === 'research_refresh_suggested'
       || refresh?.brief_source_status === 'refresh_available'
       || refresh?.brief_source_status === 'refresh_required'
       || (refresh?.reviewable_source_delta_count ?? 0) > 0;
@@ -216,8 +219,8 @@ export class MatterIntelligenceBriefComponent {
     if (this.hasCourtRecordDelta()) {
       return 'Court record changed after this brief. Update before relying on this memo.';
     }
-    if (this.refresh()?.refresh_mode === 'research_refresh_suggested') {
-      return 'Authorities may need another check before citation.';
+    if (this.refresh()?.research_recommendation?.show_option) {
+      return this.refresh()?.research_recommendation?.headline || 'Legal research refresh is available if you want it included.';
     }
     if (this.hasPendingDocumentEvidence()) {
       return 'Linked document text is not available yet. Refresh after document processing finishes.';
@@ -265,8 +268,8 @@ export class MatterIntelligenceBriefComponent {
     if (this.hasCourtRecordDelta()) {
       return this.countLabel(refresh.court_signal_count || refresh.reviewable_source_delta_count, 'new court signal') || 'Court record changed';
     }
-    if (refresh.refresh_mode === 'research_refresh_suggested') {
-      return 'Authorities may need review';
+    if (refresh.research_recommendation?.show_option && !this.hasUpdateWaiting()) {
+      return refresh.research_recommendation.headline || 'Research refresh available';
     }
     if (this.hasPendingDocumentEvidence()) {
       return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'document waiting for searchable text')
@@ -285,7 +288,6 @@ export class MatterIntelligenceBriefComponent {
     const refresh = this.refresh();
     if (refresh?.refresh_mode === 'initial_retry_required') return 'Retry brief';
     if (this.hasCourtRecordDelta()) return 'Update brief with latest court record';
-    if (refresh?.refresh_mode === 'research_refresh_suggested') return 'Recheck brief authorities';
     if (this.hasPendingDocumentEvidence()) return 'Retry missing document text';
     if (this.hasUpdateWaiting()) return 'Refresh brief with source changes';
     return 'Refresh brief';
@@ -476,7 +478,7 @@ export class MatterIntelligenceBriefComponent {
   refreshChipClass(): string {
     const refresh = this.refresh();
     if (this.hasCourtRecordDelta()) return 'border-amber-200 bg-amber-50 text-amber-800';
-    if (refresh?.refresh_mode === 'research_refresh_suggested') return 'border-sky-200 bg-sky-50 text-sky-800';
+    if (refresh?.research_recommendation?.show_option && !this.hasUpdateWaiting()) return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.brief_source_status === 'evidence_pending') return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
       return 'border-indigo-200 bg-indigo-50 text-indigo-800';
@@ -484,9 +486,10 @@ export class MatterIntelligenceBriefComponent {
     return 'border-emerald-200 bg-emerald-50 text-emerald-800';
   }
 
-  onRefresh(): void {
-    if (!this.canRefresh()) return;
-    this.refreshRequested.emit();
+  onRefresh(includeResearch = false): void {
+    if (!includeResearch && !this.canRefresh()) return;
+    if (includeResearch && !this.showResearchRefreshOption()) return;
+    this.refreshRequested.emit({ includeResearch });
   }
 
   toggleStatus(): void {

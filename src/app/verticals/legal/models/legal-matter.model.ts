@@ -65,10 +65,8 @@ export type LegalTimelineImportance = 'normal' | 'important' | 'critical';
 export type LegalMatterIntelligenceRunStatus = 'none' | 'queued' | 'pending' | 'completed' | 'failed';
 export type LegalMatterIntelligenceRefreshMode =
   | 'no_new_sources'
-  | 'enrichment'
-  | 'court_refresh_required'
   | 'initial_retry_required'
-  | 'research_refresh_suggested';
+  | 'delta_aware_refresh';
 export type LegalBriefSourceStatus = 'clean' | 'refresh_available' | 'refresh_required' | 'evidence_pending' | string;
 export type LegalReadinessSourceType =
   | 'matter_field'
@@ -138,7 +136,7 @@ export interface LegalMatter {
   last_court_source_diff_count?: number;
   last_material_court_source_diff_count?: number;
   pending_brief_source_delta_count?: number;
-  last_summary_enrichment_at?: string | null;
+  last_intelligence_brief_refreshed_at?: string | null;
   brief_source_status?: LegalBriefSourceStatus;
   brief_source_checked_at?: string | null;
   last_refresh_snapshot_id?: string | null;
@@ -209,6 +207,8 @@ export interface LegalMatterIntelligenceChange {
 }
 
 export interface LegalMatterIntelligenceChangeSummary {
+  update_scope?: 'initial' | 'none' | 'minor' | 'material' | 'major' | string | null;
+  headline?: string | null;
   total_changes: number;
   risk_changes: number;
   attention_changes: number;
@@ -216,6 +216,7 @@ export interface LegalMatterIntelligenceChangeSummary {
   source_ref_changes: number;
   no_safe_changes: boolean;
   no_safe_changes_message?: string | null;
+  changed_sections: string[];
   stable_sections_preserved: string[];
 }
 
@@ -223,8 +224,8 @@ export interface LegalMatterIntelligenceBrief {
   summary_id: string;
   matter_id: string;
   generated_at?: string | null;
-  generation_mode: 'initial' | 'enrichment' | 'court_refresh' | string;
-  refresh_reason: 'initial_import' | 'summary_enrichment' | 'court_snapshot_changed' | 'manual_research_refresh' | string;
+  generation_mode: 'initial' | 'delta_aware_refresh' | string;
+  refresh_reason: 'initial_import' | 'manual_refresh' | 'manual_initial_retry' | 'manual_research_refresh' | string;
   one_line_takeaway?: string | null;
   current_position?: string | null;
   client_position?: string | null;
@@ -272,7 +273,7 @@ export interface LegalMatterSourceDeltaSummary {
 }
 
 export interface LegalMatterIntelligenceRefreshStatus {
-  refresh_status?: 'queued' | 'pending' | 'completed' | 'failed' | 'no_new_sources' | 'court_refresh_required' | 'research_refresh_suggested' | string;
+  refresh_status?: 'queued' | 'pending' | 'completed' | 'failed' | 'no_new_sources' | 'evidence_pending' | string;
   latest_summary_id?: string | null;
   summary_id?: string | null;
   base_summary_id?: string | null;
@@ -280,11 +281,27 @@ export interface LegalMatterIntelligenceRefreshStatus {
   source_change_types: string[];
   can_refresh: boolean;
   refresh_mode: LegalMatterIntelligenceRefreshMode;
+  generation_mode?: 'initial' | 'delta_aware_refresh' | string | null;
+  research_policy?: 'bounded_research' | 'reuse_existing' | 'refresh_research' | 'no_research' | string | null;
   brief_source_status: LegalBriefSourceStatus;
   source_delta_summary?: LegalMatterSourceDeltaSummary | null;
+  research_recommendation?: LegalMatterResearchRecommendation | null;
+  brief_change_summary?: Record<string, unknown> | null;
   court_signal_count: number;
   highest_signal_severity?: string | null;
   reviewable_source_delta_count: number;
+}
+
+export interface LegalMatterResearchRecommendation {
+  show_option: boolean;
+  strength: 'none' | 'suggest' | 'strong' | string;
+  reason_codes: string[];
+  headline?: string | null;
+  last_researched_at?: string | null;
+}
+
+export interface LegalMatterIntelligenceRefreshPayload {
+  include_research?: boolean;
 }
 
 export interface LegalMatterIntelligenceResponse {
