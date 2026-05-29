@@ -53,8 +53,8 @@ test.describe('CP3 matter overview trust gate', () => {
     expect(detailMatter?.last_hearing_date).toBeTruthy();
     expect(detailMatter?.last_business_text).toBeTruthy();
     expect(detailMatter?.provider_data_modified_at).toBeTruthy();
-    expect(detailMatter?.summary_delta_status).toBe('clean');
-    expect(detailMatter?.pending_summary_delta_count).toBe(0);
+    expect(detailMatter?.brief_source_status).toBe('clean');
+    expect(detailMatter?.pending_brief_source_delta_count).toBe(0);
 
     await expect(page.locator('body')).toContainText(statusLabelFor(detailMatter));
     await expect(page.locator('body')).toContainText(formatDateForUi(detailMatter.next_date));

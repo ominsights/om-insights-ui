@@ -32,8 +32,8 @@ test.describe('CP4 matter notes and source ledger gate', () => {
     writeEvidence(checkpoint, 'initial-note-state.json', {
       hasExistingNoteLedger: Boolean(initialProof.activeNoteEntry),
       notes: initialProof.matter?.notes,
-      pendingSummaryDeltaCount: initialProof.matter?.pending_summary_delta_count,
-      summaryDeltaStatus: initialProof.matter?.summary_delta_status,
+      pendingBriefSourceDeltaCount: initialProof.matter?.pending_brief_source_delta_count,
+      briefSourceStatus: initialProof.matter?.brief_source_status,
     });
 
     const firstNote = [
@@ -60,8 +60,10 @@ test.describe('CP4 matter notes and source ledger gate', () => {
     const whitespaceProof = await readMatterNoteLedgerProof(state, checkpoint, matter.matter_id, 'after-whitespace-save');
     expect(whitespaceApiMatter.notes).toBe(firstNote);
     expect(whitespaceProof.activeNoteEntry?.source_hash).toBe(firstProof.activeNoteEntry.source_hash);
-    expect(whitespaceProof.matter?.pending_summary_delta_count).toBe(firstProof.matter?.pending_summary_delta_count);
-    expect(whitespaceProof.matter?.summary_delta_status).toBe(firstProof.matter?.summary_delta_status);
+    expect(whitespaceProof.matter?.pending_brief_source_delta_count).toBe(
+      firstProof.matter?.pending_brief_source_delta_count
+    );
+    expect(whitespaceProof.matter?.brief_source_status).toBe(firstProof.matter?.brief_source_status);
 
     const secondNote = `${firstNote}\nAsk clerk to confirm whether fresh summons fees are already paid.`;
     await saveMatterNotes(page, secondNote);
@@ -116,11 +118,10 @@ async function readMatterApi(token: string, matterId: string, checkpoint: string
 }
 
 function expectSummaryDeltaState(matter: any, label: string): void {
-  if (matter?.summary_delta_status === 'has_delta') {
-    expect(matter?.summary_delta_status, label).toBe('has_delta');
-    expect(matter?.pending_summary_delta_count, label).toBeGreaterThan(0);
+  if (matter?.brief_source_status === 'refresh_available' || matter?.brief_source_status === 'refresh_required') {
+    expect(matter?.pending_brief_source_delta_count, label).toBeGreaterThan(0);
     return;
   }
-  expect(matter?.summary_delta_status, label).toBe('clean');
-  expect(matter?.pending_summary_delta_count, label).toBe(0);
+  expect(matter?.brief_source_status, label).toBe('clean');
+  expect(matter?.pending_brief_source_delta_count, label).toBe(0);
 }

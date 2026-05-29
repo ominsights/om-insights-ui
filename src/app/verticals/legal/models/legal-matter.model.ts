@@ -69,7 +69,7 @@ export type LegalMatterIntelligenceRefreshMode =
   | 'court_refresh_required'
   | 'initial_retry_required'
   | 'research_refresh_suggested';
-export type LegalMatterSummaryDeltaStatus = 'clean' | 'has_delta' | string;
+export type LegalBriefSourceStatus = 'clean' | 'refresh_available' | 'refresh_required' | 'evidence_pending' | string;
 export type LegalReadinessSourceType =
   | 'matter_field'
   | 'court_order'
@@ -137,9 +137,10 @@ export interface LegalMatter {
   last_court_source_diff_at?: string | null;
   last_court_source_diff_count?: number;
   last_material_court_source_diff_count?: number;
-  pending_summary_delta_count?: number;
+  pending_brief_source_delta_count?: number;
   last_summary_enrichment_at?: string | null;
-  summary_delta_status?: LegalMatterSummaryDeltaStatus;
+  brief_source_status?: LegalBriefSourceStatus;
+  brief_source_checked_at?: string | null;
   last_refresh_snapshot_id?: string | null;
   trust_state?: LegalTrustState | null;
   unreviewed_change_signal_count: number;
@@ -257,19 +258,33 @@ export interface LegalMatterIntelligenceStatus {
   updated_at?: string | null;
 }
 
+export interface LegalMatterSourceDeltaSummary {
+  headline: string;
+  attention_level: 'none' | 'info' | 'action' | string;
+  primary_change_type?: string | null;
+  added_count: number;
+  removed_count: number;
+  content_changed_count: number;
+  context_changed_count: number;
+  processing_enriched_count: number;
+  quiet_count: number;
+  court_signal_count: number;
+}
+
 export interface LegalMatterIntelligenceRefreshStatus {
   refresh_status?: 'queued' | 'pending' | 'completed' | 'failed' | 'no_new_sources' | 'court_refresh_required' | 'research_refresh_suggested' | string;
   latest_summary_id?: string | null;
   summary_id?: string | null;
   base_summary_id?: string | null;
-  new_source_count: number;
-  new_source_types: string[];
+  source_delta_count: number;
+  source_change_types: string[];
   can_refresh: boolean;
   refresh_mode: LegalMatterIntelligenceRefreshMode;
-  summary_delta_status: LegalMatterSummaryDeltaStatus;
+  brief_source_status: LegalBriefSourceStatus;
+  source_delta_summary?: LegalMatterSourceDeltaSummary | null;
   court_signal_count: number;
   highest_signal_severity?: string | null;
-  new_delta_count: number;
+  reviewable_source_delta_count: number;
 }
 
 export interface LegalMatterIntelligenceResponse {

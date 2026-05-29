@@ -112,16 +112,18 @@ export class MatterIntelligenceBriefComponent {
   readonly hasCourtRecordDelta = computed(() => {
     const refresh = this.refresh();
     return refresh?.refresh_mode === 'court_refresh_required'
-      || (refresh?.summary_delta_status === 'has_delta' && (refresh?.court_signal_count ?? 0) > 0);
+      || (refresh?.brief_source_status === 'refresh_required' && (refresh?.court_signal_count ?? 0) > 0);
   });
   readonly hasUpdateWaiting = computed(() => {
     const refresh = this.refresh();
     return this.hasCourtRecordDelta()
       || refresh?.refresh_mode === 'research_refresh_suggested'
-      || refresh?.summary_delta_status === 'has_delta'
-      || (refresh?.new_delta_count ?? 0) > 0;
+      || refresh?.brief_source_status === 'refresh_available'
+      || refresh?.brief_source_status === 'refresh_required'
+      || (refresh?.reviewable_source_delta_count ?? 0) > 0;
   });
   readonly hasPendingDocumentEvidence = computed(() =>
+    this.refresh()?.brief_source_status === 'evidence_pending' ||
     (this.brief()?.warnings ?? []).some(warning =>
       this.warningCode(warning) === 'LEGAL_SUMMARY_DELTA_DOCUMENT_EVIDENCE_NOT_COVERED'
     )
@@ -207,7 +209,7 @@ export class MatterIntelligenceBriefComponent {
       return 'Refreshing this brief from checked material. The existing brief stays visible until the update is ready.';
     }
     if (this.status()?.refresh_failure_reason) {
-      return 'The existing brief is still available. The latest refresh could not safely read new material, so try again before relying on the update.';
+      return 'The existing brief is still available. The latest refresh could not safely read changed source material, so try again before relying on the update.';
     }
     const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
     if (staleWarning) return this.warningMessage(staleWarning);
@@ -218,10 +220,24 @@ export class MatterIntelligenceBriefComponent {
       return 'Authorities may need another check before citation.';
     }
     if (this.hasPendingDocumentEvidence()) {
-      return 'One linked document is saved, but its searchable text was not available. This brief reflects the checked material; retry after document processing finishes.';
+      return 'Linked document text is not available yet. Refresh after document processing finishes.';
     }
-    if (this.refresh()?.summary_delta_status === 'has_delta') {
-      return 'New matter material was added after this brief. Update before relying on this memo.';
+    const refresh = this.refresh();
+    const primaryChange = refresh?.source_delta_summary?.primary_change_type;
+    if (primaryChange === 'processing_enriched') {
+      return 'Linked document text is now available. Refresh to include it.';
+    }
+    if (primaryChange === 'source_removed') {
+      return 'Checked material changed after this brief. Refresh before relying.';
+    }
+    if (
+      (primaryChange === 'source_added' || primaryChange === 'content_changed')
+      && (refresh?.source_change_types ?? []).includes('hearing_outcome')
+    ) {
+      return 'A hearing outcome was logged after this brief. Refresh before relying.';
+    }
+    if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
+      return refresh?.source_delta_summary?.headline || 'Brief source changed. Refresh before relying.';
     }
     return '';
   });
@@ -247,17 +263,19 @@ export class MatterIntelligenceBriefComponent {
     const refresh = this.refresh();
     if (!refresh) return 'Checking material';
     if (this.hasCourtRecordDelta()) {
-      return this.countLabel(refresh.court_signal_count || refresh.new_delta_count, 'new court signal') || 'Court record changed';
+      return this.countLabel(refresh.court_signal_count || refresh.reviewable_source_delta_count, 'new court signal') || 'Court record changed';
     }
     if (refresh.refresh_mode === 'research_refresh_suggested') {
       return 'Authorities may need review';
     }
     if (this.hasPendingDocumentEvidence()) {
-      return this.countLabel(refresh.new_delta_count || refresh.new_source_count, 'document waiting for searchable text')
+      return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'document waiting for searchable text')
         || 'Document text pending';
     }
-    if (refresh.summary_delta_status === 'has_delta') {
-      return this.countLabel(refresh.new_delta_count || refresh.new_source_count, 'new material') || 'New material available';
+    if (refresh.brief_source_status === 'refresh_available' || refresh.brief_source_status === 'refresh_required') {
+      const headline = this.cleanText(refresh.source_delta_summary?.headline);
+      if (headline && headline !== 'Brief is current.') return headline;
+      return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'source change') || 'Brief source changed';
     }
     return 'Brief current';
   }
@@ -269,7 +287,7 @@ export class MatterIntelligenceBriefComponent {
     if (this.hasCourtRecordDelta()) return 'Update brief with latest court record';
     if (refresh?.refresh_mode === 'research_refresh_suggested') return 'Recheck brief authorities';
     if (this.hasPendingDocumentEvidence()) return 'Retry missing document text';
-    if (this.hasUpdateWaiting()) return 'Refresh brief with new material';
+    if (this.hasUpdateWaiting()) return 'Refresh brief with source changes';
     return 'Refresh brief';
   }
 
@@ -306,7 +324,7 @@ export class MatterIntelligenceBriefComponent {
   changeStoryDetail(): string {
     const summary = this.changeSummary();
     if (summary?.no_safe_changes) {
-      return summary.no_safe_changes_message || 'Reviewed the new source material without changing the brief.';
+      return summary.no_safe_changes_message || 'Reviewed the changed source material without changing the brief.';
     }
     const parts = [
       this.countLabel(summary?.risk_changes ?? 0, 'risk'),
@@ -459,7 +477,10 @@ export class MatterIntelligenceBriefComponent {
     const refresh = this.refresh();
     if (this.hasCourtRecordDelta()) return 'border-amber-200 bg-amber-50 text-amber-800';
     if (refresh?.refresh_mode === 'research_refresh_suggested') return 'border-sky-200 bg-sky-50 text-sky-800';
-    if (refresh?.summary_delta_status === 'has_delta') return 'border-indigo-200 bg-indigo-50 text-indigo-800';
+    if (refresh?.brief_source_status === 'evidence_pending') return 'border-sky-200 bg-sky-50 text-sky-800';
+    if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
+      return 'border-indigo-200 bg-indigo-50 text-indigo-800';
+    }
     return 'border-emerald-200 bg-emerald-50 text-emerald-800';
   }
 
