@@ -515,7 +515,7 @@ export class LegalMatterListComponent implements OnInit {
 
   formatDate(dateValue: string | null | undefined): string {
     if (!dateValue) {
-      return 'No date';
+      return 'Date not shown';
     }
     try {
       return new Date(`${dateValue}T00:00:00`).toLocaleDateString('en-IN', {
@@ -531,7 +531,7 @@ export class LegalMatterListComponent implements OnInit {
 
   relativeDateLabel(dateValue: string | null | undefined): string {
     if (!dateValue) {
-      return 'No date';
+      return 'Date not shown';
     }
     const days = courtDateDeltaDays(dateValue);
     if (days === null) {
@@ -561,7 +561,7 @@ export class LegalMatterListComponent implements OnInit {
   matterRelativeDateLabel(matter: LegalMatter): string {
     const display = buildLegalCourtDateDisplay(matter);
     if (!display.date) {
-      return display.hasTerminalLifecycle || matter.status === 'disposed' ? 'No listed date' : 'No date';
+      return display.hasTerminalLifecycle || matter.status === 'disposed' ? 'Listing not shown' : 'Date not shown';
     }
     if (
       display.kind === 'past_listed'
