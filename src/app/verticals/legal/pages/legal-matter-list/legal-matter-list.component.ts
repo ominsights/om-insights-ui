@@ -51,7 +51,7 @@ type DateFilter = 'all' | LegalMatterListDateFilter;
 
 interface MatterIntelligenceBadge {
   label: string;
-  icon: 'check' | 'circle-alert';
+  icon: 'check' | 'circle-alert' | 'clock';
   className: string;
 }
 
@@ -726,21 +726,29 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   hasMatterIntelligenceAttention(matter: LegalMatter): boolean {
-    return matter.summary_delta_status === 'has_delta' || (matter.pending_summary_delta_count ?? 0) > 0;
+    return ['refresh_available', 'refresh_required', 'evidence_pending'].includes(matter.brief_source_status ?? '')
+      || (matter.pending_brief_source_delta_count ?? 0) > 0;
   }
 
   matterIntelligenceBadge(matter: LegalMatter): MatterIntelligenceBadge | null {
-    const pendingCount = matter.pending_summary_delta_count ?? 0;
+    const pendingCount = matter.pending_brief_source_delta_count ?? 0;
     if (this.hasMatterIntelligenceAttention(matter)) {
+      if (matter.brief_source_status === 'evidence_pending') {
+        return {
+          icon: 'clock',
+          label: 'Document text pending',
+          className: 'border-sky-200 bg-sky-50 text-sky-800',
+        };
+      }
       return {
         icon: 'circle-alert',
         label: pendingCount > 0
-          ? `${pendingCount} brief update${pendingCount === 1 ? '' : 's'}`
-          : 'Refresh suggested',
+          ? `${pendingCount} brief source change${pendingCount === 1 ? '' : 's'}`
+          : 'Brief refresh available',
         className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
       };
     }
-    if (matter.last_summary_enrichment_at && matter.summary_delta_status === 'clean') {
+    if (matter.last_summary_enrichment_at && matter.brief_source_status === 'clean') {
       return {
         icon: 'check',
         label: 'Brief current',

@@ -116,8 +116,10 @@ test.describe('CP6 court sync trust gate', () => {
     expect(afterUiProof.matter?.tags).toEqual(lawyerOwned.tags);
     if (!uiResult.changed) {
       expect(afterUiProof.changeSignals).toHaveLength(beforeSignalCount);
-      expect(afterUiMatter.pending_summary_delta_count || 0).toBe(beforeMatter.pending_summary_delta_count || 0);
-      expect(afterUiMatter.summary_delta_status).toBe(beforeMatter.summary_delta_status);
+      expect(afterUiMatter.pending_brief_source_delta_count || 0).toBe(
+        beforeMatter.pending_brief_source_delta_count || 0
+      );
+      expect(afterUiMatter.brief_source_status).toBe(beforeMatter.brief_source_status);
     }
 
     const apiStartedAt = Date.now();
@@ -144,8 +146,10 @@ test.describe('CP6 court sync trust gate', () => {
     expect(afterApiProof.activeCourtSnapshotEntries).toHaveLength(1);
     expect(afterApiProof.activeCourtSnapshotEntries[0].source_hash).toBe(afterUiProof.activeCourtSnapshotEntries[0].source_hash);
     expect(afterApiProof.changeSignals).toHaveLength(afterUiProof.changeSignals.length);
-    expect(afterApiMatter.pending_summary_delta_count || 0).toBe(afterUiMatter.pending_summary_delta_count || 0);
-    expect(afterApiMatter.summary_delta_status).toBe(afterUiMatter.summary_delta_status);
+    expect(afterApiMatter.pending_brief_source_delta_count || 0).toBe(
+      afterUiMatter.pending_brief_source_delta_count || 0
+    );
+    expect(afterApiMatter.brief_source_status).toBe(afterUiMatter.brief_source_status);
 
     assertNoConsoleErrors(checkpoint, consoleIssues);
   });

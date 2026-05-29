@@ -46,13 +46,13 @@ test.describe('CP10 final lawyer walkthrough gate', () => {
     expect(proof.latestCompletedSummary?.status).toBe('completed');
     expect(proof.timelineCount).toBe(timeline.length);
 
-    if ((matter.pending_summary_delta_count || 0) > 0) {
-      expect(matter.summary_delta_status).toBe('has_delta');
+    if ((matter.pending_brief_source_delta_count || 0) > 0) {
+      expect(['refresh_available', 'refresh_required']).toContain(matter.brief_source_status);
       expect(intelligence.refresh?.can_refresh).toBe(true);
-      expect(intelligence.refresh?.new_delta_count || 0).toBeGreaterThan(0);
+      expect(intelligence.refresh?.reviewable_source_delta_count || 0).toBeGreaterThan(0);
     } else {
-      expect(matter.summary_delta_status).toBe('clean');
-      expect(intelligence.refresh?.new_delta_count || 0).toBe(0);
+      expect(matter.brief_source_status).toBe('clean');
+      expect(intelligence.refresh?.reviewable_source_delta_count || 0).toBe(0);
     }
 
     const startedAt = Date.now();

@@ -658,8 +658,8 @@ export class LegalMatterDetailComponent implements OnInit {
     if (Number.isNaN(generatedMs)) return false;
     const matter = this.matter();
     const hasMatterSourceDelta =
-      matter?.summary_delta_status === 'has_delta' ||
-      Number(matter?.pending_summary_delta_count || 0) > 0;
+      ['refresh_available', 'refresh_required', 'evidence_pending'].includes(matter?.brief_source_status ?? '') ||
+      Number(matter?.pending_brief_source_delta_count || 0) > 0;
     const timeline = this.timeline();
     const obligations = this.obligations();
     const hasNewerTimeline = timeline.some(e => {
@@ -1309,13 +1309,13 @@ export class LegalMatterDetailComponent implements OnInit {
         if (refresh.refresh_mode === 'no_new_sources') {
           this.toast.info({
             title: 'Brief already current',
-            message: 'No new source material was found for this matter.',
+            message: refresh.source_delta_summary?.headline || 'No reviewable source changes were found for this matter.',
           });
           return;
         }
         this.toast.success({
           title: 'Brief updated',
-          message: 'Matter intelligence has been refreshed from the latest available sources.',
+          message: refresh.source_delta_summary?.headline || 'Matter intelligence has been refreshed from the latest available sources.',
         });
       },
       error: () => {
@@ -3042,7 +3042,7 @@ export class LegalMatterDetailComponent implements OnInit {
       warnings.push({ message, priority });
     };
     if (this.packetNeedsRegeneration()) {
-      addWarning('New matter activity exists. Regenerate before relying.', 0);
+      addWarning('Brief source changed. Refresh brief before relying.', 0);
     }
     const overdueObligation = this.obligations().find(obligation => this.isOverdueOpenObligation(obligation));
     if (overdueObligation) {

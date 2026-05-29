@@ -48,12 +48,12 @@ test.describe('CP7 intelligence brief and Ask AI gate', () => {
     writeEvidence(checkpoint, 'cached-intelligence.performance.json', { durationMs: cachedDurationMs });
     expect(cachedDurationMs).toBeLessThan(CACHED_BRIEF_2X_THRESHOLD_MS);
     expect(cachedLatest.brief?.summary_id).toBe(refreshedLatest.brief?.summary_id);
-    expect(cachedLatest.refresh?.summary_delta_status).toBe('clean');
-    expect(cachedLatest.refresh?.new_delta_count || 0).toBe(0);
+    expect(cachedLatest.refresh?.brief_source_status).toBe('clean');
+    expect(cachedLatest.refresh?.reviewable_source_delta_count || 0).toBe(0);
 
     const refreshedMatter = await readMatterApi(token, baseMatter.matter_id, checkpoint, 'matter-after-brief-refresh');
-    expect(refreshedMatter.summary_delta_status).toBe('clean');
-    expect(refreshedMatter.pending_summary_delta_count || 0).toBe(0);
+    expect(refreshedMatter.brief_source_status).toBe('clean');
+    expect(refreshedMatter.pending_brief_source_delta_count || 0).toBe(0);
     const intelligenceProof = await readMatterIntelligenceProof(
       readRunState(),
       checkpoint,
@@ -70,11 +70,11 @@ test.describe('CP7 intelligence brief and Ask AI gate', () => {
     expect(parsedContent).toContain('IA 12/2025');
     expect(parsedContent).toContain('fresh summons fees');
 
-    const beforeDocumentDeltaCount = refreshedMatter.pending_summary_delta_count || 0;
+    const beforeDocumentDeltaCount = refreshedMatter.pending_brief_source_delta_count || 0;
     const matterWithDocument = await linkDocumentToMatter(token, refreshedMatter, uploaded.documentId, checkpoint);
     expect(matterWithDocument.linked_document_ids).toContain(uploaded.documentId);
-    expect(matterWithDocument.summary_delta_status).toBe('has_delta');
-    expect(matterWithDocument.pending_summary_delta_count || 0).toBeGreaterThan(beforeDocumentDeltaCount);
+    expect(matterWithDocument.brief_source_status).toBe('refresh_available');
+    expect(matterWithDocument.pending_brief_source_delta_count || 0).toBeGreaterThan(beforeDocumentDeltaCount);
     const documentProof = await readDocumentLinkProof(
       readRunState(),
       checkpoint,
