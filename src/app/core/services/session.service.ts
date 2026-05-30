@@ -34,6 +34,7 @@ import {
   ResponseMode,
   ToolSideEffect
 } from '@core/models/tool.model';
+import { isMainAskAiSession, normalizeChatSessionSurface } from './chat-session-surface';
 
 export interface QueryRetrySnapshot {
   query: string;
@@ -180,7 +181,7 @@ export class SessionService {
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => {
         const backendSessions = (res.sessions || [])
-          .filter(s => this.isSessionListVisible(s.id, s.document_id))
+          .filter(s => this.isSessionListVisible(s.document_id, s.surface))
           .map(s => this.mapBackendListItem(s));
         const merged = this.mergeSessionList(backendSessions);
         if (merged.length === 0) {
@@ -296,7 +297,10 @@ export class SessionService {
 
   getDocumentSession(documentId: string): Observable<ChatSession | null> {
     const scope = this.identityScope.capture();
-    const local = this.loadFromLocalStorage().find(session => session.documentId === documentId) || null;
+    const local = this.loadFromLocalStorage().find(session =>
+      session.documentId === documentId
+        && normalizeChatSessionSurface(session.surface, session.documentId).surface === 'document_chat'
+    ) || null;
     const params = new HttpParams()
       .set('document_id', documentId)
       .set('limit', '1');
@@ -327,11 +331,14 @@ export class SessionService {
   }
 
   private listVisibleSessions(sessions: ChatSession[]): ChatSession[] {
-    return sessions.filter(session => this.isSessionListVisible(session.id, session.documentId));
+    return sessions.filter(session => this.isSessionListVisible(session.documentId, session.surface));
   }
 
   private auxiliarySessions(sessions: ChatSession[]): ChatSession[] {
-    return sessions.filter(session => !!session.documentId || !!session.isTemporary);
+    return sessions.filter(session =>
+      normalizeChatSessionSurface(session.surface, session.documentId).surface === 'document_chat'
+      || !!session.isTemporary
+    );
   }
 
   private withPreservedAuxiliarySessions(nonScopedSessions: ChatSession[]): ChatSession[] {
@@ -491,7 +498,7 @@ export class SessionService {
           return of(0);
         }
 
-        const payloads = localOnly.map(s => ({
+        const payloads = localOnly.map(s => this.sanitizeSession(s)).map(s => ({
           id: s.id,
           title: s.title,
           messages: s.messages.filter(m => !m.isLoading).map(m => ({
@@ -573,8 +580,11 @@ export class SessionService {
    */
   updateLocalSession(session: ChatSession, moveToTop: boolean = false, options: { persist?: boolean; broadcast?: boolean } = {}): void {
     const persistedMessages = (session.messages || []).filter(m => !m.isLoading);
+    const surfaceFields = normalizeChatSessionSurface(session.surface, session.documentId);
     const uiSession: ChatSession = {
       ...session,
+      documentId: surfaceFields.documentId,
+      surface: surfaceFields.surface,
       messageCount: session.messageCount ?? persistedMessages.length,
       lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(persistedMessages),
     };
@@ -661,15 +671,16 @@ export class SessionService {
   }
 
   private mapBackendSession(s: any): ChatSession {
+    const surfaceFields = normalizeChatSessionSurface(s.surface, s.document_id || s.documentId || null);
     return {
       id: s.id || s.session_id,
       title: s.title || 'New Chat',
       createdAt: this.parseUtcTimestamp(s.created_at || s.createdAt),
       updatedAt: this.parseUtcTimestamp(s.updated_at || s.updatedAt),
-      documentId: s.document_id || s.documentId || null,
+      documentId: surfaceFields.documentId,
       activeContext: s.active_context || s.activeContext || null,
       scopeRevision: Number(s.scope_revision ?? s.scopeRevision ?? s.active_context?.revision ?? s.activeContext?.revision ?? 0),
-      surface: s.surface || 'ask_ai',
+      surface: surfaceFields.surface,
       messageCount: (s.messages || []).length,
       lastMessagePreview: this.previewFromMessages(s.messages || []),
       isHydrated: true,
@@ -700,16 +711,17 @@ export class SessionService {
   }
 
   private mapBackendListItem(s: any): ChatSession {
+    const surfaceFields = normalizeChatSessionSurface(s.surface, s.document_id || s.documentId || null);
     return {
       id: s.id || s.session_id,
       title: s.title || 'New Chat',
       messages: [],
       createdAt: this.parseUtcTimestamp(s.created_at || s.createdAt),
       updatedAt: this.parseUtcTimestamp(s.updated_at || s.updatedAt),
-      documentId: s.document_id || s.documentId || null,
+      documentId: surfaceFields.documentId,
       activeContext: s.active_context || s.activeContext || null,
       scopeRevision: Number(s.scope_revision ?? s.scopeRevision ?? s.active_context?.revision ?? s.activeContext?.revision ?? 0),
-      surface: s.surface || 'ask_ai',
+      surface: surfaceFields.surface,
       messageCount: Number(s.message_count || s.messageCount || 0),
       lastMessagePreview: s.last_message_preview || s.lastMessagePreview || null,
       isHydrated: false,
@@ -769,6 +781,7 @@ export class SessionService {
 
   private sanitizeSession(session: ChatSession): ChatSession {
     const messages = (session.messages || []).filter(m => !m.isLoading);
+    const surfaceFields = normalizeChatSessionSurface(session.surface, session.documentId);
     return {
       ...session,
       messages,
@@ -776,7 +789,8 @@ export class SessionService {
       lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(messages),
       activeContext: session.activeContext ?? null,
       scopeRevision: session.scopeRevision ?? session.activeContext?.revision ?? 0,
-      surface: session.surface || 'ask_ai',
+      documentId: surfaceFields.documentId,
+      surface: surfaceFields.surface,
     };
   }
 
@@ -796,7 +810,8 @@ export class SessionService {
             ...m,
             timestamp: new Date(m.timestamp)
           }))
-        })).filter((s: ChatSession) => !!s.id);
+        })).map((session: ChatSession) => this.sanitizeSession(session))
+          .filter((s: ChatSession) => !!s.id);
       }
     } catch (e) {
       console.error('Failed to load sessions from localStorage:', e);
@@ -885,16 +900,10 @@ export class SessionService {
   }
 
   private isSessionListVisible(
-    sessionId: string | undefined | null,
     documentId: string | undefined | null,
+    surface: string | undefined | null = 'ask_ai',
   ): boolean {
-    if (documentId) {
-      return false;
-    }
-    if (!sessionId) {
-      return true;
-    }
-    return true;
+    return isMainAskAiSession(surface, documentId);
   }
 
   private publishSessionEvent(type: SessionEventType, sessionId?: string): void {
