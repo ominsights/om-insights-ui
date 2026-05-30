@@ -579,15 +579,7 @@ export class SessionService {
    * sidebar order stable.
    */
   updateLocalSession(session: ChatSession, moveToTop: boolean = false, options: { persist?: boolean; broadcast?: boolean } = {}): void {
-    const persistedMessages = (session.messages || []).filter(m => !m.isLoading);
-    const surfaceFields = normalizeChatSessionSurface(session.surface, session.documentId);
-    const uiSession: ChatSession = {
-      ...session,
-      documentId: surfaceFields.documentId,
-      surface: surfaceFields.surface,
-      messageCount: session.messageCount ?? persistedMessages.length,
-      lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(persistedMessages),
-    };
+    const uiSession = this.sessionForUiState(session);
     this._sessions.update(sessions => {
       const idx = sessions.findIndex(s => s.id === uiSession.id);
       if (idx >= 0) {
@@ -641,15 +633,27 @@ export class SessionService {
       this.updateLocalSession(nextSession, false);
       return;
     }
-    const sanitized = this.sanitizeSession(nextSession);
+    const uiSession = this.sessionForUiState(nextSession);
     this._sessions.update(sessions => {
-      const withoutPrevious = sessions.filter(session => session.id !== previousId && session.id !== sanitized.id);
-      return [sanitized, ...withoutPrevious];
+      const withoutPrevious = sessions.filter(session => session.id !== previousId && session.id !== uiSession.id);
+      return [uiSession, ...withoutPrevious];
     });
     this._sessionRequests.delete(previousId);
     this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
-    this.publishSessionEvent('updated', sanitized.id);
+    this.publishSessionEvent('updated', uiSession.id);
+  }
+
+  private sessionForUiState(session: ChatSession): ChatSession {
+    const persistedMessages = (session.messages || []).filter(m => !m.isLoading);
+    const surfaceFields = normalizeChatSessionSurface(session.surface, session.documentId);
+    return {
+      ...session,
+      documentId: surfaceFields.documentId,
+      surface: surfaceFields.surface,
+      messageCount: session.messageCount ?? persistedMessages.length,
+      lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(persistedMessages),
+    };
   }
 
   // ============================================================================

@@ -257,8 +257,11 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
         this.persistMessages();
       },
       error: (err) => {
+        const normalizedError = this.queryService.normalizeError(err);
+        this.sessionId = normalizedError.sessionId || this.sessionId;
+        this.scopeRevision = normalizedError.scopeRevision ?? normalizedError.activeContext?.revision ?? this.scopeRevision;
         this.messages.update(msgs => msgs.filter(m => !m.isLoading));
-        this.error.set(this.queryService.normalizeError(err).message);
+        this.error.set(normalizedError.message);
       }
     });
   }
