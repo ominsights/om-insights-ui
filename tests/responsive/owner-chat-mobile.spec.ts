@@ -167,6 +167,133 @@ test.describe('owner chat mobile drawer', () => {
     expect(payload.record_scope).toBeUndefined();
     expect(String(payload.session_id || '')).not.toContain('record_chat_legal_matter_matter_alpha');
     expect(payload.selected_context).toMatchObject({ action: 'clear', mode: 'general' });
+
+    await expect(page.getByPlaceholder(/ask a question/i)).toHaveValue('');
+    await page.getByPlaceholder(/ask a question/i).fill('Continue generally');
+    const followUpRequestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    const followUpPayload = (await followUpRequestPromise).postDataJSON();
+
+    expect(followUpPayload.selected_context).toBeUndefined();
+  });
+
+  test('scope conflict updates the retry snapshot to the latest canonical session scope', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+    }
+
+    const payloads: Record<string, any>[] = [];
+    await page.route('**/v1/query', async route => {
+      const payload = route.request().postDataJSON();
+      payloads.push(payload);
+      if (payloads.length === 1) {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: false,
+            data: null,
+            message: 'This chat context changed in another tab. Review the active context and try again.',
+            error: {
+              code: 'SESSION_SCOPE_CHANGED',
+              message: 'This chat context changed in another tab. Review the active context and try again.',
+              details: {
+                session_id: 'session_conflict_recovered',
+                scope_revision: 7,
+                active_context: {
+                  mode: 'record',
+                  revision: 7,
+                  record: {
+                    domain: 'legal',
+                    kind: 'matter',
+                    id: 'matter_alpha',
+                    label: 'Alpha Recovery Matter',
+                    linked_document_count: 2,
+                  },
+                  documents: { ids: [], labels: [] },
+                  knowledge: { entry_ids: [], labels: [] },
+                  origin: 'record_route',
+                },
+              },
+            },
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            schema_version: 'query_response.v1',
+            request_id: 'req_retry_recovered',
+            trace_id: 'trace_retry_recovered',
+            session_id: 'session_conflict_recovered',
+            active_context: {
+              mode: 'record',
+              revision: 8,
+              record: {
+                domain: 'legal',
+                kind: 'matter',
+                id: 'matter_alpha',
+                label: 'Alpha Recovery Matter',
+                linked_document_count: 2,
+              },
+              documents: { ids: [], labels: [] },
+              knowledge: { entry_ids: [], labels: [] },
+              origin: 'record_route',
+            },
+            scope_revision: 8,
+            response: 'Recovered with latest scope.',
+            response_mode: 'detailed',
+            tools_used: [],
+            sources: [],
+            execution_warnings: [],
+            structured_data: null,
+          },
+        }),
+      });
+    });
+
+    await page.goto(`${ownerChatRoute.path}?matter_id=matter_alpha&matter_title=Alpha%20Recovery%20Matter&linked_documents=0`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    await page.getByPlaceholder(/ask a question/i).fill('Who is respondent 2?');
+    await page.getByRole('button', { name: /send message/i }).click();
+    await expect(page.getByText(/This chat context changed in another tab/i)).toBeVisible();
+
+    await page.getByRole('button', { name: /try this query again/i }).click();
+    await expect(page.getByText(/Recovered with latest scope/i)).toBeVisible();
+
+    expect(payloads[1].session_id).toBe('session_conflict_recovered');
+    expect(payloads[1].client_session_id).toBeUndefined();
+    expect(payloads[1].selected_context).toMatchObject({
+      action: 'replace',
+      mode: 'record',
+      expected_scope_revision: 7,
+      record: { domain: 'legal', kind: 'matter', id: 'matter_alpha' },
+    });
+
+    await page.getByPlaceholder(/ask a question/i).fill('Continue with the same matter');
+    const nextScopedRequestPromise = queryRequest(page);
+    await page.getByRole('button', { name: /send message/i }).click();
+    const nextScopedPayload = (await nextScopedRequestPromise).postDataJSON();
+
+    expect(nextScopedPayload.session_id).toBe('session_conflict_recovered');
+    expect(nextScopedPayload.client_session_id).toBeUndefined();
+    expect(nextScopedPayload.selected_context).toMatchObject({
+      action: 'replace',
+      mode: 'record',
+      expected_scope_revision: 8,
+      record: { domain: 'legal', kind: 'matter', id: 'matter_alpha' },
+    });
   });
 
   test('composer keeps selected tools readable when scope switches from record to document', async ({ page }) => {

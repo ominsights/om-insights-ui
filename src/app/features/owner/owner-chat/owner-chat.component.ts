@@ -1665,6 +1665,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           ),
           updatedAt: new Date()
         }));
+        this.markSubmittedClearContextAccepted(originComposerStateKey, targetSessionId, selectedContext);
         // Save the session that received the response (not the active one)
         this.saveSession(targetSessionId);
         if (this.activeSessionId() === targetSessionId) {
@@ -1677,22 +1678,33 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           return;
         }
         const normalizedError = this.queryService.normalizeError(err);
-        this.updateSession(querySessionId, session => ({
+        const targetSessionId = this.reconcileQuerySessionId(
+          querySessionId,
+          normalizedError.sessionId || querySessionId,
+          normalizedError.activeContext || null,
+        );
+        this.applyRecoveredActiveContext(targetSessionId, normalizedError);
+        const errorRetrySnapshot = this.retrySnapshotForError(retrySnapshot, targetSessionId, normalizedError);
+        this.updateSession(targetSessionId, session => ({
           ...session,
+          activeContext: normalizedError.activeContext || session.activeContext || null,
+          scopeRevision: normalizedError.scopeRevision ?? normalizedError.activeContext?.revision ?? session.scopeRevision,
+          isTemporary: normalizedError.sessionId ? false : session.isTemporary,
+          clientSessionId: normalizedError.sessionId ? undefined : session.clientSessionId,
           messages: session.messages.map(m => m.isLoading ? {
             id: `msg_${Date.now()}_error`,
             role: 'assistant' as const,
             content: normalizedError.message,
             timestamp: new Date(),
             isError: true,
-            retrySnapshot,
+            retrySnapshot: errorRetrySnapshot,
             idempotencyKey,
             traceId: normalizedError.traceId,
           } : m),
           updatedAt: new Date()
         }));
-        this.saveSession(querySessionId);
-        if (this.activeSessionId() === querySessionId) {
+        this.saveSession(targetSessionId);
+        if (this.activeSessionId() === targetSessionId) {
           this.error.set(null);
         }
       },
@@ -1754,6 +1766,57 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       this.currentComposerStateKey = nextComposerKey;
     }
     return responseSessionId;
+  }
+
+  private applyRecoveredActiveContext(
+    sessionId: string,
+    normalizedError: { activeContext?: AskAiActiveContext; scopeRevision?: number },
+  ): void {
+    const activeContext = normalizedError.activeContext;
+    if (!activeContext) {
+      return;
+    }
+    const seeded = seedComposerStateFromActiveContext(activeContext, this.knowledgeEntries());
+    this.patchComposerStateKey(this.composerStateKeyForSession(sessionId), {
+      selectedDocument: cloneSelectedDocument(seeded.selectedDocument || null),
+      recordScope: cloneRecordScope(seeded.recordScope || null),
+      workspaceSearchSelected: seeded.workspaceSearchSelected === true,
+      selectedKnowledgeEntries: (seeded.selectedKnowledgeEntries || []).map(entry => ({ ...entry })),
+      contextClearRequested: false,
+      scopeClarification: null,
+    }, { applyIfCurrent: true });
+  }
+
+  private retrySnapshotForError(
+    snapshot: QueryRetrySnapshot,
+    sessionId: string,
+    normalizedError: { scopeRevision?: number },
+  ): QueryRetrySnapshot {
+    const selectedContext = snapshot.selectedContext
+      ? {
+          ...snapshot.selectedContext,
+          ...(normalizedError.scopeRevision !== undefined ? { expected_scope_revision: normalizedError.scopeRevision } : {}),
+        }
+      : undefined;
+    return {
+      ...snapshot,
+      sessionId,
+      ...(selectedContext ? { selectedContext } : {}),
+    };
+  }
+
+  private markSubmittedClearContextAccepted(
+    originComposerStateKey: string,
+    sessionId: string,
+    selectedContext: AskAiSelectedContextMutation | undefined,
+  ): void {
+    if (selectedContext?.action !== 'clear') {
+      return;
+    }
+    this.patchComposerStateKey(originComposerStateKey, { contextClearRequested: false });
+    this.patchComposerStateKey(this.composerStateKeyForSession(sessionId), {
+      contextClearRequested: false,
+    }, { applyIfCurrent: true });
   }
 
   retryMessage(message: ChatMessage): void {
@@ -1847,8 +1910,18 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             query: snapshot.query,
             selectedTools: snapshot.selectedTools
           });
-          this.updateSession(sessionId, session => ({
+          const responseSessionId = normalized?.sessionId || response.data?.session_id || sessionId;
+          const targetSessionId = this.reconcileQuerySessionId(
+            sessionId,
+            responseSessionId,
+            normalized?.activeContext || response.data?.active_context || null,
+          );
+          this.updateSession(targetSessionId, session => ({
             ...session,
+            activeContext: normalized?.activeContext || response.data?.active_context || session.activeContext || null,
+            scopeRevision: normalized?.scopeRevision ?? response.data?.scope_revision ?? session.scopeRevision,
+            isTemporary: false,
+            clientSessionId: undefined,
             messages: session.messages.map(m =>
               m.id === message.id ? {
                 id: `msg_${Date.now()}_response`,
@@ -1871,8 +1944,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             ),
             updatedAt: new Date()
           }));
-          this.saveSession(sessionId);
-          if (this.activeSessionId() === sessionId) {
+          this.markSubmittedClearContextAccepted(
+            this.composerStateKeyForSession(targetSessionId),
+            targetSessionId,
+            snapshot.selectedContext,
+          );
+          this.saveSession(targetSessionId);
+          if (this.activeSessionId() === targetSessionId) {
             this.shouldScrollToBottom = true;
           }
         },
@@ -1884,8 +1962,19 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           this.markPerf(retryEndMark);
           this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
           const normalizedError = this.queryService.normalizeError(err);
-          this.updateSession(sessionId, session => ({
+          const targetSessionId = this.reconcileQuerySessionId(
+            sessionId,
+            normalizedError.sessionId || sessionId,
+            normalizedError.activeContext || null,
+          );
+          this.applyRecoveredActiveContext(targetSessionId, normalizedError);
+          const errorRetrySnapshot = this.retrySnapshotForError(snapshot, targetSessionId, normalizedError);
+          this.updateSession(targetSessionId, session => ({
             ...session,
+            activeContext: normalizedError.activeContext || session.activeContext || null,
+            scopeRevision: normalizedError.scopeRevision ?? normalizedError.activeContext?.revision ?? session.scopeRevision,
+            isTemporary: normalizedError.sessionId ? false : session.isTemporary,
+            clientSessionId: normalizedError.sessionId ? undefined : session.clientSessionId,
             messages: session.messages.map(m =>
               m.id === message.id ? {
                 ...m,
@@ -1893,44 +1982,44 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
                 timestamp: new Date(),
                 isLoading: false,
                 isError: true,
-                retrySnapshot: snapshot,
+                retrySnapshot: errorRetrySnapshot,
                 traceId: normalizedError.traceId,
               } : m
             ),
             updatedAt: new Date()
-      }));
-      this.saveSession(sessionId);
-      if (this.activeSessionId() === sessionId) {
-        this.error.set(null);
-      }
-    },
-    complete: () => {
-      if (handled) {
-        return;
-      }
-      this.markPerf(retryEndMark);
-      this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
-      const messageText = 'The retry was cancelled before it completed.';
-      this.updateSession(sessionId, session => ({
-        ...session,
-        messages: session.messages.map(m =>
-          m.id === message.id ? {
-            ...m,
-            content: messageText,
-            timestamp: new Date(),
-            isLoading: false,
-            isError: true,
-            retrySnapshot: snapshot,
-          } : m
-        ),
-        updatedAt: new Date()
-      }));
-      this.saveSession(sessionId);
-      if (this.activeSessionId() === sessionId) {
-        this.error.set(null);
-      }
-    }
-  });
+          }));
+          this.saveSession(targetSessionId);
+          if (this.activeSessionId() === targetSessionId) {
+            this.error.set(null);
+          }
+        },
+        complete: () => {
+          if (handled) {
+            return;
+          }
+          this.markPerf(retryEndMark);
+          this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
+          const messageText = 'The retry was cancelled before it completed.';
+          this.updateSession(sessionId, session => ({
+            ...session,
+            messages: session.messages.map(m =>
+              m.id === message.id ? {
+                ...m,
+                content: messageText,
+                timestamp: new Date(),
+                isLoading: false,
+                isError: true,
+                retrySnapshot: snapshot,
+              } : m
+            ),
+            updatedAt: new Date()
+          }));
+          this.saveSession(sessionId);
+          if (this.activeSessionId() === sessionId) {
+            this.error.set(null);
+          }
+        }
+      });
   }
 
   isRetryingMessage(message: ChatMessage): boolean {

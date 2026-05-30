@@ -22,9 +22,9 @@ import {
   TokenUsageSummary,
   CacheMetadata,
   ContextStrategy,
-  QueryErrorContext
 } from '@core/models/tool.model';
 import { IdentityScopeService } from './identity-scope.service';
+import { normalizeQueryError, NormalizedQueryError } from './query-error-normalizer';
 
 export interface QueryHistoryItem {
   id: string;
@@ -52,12 +52,6 @@ export interface NormalizedQueryResult {
   sessionId?: string;
   activeContext?: AskAiActiveContext;
   scopeRevision?: number;
-}
-
-export interface NormalizedQueryError {
-  message: string;
-  traceId?: string;
-  errorContext?: QueryErrorContext;
 }
 
 export interface QueryOptions {
@@ -253,45 +247,7 @@ export class QueryService {
   }
 
   normalizeError(error: any): NormalizedQueryError {
-    const payload = error?.error;
-    const detail = payload?.detail;
-    const traceId = payload?.trace_id || detail?.trace_id;
-    const errorContext = payload?.error_context || detail?.error_context;
-    const nestedError = payload?.error && typeof payload.error === 'object' ? payload.error : null;
-
-    const rawMessage =
-      (typeof payload?.error === 'string' ? payload.error : null) ||
-      (typeof nestedError?.message === 'string' ? nestedError.message : null) ||
-      (typeof payload?.message === 'string' ? payload.message : null) ||
-      (typeof detail?.message === 'string' ? detail.message : null) ||
-      (typeof error?.message === 'string' ? error.message : null) ||
-      null;
-
-    const message = this.sanitizeErrorMessage(rawMessage);
-
-    return {
-      message,
-      traceId,
-      errorContext
-    };
-  }
-
-  private sanitizeErrorMessage(rawMessage: string | null): string {
-    // Defense-in-depth only. Business Service still owns typed, safe user-facing errors.
-    const fallback = 'Something went wrong. Please try again.';
-    const message = rawMessage?.replace(/\s+/g, ' ').trim();
-
-    if (!message) {
-      return fallback;
-    }
-
-    const unsafePattern = /traceback|stack trace|mongodb|mongo|redis|postgres|mysql|sqlalchemy|pymongo|localhost|127\.0\.0\.1|0\.0\.0\.0|internal server|connection string|execute-api|amazonaws|arn:aws|access[_-]?key|secret|\.py\b|\.ts\b|\bat\s+[\w.$<>]+\s*\(/i;
-
-    if (unsafePattern.test(message)) {
-      return fallback;
-    }
-
-    return message.length > 200 ? `${message.slice(0, 200)}...` : message;
+    return normalizeQueryError(error);
   }
 
   // ============================================================================
