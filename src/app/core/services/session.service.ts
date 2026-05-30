@@ -29,7 +29,8 @@ import {
   TokenUsageSummary,
   CacheMetadata,
   ContextStrategy,
-  QueryRecordScope,
+  AskAiActiveContext,
+  AskAiSelectedContextMutation,
   ResponseMode,
   ToolSideEffect
 } from '@core/models/tool.model';
@@ -38,13 +39,8 @@ export interface QueryRetrySnapshot {
   query: string;
   selectedTools: string[];
   selectedToolSideEffects: ToolSideEffect[];
-  recordScope?: QueryRecordScope | null;
-  documentId?: string | null;
-  documentFilename?: string | null;
-  documentFilenames?: string[];
-  workspaceSearchIntent?: boolean;
   responseMode?: ResponseMode;
-  kbEntryIds?: string[];
+  selectedContext?: AskAiSelectedContextMutation;
   sessionId: string;
   idempotencyKey: string;
   createdAt: string;
@@ -80,6 +76,11 @@ export interface ChatSession {
   createdAt: Date;
   updatedAt: Date;
   documentId?: string | null;
+  activeContext?: AskAiActiveContext | null;
+  scopeRevision?: number;
+  surface?: string;
+  clientSessionId?: string;
+  isTemporary?: boolean;
   messageCount?: number;
   lastMessagePreview?: string | null;
   isHydrated?: boolean;
@@ -97,7 +98,6 @@ export interface SessionSummary {
 
 interface SessionLoadOptions {
   forceRefresh?: boolean;
-  includeRecordScoped?: boolean;
 }
 
 type SessionEventType = 'created' | 'updated' | 'deleted' | 'synced';
@@ -158,12 +158,11 @@ export class SessionService {
 
   /**
    * Load sessions from Backend, with local storage fallback.
-   * Excludes scoped chat sessions from the general Ask AI sidebar.
+   * Excludes document-modal chat sessions from the general Ask AI sidebar.
    */
   loadSessions(options: SessionLoadOptions = {}): Observable<ChatSession[]> {
     const allCachedSessions = this._sessions();
-    const includeRecordScoped = options.includeRecordScoped ?? true;
-    const cachedSessions = this.listVisibleSessions(allCachedSessions, includeRecordScoped);
+    const cachedSessions = this.listVisibleSessions(allCachedSessions);
     if (!options.forceRefresh && cachedSessions.length > 0 && this.hasFreshSessionCache()) {
       this._isLoading.set(false);
       return of(cachedSessions);
@@ -176,18 +175,16 @@ export class SessionService {
     this._isLoading.set(true);
     this.markPerf('ask_ai.session_list.start');
 
-    const params = new HttpParams()
-      .set('limit', '20')
-      .set('include_record_scoped', includeRecordScoped ? 'true' : 'false');
+    const params = new HttpParams().set('limit', '20');
     const request$ = this.http.get<{success: boolean, sessions: any[], total: number}>(`${this.apiUrl}/sessions`, { params }).pipe(
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(res => {
         const backendSessions = (res.sessions || [])
-          .filter(s => this.isSessionListVisible(s.id, s.document_id, includeRecordScoped))
+          .filter(s => this.isSessionListVisible(s.id, s.document_id))
           .map(s => this.mapBackendListItem(s));
         const merged = this.mergeSessionList(backendSessions);
         if (merged.length === 0) {
-          return this.listVisibleSessions(this.loadFromLocalStorage(), includeRecordScoped);
+          return this.listVisibleSessions(this.loadFromLocalStorage());
         }
         return merged;
       }),
@@ -195,7 +192,7 @@ export class SessionService {
       map(sessions => sessions.slice(0, 20)),
       map(sessions => {
         if (this.identityScope.isCurrent(scope)) {
-          this._sessions.set(this.withPreservedScopedSessions(sessions));
+          this._sessions.set(this.withPreservedAuxiliarySessions(sessions));
           this._sessionsFetchedAt = Date.now();
         }
         return sessions;
@@ -205,9 +202,9 @@ export class SessionService {
           'SessionService: Failed to load sessions from backend, falling back to localStorage',
           err
         );
-        const local = this.listVisibleSessions(this.loadFromLocalStorage(), includeRecordScoped);
+        const local = this.listVisibleSessions(this.loadFromLocalStorage());
         if (this.identityScope.isCurrent(scope)) {
-          this._sessions.set(this.withPreservedScopedSessions(local));
+          this._sessions.set(this.withPreservedAuxiliarySessions(local));
           this._sessionsFetchedAt = Date.now();
         }
         return of(local);
@@ -252,12 +249,8 @@ export class SessionService {
     this.markSessionHydrating(sessionId, true);
     this.markPerf('ask_ai.session_hydration.start');
 
-    const params = this.isScopedChatSession(sessionId)
-      ? new HttpParams().set('allow_missing_scoped', 'true')
-      : undefined;
     const request$ = this.http.get<{success: boolean, session: any}>(
       `${this.apiUrl}/sessions/${sessionId}`,
-      params ? { params } : {}
     ).pipe(
       timeout(SESSION_HYDRATE_TIMEOUT_MS),
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
@@ -274,12 +267,6 @@ export class SessionService {
       catchError((err) => {
         const sessions = this.loadFromLocalStorage();
         const local = sessions.find(s => s.id === sessionId) || null;
-        if (this.isExpectedMissingScopedSession(sessionId, err)) {
-          if (local && this.identityScope.isCurrent(scope)) {
-            this.updateLocalSession(local);
-          }
-          return of(local);
-        }
         this.logSessionFallback(
           `SessionService: Failed to fetch session ${sessionId}, falling back to localStorage`,
           err
@@ -307,6 +294,30 @@ export class SessionService {
     return request$;
   }
 
+  getDocumentSession(documentId: string): Observable<ChatSession | null> {
+    const scope = this.identityScope.capture();
+    const local = this.loadFromLocalStorage().find(session => session.documentId === documentId) || null;
+    const params = new HttpParams()
+      .set('document_id', documentId)
+      .set('limit', '1');
+
+    return this.http.get<{ success: boolean; sessions: any[]; total: number }>(`${this.apiUrl}/sessions`, { params }).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
+      switchMap(res => {
+        const first = (res.sessions || [])[0];
+        const sessionId = first?.id || first?.session_id;
+        return sessionId ? this.getSession(sessionId) : of(local);
+      }),
+      catchError(err => {
+        this.logSessionFallback(
+          `SessionService: Failed to fetch document session ${documentId}, falling back to localStorage`,
+          err
+        );
+        return of(local);
+      })
+    );
+  }
+
   ensureSessionHydrated(sessionId: string): Observable<ChatSession | null> {
     const existing = this._sessions().find(s => s.id === sessionId);
     if (existing?.isHydrated) {
@@ -315,38 +326,19 @@ export class SessionService {
     return this.getSession(sessionId);
   }
 
-  private isExpectedMissingScopedSession(sessionId: string, err: unknown): boolean {
-    if (!this.isScopedChatSession(sessionId)) {
-      return false;
-    }
-    const error = err as { message?: string; name?: string; status?: number } | null;
-    return error?.status === 404
-      || error?.name === 'TimeoutError'
-      || /timeout/i.test(error?.message || '');
+  private listVisibleSessions(sessions: ChatSession[]): ChatSession[] {
+    return sessions.filter(session => this.isSessionListVisible(session.id, session.documentId));
   }
 
-  private isScopedChatSession(sessionId: string | undefined | null): boolean {
-    return !!sessionId && (
-      sessionId.startsWith('doc_chat_') ||
-      sessionId.startsWith('matter_chat_') ||
-      sessionId.startsWith('project_chat_') ||
-      sessionId.startsWith('record_chat_')
-    );
+  private auxiliarySessions(sessions: ChatSession[]): ChatSession[] {
+    return sessions.filter(session => !!session.documentId || !!session.isTemporary);
   }
 
-  private listVisibleSessions(sessions: ChatSession[], includeRecordScoped: boolean): ChatSession[] {
-    return sessions.filter(session => this.isSessionListVisible(session.id, session.documentId, includeRecordScoped));
-  }
-
-  private scopedSessions(sessions: ChatSession[]): ChatSession[] {
-    return sessions.filter(session => this.isScopedChatSession(session.id) || !!session.documentId);
-  }
-
-  private withPreservedScopedSessions(nonScopedSessions: ChatSession[]): ChatSession[] {
+  private withPreservedAuxiliarySessions(nonScopedSessions: ChatSession[]): ChatSession[] {
     const nextIds = new Set(nonScopedSessions.map(session => session.id));
-    const scoped = this.scopedSessions(this._sessions())
+    const auxiliary = this.auxiliarySessions(this._sessions())
       .filter(session => !nextIds.has(session.id));
-    return [...nonScopedSessions, ...scoped];
+    return [...nonScopedSessions, ...auxiliary];
   }
 
   /**
@@ -384,7 +376,8 @@ export class SessionService {
       })),
       created_at: sanitizedSession.createdAt,
       updated_at: sanitizedSession.updatedAt,
-      document_id: sanitizedSession.documentId
+      document_id: sanitizedSession.documentId,
+      surface: sanitizedSession.surface || 'ask_ai'
     };
 
     return this.http.put<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sanitizedSession.id}`, payload).pipe(
@@ -481,16 +474,15 @@ export class SessionService {
 
     // First, fetch the session list from backend to know which already exist
     const scope = this.identityScope.capture();
-    const params = new HttpParams()
-      .set('limit', '50')
-      .set('include_record_scoped', 'true');
+    const params = new HttpParams().set('limit', '50');
     return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`, { params }).pipe(
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       switchMap(res => {
         const backendIds = new Set((res.sessions || []).map((s: any) => s.id));
 
-        // Only sync sessions that are NOT already on the backend
-        const localOnly = localSessions.filter(s => !backendIds.has(s.id));
+        // Only sync durable local sessions that are NOT already on the backend.
+        // Browser-local query placeholders are reconciled by /v1/query.
+        const localOnly = localSessions.filter(s => !s.isTemporary && !backendIds.has(s.id));
 
         if (localOnly.length === 0) {
           if (this.identityScope.isCurrent(scope)) {
@@ -524,7 +516,9 @@ export class SessionService {
             is_error: m.isError
           })),
           created_at: s.createdAt,
-          updated_at: s.updatedAt
+          updated_at: s.updatedAt,
+          document_id: s.documentId,
+          surface: s.surface || 'ask_ai'
         }));
 
         return this.http.post<{success: boolean, synced_count: number}>(`${this.apiUrl}/sessions/sync`, payloads).pipe(
@@ -632,6 +626,22 @@ export class SessionService {
     this.publishSessionEvent('updated', sessionId);
   }
 
+  replaceLocalSessionId(previousId: string, nextSession: ChatSession): void {
+    if (!previousId || previousId === nextSession.id) {
+      this.updateLocalSession(nextSession, false);
+      return;
+    }
+    const sanitized = this.sanitizeSession(nextSession);
+    this._sessions.update(sessions => {
+      const withoutPrevious = sessions.filter(session => session.id !== previousId && session.id !== sanitized.id);
+      return [sanitized, ...withoutPrevious];
+    });
+    this._sessionRequests.delete(previousId);
+    this._sessionsFetchedAt = Date.now();
+    this.saveToLocalStorage(this._sessions());
+    this.publishSessionEvent('updated', sanitized.id);
+  }
+
   // ============================================================================
   // Private Helpers
   // ============================================================================
@@ -657,6 +667,9 @@ export class SessionService {
       createdAt: this.parseUtcTimestamp(s.created_at || s.createdAt),
       updatedAt: this.parseUtcTimestamp(s.updated_at || s.updatedAt),
       documentId: s.document_id || s.documentId || null,
+      activeContext: s.active_context || s.activeContext || null,
+      scopeRevision: Number(s.scope_revision ?? s.scopeRevision ?? s.active_context?.revision ?? s.activeContext?.revision ?? 0),
+      surface: s.surface || 'ask_ai',
       messageCount: (s.messages || []).length,
       lastMessagePreview: this.previewFromMessages(s.messages || []),
       isHydrated: true,
@@ -694,6 +707,9 @@ export class SessionService {
       createdAt: this.parseUtcTimestamp(s.created_at || s.createdAt),
       updatedAt: this.parseUtcTimestamp(s.updated_at || s.updatedAt),
       documentId: s.document_id || s.documentId || null,
+      activeContext: s.active_context || s.activeContext || null,
+      scopeRevision: Number(s.scope_revision ?? s.scopeRevision ?? s.active_context?.revision ?? s.activeContext?.revision ?? 0),
+      surface: s.surface || 'ask_ai',
       messageCount: Number(s.message_count || s.messageCount || 0),
       lastMessagePreview: s.last_message_preview || s.lastMessagePreview || null,
       isHydrated: false,
@@ -718,6 +734,9 @@ export class SessionService {
       return {
         ...item,
         messages: existingHasMessages ? existing.messages : [],
+        activeContext: item.activeContext ?? existing.activeContext ?? null,
+        scopeRevision: item.scopeRevision ?? existing.scopeRevision ?? 0,
+        surface: item.surface ?? existing.surface ?? 'ask_ai',
         isHydrated: !!existing.isHydrated || existingHasMessages,
         isHydrating: false,
         hydrateError: false,
@@ -755,6 +774,9 @@ export class SessionService {
       messages,
       messageCount: session.messageCount ?? messages.length,
       lastMessagePreview: session.lastMessagePreview ?? this.previewFromMessages(messages),
+      activeContext: session.activeContext ?? null,
+      scopeRevision: session.scopeRevision ?? session.activeContext?.revision ?? 0,
+      surface: session.surface || 'ask_ai',
     };
   }
 
@@ -856,28 +878,21 @@ export class SessionService {
     this._sessionRequests.clear();
     this._sessionsFetchedAt = 0;
 
-    const localSessions = this.listVisibleSessions(this.loadFromLocalStorage(), true)
+    const localSessions = this.listVisibleSessions(this.loadFromLocalStorage())
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .slice(0, 20);
-    this._sessions.set(this.withPreservedScopedSessions(localSessions));
+    this._sessions.set(this.withPreservedAuxiliarySessions(localSessions));
   }
 
   private isSessionListVisible(
     sessionId: string | undefined | null,
     documentId: string | undefined | null,
-    includeRecordScoped: boolean,
   ): boolean {
     if (documentId) {
       return false;
     }
     if (!sessionId) {
       return true;
-    }
-    if (sessionId.startsWith('doc_chat_') || sessionId.startsWith('matter_chat_') || sessionId.startsWith('project_chat_')) {
-      return false;
-    }
-    if (sessionId.startsWith('record_chat_')) {
-      return includeRecordScoped;
     }
     return true;
   }

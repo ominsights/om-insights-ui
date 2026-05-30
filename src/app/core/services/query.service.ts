@@ -16,15 +16,14 @@ import {
   QueryResponse,
   ResponseMode,
   DataType,
-  QueryRecordScope,
+  AskAiActiveContext,
+  AskAiSelectedContextMutation,
   SourceRef,
   TokenUsageSummary,
   CacheMetadata,
   ContextStrategy,
   QueryErrorContext
 } from '@core/models/tool.model';
-import { AuthService } from './auth.service';
-import { BusinessService } from './business.service';
 import { IdentityScopeService } from './identity-scope.service';
 
 export interface QueryHistoryItem {
@@ -50,6 +49,9 @@ export interface NormalizedQueryResult {
   structuredData?: Record<string, unknown> | null;
   requestId?: string;
   traceId?: string;
+  sessionId?: string;
+  activeContext?: AskAiActiveContext;
+  scopeRevision?: number;
 }
 
 export interface NormalizedQueryError {
@@ -59,18 +61,14 @@ export interface NormalizedQueryError {
 }
 
 export interface QueryOptions {
-  tools?: string[];
   responseMode?: ResponseMode;
   dataType?: DataType;
   debug?: boolean;
-  record_scope?: QueryRecordScope; // Generic user-selected record boundary; BS resolves trusted scope.
-  document_id?: string;    // Scope retrieval to a single document's chunks
-  session_id?: string;     // Override session ID for backend persistence
+  selected_context?: AskAiSelectedContextMutation;
+  selected_tools?: string[];
+  client_session_id?: string;
+  session_id?: string;     // Canonical BS session ID when known.
   idempotency_key?: string; // Reused for explicit user retry of the same request
-  document_filenames?: string[];  // Explicitly selected document filenames; not a passive uploaded-doc inventory
-  document_scope_origin?: 'selected_document' | 'document_chat' | 'explicit_user_selection';
-  kb_entry_ids?: string[]; // Knowledge Base entries to inject into this query
-  workspace_search_intent?: boolean; // Explicit user intent to search all workspace documents.
 }
 
 @Injectable({
@@ -78,8 +76,6 @@ export interface QueryOptions {
 })
 export class QueryService {
   private readonly http = inject(HttpClient);
-  private readonly authService = inject(AuthService);
-  private readonly businessService = inject(BusinessService);
   private readonly identityScope = inject(IdentityScopeService);
   
   private readonly apiUrl = environment.apiUrl;
@@ -123,7 +119,7 @@ export class QueryService {
    * 
    * @param businessId - The business ID for context
    * @param query - The user's natural language query
-   * @param options - Optional query options (tools, responseMode, etc.)
+   * @param options - Optional query options (selected_tools, responseMode, etc.)
    */
   executeQuery(
     businessId: string,
@@ -134,35 +130,19 @@ export class QueryService {
     this._isQuerying.set(true);
 
     const responseMode = this.normalizeResponseMode(options?.responseMode);
-    const metadata: Record<string, unknown> = {};
-    if (options?.kb_entry_ids?.length) {
-      metadata['kb_entry_ids'] = options.kb_entry_ids;
-    }
-    if (options?.document_id) {
-      metadata['document_scope_origin'] = options.document_scope_origin || 'selected_document';
-    }
-    if (options?.workspace_search_intent === true) {
-      metadata['workspace_search_intent'] = true;
-    }
-    const scopedDocumentFilenames = options?.document_id
-      ? options.document_filenames?.filter(name => !!name?.trim())
-      : undefined;
-    const filters = options?.document_id
-      ? { document_id: options.document_id }
-      : undefined;
+    const selectedTools = options?.selected_tools;
+    const sessionId = options?.session_id || (options?.client_session_id ? undefined : this._currentSessionId() || undefined);
 
     const request: QueryRequest = {
       request_id: this.generateRequestId(),
-      session_id: options?.session_id || this._currentSessionId() || this.generateSessionId(),
+      session_id: sessionId,
+      client_session_id: options?.client_session_id,
       idempotency_key: options?.idempotency_key || this.generateIdempotencyKey(),
       query,
-      record_scope: options?.record_scope,
-      active_tools: options?.tools,
-      document_filenames: scopedDocumentFilenames?.length ? scopedDocumentFilenames : undefined,
+      selected_context: options?.selected_context,
+      selected_tools: selectedTools,
       response_mode: responseMode,
       data_type: options?.dataType,
-      filters,
-      metadata: Object.keys(metadata).length ? metadata : undefined,
       debug: options?.debug || false
     };
 
@@ -180,7 +160,7 @@ export class QueryService {
         }
         const normalized = this.normalizeResponse(response, {
           query,
-          selectedTools: options?.tools
+          selectedTools
         });
         if (normalized) {
           // Add to history
@@ -222,10 +202,10 @@ export class QueryService {
   }
 
   /**
-   * Start a new session with a debuggable, context-rich session ID.
+   * Clear the active canonical session. Business Service creates canonical IDs.
    */
   newSession(): void {
-    this._currentSessionId.set(this.generateSessionId());
+    this._currentSessionId.set('');
     this._queryHistory.set([]);
   }
 
@@ -236,7 +216,7 @@ export class QueryService {
     return this.executeQuery(
       businessId,
       historyItem.query,
-      historyItem.selected_tools?.length ? { tools: historyItem.selected_tools } : undefined
+      historyItem.selected_tools?.length ? { selected_tools: historyItem.selected_tools } : undefined
     );
   }
 
@@ -250,14 +230,7 @@ export class QueryService {
 
     const data = response.data;
     const selectedTools = [...(options?.selectedTools || [])];
-    const cache = data.cache ?? (
-      data.cache_hit !== undefined || data.cache_tier !== undefined
-        ? {
-            hit: !!data.cache_hit,
-            tier: data.cache_tier ?? null
-          }
-        : undefined
-    );
+    const cache = data.cache;
 
     return {
       query: options?.query || '',
@@ -272,7 +245,10 @@ export class QueryService {
       executionWarnings: [...(data.execution_warnings || [])],
       structuredData: data.structured_data ?? null,
       requestId: data.request_id,
-      traceId: data.trace_id
+      traceId: data.trace_id,
+      sessionId: data.session_id,
+      activeContext: data.active_context,
+      scopeRevision: data.scope_revision
     };
   }
 
@@ -321,21 +297,6 @@ export class QueryService {
   // ============================================================================
   // Private Helpers
   // ============================================================================
-
-  /**
-   * Generate an opaque client session key for UX continuity; Business Service scopes it by auth.
-   * Format: sess_{bizShort}_{userShort}_{timestamp}_{random}
-   * Example: sess_kumar_usr42_1713400000_a3f8k2m
-   */
-  private generateSessionId(): string {
-    const biz = this.businessService.currentBusiness()?.business_id;
-    const user = this.authService.currentUser()?.id;
-    const bizShort = biz ? biz.substring(0, 8) : 'nobiz';
-    const userShort = user ? user.substring(0, 6) : 'anon';
-    const ts = Math.floor(Date.now() / 1000); // Unix seconds (shorter than millis)
-    const rand = Math.random().toString(36).substring(2, 7);
-    return `sess_${bizShort}_${userShort}_${ts}_${rand}`;
-  }
 
   private generateRequestId(): string {
     return `req_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;

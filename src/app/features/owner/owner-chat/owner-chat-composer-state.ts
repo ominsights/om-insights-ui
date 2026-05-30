@@ -25,6 +25,7 @@ export interface ComposerSessionState {
   workspaceSearchSelected: boolean;
   selectedTools: SelectedTools;
   selectedKnowledgeEntries: KBEntry[];
+  contextClearRequested: boolean;
   answerProfile: AnswerProfile;
   scopeClarification: ScopeClarification | null;
 }
@@ -45,6 +46,7 @@ export function emptyComposerSessionState(overrides: Partial<ComposerSessionStat
     workspaceSearchSelected: false,
     selectedTools: [],
     selectedKnowledgeEntries: [],
+    contextClearRequested: false,
     answerProfile: 'auto',
     scopeClarification: null,
     ...overrides,
@@ -68,6 +70,7 @@ export function sanitizeComposerSessionState(
     workspaceSearchSelected,
     selectedTools: sanitizeSelectedToolsForState(state.selectedTools || [], boundaryState, options.tools),
     selectedKnowledgeEntries: sanitizeKnowledgeEntriesForState(state.selectedKnowledgeEntries || [], options.knowledgeEntries),
+    contextClearRequested: state.contextClearRequested === true,
     answerProfile: options.answerProfiles.includes(state.answerProfile) ? state.answerProfile : 'auto',
     scopeClarification,
   };
@@ -80,6 +83,7 @@ export function hasComposerIntent(state: ComposerSessionState): boolean {
     || state.workspaceSearchSelected
     || state.selectedTools.length > 0
     || state.selectedKnowledgeEntries.length > 0
+    || state.contextClearRequested
     || state.answerProfile !== 'auto'
     || !!state.scopeClarification;
 }
