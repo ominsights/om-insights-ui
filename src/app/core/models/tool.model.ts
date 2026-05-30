@@ -248,7 +248,16 @@ export interface AskAiSelectedContextMutation {
 export interface AskAiActiveContext {
   mode: AskAiSelectedContextMode;
   documents?: { ids?: string[]; labels?: string[] };
-  record?: (QueryRecordScope & { label?: string | null; linked_document_count?: number }) | null;
+  record?: (QueryRecordScope & {
+    label?: string | null;
+    linked_document_count?: number;
+    record_context_hash?: string | null;
+    record_context_version?: string | null;
+    record_context_revision?: number | null;
+    record_context_cached_at?: number | null;
+    record_context_source_types?: string[];
+    record_document_ids?: string[];
+  }) | null;
   knowledge?: { entry_ids?: string[]; labels?: string[] };
   origin?: string | null;
   revision?: number;
@@ -292,6 +301,11 @@ export interface ContextStrategyActual {
   record_scope_id?: string | null;
   record_context_source_count?: number;
   record_context_source_types?: string[];
+  record_context_hash?: string | null;
+  record_context_version?: string | null;
+  record_context_source?: 'request_payload' | 'stored_session_scope' | 'hot_session_memory' | 'none' | string | null;
+  record_context_memory_status?: 'stored' | 'hydrated' | 'miss' | 'stale_or_mismatch' | 'cleared' | 'disabled' | string | null;
+  record_context_age_seconds?: number | null;
   document_count?: number;
   document_intent_without_scope?: boolean;
   workspace_search_intent?: boolean;
