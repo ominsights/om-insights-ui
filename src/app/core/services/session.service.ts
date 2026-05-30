@@ -24,8 +24,9 @@ import {
 import { AuthService } from './auth.service';
 import { IdentityScopeService } from './identity-scope.service';
 import {
-  hasInFlightMessage,
+  hasLocalTransientMessage,
   mergeExternalSessionSnapshot,
+  mergeSessionPreservingLocalTransient,
   shouldPreserveInFlightSession,
 } from './chat-session-isolation';
 import {
@@ -261,6 +262,13 @@ export class SessionService {
         return null;
       }),
       catchError((err) => {
+        if (this.isTerminalSessionMissingError(err)) {
+          if (this.identityScope.isCurrent(scope)) {
+            this.evictLocalSession(sessionId);
+            this.markSessionHydrating(sessionId, false);
+          }
+          return of(null);
+        }
         const sessions = this.loadFromLocalStorage();
         const local = sessions.find(s => s.id === sessionId) || null;
         this.logSessionFallback(
@@ -305,7 +313,7 @@ export class SessionService {
       switchMap(res => {
         const first = (res.sessions || [])[0];
         const sessionId = first?.id || first?.session_id;
-        return sessionId ? this.getSession(sessionId) : of(local);
+        return sessionId ? this.getSession(sessionId) : of(null);
       }),
       catchError(err => {
         this.logSessionFallback(
@@ -333,7 +341,7 @@ export class SessionService {
     return sessions.filter(session =>
       normalizeChatSessionSurface(session.surface, session.documentId).surface === 'document_chat'
       || !!session.isTemporary
-      || hasInFlightMessage(session)
+      || hasLocalTransientMessage(session)
     );
   }
 
@@ -365,12 +373,15 @@ export class SessionService {
         console.error('SessionService: Failed to create session on backend, creating locally', err?.status, err?.message);
         // Fallback local
         const now = new Date();
+        const clientSessionId = `local_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const session: ChatSession = {
-          id: `session_${Date.now()}`,
+          id: clientSessionId,
           title,
           messages: [],
           createdAt: now,
           updatedAt: now,
+          clientSessionId,
+          isTemporary: true,
           isHydrated: true
         };
         if (this.identityScope.isCurrent(scope)) {
@@ -406,10 +417,14 @@ export class SessionService {
       }),
       catchError((err) => {
         console.error(`SessionService: Failed to rename session ${sessionId}`, err?.status, err?.message);
-        if (existing && this.identityScope.isCurrent(scope)) {
-          this.updateLocalSession(existing);
+        if (this.identityScope.isCurrent(scope)) {
+          if (this.isTerminalSessionMissingError(err)) {
+            this.evictLocalSession(sessionId);
+          } else if (existing) {
+            this.updateLocalSession(existing);
+          }
         }
-        return of(existing);
+        return of(null);
       })
     );
   }
@@ -419,6 +434,7 @@ export class SessionService {
    */
   deleteSession(sessionId: string): Observable<boolean> {
     const scope = this.identityScope.capture();
+    const previousSessions = this._sessions();
     this._sessions.update(sessions => sessions.filter(s => s.id !== sessionId));
     this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
@@ -427,7 +443,18 @@ export class SessionService {
     return this.http.delete(`${this.apiUrl}/sessions/${sessionId}`).pipe(
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(() => true),
-      catchError(() => of(true))
+      catchError((err) => {
+        if (this.isTerminalSessionMissingError(err)) {
+          return of(true);
+        }
+        if (this.identityScope.isCurrent(scope)) {
+          this._sessions.set(previousSessions);
+          this._sessionsFetchedAt = Date.now();
+          this.saveToLocalStorage(this._sessions());
+          this.publishSessionEvent('updated', sessionId);
+        }
+        return of(false);
+      })
     );
   }
 
@@ -464,7 +491,14 @@ export class SessionService {
       const idx = sessions.findIndex(s => s.id === uiSession.id);
       if (idx >= 0) {
         if (shouldPreserveInFlightSession(sessions[idx], uiSession)) {
-          return sessions;
+          const copy = [...sessions];
+          copy[idx] = mergeSessionPreservingLocalTransient(sessions[idx], uiSession);
+          return copy;
+        }
+        if (hasLocalTransientMessage(sessions[idx])) {
+          const copy = [...sessions];
+          copy[idx] = mergeSessionPreservingLocalTransient(sessions[idx], uiSession);
+          return copy;
         }
         if (moveToTop) {
           const others = sessions.filter(s => s.id !== uiSession.id);
@@ -516,6 +550,23 @@ export class SessionService {
     this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
     this.publishSessionEvent('updated', uiSession.id);
+  }
+
+  evictLocalSession(sessionId: string, options: { broadcast?: boolean } = {}): void {
+    if (!sessionId) {
+      return;
+    }
+    const beforeLength = this._sessions().length;
+    this._sessions.update(sessions => sessions.filter(session => session.id !== sessionId));
+    if (this._sessions().length === beforeLength) {
+      return;
+    }
+    this._sessionRequests.delete(sessionId);
+    this._sessionsFetchedAt = Date.now();
+    this.saveToLocalStorage(this._sessions());
+    if (options.broadcast !== false) {
+      this.publishSessionEvent('deleted', sessionId);
+    }
   }
 
   private sessionForUiState(session: ChatSession): ChatSession {
@@ -719,6 +770,10 @@ export class SessionService {
     return this._sessionsFetchedAt > 0 && Date.now() - this._sessionsFetchedAt < SESSION_CACHE_TTL_MS;
   }
 
+  shouldRefreshSessionCache(maxAgeMs: number = SESSION_CACHE_TTL_MS): boolean {
+    return this._sessionsFetchedAt <= 0 || Date.now() - this._sessionsFetchedAt >= maxAgeMs;
+  }
+
   private getStorageKey(): string {
     const user = this.authService.currentUser();
     const userId = this.toSafeStoragePart(user?.id || user?.email || 'anonymous');
@@ -813,6 +868,31 @@ export class SessionService {
     } catch {
       // Storage-event fallback is best-effort only.
     }
+  }
+
+  private isTerminalSessionMissingError(err: unknown): boolean {
+    const status = (err as { status?: number } | null)?.status;
+    const code = this.errorCode(err);
+    if (code === 'SESSION_NOT_FOUND' || code === 'SESSION_DELETED' || code === 'NOT_FOUND') {
+      return true;
+    }
+    return status === 404 || status === 410;
+  }
+
+  private errorCode(err: unknown): string | null {
+    const payload = (err as { error?: any } | null)?.error;
+    const detail = payload?.detail;
+    const nestedError = payload?.error && typeof payload.error === 'object' ? payload.error : null;
+    return (
+      this.stringCode(nestedError?.code)
+      || this.stringCode(payload?.code)
+      || this.stringCode(detail?.code)
+      || null
+    );
+  }
+
+  private stringCode(value: unknown): string | null {
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
   }
 
   private markPerf(name: string): void {

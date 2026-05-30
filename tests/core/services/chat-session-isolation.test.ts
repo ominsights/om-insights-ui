@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   mergeExternalSessionSnapshot,
+  mergeSessionPreservingLocalTransient,
   shouldPreserveInFlightSession,
 } from '../../../src/app/core/services/chat-session-isolation';
 
@@ -88,5 +89,84 @@ describe('chat session isolation helpers', () => {
     }];
 
     assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), incoming);
+  });
+
+  it('merges persisted messages while preserving a local retryable busy error', () => {
+    const current = [{
+      id: 'session_busy',
+      updatedAt: new Date('2026-05-30T10:00:00Z'),
+      messages: [
+        { id: 'local_user', role: 'user', content: 'second question' },
+        { id: 'local_error', role: 'assistant', isError: true, retrySnapshot: { sessionId: 'session_busy' } },
+      ],
+    }];
+    const incoming = [{
+      id: 'session_busy',
+      updatedAt: new Date('2026-05-30T10:01:00Z'),
+      messages: [
+        { id: 'remote_user', role: 'user', content: 'first question' },
+        { id: 'remote_answer', role: 'assistant', content: 'first answer' },
+      ],
+    }];
+
+    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), [{
+      ...incoming[0],
+      messages: [
+        ...incoming[0].messages,
+        ...current[0].messages,
+      ],
+    }]);
+  });
+
+  it('can merge a direct backend session update without dropping local transient messages', () => {
+    const current = {
+      id: 'session_busy',
+      title: 'Current',
+      messages: [
+        { id: 'local_user', role: 'user', content: 'second question' },
+        { id: 'local_error', role: 'assistant', isError: true, retrySnapshot: { sessionId: 'session_busy' } },
+      ],
+    };
+    const incoming = {
+      id: 'session_busy',
+      title: 'Updated',
+      messages: [{ id: 'remote_answer', role: 'assistant', content: 'first answer' }],
+    };
+
+    assert.deepEqual(mergeSessionPreservingLocalTransient(current, incoming), {
+      ...incoming,
+      messages: [
+        ...incoming.messages,
+        ...current.messages,
+      ],
+    });
+  });
+
+  it('drops stale local loading messages when incoming has the matching completed answer', () => {
+    const current = [{
+      id: 'session_busy',
+      messages: [
+        { id: 'slow_user', role: 'user', content: 'slow query', idempotencyKey: 'idem_slow' },
+        { id: 'slow_loading', role: 'assistant', isLoading: true, idempotencyKey: 'idem_slow' },
+        { id: 'busy_user', role: 'user', content: 'second question', idempotencyKey: 'idem_busy' },
+        { id: 'busy_error', role: 'assistant', isError: true, retrySnapshot: { sessionId: 'session_busy' }, idempotencyKey: 'idem_busy' },
+      ],
+    }];
+    const incoming = [{
+      id: 'session_busy',
+      messages: [
+        { id: 'slow_user', role: 'user', content: 'slow query', idempotencyKey: 'idem_slow' },
+        { id: 'slow_answer', role: 'assistant', content: 'slow answer', idempotencyKey: 'idem_slow' },
+      ],
+    }];
+
+    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), [{
+      ...incoming[0],
+      messages: [
+        ...incoming[0].messages,
+        current[0].messages[2],
+        current[0].messages[3],
+      ],
+    }]);
   });
 });

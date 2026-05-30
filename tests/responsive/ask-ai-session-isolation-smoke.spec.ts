@@ -1,4 +1,4 @@
-import { chromium, devices, expect, test, webkit, type Page, type Route } from '@playwright/test';
+import { chromium, devices, expect, test, webkit, type Page, type Request, type Response, type Route } from '@playwright/test';
 import { AUTH_CONTEXTS } from './auth-contexts';
 import { installMockApi } from './mock-api';
 import { parseResponsiveArgs } from './args';
@@ -54,6 +54,11 @@ interface SmokeHttpRequest {
   body: Record<string, any> | null;
 }
 
+interface QuerySubmission {
+  response: Promise<Response>;
+  finished: () => Promise<Response>;
+}
+
 class SmokeSessionStore {
   readonly sessions = new Map<string, SmokeSession>();
   readonly operations: SmokeOperation[] = [];
@@ -62,6 +67,7 @@ class SmokeSessionStore {
   readonly queryDelays = new Map<string, number>();
 
   private readonly clientSessionIds = new Map<string, string>();
+  private readonly inFlightSessionIds = new Set<string>();
   private sequence = 1;
   private clock = Date.UTC(2026, 4, 30, 12, 0, 0);
   private readonly faultCounts = new Map<string, number>();
@@ -186,66 +192,92 @@ class SmokeSessionStore {
 
   private async handleQuery(route: Route, payload: Record<string, any>): Promise<void> {
     this.queryPayloads.push(payload);
-    const session = this.ensureQuerySession(payload);
-    const activeContext = this.applySelectedContext(session, payload['selected_context']);
-    const query = String(payload['query'] || '');
-    const fault = this.consumeFault(query);
-
-    const delayMs = this.delayFor(query);
-    if (delayMs > 0) {
-      await new Promise(resolve => setTimeout(resolve, delayMs));
+    if (!String(payload['session_id'] || '').trim() && !String(payload['client_session_id'] || '').trim()) {
+      await this.queryError(route, 400, 'CLIENT_SESSION_ID_REQUIRED', 'Start the chat again. The browser did not send a client session id.', {});
+      return;
     }
-
-    if (fault) {
-      await json(route, fault.status, {
-        success: false,
-        message: fault.message,
-        error: {
-          code: fault.code,
-          message: fault.message,
-          details: {
-            session_id: session.session_id,
-            active_context: activeContext,
-            scope_revision: activeContext['revision'] || 0,
-          },
-        },
+    const session = this.ensureQuerySession(payload);
+    if (!session) {
+      const sessionId = String(payload['session_id'] || '').trim();
+      await this.queryError(route, 404, 'SESSION_NOT_FOUND', 'This chat no longer exists. Start a new chat to continue.', {
+        session_id: sessionId,
+        active_context: defaultActiveContext(0),
+        scope_revision: 0,
       });
       return;
     }
 
-    const latestSession = this.sessions.get(session.session_id);
-    if (latestSession) {
-      this.appendQueryTurn(latestSession, payload);
-    } else {
-      this.operations.push({
-        type: 'query_append_skipped',
-        sessionId: session.session_id,
-        beforeMessageCount: session.messages.length,
-        afterMessageCount: 0,
-        path: '/query',
+    if (this.inFlightSessionIds.has(session.session_id)) {
+      await this.queryError(route, 409, 'SESSION_QUERY_IN_FLIGHT', 'This chat is already answering another question. Please wait, then try again.', {
+        session_id: session.session_id,
+        active_context: session.active_context,
+        scope_revision: session.scope_revision,
       });
+      return;
     }
 
-    await json(route, 200, {
-      success: true,
-      data: {
-        schema_version: 'query_response.v1',
-        request_id: payload['request_id'] || `req_${this.sequence++}`,
-        trace_id: `trace_${this.sequence++}`,
-        session_id: session.session_id,
-        active_context: activeContext,
-        scope_revision: activeContext['revision'] || 0,
-        response: `Smoke answer for: ${query}`,
-        response_mode: payload['response_mode'] || 'auto',
-        tools_used: [],
-        sources: [],
-        token_usage: { total: 12 },
-        cache: { hit: false, tier: null },
-        execution_warnings: [],
-        structured_data: null,
-        context_strategy: { schema_version: 'context_strategy.v1', actual: { tool_calls_count: 0 } },
-      },
-    });
+    this.inFlightSessionIds.add(session.session_id);
+    const activeContext = this.applySelectedContext(session, payload['selected_context']);
+    const query = String(payload['query'] || '');
+    const fault = this.consumeFault(query);
+
+    try {
+      const delayMs = this.delayFor(query);
+      if (delayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+
+      if (fault) {
+        await this.queryError(route, fault.status, fault.code, fault.message, {
+          session_id: session.session_id,
+          active_context: activeContext,
+          scope_revision: activeContext['revision'] || 0,
+        });
+        return;
+      }
+
+      const latestSession = this.sessions.get(session.session_id);
+      if (!latestSession) {
+        this.operations.push({
+          type: 'query_append_skipped',
+          sessionId: session.session_id,
+          beforeMessageCount: session.messages.length,
+          afterMessageCount: 0,
+          path: '/query',
+        });
+        await this.queryError(route, 410, 'SESSION_DELETED', 'This chat was deleted before the answer finished. The answer was discarded.', {
+          session_id: session.session_id,
+          active_context: activeContext,
+          scope_revision: activeContext['revision'] || 0,
+        });
+        return;
+      }
+
+      this.appendQueryTurn(latestSession, payload);
+
+      await json(route, 200, {
+        success: true,
+        data: {
+          schema_version: 'query_response.v1',
+          request_id: payload['request_id'] || `req_${this.sequence++}`,
+          trace_id: `trace_${this.sequence++}`,
+          session_id: session.session_id,
+          active_context: activeContext,
+          scope_revision: activeContext['revision'] || 0,
+          response: `Smoke answer for: ${query}`,
+          response_mode: payload['response_mode'] || 'auto',
+          tools_used: [],
+          sources: [],
+          token_usage: { total: 12 },
+          cache: { hit: false, tier: null },
+          execution_warnings: [],
+          structured_data: null,
+          context_strategy: { schema_version: 'context_strategy.v1', actual: { tool_calls_count: 0 } },
+        },
+      });
+    } finally {
+      this.inFlightSessionIds.delete(session.session_id);
+    }
   }
 
   private createSession(title: string): SmokeSession {
@@ -260,10 +292,13 @@ class SmokeSessionStore {
     return session;
   }
 
-  private ensureQuerySession(payload: Record<string, any>): SmokeSession {
+  private ensureQuerySession(payload: Record<string, any>): SmokeSession | null {
     const sessionId = String(payload['session_id'] || '').trim();
     if (sessionId && this.sessions.has(sessionId)) {
       return this.sessions.get(sessionId)!;
+    }
+    if (sessionId) {
+      return null;
     }
 
     const clientSessionId = String(payload['client_session_id'] || '').trim();
@@ -285,6 +320,29 @@ class SmokeSessionStore {
       path: '/query',
     });
     return session;
+  }
+
+  private async queryError(
+    route: Route,
+    status: number,
+    code: string,
+    message: string,
+    details: Record<string, any>,
+  ): Promise<void> {
+    await json(route, status, {
+      success: false,
+      message,
+      detail: {
+        code,
+        message,
+        ...details,
+      },
+      error: {
+        code,
+        message,
+        details,
+      },
+    });
   }
 
   private appendQueryTurn(session: SmokeSession, payload: Record<string, any>): void {
@@ -507,6 +565,39 @@ test.describe('Ask AI session isolation smoke', () => {
     await context.close();
   });
 
+  test('same session in two tabs rejects concurrent submit and allows retry after first answer', async ({ browser }) => {
+    const store = new SmokeSessionStore();
+    store.seedSession('session_busy', 'Busy Session');
+    store.queryDelays.set('slow busy primary', 800);
+
+    const context = await browser.newContext({
+      storageState: OWNER_STORAGE_STATE,
+      viewport: { width: 1366, height: 900 },
+    });
+    const tabOne = await context.newPage();
+    const tabTwo = await context.newPage();
+    await prepareChatPage(tabOne, store);
+    await prepareChatPage(tabTwo, store);
+
+    await selectSession(tabOne, 'Busy Session');
+    await selectSession(tabTwo, 'Busy Session');
+
+    const firstResponse = await sendQuery(tabOne, 'slow busy primary');
+    const busyResponse = await sendQuery(tabTwo, 'second concurrent busy query');
+    expect((await busyResponse.finished()).status()).toBe(409);
+    await expect(chatMain(tabTwo)).toContainText('already answering another question');
+
+    await firstResponse.finished();
+    const retryResponsePromise = pageQueryResponse(tabTwo, 'second concurrent busy query');
+    await tabTwo.getByRole('button', { name: /try this query again/i }).click();
+    expect((await retryResponsePromise).status()).toBe(200);
+
+    expect(store.queryTextsFor('session_busy')).toEqual(['slow busy primary', 'second concurrent busy query']);
+    expectForbiddenSessionWrites(store);
+
+    await context.close();
+  });
+
   test('rename and delete from another tab do not corrupt in-flight session state', async ({ browser }) => {
     const store = new SmokeSessionStore();
     store.seedSession('session_rename', 'Rename Race');
@@ -544,6 +635,76 @@ test.describe('Ask AI session isolation smoke', () => {
     expectForbiddenSessionWrites(store);
 
     await context.close();
+  });
+
+  test('remote delete without browser broadcast returns terminal session deleted and evicts stale UI', async ({ browser }) => {
+    const store = new SmokeSessionStore();
+    store.seedSession('session_remote_delete', 'Remote Delete Race');
+    store.queryDelays.set('slow remote delete race', 700);
+
+    const firstContext = await browser.newContext({
+      storageState: OWNER_STORAGE_STATE,
+      viewport: { width: 1366, height: 900 },
+    });
+    const secondContext = await browser.newContext({
+      storageState: OWNER_STORAGE_STATE,
+      viewport: { width: 1366, height: 900 },
+    });
+    const queryingPage = await firstContext.newPage();
+    const deletingPage = await secondContext.newPage();
+    await prepareChatPage(queryingPage, store);
+    await prepareChatPage(deletingPage, store);
+
+    await selectSession(queryingPage, 'Remote Delete Race');
+    const inFlightResponse = await sendQuery(queryingPage, 'slow remote delete race');
+    await deleteSession(deletingPage, 'Remote Delete Race');
+
+    expect((await inFlightResponse.finished()).status()).toBe(410);
+    expect(store.sessions.has('session_remote_delete')).toBe(false);
+    expect(store.operations.some(operation =>
+      operation.type === 'query_append_skipped'
+      && operation.sessionId === 'session_remote_delete'
+    )).toBe(true);
+    await expect(chatMain(queryingPage)).toContainText('deleted before the answer finished');
+    await expect.poll(() => localSessionIds(queryingPage).then(ids => ids.includes('session_remote_delete'))).toBe(false);
+    await queryingPage.reload({ waitUntil: 'domcontentloaded' });
+    await expect(queryingPage.locator('aside')).not.toContainText('Remote Delete Race');
+    expectForbiddenSessionWrites(store);
+
+    await firstContext.close();
+    await secondContext.close();
+  });
+
+  test('remote delete before submit returns session not found and removes the stale local chat', async ({ browser }) => {
+    const store = new SmokeSessionStore();
+    store.seedSession('session_stale_before_submit', 'Remote Stale Session');
+
+    const firstContext = await browser.newContext({
+      storageState: OWNER_STORAGE_STATE,
+      viewport: { width: 1366, height: 900 },
+    });
+    const secondContext = await browser.newContext({
+      storageState: OWNER_STORAGE_STATE,
+      viewport: { width: 1366, height: 900 },
+    });
+    const stalePage = await firstContext.newPage();
+    const deletingPage = await secondContext.newPage();
+    await prepareChatPage(stalePage, store);
+    await prepareChatPage(deletingPage, store);
+
+    await selectSession(stalePage, 'Remote Stale Session');
+    await deleteSession(deletingPage, 'Remote Stale Session');
+    const staleResponse = await sendQuery(stalePage, 'ask after remote delete');
+
+    expect((await staleResponse.finished()).status()).toBe(404);
+    await expect(chatMain(stalePage)).toContainText('chat no longer exists');
+    await expect.poll(() => localSessionIds(stalePage).then(ids => ids.includes('session_stale_before_submit'))).toBe(false);
+    await stalePage.reload({ waitUntil: 'domcontentloaded' });
+    await expect(stalePage.locator('aside')).not.toContainText('Remote Stale Session');
+    expectForbiddenSessionWrites(store);
+
+    await firstContext.close();
+    await secondContext.close();
   });
 
   test('first-turn CE failure reconciles the local temp session to the canonical session', async ({ page }) => {
@@ -620,21 +781,28 @@ async function prepareChatPage(page: Page, store: SmokeSessionStore): Promise<vo
   await expect(page.getByPlaceholder(/ask a question/i)).toBeVisible();
 }
 
-async function sendQuery(page: Page, text: string) {
-  const requestPromise = page.waitForRequest(request =>
-    request.method() === 'POST'
-      && new URL(request.url()).pathname.endsWith('/v1/query')
-      && (request.postData() || '').includes(text)
-  );
-  const responsePromise = page.waitForResponse(response =>
-    response.request().method() === 'POST'
-      && new URL(response.url()).pathname.endsWith('/v1/query')
-      && (response.request().postData() || '').includes(text)
-  );
+async function sendQuery(page: Page, text: string): Promise<QuerySubmission> {
+  const requestPromise = page.waitForRequest(request => isQueryRequestFor(request, text));
+  const responsePromise = pageQueryResponse(page, text);
   await page.getByPlaceholder(/ask a question/i).fill(text);
   await page.getByRole('button', { name: /send message/i }).click();
   await requestPromise;
-  return responsePromise;
+  return {
+    response: responsePromise,
+    finished: () => responsePromise,
+  };
+}
+
+function pageQueryResponse(page: Page, text: string) {
+  return page.waitForResponse(response =>
+    isQueryRequestFor(response.request(), text)
+  );
+}
+
+function isQueryRequestFor(request: Request, text: string): boolean {
+  return request.method() === 'POST'
+    && new URL(request.url()).pathname.endsWith('/v1/query')
+    && (request.postData() || '').includes(text);
 }
 
 async function selectSession(page: Page, title: string): Promise<void> {

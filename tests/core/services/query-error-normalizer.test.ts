@@ -53,4 +53,24 @@ describe('query error normalization', () => {
     assert.equal(normalized.sessionId, 'session_456');
     assert.equal(normalized.scopeRevision, 0);
   });
+
+  it('keeps terminal session deletion details from FastAPI detail payloads', () => {
+    const normalized = normalizeQueryError({
+      error: {
+        detail: {
+          code: 'SESSION_DELETED',
+          message: 'This chat was deleted before the answer finished. The answer was discarded.',
+          session_id: 'session_deleted',
+          scope_revision: 2,
+          active_context: { mode: 'documents', revision: 2 },
+        },
+      },
+    });
+
+    assert.equal(normalized.code, 'SESSION_DELETED');
+    assert.equal(normalized.message, 'This chat was deleted before the answer finished. The answer was discarded.');
+    assert.equal(normalized.sessionId, 'session_deleted');
+    assert.equal(normalized.scopeRevision, 2);
+    assert.equal(normalized.activeContext?.mode, 'documents');
+  });
 });

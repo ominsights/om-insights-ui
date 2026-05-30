@@ -13,7 +13,7 @@
  * - Session sync across devices via backend
  */
 
-import { Component, DestroyRef, inject, signal, computed, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, effect, OnInit, ElementRef, viewChild, AfterViewChecked, HostListener, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
@@ -228,6 +228,18 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   readonly sidebarSessions = computed(() => this.sessions().filter(session =>
     isMainAskAiSession(session.surface, session.documentId)
   ));
+  private lastSessionFocusRefreshAt = 0;
+  private readonly activeSessionGuard = effect(() => {
+    const activeId = this.activeSessionId();
+    if (!activeId) {
+      return;
+    }
+    const exists = this.sidebarSessions().some(session => session.id === activeId);
+    if (exists) {
+      return;
+    }
+    queueMicrotask(() => this.handleMissingActiveSession(activeId));
+  });
   readonly activeAskAiScope = computed<AskAiActiveScope>(() => {
     const document = this.selectedDocument();
     if (document) {
@@ -494,6 +506,18 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       this.queryService.newSession();
     }
     this.restoreComposerStateFor(sessionId, options);
+  }
+
+  private handleMissingActiveSession(missingSessionId: string): void {
+    if (this.activeSessionId() !== missingSessionId) {
+      return;
+    }
+    this.clearComposerStateForSession(missingSessionId);
+    const nextSession = this.sidebarSessions().find(session => session.id !== missingSessionId) || null;
+    this.setActiveChatSession(nextSession?.id || null);
+    if (nextSession) {
+      this.hydrateSession(nextSession.id);
+    }
   }
 
   private composerStateKeyForSession(sessionId: string | null): string {
@@ -889,12 +913,15 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       },
       error: () => {
         // Fallback - create locally
+        const clientSessionId = `local_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const newSession: ChatSession = {
-          id: `session_${Date.now()}`,
+          id: clientSessionId,
           title: 'New Chat',
           messages: [],
           createdAt: new Date(),
           updatedAt: new Date(),
+          clientSessionId,
+          isTemporary: true,
           isHydrated: true
         };
         this.sessionService.updateLocalSession(newSession);
@@ -928,7 +955,11 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   deleteSession(sessionId: string, event: Event): void {
     event.stopPropagation();
     this.sessionService.deleteSession(sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: (deleted) => {
+        if (!deleted) {
+          this.error.set('Could not delete this chat. Please try again.');
+          return;
+        }
         if (this.activeSessionId() === sessionId) {
           const remaining = this.sidebarSessions();
           if (remaining.length > 0) {
@@ -952,7 +983,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (event) event.stopPropagation();
     const newTitle = this.editSessionTitleValue.trim();
     if (newTitle && newTitle !== session.title) {
-      this.sessionService.renameSession(session.id, newTitle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+      this.sessionService.renameSession(session.id, newTitle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (updated) => {
+          if (!updated) {
+            this.error.set('Could not rename this chat. It may have been deleted in another tab.');
+          }
+        }
+      });
     }
     this.editingSessionId.set(null);
   }
@@ -1177,6 +1214,29 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       event.preventDefault();
       this.toggleSidebar();
     }
+  }
+
+  @HostListener('window:focus')
+  onWindowFocus(): void {
+    this.refreshSessionsAfterReturn();
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      this.refreshSessionsAfterReturn();
+    }
+  }
+
+  private refreshSessionsAfterReturn(): void {
+    const now = Date.now();
+    if (now - this.lastSessionFocusRefreshAt < 5000 || !this.sessionService.shouldRefreshSessionCache(5000)) {
+      return;
+    }
+    this.lastSessionFocusRefreshAt = now;
+    this.sessionService.loadSessions({ forceRefresh: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => undefined });
   }
 
   private isTypingTarget(target: HTMLElement | null): boolean {
@@ -1568,7 +1628,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       role: 'assistant',
       content: '',
       timestamp: new Date(),
-      isLoading: true
+      isLoading: true,
+      idempotencyKey
     };
 
     this.updateSession(querySessionId, session => ({
@@ -1650,7 +1711,8 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
               cache: normalized?.cache,
               executionWarnings: normalized?.executionWarnings,
               requestId: normalized?.requestId,
-              traceId: normalized?.traceId
+              traceId: normalized?.traceId,
+              idempotencyKey
             } : m
           ),
           updatedAt: new Date()
@@ -1666,6 +1728,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           return;
         }
         const normalizedError = this.queryService.normalizeError(err);
+        if (this.isTerminalQuerySessionError(normalizedError)) {
+          this.handleTerminalQuerySessionError(normalizedError.sessionId || querySessionId, normalizedError.message);
+          return;
+        }
         const targetSessionId = this.reconcileQuerySessionId(
           querySessionId,
           normalizedError.sessionId || querySessionId,
@@ -1771,6 +1837,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
       contextClearRequested: false,
       scopeClarification: null,
     }, { applyIfCurrent: true });
+  }
+
+  private isTerminalQuerySessionError(error: { code?: string }): boolean {
+    return error.code === 'SESSION_NOT_FOUND' || error.code === 'SESSION_DELETED';
+  }
+
+  private handleTerminalQuerySessionError(sessionId: string, message: string): void {
+    this.sessionService.evictLocalSession(sessionId);
+    this.clearComposerStateForSession(sessionId);
+    this.error.set(message || 'This chat no longer exists. Start a new chat to continue.');
   }
 
   private retrySnapshotForError(
@@ -1947,6 +2023,10 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           this.markPerf(retryEndMark);
           this.measurePerf('ask_ai.retry.duration', retryStartMark, retryEndMark);
           const normalizedError = this.queryService.normalizeError(err);
+          if (this.isTerminalQuerySessionError(normalizedError)) {
+            this.handleTerminalQuerySessionError(normalizedError.sessionId || sessionId, normalizedError.message);
+            return;
+          }
           const targetSessionId = this.reconcileQuerySessionId(
             sessionId,
             normalizedError.sessionId || sessionId,
@@ -2358,8 +2438,13 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     const currentMessages = this.messages();
     const messageIndex = currentMessages.findIndex(m => m.id === message.id);
     if (messageIndex < 0) return false;
+    const idempotencyKey = message.idempotencyKey;
     return currentMessages.slice(messageIndex + 1).some(m =>
-      m.role === 'assistant' && !m.isError && !m.isLoading && !!m.content?.trim()
+      m.role === 'assistant'
+      && !m.isError
+      && !m.isLoading
+      && !!m.content?.trim()
+      && (!idempotencyKey || m.idempotencyKey === idempotencyKey)
     );
   }
 
