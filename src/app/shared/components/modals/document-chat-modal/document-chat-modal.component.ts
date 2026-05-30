@@ -228,6 +228,13 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       },
       error: (err) => {
         const normalizedError = this.queryService.normalizeError(err);
+        if (this.isTerminalSessionError(normalizedError)) {
+          this.sessionId = null;
+          this.scopeRevision = undefined;
+          this.messages.set([]);
+          this.error.set(normalizedError.message);
+          return;
+        }
         this.sessionId = normalizedError.sessionId || this.sessionId;
         this.scopeRevision = normalizedError.scopeRevision ?? normalizedError.activeContext?.revision ?? this.scopeRevision;
         this.messages.update(msgs => msgs.filter(m => !m.isLoading));
@@ -243,13 +250,26 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   clearChat(): void {
     if (this.isQuerying()) return;
 
+    const previousMessages = this.messages();
+    const previousSessionId = this.sessionId;
+    const previousScopeRevision = this.scopeRevision;
     this.messages.set([]);
     this.error.set(null);
     this.markdownCache.clear();
 
     // Delete from MongoDB
     if (this.sessionId) {
-      this.sessionService.deleteSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+      this.sessionService.deleteSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (deleted) => {
+          if (deleted) {
+            return;
+          }
+          this.messages.set(previousMessages);
+          this.sessionId = previousSessionId;
+          this.scopeRevision = previousScopeRevision;
+          this.error.set('Could not clear this chat. Please try again.');
+        }
+      });
     }
     this.sessionId = null;
     this.scopeRevision = undefined;
@@ -317,6 +337,10 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
 
   trackByMessageId(index: number, message: DocChatMessage): string {
     return message.id;
+  }
+
+  private isTerminalSessionError(error: { code?: string }): boolean {
+    return error.code === 'SESSION_NOT_FOUND' || error.code === 'SESSION_DELETED';
   }
 
   private scrollToBottom(): void {

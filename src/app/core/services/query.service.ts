@@ -126,11 +126,12 @@ export class QueryService {
     const responseMode = this.normalizeResponseMode(options?.responseMode);
     const selectedTools = options?.selected_tools;
     const sessionId = options?.session_id || (options?.client_session_id ? undefined : this._currentSessionId() || undefined);
+    const clientSessionId = options?.client_session_id || (!sessionId ? this.generateClientSessionId() : undefined);
 
     const request: QueryRequest = {
       request_id: this.generateRequestId(),
       session_id: sessionId,
-      client_session_id: options?.client_session_id,
+      client_session_id: clientSessionId,
       idempotency_key: options?.idempotency_key || this.generateIdempotencyKey(),
       query,
       selected_context: options?.selected_context,
@@ -267,6 +268,13 @@ export class QueryService {
       return crypto.randomUUID();
     }
     return `idem_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
+  }
+
+  private generateClientSessionId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `local_${crypto.randomUUID()}`;
+    }
+    return `local_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
   }
 
   private normalizeResponseMode(mode?: ResponseMode): ResponseMode {
