@@ -774,9 +774,10 @@ export class SessionService {
     const localSessions = this.listVisibleSessions(this.loadFromLocalStorage())
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .slice(0, 20);
+    const deletedSessionId = event.type === 'deleted' ? event.sessionId : undefined;
     this._sessions.set(
       this.withPreservedLocalSessions(
-        mergeExternalSessionSnapshot(this._sessions(), localSessions)
+        mergeExternalSessionSnapshot(this._sessions(), localSessions, deletedSessionId)
       )
     );
   }
