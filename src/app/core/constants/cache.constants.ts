@@ -6,7 +6,6 @@
 
 export const WORKSPACE_CACHE_TTL_MS = 30_000;
 export const SESSION_CACHE_TTL_MS = 60_000;
-export const SESSION_SYNC_THROTTLE_MS = 60_000;
 export const SESSION_HYDRATE_TIMEOUT_MS = 5_000;
 export const KB_LIST_CACHE_TTL_MS = 60_000;
 export const TOOL_CATALOG_CACHE_TTL_MS = 5 * 60_000;

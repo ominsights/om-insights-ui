@@ -820,10 +820,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   }
 
   private loadSessions(): void {
-    // Load session list immediately — don't wait for sync
     this.loadSessionList();
-    // Sync local sessions to backend in the background (non-blocking)
-    this.sessionService.syncLocalToBackend().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   private loadSessionList(): void {
@@ -873,14 +870,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     this.sessionService.ensureSessionHydrated(sessionId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe();
-  }
-
-  /** Save a specific session to backend by ID */
-  private saveSession(sessionId: string): void {
-    const session = this.sessions().find(s => s.id === sessionId);
-    if (session) {
-      this.sessionService.saveSession(session).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-    }
   }
 
   createNewSession(): void {
@@ -963,8 +952,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     if (event) event.stopPropagation();
     const newTitle = this.editSessionTitleValue.trim();
     if (newTitle && newTitle !== session.title) {
-      const updatedSession = { ...session, title: newTitle };
-      this.sessionService.saveSession(updatedSession).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+      this.sessionService.renameSession(session.id, newTitle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
     this.editingSessionId.set(null);
   }
@@ -1538,7 +1526,9 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
     // Ensure we have an active local shell before proceeding. The canonical
     // session id is created or confirmed by Business Service on /query.
-    if (!this.activeSessionId()) {
+    const currentActiveSessionId = this.activeSessionId();
+    const activeSessionMissing = !!currentActiveSessionId && !this.sessions().some(session => session.id === currentActiveSessionId);
+    if (!currentActiveSessionId || activeSessionMissing) {
       const pendingComposerState = this.captureComposerState();
       const now = new Date();
       const clientSessionId = `local_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -1666,8 +1656,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           updatedAt: new Date()
         }));
         this.markSubmittedClearContextAccepted(originComposerStateKey, targetSessionId, selectedContext);
-        // Save the session that received the response (not the active one)
-        this.saveSession(targetSessionId);
         if (this.activeSessionId() === targetSessionId) {
           this.shouldScrollToBottom = true;
         }
@@ -1703,7 +1691,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           } : m),
           updatedAt: new Date()
         }));
-        this.saveSession(targetSessionId);
         if (this.activeSessionId() === targetSessionId) {
           this.error.set(null);
         }
@@ -1719,7 +1706,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
           retrySnapshot,
           idempotencyKey,
         });
-        this.saveSession(querySessionId);
         if (this.activeSessionId() === querySessionId) {
           this.error.set(null);
         }
@@ -1949,7 +1935,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             targetSessionId,
             snapshot.selectedContext,
           );
-          this.saveSession(targetSessionId);
           if (this.activeSessionId() === targetSessionId) {
             this.shouldScrollToBottom = true;
           }
@@ -1988,7 +1973,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             ),
             updatedAt: new Date()
           }));
-          this.saveSession(targetSessionId);
           if (this.activeSessionId() === targetSessionId) {
             this.error.set(null);
           }
@@ -2014,7 +1998,6 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
             ),
             updatedAt: new Date()
           }));
-          this.saveSession(sessionId);
           if (this.activeSessionId() === sessionId) {
             this.error.set(null);
           }
