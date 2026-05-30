@@ -226,20 +226,43 @@ export interface QueryRecordScope {
   domain?: string | null;
 }
 
+export type AskAiSelectedContextAction = 'add' | 'remove' | 'replace' | 'clear';
+export type AskAiSelectedContextMode = 'general' | 'workspace' | 'documents' | 'record';
+export type AskAiSelectedContextOrigin =
+  | 'ask_ai_picker'
+  | 'document_chat'
+  | 'record_route'
+  | 'workspace_toggle'
+  | 'retry';
+
+export interface AskAiSelectedContextMutation {
+  action: AskAiSelectedContextAction;
+  mode?: AskAiSelectedContextMode;
+  documents?: { ids: string[] };
+  record?: QueryRecordScope;
+  knowledge?: { entry_ids: string[] };
+  origin?: AskAiSelectedContextOrigin;
+  expected_scope_revision?: number;
+}
+
+export interface AskAiActiveContext {
+  mode: AskAiSelectedContextMode;
+  documents?: { ids?: string[]; labels?: string[] };
+  record?: (QueryRecordScope & { label?: string | null; linked_document_count?: number }) | null;
+  knowledge?: { entry_ids?: string[]; labels?: string[] };
+  origin?: string | null;
+  revision?: number;
+}
+
 export interface QueryRequest {
   request_id: string;
   query: string;
-  record_scope?: QueryRecordScope;
   session_id?: string;
-  conversation_id?: string;
-  active_tools?: string[];
+  client_session_id?: string;
+  selected_context?: AskAiSelectedContextMutation;
+  selected_tools?: string[];
   idempotency_key?: string;
-  document_filenames?: string[];
-  region?: string;
   data_type?: DataType;
-  metadata?: Record<string, unknown>;
-  filters?: Record<string, unknown>;
-  preferences?: Record<string, unknown>;
   response_mode?: ResponseMode;
   debug?: boolean;
 }
@@ -342,10 +365,9 @@ export interface QueryResponseData {
   cache?: CacheMetadata;
   debug_logs?: unknown[];
   context_strategy?: ContextStrategy;
-  record_scope?: Record<string, unknown>;
-  // Legacy compatibility while older backend responses are still in flight.
-  cache_hit?: boolean;
-  cache_tier?: string | null;
+  session_id?: string;
+  active_context?: AskAiActiveContext;
+  scope_revision?: number;
 }
 
 export interface QueryErrorContext {

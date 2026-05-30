@@ -680,13 +680,17 @@ function adminBusinesses(data: MockData): any[] {
   }));
 }
 
-function queryResponse(data: MockData): any {
+function queryResponse(data: MockData, requestPayload: Record<string, any> = {}): any {
+  const activeContext = activeContextFromRequest(requestPayload);
   return {
     success: true,
     data: {
       schema_version: 'query_response.v1',
       request_id: 'req_responsive_mock',
       trace_id: 'trace_responsive_mock',
+      session_id: requestPayload.session_id || (requestPayload.client_session_id ? 'session_responsive_mock' : undefined),
+      active_context: activeContext,
+      scope_revision: activeContext?.revision ?? 0,
       response: data.longAnswer,
       response_mode: 'detailed',
       tools_used: ['document_evidence_synthesizer'],
@@ -709,6 +713,29 @@ function queryResponse(data: MockData): any {
         actual: { kb_entries_loaded: 4, evidence_tokens_used: 1200, history_tokens_used: 400, tool_calls_count: 1 },
       },
     },
+  };
+}
+
+function activeContextFromRequest(requestPayload: Record<string, any>): Record<string, any> {
+  const selected = requestPayload.selected_context || {};
+  const mode = selected.mode || 'general';
+  if (selected.action === 'clear') {
+    return {
+      mode: 'general',
+      documents: { ids: [], labels: [] },
+      record: null,
+      knowledge: { entry_ids: [], labels: [] },
+      origin: selected.origin || null,
+      revision: 1,
+    };
+  }
+  return {
+    mode,
+    documents: selected.documents || { ids: [], labels: [] },
+    record: selected.record || null,
+    knowledge: selected.knowledge || { entry_ids: [], labels: [] },
+    origin: selected.origin || null,
+    revision: 1,
   };
 }
 
@@ -908,7 +935,8 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     }
 
     if (pathname === '/sessions') {
-      const list = sessions(data, state);
+      const documentId = url.searchParams.get('document_id');
+      const list = documentId ? [] : sessions(data, state);
       await respond(route, 200, { success: true, sessions: list, total: list.length });
       return;
     }
@@ -924,7 +952,13 @@ export async function installMockApi(page: Page, routeCase: ResponsiveRouteCase,
     }
 
     if (pathname === '/query') {
-      await respond(route, 200, queryResponse(data));
+      let requestPayload: Record<string, any> = {};
+      try {
+        requestPayload = request.postDataJSON();
+      } catch {
+        requestPayload = {};
+      }
+      await respond(route, 200, queryResponse(data, requestPayload));
       return;
     }
 

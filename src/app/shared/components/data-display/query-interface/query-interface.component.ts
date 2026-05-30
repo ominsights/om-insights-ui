@@ -207,13 +207,13 @@ export class QueryInterfaceComponent implements OnInit {
     this.currentResponse.set(null);
     this.currentSources.set([]);
 
-    const tools = this.selectedTools().length > 0 ? this.selectedTools() : undefined;
+    const selectedTools = this.selectedTools().length > 0 ? this.selectedTools() : undefined;
 
-    this.queryService.executeQuery(this.businessId(), submittedQuery, { tools }).subscribe({
+    this.queryService.executeQuery(this.businessId(), submittedQuery, { selected_tools: selectedTools }).subscribe({
       next: (response) => {
         const normalized = this.queryService.normalizeResponse(response, {
           query: submittedQuery,
-          selectedTools: tools
+          selectedTools
         });
         if (normalized) {
           this.currentResponse.set(normalized.response);

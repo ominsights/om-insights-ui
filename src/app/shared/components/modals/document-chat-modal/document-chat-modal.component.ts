@@ -2,13 +2,13 @@
  * Document Chat Modal Component
  * 
  * A premium modal chat interface for chatting with a specific document.
- * Queries are scoped to a single document's chunks via the document_id filter.
+ * Queries are scoped by sending typed selected_context to Business Service.
  * Chat history is persisted to MongoDB via SessionService for cross-session continuity.
  * 
  * Design:
  * - Standalone signals-based Angular component
  * - Persistent chat state via SessionService (MongoDB-backed)
- * - Uses QueryService with document_id filter for scoped retrieval
+ * - Uses QueryService selected_context; BS owns trusted filters
  * - Markdown rendering via `marked` (consistent with owner-chat)
  * - Keyboard: Enter to send, Escape to close
  * - Responsive: modal on desktop, full-screen sheet on mobile
@@ -78,10 +78,9 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   // Business context
   private businessId = '';
 
-  // Deterministic session ID for this document
-  private get sessionId(): string {
-    return `doc_chat_${this.documentId()}`;
-  }
+  private sessionId: string | null = null;
+  private scopeRevision: number | undefined;
+  private readonly clientSessionId = `local_doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
   // Suggested prompts (document-focused)
   suggestedPrompts = [
@@ -127,14 +126,16 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
 
   /**
    * Load existing chat history from MongoDB via SessionService.
-   * Uses deterministic session ID: doc_chat_{documentId}
+   * Document chats use normal opaque session ids; document_id is the lookup key.
    */
   private loadChatHistory(): void {
     this.isLoadingHistory.set(true);
 
-    this.sessionService.getSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.sessionService.getDocumentSession(this.documentId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (session) => {
         if (session && session.messages.length > 0) {
+          this.sessionId = session.id;
+          this.scopeRevision = session.scopeRevision ?? session.activeContext?.revision ?? this.scopeRevision;
           const restored: DocChatMessage[] = session.messages.map(m => ({
             ...m,
             timestamp: new Date(m.timestamp)
@@ -164,11 +165,15 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
       }));
 
     const session: ChatSession = {
-      id: this.sessionId,
+      id: this.sessionId || this.clientSessionId,
       title: `Chat: ${this.documentName()}`,
       messages: cleanMessages,
       createdAt: cleanMessages[0]?.timestamp || new Date(),
-      updatedAt: new Date()
+      updatedAt: new Date(),
+      documentId: this.documentId(),
+      surface: 'document_chat',
+      clientSessionId: this.sessionId ? undefined : this.clientSessionId,
+      isTemporary: !this.sessionId,
     };
 
     // Fire-and-forget save — don't block on it
@@ -200,16 +205,17 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     this.messages.update(msgs => [...msgs, userMsg, loadingMsg]);
     this.shouldScrollToBottom = true;
     this.isQuerying.set(true);
-
-    // Document-scoped context is now handled by the backend system prompt
-    // (message_builder.py detects document_id in filters and adds doc-chat instructions)
-    // No need to hack system context into the user query anymore
-
-    this.isQuerying.set(true);
     this.queryService.executeQuery(this.businessId, userMessage, {
-      document_id: this.documentId(),
-      session_id: this.sessionId,
-      tools: ['document_search'] // Force tool selection to save 1.5s latency
+      session_id: this.sessionId || undefined,
+      client_session_id: this.sessionId ? undefined : this.clientSessionId,
+      selected_context: {
+        action: 'replace',
+        mode: 'documents',
+        documents: { ids: [this.documentId()] },
+        origin: 'document_chat',
+        ...(this.sessionId && this.scopeRevision !== undefined ? { expected_scope_revision: this.scopeRevision } : {}),
+      },
+      selected_tools: ['document_search']
     }).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => {
@@ -221,6 +227,8 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
           query: userMessage,
           selectedTools: ['document_search']
         });
+        this.sessionId = normalized?.sessionId || response.data?.session_id || this.sessionId;
+        this.scopeRevision = normalized?.scopeRevision ?? response.data?.scope_revision ?? this.scopeRevision;
         this.messages.update(msgs =>
           msgs.map(m =>
             m.isLoading ? {
@@ -267,7 +275,11 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     this.markdownCache.clear();
 
     // Delete from MongoDB
-    this.sessionService.deleteSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    if (this.sessionId) {
+      this.sessionService.deleteSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    }
+    this.sessionId = null;
+    this.scopeRevision = undefined;
   }
 
   onKeydown(event: Event): void {

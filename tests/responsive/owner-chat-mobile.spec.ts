@@ -111,8 +111,15 @@ test.describe('owner chat mobile drawer', () => {
     await page.getByRole('button', { name: /send message/i }).click();
     let payload = (await requestPromise).postDataJSON();
 
-    expect(payload.session_id).toBe('record_chat_legal_matter_matter_alpha');
-    expect(payload.record_scope).toEqual({ domain: 'legal', kind: 'matter', id: 'matter_alpha' });
+    expect(payload.record_scope).toBeUndefined();
+    expect(payload.session_id).toBeUndefined();
+    expect(payload.client_session_id).toMatch(/^local_/);
+    expect(String(payload.session_id || '')).not.toContain('record_chat_legal_matter_matter_alpha');
+    expect(payload.selected_context).toMatchObject({
+      action: 'replace',
+      mode: 'record',
+      record: { domain: 'legal', kind: 'matter', id: 'matter_alpha' },
+    });
     await expect(page.getByText(/Using matter: Alpha Recovery Matter/i)).toBeVisible();
     await expect(page).toHaveURL(/matter_id=matter_alpha/);
 
@@ -121,8 +128,16 @@ test.describe('owner chat mobile drawer', () => {
     await page.getByRole('button', { name: /send message/i }).click();
     payload = (await requestPromise).postDataJSON();
 
-    expect(payload.session_id).toBe('record_chat_legal_matter_matter_alpha');
-    expect(payload.record_scope).toEqual({ domain: 'legal', kind: 'matter', id: 'matter_alpha' });
+    expect(payload.record_scope).toBeUndefined();
+    expect(payload.session_id).toBe('session_responsive_mock');
+    expect(payload.client_session_id).toBeUndefined();
+    expect(String(payload.session_id || '')).not.toContain('record_chat_legal_matter_matter_alpha');
+    expect(payload.selected_context).toMatchObject({
+      action: 'replace',
+      mode: 'record',
+      record: { domain: 'legal', kind: 'matter', id: 'matter_alpha' },
+      expected_scope_revision: 1,
+    });
   });
 
   test('clearing route-scoped matter returns the next submit to general chat', async ({ page }) => {
@@ -151,6 +166,7 @@ test.describe('owner chat mobile drawer', () => {
 
     expect(payload.record_scope).toBeUndefined();
     expect(String(payload.session_id || '')).not.toContain('record_chat_legal_matter_matter_alpha');
+    expect(payload.selected_context).toMatchObject({ action: 'clear', mode: 'general' });
   });
 
   test('composer keeps selected tools readable when scope switches from record to document', async ({ page }) => {
@@ -231,8 +247,10 @@ test.describe('owner chat mobile drawer', () => {
     await page.getByRole('button', { name: /answer generally/i }).click();
     const request = await requestPromise;
     const payload = request.postDataJSON();
-    expect(payload.metadata?.workspace_search_intent).toBeUndefined();
-    expect(payload.active_tools || []).not.toContain('document_search');
+    expect(payload.metadata).toBeUndefined();
+    expect(payload.active_tools).toBeUndefined();
+    expect(payload.selected_tools || []).not.toContain('document_search');
+    expect(payload.selected_context).toBeUndefined();
   });
 
   test('editing after scope clarification clears the stale clarification', async ({ page }) => {
@@ -305,8 +323,13 @@ test.describe('owner chat mobile drawer', () => {
     await page.getByRole('button', { name: /search workspace documents/i }).click();
     const payload = (await requestPromise).postDataJSON();
 
-    expect(payload.metadata?.workspace_search_intent).toBe(true);
-    expect(payload.active_tools).toContain('document_search');
+    expect(payload.metadata).toBeUndefined();
+    expect(payload.selected_context).toMatchObject({
+      action: 'replace',
+      mode: 'workspace',
+      origin: 'workspace_toggle',
+    });
+    expect(payload.selected_tools).toContain('document_search');
   });
 
   test('mode selector maps to response_mode', async ({ page }) => {
