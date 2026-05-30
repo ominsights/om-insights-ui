@@ -95,6 +95,34 @@ describe('owner chat composer session state', () => {
     assert.deepEqual(state.selectedKnowledgeEntries.map(entry => entry.entry_id), ['kb_active']);
   });
 
+  it('preserves selected knowledge entries that are not on the loaded picker page', () => {
+    const state = sanitizeComposerSessionState(
+      emptyComposerSessionState({
+        selectedKnowledgeEntries: [
+          { entry_id: 'kb_active', title: 'Loaded active', is_active: true },
+          { entry_id: 'kb_selected_off_page', title: 'Already selected', is_active: true },
+          { entry_id: 'kb_active', title: 'Duplicate', is_active: true },
+        ] as any,
+      }),
+      {
+        tools: [],
+        knowledgeEntries: [
+          { entry_id: 'kb_active', title: 'Fresh title', is_active: true },
+          { entry_id: 'kb_inactive', title: 'Inactive', is_active: false },
+        ] as any,
+        answerProfiles: ['auto'],
+      },
+    );
+
+    assert.deepEqual(
+      state.selectedKnowledgeEntries.map(entry => [entry.entry_id, entry.title]),
+      [
+        ['kb_active', 'Fresh title'],
+        ['kb_selected_off_page', 'Already selected'],
+      ],
+    );
+  });
+
   it('clears stale scope clarification when the query text changes', () => {
     const state = sanitizeComposerSessionState(
       emptyComposerSessionState({

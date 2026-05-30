@@ -26,6 +26,7 @@ import { AuthService } from '@core/services/auth.service';
 import { ToolService } from '@core/services/tool.service';
 import { KnowledgeBaseService } from '@core/services/knowledge-base.service';
 import { SessionService, ChatSession, ChatMessage, QueryRetrySnapshot } from '@core/services/session.service';
+import { isMainAskAiSession } from '@core/services/chat-session-surface';
 import { IdentityScopeService } from '@core/services/identity-scope.service';
 import { RecordScopeApiService } from '@core/services/record-scope-api.service';
 import { RecordScopeDescriptor } from '@core/contracts/record-scope.contract';
@@ -41,6 +42,7 @@ import {
   emptyComposerSessionState,
   hasComposerIntent,
   NO_ACTIVE_SESSION_COMPOSER_KEY,
+  sanitizeKnowledgeEntriesForState,
   sanitizeComposerSessionState,
   ScopeClarification,
   SelectedTool,
@@ -224,7 +226,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
   sessions = this.sessionService.sessions;
   activeSessionId = signal<string | null>(null);
   readonly sidebarSessions = computed(() => this.sessions().filter(session =>
-    !session.documentId && session.surface !== 'document_chat'
+    isMainAskAiSession(session.surface, session.documentId)
   ));
   readonly activeAskAiScope = computed<AskAiActiveScope>(() => {
     const document = this.selectedDocument();
@@ -777,9 +779,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     ).subscribe(result => {
       const entries = result.items || [];
       this.knowledgeEntries.set(entries);
-      this.selectedKnowledgeEntries.update(selected =>
-        selected.filter(entry => entries.some(current => current.entry_id === entry.entry_id))
-      );
+      this.selectedKnowledgeEntries.update(selected => sanitizeKnowledgeEntriesForState(selected, entries));
       this.persistComposerState();
     });
   }

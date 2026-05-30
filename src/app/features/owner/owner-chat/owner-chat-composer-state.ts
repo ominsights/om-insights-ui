@@ -127,12 +127,30 @@ function sanitizeSelectedToolsForState(
   });
 }
 
-function sanitizeKnowledgeEntriesForState(entries: KBEntry[], knowledgeEntries: KBEntry[]): KBEntry[] {
-  const activeEntryIds = new Set(knowledgeEntries.filter(entry => entry.is_active).map(entry => entry.entry_id));
-  if (activeEntryIds.size === 0) {
-    return entries.map(entry => ({ ...entry }));
+export function sanitizeKnowledgeEntriesForState(entries: KBEntry[], knowledgeEntries: KBEntry[]): KBEntry[] {
+  const byLoadedId = new Map(knowledgeEntries.map(entry => [entry.entry_id, entry]));
+  if (byLoadedId.size === 0) {
+    return cloneUniqueKnowledgeEntries(entries);
   }
-  return entries.filter(entry => activeEntryIds.has(entry.entry_id)).map(entry => ({ ...entry }));
+  return cloneUniqueKnowledgeEntries(entries).flatMap(entry => {
+    const loaded = byLoadedId.get(entry.entry_id);
+    if (!loaded) {
+      return [entry];
+    }
+    return loaded.is_active ? [{ ...entry, ...loaded }] : [];
+  });
+}
+
+function cloneUniqueKnowledgeEntries(entries: KBEntry[]): KBEntry[] {
+  const seen = new Set<string>();
+  return entries.flatMap(entry => {
+    const id = String(entry.entry_id || '').trim();
+    if (!id || seen.has(id)) {
+      return [];
+    }
+    seen.add(id);
+    return [{ ...entry, entry_id: id }];
+  });
 }
 
 function sanitizeScopeClarification(clarification: ScopeClarification | null, queryText: string): ScopeClarification | null {
