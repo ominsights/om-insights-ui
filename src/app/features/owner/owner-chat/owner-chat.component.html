@@ -40,7 +40,7 @@
               <div class="flex items-center justify-between gap-2">
                 @if (editingSessionId() === session.id) {
                   <div class="flex-1 min-w-0 flex items-center">
-                    <input type="text" [(ngModel)]="editSessionTitleValue" 
+                    <input type="text" [(ngModel)]="editSessionTitleValue" maxlength="120"
                            (click)="$event.stopPropagation()"
                            (keydown.enter)="saveEditSession(session, $event); $event.stopPropagation()"
                            (keydown.escape)="cancelEditSession($event)"

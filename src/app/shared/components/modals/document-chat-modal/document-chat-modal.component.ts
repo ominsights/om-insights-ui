@@ -3,11 +3,11 @@
  * 
  * A premium modal chat interface for chatting with a specific document.
  * Queries are scoped by sending typed selected_context to Business Service.
- * Chat history is persisted to MongoDB via SessionService for cross-session continuity.
+ * Chat history is persisted by Business Service when /v1/query succeeds.
  * 
  * Design:
  * - Standalone signals-based Angular component
- * - Persistent chat state via SessionService (MongoDB-backed)
+ * - Persistent chat state via Business Service query persistence
  * - Uses QueryService selected_context; BS owns trusted filters
  * - Markdown rendering via `marked` (consistent with owner-chat)
  * - Keyboard: Enter to send, Escape to close
@@ -36,7 +36,7 @@ import { marked } from 'marked';
 import { QueryService } from '@core/services/query.service';
 import { SourceRef } from '@core/models/tool.model';
 import { AuthService } from '@core/services/auth.service';
-import { SessionService, ChatSession, ChatMessage } from '@core/services/session.service';
+import { SessionService, ChatMessage } from '@core/services/session.service';
 import { ResponsiveOverlayComponent } from '../responsive-overlay/responsive-overlay.component';
 
 interface DocChatMessage extends ChatMessage {}
@@ -152,34 +152,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
     });
   }
 
-  /**
-   * Persist current messages to MongoDB via SessionService upsert.
-   */
-  private persistMessages(): void {
-    const currentMessages = this.messages();
-    const cleanMessages: ChatMessage[] = currentMessages
-      .filter(m => !m.isLoading)
-      .map(m => ({
-        ...m,
-        timestamp: m.timestamp
-      }));
-
-    const session: ChatSession = {
-      id: this.sessionId || this.clientSessionId,
-      title: `Chat: ${this.documentName()}`,
-      messages: cleanMessages,
-      createdAt: cleanMessages[0]?.timestamp || new Date(),
-      updatedAt: new Date(),
-      documentId: this.documentId(),
-      surface: 'document_chat',
-      clientSessionId: this.sessionId ? undefined : this.clientSessionId,
-      isTemporary: !this.sessionId,
-    };
-
-    // Fire-and-forget save — don't block on it
-    this.sessionService.saveSession(session).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-  }
-
   onSubmit(): void {
     if (!this.queryText.trim() || this.isQuerying()) return;
 
@@ -253,8 +225,6 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
         );
         this.shouldScrollToBottom = true;
 
-        // Persist after each successful response
-        this.persistMessages();
       },
       error: (err) => {
         const normalizedError = this.queryService.normalizeError(err);

@@ -65,6 +65,47 @@ test.describe('owner chat mobile drawer', () => {
     expect(await overflowAmount(page)).toBeLessThanOrEqual(1);
   });
 
+  test('successful empty backend session list does not resurrect stale browser cache', async ({ page }) => {
+    if (!ownerChatRoute) {
+      throw new Error('owner_chat route is missing from responsive route matrix');
+    }
+
+    await page.addInitScript(() => {
+      localStorage.setItem('om_chat_sessions:user_owner_001:biz_demo_001', JSON.stringify([
+        {
+          id: 'stale_local_session',
+          title: 'Stale Local Only Session',
+          messages: [],
+          createdAt: '2026-05-01T00:00:00.000Z',
+          updatedAt: '2026-05-01T00:00:00.000Z',
+          surface: 'ask_ai',
+        },
+      ]));
+    });
+
+    if (args.mode === 'mock') {
+      await installMockApi(page, ownerChatRoute, 'default', args.warnUnmatched);
+      await page.route('**/v1/sessions*', async (route) => {
+        const url = new URL(route.request().url());
+        if (route.request().method() === 'GET' && url.pathname.endsWith('/v1/sessions')) {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ success: true, sessions: [], total: 0 }),
+          });
+          return;
+        }
+        await route.fallback();
+      });
+    }
+
+    await page.goto(ownerChatRoute.path, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+
+    await expect(page.getByText(/Stale Local Only Session/i)).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /new chat/i })).toBeVisible();
+  });
+
   test('add context opens record picker with workspace projects and active vertical records', async ({ page }) => {
     if (!ownerChatRoute) {
       throw new Error('owner_chat route is missing from responsive route matrix');

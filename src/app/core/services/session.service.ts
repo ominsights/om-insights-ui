@@ -3,7 +3,7 @@
  * Manages Ask AI chat sessions across browser state and Business Service.
  *
  * The backend is the source of truth when available; localStorage is kept as a
- * resilience/cache layer and as a fallback when the backend is unavailable.
+ * current-browser cache and as a fallback only when the backend is unavailable.
  */
 
 import { Injectable, inject, signal, effect } from '@angular/core';
@@ -20,10 +20,14 @@ import {
 import {
   SESSION_CACHE_TTL_MS,
   SESSION_HYDRATE_TIMEOUT_MS,
-  SESSION_SYNC_THROTTLE_MS,
 } from '@core/constants/cache.constants';
 import { AuthService } from './auth.service';
 import { IdentityScopeService } from './identity-scope.service';
+import {
+  hasInFlightMessage,
+  mergeExternalSessionSnapshot,
+  shouldPreserveInFlightSession,
+} from './chat-session-isolation';
 import {
   SourceRef,
   TokenUsageSummary,
@@ -101,7 +105,7 @@ interface SessionLoadOptions {
   forceRefresh?: boolean;
 }
 
-type SessionEventType = 'created' | 'updated' | 'deleted' | 'synced';
+type SessionEventType = 'created' | 'updated' | 'deleted';
 
 interface SessionSyncEvent {
   source: string;
@@ -122,10 +126,8 @@ export class SessionService {
 
   private readonly _sessions = signal<ChatSession[]>([]);
   private readonly _isLoading = signal(false);
-  private readonly _isSyncing = signal(false);
   private _activeStorageKey = '';
   private _sessionsFetchedAt = 0;
-  private _lastSyncAttemptAt = 0;
   private _sessionsRequest$: Observable<ChatSession[]> | null = null;
   private readonly _sessionRequests = new Map<string, Observable<ChatSession | null>>();
   private readonly instanceId = Math.random().toString(36).slice(2);
@@ -133,7 +135,6 @@ export class SessionService {
 
   readonly sessions = this._sessions.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
-  readonly isSyncing = this._isSyncing.asReadonly();
 
   constructor() {
     this._activeStorageKey = this.getStorageKey();
@@ -149,9 +150,7 @@ export class SessionService {
       this._activeStorageKey = scopeKey;
       this._sessions.set([]);
       this._isLoading.set(false);
-      this._isSyncing.set(false);
       this._sessionsFetchedAt = 0;
-      this._lastSyncAttemptAt = 0;
       this._sessionsRequest$ = null;
       this._sessionRequests.clear();
     });
@@ -183,17 +182,13 @@ export class SessionService {
         const backendSessions = (res.sessions || [])
           .filter(s => this.isSessionListVisible(s.document_id, s.surface))
           .map(s => this.mapBackendListItem(s));
-        const merged = this.mergeSessionList(backendSessions);
-        if (merged.length === 0) {
-          return this.listVisibleSessions(this.loadFromLocalStorage());
-        }
-        return merged;
+        return this.mergeSessionList(backendSessions);
       }),
       map(sessions => sessions.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())),
       map(sessions => sessions.slice(0, 20)),
       map(sessions => {
         if (this.identityScope.isCurrent(scope)) {
-          this._sessions.set(this.withPreservedAuxiliarySessions(sessions));
+          this._sessions.set(this.withPreservedLocalSessions(sessions));
           this._sessionsFetchedAt = Date.now();
         }
         return sessions;
@@ -205,8 +200,8 @@ export class SessionService {
         );
         const local = this.listVisibleSessions(this.loadFromLocalStorage());
         if (this.identityScope.isCurrent(scope)) {
-          this._sessions.set(this.withPreservedAuxiliarySessions(local));
-          this._sessionsFetchedAt = Date.now();
+          this._sessions.set(this.withPreservedLocalSessions(local));
+          this._sessionsFetchedAt = 0;
         }
         return of(local);
       }),
@@ -334,73 +329,19 @@ export class SessionService {
     return sessions.filter(session => this.isSessionListVisible(session.documentId, session.surface));
   }
 
-  private auxiliarySessions(sessions: ChatSession[]): ChatSession[] {
+  private preservableLocalSessions(sessions: ChatSession[]): ChatSession[] {
     return sessions.filter(session =>
       normalizeChatSessionSurface(session.surface, session.documentId).surface === 'document_chat'
       || !!session.isTemporary
+      || hasInFlightMessage(session)
     );
   }
 
-  private withPreservedAuxiliarySessions(nonScopedSessions: ChatSession[]): ChatSession[] {
-    const nextIds = new Set(nonScopedSessions.map(session => session.id));
-    const auxiliary = this.auxiliarySessions(this._sessions())
+  private withPreservedLocalSessions(backendSessions: ChatSession[]): ChatSession[] {
+    const nextIds = new Set(backendSessions.map(session => session.id));
+    const preserved = this.preservableLocalSessions(this._sessions())
       .filter(session => !nextIds.has(session.id));
-    return [...nonScopedSessions, ...auxiliary];
-  }
-
-  /**
-   * Save/sync session to backend
-   */
-  saveSession(session: ChatSession): Observable<ChatSession> {
-    const scope = this.identityScope.capture();
-    const sanitizedSession = this.sanitizeSession(session);
-    this.updateLocalSession(sanitizedSession);
-    
-    // Convert to backend format
-    const payload = {
-      id: sanitizedSession.id,
-      title: sanitizedSession.title,
-      messages: sanitizedSession.messages.map(m => ({
-        id: m.id,
-        role: m.role,
-        content: m.content,
-        timestamp: m.timestamp,
-        tool_used: m.toolUsed,
-        tools_used: m.toolsUsed,
-        selected_tools: m.selectedTools,
-        sources: m.sources,
-        token_usage: m.tokenUsage,
-        response_mode: m.responseMode,
-        structured_data: m.structuredData,
-        context_strategy: m.contextStrategy,
-        cache: m.cache,
-        execution_warnings: m.executionWarnings,
-        request_id: m.requestId,
-        trace_id: m.traceId,
-        idempotency_key: m.idempotencyKey,
-        retry_snapshot: m.retrySnapshot,
-        is_error: m.isError
-      })),
-      created_at: sanitizedSession.createdAt,
-      updated_at: sanitizedSession.updatedAt,
-      document_id: sanitizedSession.documentId,
-      surface: sanitizedSession.surface || 'ask_ai'
-    };
-
-    return this.http.put<{success: boolean, session: any}>(`${this.apiUrl}/sessions/${sanitizedSession.id}`, payload).pipe(
-      takeUntil(this.identityScope.cancelWhenChanged(scope)),
-      map(res => {
-        const updated = this.mapBackendSession(res.session);
-        if (this.identityScope.isCurrent(scope)) {
-          this.updateLocalSession(updated); // ensure UI reflects exactly
-        }
-        return updated;
-      }),
-      catchError((err) => {
-        console.error(`SessionService: Failed to save session ${sanitizedSession.id}`, err?.status, err?.message);
-        return of(sanitizedSession);
-      })
-    );
+    return [...backendSessions, ...preserved];
   }
 
   /**
@@ -443,6 +384,36 @@ export class SessionService {
     );
   }
 
+  renameSession(sessionId: string, title: string): Observable<ChatSession | null> {
+    const scope = this.identityScope.capture();
+    const cleanTitle = title.trim() || 'New Chat';
+    const existing = this._sessions().find(session => session.id === sessionId) || null;
+    if (existing) {
+      this.updateLocalSession({ ...existing, title: cleanTitle, updatedAt: new Date() });
+    }
+
+    return this.http.patch<{success: boolean, session: any}>(
+      `${this.apiUrl}/sessions/${sessionId}/title`,
+      { title: cleanTitle },
+    ).pipe(
+      takeUntil(this.identityScope.cancelWhenChanged(scope)),
+      map(res => {
+        const updated = this.mapBackendSession(res.session);
+        if (this.identityScope.isCurrent(scope)) {
+          this.updateLocalSession(updated);
+        }
+        return updated;
+      }),
+      catchError((err) => {
+        console.error(`SessionService: Failed to rename session ${sessionId}`, err?.status, err?.message);
+        if (existing && this.identityScope.isCurrent(scope)) {
+          this.updateLocalSession(existing);
+        }
+        return of(existing);
+      })
+    );
+  }
+
   /**
    * Delete a session
    */
@@ -457,97 +428,6 @@ export class SessionService {
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(() => true),
       catchError(() => of(true))
-    );
-  }
-
-  /**
-   * Sync localStorage-only sessions to backend.
-   *
-   * IMPORTANT: Only syncs sessions that do NOT already exist on the backend.
-   * This prevents overwriting newer backend data (e.g. 26 messages) with
-   * stale localStorage data (e.g. 2 messages from an earlier snapshot).
-   */
-  syncLocalToBackend(): Observable<number> {
-    const now = Date.now();
-    if (now - this._lastSyncAttemptAt < SESSION_SYNC_THROTTLE_MS) {
-      return of(0);
-    }
-    this._lastSyncAttemptAt = now;
-
-    const localSessions = this.loadFromLocalStorage();
-    if (localSessions.length === 0) return of(0);
-
-    this._isSyncing.set(true);
-
-    // First, fetch the session list from backend to know which already exist
-    const scope = this.identityScope.capture();
-    const params = new HttpParams().set('limit', '50');
-    return this.http.get<{success: boolean, sessions: any[]}>(`${this.apiUrl}/sessions`, { params }).pipe(
-      takeUntil(this.identityScope.cancelWhenChanged(scope)),
-      switchMap(res => {
-        const backendIds = new Set((res.sessions || []).map((s: any) => s.id));
-
-        // Only sync durable local sessions that are NOT already on the backend.
-        // Browser-local query placeholders are reconciled by /v1/query.
-        const localOnly = localSessions.filter(s => !s.isTemporary && !backendIds.has(s.id));
-
-        if (localOnly.length === 0) {
-          if (this.identityScope.isCurrent(scope)) {
-            this._isSyncing.set(false);
-          }
-          return of(0);
-        }
-
-        const payloads = localOnly.map(s => this.sanitizeSession(s)).map(s => ({
-          id: s.id,
-          title: s.title,
-          messages: s.messages.filter(m => !m.isLoading).map(m => ({
-            id: m.id,
-            role: m.role,
-            content: m.content,
-            timestamp: m.timestamp,
-            tool_used: m.toolUsed,
-            tools_used: m.toolsUsed,
-            selected_tools: m.selectedTools,
-            sources: m.sources,
-            token_usage: m.tokenUsage,
-            response_mode: m.responseMode,
-            structured_data: m.structuredData,
-            context_strategy: m.contextStrategy,
-            cache: m.cache,
-            execution_warnings: m.executionWarnings,
-            request_id: m.requestId,
-            trace_id: m.traceId,
-            idempotency_key: m.idempotencyKey,
-            retry_snapshot: m.retrySnapshot,
-            is_error: m.isError
-          })),
-          created_at: s.createdAt,
-          updated_at: s.updatedAt,
-          document_id: s.documentId,
-          surface: s.surface || 'ask_ai'
-        }));
-
-        return this.http.post<{success: boolean, synced_count: number}>(`${this.apiUrl}/sessions/sync`, payloads).pipe(
-          takeUntil(this.identityScope.cancelWhenChanged(scope)),
-          map(res => {
-            if (this.identityScope.isCurrent(scope)) {
-              this._isSyncing.set(false);
-              if (res.synced_count > 0) {
-                this.publishSessionEvent('synced');
-              }
-            }
-            return res.synced_count;
-          })
-        );
-      }),
-      catchError((err) => {
-        console.error('SessionService: Sync failed', err?.status, err?.message);
-        if (this.identityScope.isCurrent(scope)) {
-          this._isSyncing.set(false);
-        }
-        return of(0);
-      })
     );
   }
 
@@ -583,7 +463,7 @@ export class SessionService {
     this._sessions.update(sessions => {
       const idx = sessions.findIndex(s => s.id === uiSession.id);
       if (idx >= 0) {
-        if (this.shouldPreserveInFlightSession(sessions[idx], uiSession)) {
+        if (shouldPreserveInFlightSession(sessions[idx], uiSession)) {
           return sessions;
         }
         if (moveToTop) {
@@ -605,12 +485,6 @@ export class SessionService {
         this.publishSessionEvent('updated', uiSession.id);
       }
     }
-  }
-
-  private shouldPreserveInFlightSession(existing: ChatSession, incoming: ChatSession): boolean {
-    const existingMessages = existing.messages || [];
-    const incomingMessages = incoming.messages || [];
-    return existingMessages.some(message => message.isLoading) && incomingMessages.length < existingMessages.length;
   }
 
   incrementMessageCount(sessionId: string, delta: number = 1): void {
@@ -900,7 +774,11 @@ export class SessionService {
     const localSessions = this.listVisibleSessions(this.loadFromLocalStorage())
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .slice(0, 20);
-    this._sessions.set(this.withPreservedAuxiliarySessions(localSessions));
+    this._sessions.set(
+      this.withPreservedLocalSessions(
+        mergeExternalSessionSnapshot(this._sessions(), localSessions)
+      )
+    );
   }
 
   private isSessionListVisible(
