@@ -3,6 +3,7 @@
  * rendering only; linking and opening actions stay in the parent workflow.
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { NgClass } from '@angular/common';
 import {
   FileText,
   Link2,
@@ -17,7 +18,7 @@ import { CourtOrderRecord } from '../../models/legal-matter-detail-view.model';
 @Component({
   selector: 'app-matter-court-orders-panel',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [NgClass, LucideAngularModule],
   providers: [
     {
       provide: LUCIDE_ICONS,
@@ -32,6 +33,7 @@ export class MatterCourtOrdersPanelComponent {
   readonly orders = input<CourtOrderRecord[]>([]);
   readonly loading = input(false);
   readonly hasSnapshot = input(false);
+  readonly embedded = input(false);
 
   readonly openAllPdfs = output<void>();
   readonly linkPdfManually = output<CourtOrderRecord>();

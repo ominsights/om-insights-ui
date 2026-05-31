@@ -6,16 +6,16 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div class="min-w-0">
             <h2 class="text-sm font-extrabold text-amber-950">Court updates</h2>
-            <p class="mt-1 text-sm text-amber-800">Latest court check changed this matter.</p>
+            <p class="mt-1 text-sm text-amber-800">Latest court check found changes. Review the source record before relying.</p>
           </div>
           <button
-            class="btn-secondary btn-sm shrink-0 border-amber-200 text-amber-900 hover:bg-amber-100"
+            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-70"
             type="button"
             [disabled]="saving()"
+            aria-label="Dismiss court update notice"
             (click)="reviewRequested.emit()"
           >
-            <lucide-icon name="check" [size]="14"></lucide-icon>
-            Mark reviewed
+            <lucide-icon name="x" [size]="16"></lucide-icon>
           </button>
         </div>
         <ul class="mt-3 space-y-2">

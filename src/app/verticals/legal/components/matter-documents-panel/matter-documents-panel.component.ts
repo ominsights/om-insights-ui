@@ -20,6 +20,7 @@ export class MatterDocumentsPanelComponent {
   readonly documents = input<MatterDocument[]>([]);
   readonly loading = input(false);
   readonly saving = input(false);
+  readonly embedded = input(false);
   readonly searchQuery = input('');
   readonly linkedDocumentIds = input<ReadonlySet<string>>(new Set<string>());
   readonly requiredDocumentIds = input<ReadonlySet<string>>(new Set<string>());

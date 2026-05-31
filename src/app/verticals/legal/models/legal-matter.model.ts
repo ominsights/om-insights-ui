@@ -266,7 +266,7 @@ export interface LegalMatterSourceDeltaSummary {
 }
 
 export interface LegalMatterIntelligenceRefreshStatus {
-  refresh_status?: 'queued' | 'pending' | 'completed' | 'failed' | 'no_new_sources' | 'evidence_pending' | string;
+  refresh_status?: 'queued' | 'pending' | 'completed' | 'failed' | 'no_new_sources' | 'refresh_available' | 'refresh_required' | 'evidence_pending' | string;
   latest_summary_id?: string | null;
   summary_id?: string | null;
   base_summary_id?: string | null;

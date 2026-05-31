@@ -748,7 +748,7 @@ export class LegalMatterStore {
           this.isCurrentMatter(scope, matterId) &&
           this.shouldPollMatterIntelligence(lastResponse)
         ) {
-          this._intelligenceError.set('Matter intelligence is taking longer than expected. The existing brief is still available; retry in a minute.');
+          this._intelligenceError.set('Matter intelligence is taking longer than expected. Try again in a minute.');
         }
       },
     });
@@ -757,7 +757,12 @@ export class LegalMatterStore {
   private shouldPollMatterIntelligence(response: LegalMatterIntelligenceResponse): boolean {
     const runStatus = response.status?.run_status;
     const refreshStatus = response.refresh?.refresh_status;
-    return runStatus === 'queued' || runStatus === 'pending' || refreshStatus === 'queued' || refreshStatus === 'pending';
+    return runStatus === 'queued'
+      || runStatus === 'pending'
+      || refreshStatus === 'queued'
+      || refreshStatus === 'running'
+      || refreshStatus === 'in_progress'
+      || refreshStatus === 'processing';
   }
 
   private isCurrentMatter(scope: IdentityScopeSnapshot, matterId: string): boolean {
