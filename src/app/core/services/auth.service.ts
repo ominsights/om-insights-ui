@@ -291,10 +291,10 @@ export class AuthService {
   updateTokens(accessToken: string, refreshToken: string, businessId?: string): void {
     this._token.set(accessToken);
     this._refreshToken.set(refreshToken);
-    
-    // Also update user's business_id if provided
-    if (businessId) {
-      this.updateUserBusiness(businessId);
+
+    const user = this._currentUser();
+    if (businessId && user && user.business_id !== businessId) {
+      this._currentUser.set({ ...user, business_id: businessId });
     }
     
     // Update storage
@@ -307,7 +307,7 @@ export class AuthService {
         if (businessId && data.user) {
           data.user.business_id = businessId;
         }
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
       }
     } catch {
       // Ignore errors

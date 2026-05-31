@@ -19,6 +19,11 @@ import { AuthService } from '@core/services/auth.service';
 let isRefreshing = false;
 let refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
+export function resetAuthInterceptorForTests(): void {
+  isRefreshing = false;
+  refreshTokenSubject = new BehaviorSubject<string | null>(null);
+}
+
 export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, next: HttpHandlerFn) => {
   const authService = inject(AuthService);
   const token = authService.getToken();

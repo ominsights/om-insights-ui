@@ -70,7 +70,7 @@ export class KnowledgeBaseService {
     sort_by?: string;
     sort_order?: 'asc' | 'desc';
   } = {}): Observable<PaginatedResponse<KBEntry>> {
-    const cacheKey = JSON.stringify(params);
+    const cacheKey = this.listCacheKey(params);
     const cached = this.listCache.get(cacheKey);
     if (cached && Date.now() - cached.fetchedAt < KB_LIST_CACHE_TTL_MS) {
       return new Observable<PaginatedResponse<KBEntry>>(subscriber => {
@@ -128,11 +128,11 @@ export class KnowledgeBaseService {
    * Create a new KB entry.
    */
   createEntry(request: CreateKBEntryRequest): Observable<KBEntry> {
-    this.clearListCache();
     return this.http.post<ApiResponse<KBEntry>>(
       `${this.apiUrl}/businesses/me/knowledge-base`,
       request
     ).pipe(
+      tap(() => this.clearListCache()),
       map(res => res.data)
     );
   }
@@ -141,11 +141,11 @@ export class KnowledgeBaseService {
    * Update an existing KB entry.
    */
   updateEntry(entryId: string, request: UpdateKBEntryRequest): Observable<KBEntry> {
-    this.clearListCache();
     return this.http.put<ApiResponse<KBEntry>>(
       `${this.apiUrl}/businesses/me/knowledge-base/${entryId}`,
       request
     ).pipe(
+      tap(() => this.clearListCache()),
       map(res => res.data)
     );
   }
@@ -154,11 +154,11 @@ export class KnowledgeBaseService {
    * Toggle a KB entry's active state.
    */
   toggleEntry(entryId: string): Observable<KBEntry> {
-    this.clearListCache();
     return this.http.post<ApiResponse<KBEntry>>(
       `${this.apiUrl}/businesses/me/knowledge-base/${entryId}/toggle`,
       {}
     ).pipe(
+      tap(() => this.clearListCache()),
       map(res => res.data)
     );
   }
@@ -167,10 +167,10 @@ export class KnowledgeBaseService {
    * Delete a KB entry.
    */
   deleteEntry(entryId: string): Observable<void> {
-    this.clearListCache();
     return this.http.delete<ApiResponse<void>>(
       `${this.apiUrl}/businesses/me/knowledge-base/${entryId}`
     ).pipe(
+      tap(() => this.clearListCache()),
       map(() => void 0)
     );
   }
@@ -190,12 +190,24 @@ export class KnowledgeBaseService {
    * Extract style rules from a document via the StyleExtractor.
    */
   extractStyle(request: StyleExtractionRequest): Observable<StyleExtractionResult> {
-    this.clearListCache();
     return this.http.post<ApiResponse<StyleExtractionResult>>(
       `${this.apiUrl}/businesses/me/knowledge-base/extract-style`,
       request
     ).pipe(
+      tap(() => this.clearListCache()),
       map(res => res.data)
+    );
+  }
+
+  private listCacheKey(params: Record<string, unknown>): string {
+    return JSON.stringify(
+      Object.keys(params)
+        .filter(key => params[key] !== undefined)
+        .sort()
+        .reduce<Record<string, unknown>>((normalized, key) => {
+          normalized[key] = params[key];
+          return normalized;
+        }, {})
     );
   }
 

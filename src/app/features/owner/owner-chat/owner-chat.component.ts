@@ -55,6 +55,7 @@ import {
 import {
   buildOwnerChatSelectedContextMutation,
   seedComposerStateFromActiveContext,
+  shouldResetContextClearRequestAfterSubmit,
 } from './owner-chat-selected-context';
 import { MarkdownPipe } from '@shared/pipes';
 import { DocumentPickerComponent } from '@shared/components/data-display/document-picker/document-picker.component';
@@ -1872,7 +1873,7 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
     sessionId: string,
     selectedContext: AskAiSelectedContextMutation | undefined,
   ): void {
-    if (selectedContext?.action !== 'clear') {
+    if (!shouldResetContextClearRequestAfterSubmit(selectedContext)) {
       return;
     }
     this.patchComposerStateKey(originComposerStateKey, { contextClearRequested: false });

@@ -341,7 +341,6 @@ export class ToolService {
         if (response.success && this.identityScope.isCurrent(scope)) {
           const draftBeforePublish = this._customToolDrafts().find(draft => draft.draft_id === draftId);
           const isNewToolPublish = !draftBeforePublish?.source_tool_id && !draftBeforePublish?.published_tool_id;
-          this._toolCatalogCache.clear();
           this._customTools.update(tools => {
             const withoutExisting = tools.filter(t => t.tool_id !== response.data.tool_id);
             return [response.data, ...withoutExisting];
@@ -360,6 +359,7 @@ export class ToolService {
               remaining === null ? null : Math.max(remaining - 1, 0)
             );
           }
+          this.invalidateToolCatalog();
         }
       }),
       map(response => response.data)
@@ -427,12 +427,12 @@ export class ToolService {
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(() => {
         if (this.identityScope.isCurrent(scope)) {
-          this._toolCatalogCache.clear();
           this._customTools.update(tools => tools.filter(t => t.tool_id !== toolId));
           this._customToolsFetchedAt = Date.now();
           this._customToolRemaining.update(remaining =>
             remaining === null ? null : remaining + 1
           );
+          this.invalidateToolCatalog();
         }
       }),
       map(() => void 0)
@@ -451,11 +451,11 @@ export class ToolService {
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       tap(response => {
         if (response.success && this.identityScope.isCurrent(scope)) {
-          this._toolCatalogCache.clear();
           this._customTools.update(tools => 
             tools.map(t => (t.tool_id === toolId ? response.data : t))
           );
           this._customToolsFetchedAt = Date.now();
+          this.invalidateToolCatalog();
         }
       }),
       map(response => response.data)
@@ -622,12 +622,20 @@ export class ToolService {
 
   private clearResponseCaches(): void {
     this._cacheGeneration += 1;
-    this._toolCatalogCache.clear();
+    this.invalidateToolCatalog({ incrementGeneration: false });
     this._toolCatalogRequests.clear();
     this._customToolsRequest$ = null;
     this._customToolDraftsRequest$ = null;
     this._customToolsFetchedAt = 0;
     this._customToolDraftsFetchedAt = 0;
+  }
+
+  private invalidateToolCatalog(options: { incrementGeneration?: boolean } = {}): void {
+    if (options.incrementGeneration !== false) {
+      this._cacheGeneration += 1;
+    }
+    this._toolCatalogCache.clear();
+    this._toolCatalogRequests.clear();
     this.toolCatalogInvalidatedSubject.next();
   }
 

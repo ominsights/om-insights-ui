@@ -1,15 +1,14 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, expect, it } from 'vitest';
 
 import {
   mergeExternalSessionSnapshot,
   mergeSessionPreservingLocalTransient,
   shouldPreserveInFlightSession,
-} from '../../../src/app/core/services/chat-session-isolation';
+} from '../../../../src/app/core/services/chat-session-isolation';
 
 describe('chat session isolation helpers', () => {
   it('preserves the current tab in-flight session over stale cross-tab storage', () => {
-    const current = [{
+    const current: any[] = [{
       id: 'session_a',
       title: 'Current title',
       updatedAt: new Date('2026-05-30T10:00:00Z'),
@@ -19,7 +18,7 @@ describe('chat session isolation helpers', () => {
       ],
       localOnly: true,
     }];
-    const incoming = [{
+    const incoming: any[] = [{
       id: 'session_a',
       title: 'Older title',
       updatedAt: new Date('2026-05-30T09:59:00Z'),
@@ -27,53 +26,53 @@ describe('chat session isolation helpers', () => {
       stale: true,
     }];
 
-    assert.equal(shouldPreserveInFlightSession(current[0], incoming[0]), true);
-    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), current);
+    expect(shouldPreserveInFlightSession(current[0], incoming[0])).toBe(true);
+    expect(mergeExternalSessionSnapshot(current, incoming)).toEqual(current);
   });
 
   it('merges newer cross-tab metadata while preserving in-flight messages', () => {
-    const current = [{
+    const current: any[] = [{
       id: 'session_a',
       title: 'Old title',
       updatedAt: new Date('2026-05-30T10:00:00Z'),
       messages: [{ isLoading: false }, { isLoading: true }],
     }];
-    const incoming = [{
+    const incoming: any[] = [{
       id: 'session_a',
       title: 'Renamed in another tab',
       updatedAt: new Date('2026-05-30T10:01:00Z'),
       messages: [{ isLoading: false }],
     }];
 
-    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), [{
+    expect(mergeExternalSessionSnapshot(current, incoming)).toEqual([{
       ...incoming[0],
       messages: current[0].messages,
     }]);
   });
 
   it('keeps an in-flight session when another tab snapshot does not contain it', () => {
-    const current = [{
+    const current: any[] = [{
       id: 'session_inflight',
       messages: [{ isLoading: true }],
     }];
-    const incoming = [{
+    const incoming: any[] = [{
       id: 'session_other',
       messages: [],
     }];
 
-    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), [
+    expect(mergeExternalSessionSnapshot(current, incoming)).toEqual([
       incoming[0],
       current[0],
     ]);
   });
 
   it('does not preserve an in-flight session after an explicit delete event', () => {
-    const current = [{
+    const current: any[] = [{
       id: 'session_deleted',
       messages: [{ isLoading: true }],
     }];
 
-    assert.deepEqual(mergeExternalSessionSnapshot(current, [], 'session_deleted'), []);
+    expect(mergeExternalSessionSnapshot(current, [], 'session_deleted')).toEqual([]);
   });
 
   it('accepts external updates when the current session has no in-flight answer', () => {
@@ -82,17 +81,17 @@ describe('chat session isolation helpers', () => {
       messages: [{ isLoading: false }],
       old: true,
     }];
-    const incoming = [{
+    const incoming: any[] = [{
       id: 'session_a',
       messages: [{ isLoading: false }, { isLoading: false }],
       fresh: true,
     }];
 
-    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), incoming);
+    expect(mergeExternalSessionSnapshot(current, incoming)).toEqual(incoming);
   });
 
   it('merges persisted messages while preserving a local retryable busy error', () => {
-    const current = [{
+    const current: any[] = [{
       id: 'session_busy',
       updatedAt: new Date('2026-05-30T10:00:00Z'),
       messages: [
@@ -100,7 +99,7 @@ describe('chat session isolation helpers', () => {
         { id: 'local_error', role: 'assistant', isError: true, retrySnapshot: { sessionId: 'session_busy' } },
       ],
     }];
-    const incoming = [{
+    const incoming: any[] = [{
       id: 'session_busy',
       updatedAt: new Date('2026-05-30T10:01:00Z'),
       messages: [
@@ -109,7 +108,7 @@ describe('chat session isolation helpers', () => {
       ],
     }];
 
-    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), [{
+    expect(mergeExternalSessionSnapshot(current, incoming)).toEqual([{
       ...incoming[0],
       messages: [
         ...incoming[0].messages,
@@ -133,7 +132,7 @@ describe('chat session isolation helpers', () => {
       messages: [{ id: 'remote_answer', role: 'assistant', content: 'first answer' }],
     };
 
-    assert.deepEqual(mergeSessionPreservingLocalTransient(current, incoming), {
+    expect(mergeSessionPreservingLocalTransient(current, incoming)).toEqual({
       ...incoming,
       messages: [
         ...incoming.messages,
@@ -160,7 +159,7 @@ describe('chat session isolation helpers', () => {
       ],
     }];
 
-    assert.deepEqual(mergeExternalSessionSnapshot(current, incoming), [{
+    expect(mergeExternalSessionSnapshot(current, incoming)).toEqual([{
       ...incoming[0],
       messages: [
         ...incoming[0].messages,
