@@ -116,6 +116,15 @@ export class MatterIntelligenceBriefComponent {
     && !this.loading()
   );
   readonly showRefreshControl = computed(() => !this.loading() && (this.canRefresh() || this.isRefreshInProgress()));
+  readonly showActionHeader = computed(() => {
+    const isFirstBriefPending = this.embedded() && !this.brief() && this.isRefreshInProgress();
+    return !isFirstBriefPending && (
+      !this.embedded()
+      || this.hasUpdateWaiting()
+      || this.showRefreshControl()
+      || this.showResearchRefreshOption()
+    );
+  });
   readonly hasCourtRecordDelta = computed(() => {
     const refresh = this.refresh();
     return refresh?.brief_source_status === 'refresh_required' && (refresh?.court_signal_count ?? 0) > 0;
