@@ -71,6 +71,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   messages = signal<DocChatMessage[]>([]);
   queryText = '';
   isQuerying = signal(false);
+  isClearing = signal(false);
   isLoadingHistory = signal(true);
   error = signal<string | null>(null);
   private shouldScrollToBottom = false;
@@ -153,7 +154,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   }
 
   onSubmit(): void {
-    if (!this.queryText.trim() || this.isQuerying()) return;
+    if (!this.queryText.trim() || this.isQuerying() || this.isClearing()) return;
 
     const userMessage = this.queryText.trim();
     this.queryText = '';
@@ -248,31 +249,41 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
    * Deletes from MongoDB and resets local state.
    */
   clearChat(): void {
-    if (this.isQuerying()) return;
+    if (this.isQuerying() || this.isClearing()) return;
 
     const previousMessages = this.messages();
     const previousSessionId = this.sessionId;
     const previousScopeRevision = this.scopeRevision;
+    const sessionIdToDelete = this.sessionId;
+    const restoreClearFailure = () => {
+      this.messages.set(previousMessages);
+      this.sessionId = previousSessionId;
+      this.scopeRevision = previousScopeRevision;
+      this.error.set('Could not clear this chat. Please try again.');
+    };
+
     this.messages.set([]);
     this.error.set(null);
     this.markdownCache.clear();
+    this.sessionId = null;
+    this.scopeRevision = undefined;
 
     // Delete from MongoDB
-    if (this.sessionId) {
-      this.sessionService.deleteSession(this.sessionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    if (sessionIdToDelete) {
+      this.isClearing.set(true);
+      this.sessionService.deleteSession(sessionIdToDelete).pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isClearing.set(false))
+      ).subscribe({
         next: (deleted) => {
           if (deleted) {
             return;
           }
-          this.messages.set(previousMessages);
-          this.sessionId = previousSessionId;
-          this.scopeRevision = previousScopeRevision;
-          this.error.set('Could not clear this chat. Please try again.');
-        }
+          restoreClearFailure();
+        },
+        error: () => restoreClearFailure()
       });
     }
-    this.sessionId = null;
-    this.scopeRevision = undefined;
   }
 
   onKeydown(event: Event): void {
@@ -292,6 +303,7 @@ export class DocumentChatModalComponent implements OnInit, AfterViewChecked {
   }
 
   useSuggestedPrompt(prompt: string): void {
+    if (this.isQuerying() || this.isLoadingHistory() || this.isClearing()) return;
     this.queryText = prompt;
     this.onSubmit();
   }

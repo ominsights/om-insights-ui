@@ -40,7 +40,7 @@
       "prefix": "app",
       "architect": {
         "build": {
-          "builder": "@angular-devkit/build-angular:application",
+          "builder": "@angular/build:application",
           "options": {
             "outputPath": "dist/om-insights-ui",
             "index": "src/index.html",
@@ -112,6 +112,66 @@
             }
           },
           "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runner": "vitest",
+            "buildTarget": "om-insights-ui:build:development",
+            "tsConfig": "tsconfig.spec.json",
+            "providersFile": "src/test-providers.ts",
+            "setupFiles": [
+              "src/test-setup.ts"
+            ],
+            "include": [
+              "../tests/unit/**/*.spec.ts"
+            ],
+            "coverageInclude": [
+              "src/app/core/interceptors/auth.interceptor.ts",
+              "src/app/core/records/workspace-project-record-scope.provider.ts",
+              "src/app/core/services/auth.service.ts",
+              "src/app/core/services/business.service.ts",
+              "src/app/core/services/chat-session-isolation.ts",
+              "src/app/core/services/chat-session-surface.ts",
+              "src/app/core/services/domain-catalog.service.ts",
+              "src/app/core/services/identity-scope.service.ts",
+              "src/app/core/services/knowledge-base.service.ts",
+              "src/app/core/services/query-error-normalizer.ts",
+              "src/app/core/services/query.service.ts",
+              "src/app/core/services/record-scope-api.service.ts",
+              "src/app/core/services/session.service.ts",
+              "src/app/core/services/subscription.service.ts",
+              "src/app/core/services/tool.service.ts",
+              "src/app/features/owner/owner-chat/owner-chat-composer-state.ts",
+              "src/app/features/owner/owner-chat/owner-chat-selected-context.ts",
+              "src/app/shared/components/modals/document-chat-modal/document-chat-modal.component.ts",
+              "src/app/verticals/legal/presentation/legal-date-display.util.ts",
+              "src/app/verticals/legal/presentation/legal-source-label.util.ts",
+              "src/app/verticals/legal/presentation/legal-trust-display.util.ts",
+              "src/app/verticals/legal/services/legal-matter-api.service.ts",
+              "src/app/verticals/legal/utils/court-date-display.util.ts",
+              "src/app/verticals/legal/utils/import-preview-display.util.ts"
+            ],
+            "coverageExclude": [
+              "src/main.ts",
+              "src/environments/**",
+              "src/**/*.d.ts",
+              "tests/**",
+              "src/app/**/*.routes.ts",
+              "src/app/**/index.ts"
+            ],
+            "coverageReporters": [
+              "text",
+              "html",
+              "json-summary"
+            ],
+            "coverageThresholds": {
+              "statements": 70,
+              "branches": 60,
+              "functions": 65,
+              "lines": 70
+            }
+          }
         },
         "extract-i18n": {
           "builder": "@angular-devkit/build-angular:extract-i18n"

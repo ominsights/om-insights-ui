@@ -72,8 +72,6 @@ export interface BusinessRegisterRequest {
   business_name: string;
   domain?: string;
   subdomain?: string;
-  /** @deprecated New owner registration sends domain/subdomain only. */
-  category?: string;
   city: string;
   area: string;
   address?: string;
@@ -82,7 +80,6 @@ export interface BusinessRegisterRequest {
   google_business_url?: string;   // For AI enrichment
   phone?: string;
   email?: string;
-  website?: string;               // Legacy field
   owner_name: string;
 }
 
@@ -171,30 +168,24 @@ export class BusinessService {
     const scope = this.identityScope.capture();
     this._isLoading.set(true);
 
-    const payload = { ...data };
-
-    return this.http.post<any>(`${this.apiUrl}/businesses/register`, payload).pipe(
+    return this.http.post<ApiResponse<{
+      business_id: string;
+      status: string;
+      access_token?: string;
+      refresh_token?: string;
+    }>>(`${this.apiUrl}/businesses/register`, data).pipe(
       map(response => {
-        // Extract tokens from response
-        const accessToken = response?.data?.access_token || response?.access_token;
-        const refreshToken = response?.data?.refresh_token || response?.refresh_token;
-        const businessId = response?.data?.business_id || response?.business_id;
+        const accessToken = response.data.access_token;
+        const refreshToken = response.data.refresh_token;
+        const businessId = response.data.business_id;
 
-        // Build business object from response
-        let business: Business = {
-          business_id: businessId || 'pending',
+        const business: Business = {
+          business_id: businessId,
           business_name: data.business_name,
           domain: data.domain,
           subdomain: data.subdomain,
-          status: response?.data?.status || 'draft'
+          status: response.data.status
         } as Business;
-
-        // If full business object is in response, use it
-        if (response?.data?.business) {
-          business = response.data.business;
-        } else if (response?.business) {
-          business = response.business;
-        }
 
         if (this.identityScope.isCurrent(scope)) {
           this._currentBusiness.set(business);
@@ -246,8 +237,7 @@ export class BusinessService {
   }
 
   /**
-   * Get current user's business
-   * Handles multiple response formats from backend for robustness
+   * Get current user's business.
    */
   getMyBusiness(options: CacheOptions = {}): Observable<Business | null> {
     if (!this.authService.isAuthenticated()) {
@@ -266,25 +256,10 @@ export class BusinessService {
     const scope = this.identityScope.capture();
     this._isLoading.set(true);
 
-    const request$ = this.http.get<any>(`${this.apiUrl}/businesses/me`).pipe(
+    const request$ = this.http.get<ApiResponse<Business>>(`${this.apiUrl}/businesses/me`).pipe(
       takeUntil(this.identityScope.cancelWhenChanged(scope)),
       map(response => {
-        // Handle multiple response formats:
-        // Format 1: { success: true, data: { business: {...} } }
-        // Format 2: { success: true, data: {...} } where data IS the business
-        // Format 3: { business: {...} }
-        // Format 4: Direct business object { business_id: ... }
-        let business: Business | null = null;
-
-        if (response?.data?.business) {
-          business = response.data.business;
-        } else if (response?.data?.business_id) {
-          business = response.data;
-        } else if (response?.business) {
-          business = response.business;
-        } else if (response?.business_id) {
-          business = response;
-        }
+        const business = response.data;
         if (business && this.identityScope.isCurrent(scope)) {
           this._currentBusiness.set(business);
         }
@@ -319,19 +294,9 @@ export class BusinessService {
     const scope = this.identityScope.capture();
     this._isLoading.set(true);
 
-    return this.http.put<any>(`${this.apiUrl}/businesses/me`, data).pipe(
+    return this.http.put<ApiResponse<Business>>(`${this.apiUrl}/businesses/me`, data).pipe(
       map(response => {
-        // Handle wrapped {success, data} and unwrapped formats
-        let business: Business;
-        if (response?.data?.business_id) {
-          business = response.data;
-        } else if (response?.business_id) {
-          business = response;
-        } else if (response?.data) {
-          business = response.data;
-        } else {
-          business = response;
-        }
+        const business = response.data;
         if (this.identityScope.isCurrent(scope)) {
           this._currentBusiness.set(business);
           this.clearWorkspaceCaches();
@@ -435,9 +400,13 @@ export class BusinessService {
    * Search documents by filename across all projects
    */
   searchDocuments(q: string): Observable<DocumentSearchResponse> {
+    const query = q.trim();
+    if (!query) {
+      return of({ documents: [], total: 0, query: '' });
+    }
     return this.http.get<{ success: boolean; data: DocumentSearchResponse }>(
       `${this.apiUrl}/businesses/me/documents/search`,
-      { params: { q } }
+      { params: { q: query } }
     ).pipe(
       map(res => res.data)
     );
@@ -611,7 +580,7 @@ export class BusinessService {
 
 
   // ============================================================================
-  // Legacy/Admin Methods (for business.store.ts compatibility)
+  // Platform Admin Business Adapter
   // ============================================================================
 
   /**

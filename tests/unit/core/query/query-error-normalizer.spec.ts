@@ -1,7 +1,6 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, expect, it } from 'vitest';
 
-import { normalizeQueryError } from '../../../src/app/core/services/query-error-normalizer';
+import { normalizeQueryError } from '../../../../src/app/core/services/query-error-normalizer';
 
 describe('query error normalization', () => {
   it('preserves session scope recovery details from the Business Service envelope', () => {
@@ -26,11 +25,11 @@ describe('query error normalization', () => {
       },
     });
 
-    assert.equal(normalized.code, 'SESSION_SCOPE_CHANGED');
-    assert.equal(normalized.sessionId, 'session_123');
-    assert.equal(normalized.scopeRevision, 4);
-    assert.equal(normalized.activeContext?.mode, 'documents');
-    assert.deepEqual(normalized.activeContext?.documents?.ids, ['doc_1']);
+    expect(normalized.code).toBe('SESSION_SCOPE_CHANGED');
+    expect(normalized.sessionId).toBe('session_123');
+    expect(normalized.scopeRevision).toBe(4);
+    expect(normalized.activeContext?.mode).toBe('documents');
+    expect(normalized.activeContext?.documents?.ids).toEqual(['doc_1']);
   });
 
   it('sanitizes unsafe upstream messages while keeping safe recovery fields', () => {
@@ -48,10 +47,10 @@ describe('query error normalization', () => {
       },
     });
 
-    assert.equal(normalized.message, 'Something went wrong. Please try again.');
-    assert.equal(normalized.code, 'CE_ERROR');
-    assert.equal(normalized.sessionId, 'session_456');
-    assert.equal(normalized.scopeRevision, 0);
+    expect(normalized.message).toBe('Something went wrong. Please try again.');
+    expect(normalized.code).toBe('CE_ERROR');
+    expect(normalized.sessionId).toBe('session_456');
+    expect(normalized.scopeRevision).toBe(0);
   });
 
   it('keeps terminal session deletion details from FastAPI detail payloads', () => {
@@ -67,10 +66,10 @@ describe('query error normalization', () => {
       },
     });
 
-    assert.equal(normalized.code, 'SESSION_DELETED');
-    assert.equal(normalized.message, 'This chat was deleted before the answer finished. The answer was discarded.');
-    assert.equal(normalized.sessionId, 'session_deleted');
-    assert.equal(normalized.scopeRevision, 2);
-    assert.equal(normalized.activeContext?.mode, 'documents');
+    expect(normalized.code).toBe('SESSION_DELETED');
+    expect(normalized.message).toBe('This chat was deleted before the answer finished. The answer was discarded.');
+    expect(normalized.sessionId).toBe('session_deleted');
+    expect(normalized.scopeRevision).toBe(2);
+    expect(normalized.activeContext?.mode).toBe('documents');
   });
 });

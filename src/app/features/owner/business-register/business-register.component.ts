@@ -197,7 +197,7 @@ export class BusinessRegisterComponent implements OnInit {
       phone: f.phone,
       email: f.email,
       owner_name: f.owner_name,
-      website: f.website || undefined
+      website_url: f.website || undefined
     };
 
     this.businessService.registerBusiness(data).subscribe({

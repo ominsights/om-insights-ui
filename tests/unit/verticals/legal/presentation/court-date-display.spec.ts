@@ -1,7 +1,6 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, expect, it } from 'vitest';
 
-import { buildLegalCourtDateDisplay, courtDateDeltaDays } from '../../../src/app/verticals/legal/utils/court-date-display.util';
+import { buildLegalCourtDateDisplay, courtDateDeltaDays } from '../../../../../src/app/verticals/legal/utils/court-date-display.util';
 
 describe('legal court date display primitive', () => {
   const today = '2026-05-27';
@@ -16,11 +15,11 @@ describe('legal court date display primitive', () => {
       today,
     );
 
-    assert.equal(display.kind, 'past_listed');
-    assert.equal(display.label, 'Past listed date');
-    assert.equal(display.dateField, 'next_date');
-    assert.equal(display.date, '2026-05-07');
-    assert.equal(display.listedDeltaDays, -20);
+    expect(display.kind).toBe('past_listed');
+    expect(display.label).toBe('Past listed date');
+    expect(display.dateField).toBe('next_date');
+    expect(display.date).toBe('2026-05-07');
+    expect(display.listedDeltaDays).toBe(-20);
   });
 
   it('uses last completed hearing only when no provider listed date exists', () => {
@@ -33,10 +32,10 @@ describe('legal court date display primitive', () => {
       today,
     );
 
-    assert.equal(display.kind, 'last_heard');
-    assert.equal(display.label, 'Last completed hearing');
-    assert.equal(display.dateField, 'last_hearing_date');
-    assert.equal(display.date, '2026-03-25');
+    expect(display.kind).toBe('last_heard');
+    expect(display.label).toBe('Last completed hearing');
+    expect(display.dateField).toBe('last_hearing_date');
+    expect(display.date).toBe('2026-03-25');
   });
 
   it('keeps disposed matters with old provider listings separate from completed hearings', () => {
@@ -49,25 +48,23 @@ describe('legal court date display primitive', () => {
       today,
     );
 
-    assert.equal(display.kind, 'past_listed_after_disposal');
-    assert.equal(display.label, 'Past listed after disposal');
-    assert.equal(display.dateField, 'next_date');
+    expect(display.kind).toBe('past_listed_after_disposal');
+    expect(display.label).toBe('Past listed after disposal');
+    expect(display.dateField).toBe('next_date');
   });
 
   it('marks today and future provider listed dates as listings', () => {
-    assert.equal(
+    expect(
       buildLegalCourtDateDisplay({ status: 'active', next_date: today }, today).label,
-      'Listed today',
-    );
-    assert.equal(
+    ).toBe('Listed today');
+    expect(
       buildLegalCourtDateDisplay({ status: 'active', next_date: '2026-06-22' }, today).label,
-      'Next listed date',
-    );
+    ).toBe('Next listed date');
   });
 
   it('calculates date deltas using calendar days, not wall-clock time', () => {
-    assert.equal(courtDateDeltaDays('2026-05-07', today), -20);
-    assert.equal(courtDateDeltaDays('2026-05-27', today), 0);
-    assert.equal(courtDateDeltaDays('2026-05-28', today), 1);
+    expect(courtDateDeltaDays('2026-05-07', today)).toBe(-20);
+    expect(courtDateDeltaDays('2026-05-27', today)).toBe(0);
+    expect(courtDateDeltaDays('2026-05-28', today)).toBe(1);
   });
 });

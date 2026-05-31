@@ -1,11 +1,10 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, expect, it } from 'vitest';
 
 import {
   emptyComposerSessionState,
   hasComposerIntent,
   sanitizeComposerSessionState,
-} from '../../../src/app/features/owner/owner-chat/owner-chat-composer-state';
+} from '../../../../src/app/features/owner/owner-chat/owner-chat-composer-state';
 
 describe('owner chat composer session state', () => {
   const visibleTool = {
@@ -45,10 +44,10 @@ describe('owner chat composer session state', () => {
       { tools: [documentTool], knowledgeEntries: [], answerProfiles: ['auto', 'brief'] },
     );
 
-    assert.equal(state.recordScope?.id, 'matter_1');
-    assert.equal(state.selectedDocument, null);
-    assert.equal(state.workspaceSearchSelected, false);
-    assert.equal(state.selectedTools.length, 1);
+    expect(state.recordScope?.id).toBe('matter_1');
+    expect(state.selectedDocument).toBeNull();
+    expect(state.workspaceSearchSelected).toBe(false);
+    expect(state.selectedTools).toHaveLength(1);
   });
 
   it('drops document-required, hidden, disabled, or unavailable tools when scope cannot support them', () => {
@@ -71,7 +70,7 @@ describe('owner chat composer session state', () => {
       },
     );
 
-    assert.deepEqual(state.selectedTools.map(tool => tool.slug), ['visible_tool']);
+    expect(state.selectedTools.map(tool => tool.slug)).toEqual(['visible_tool']);
   });
 
   it('filters inactive knowledge entries once the catalog has loaded', () => {
@@ -92,7 +91,7 @@ describe('owner chat composer session state', () => {
       },
     );
 
-    assert.deepEqual(state.selectedKnowledgeEntries.map(entry => entry.entry_id), ['kb_active']);
+    expect(state.selectedKnowledgeEntries.map(entry => entry.entry_id)).toEqual(['kb_active']);
   });
 
   it('preserves selected knowledge entries that are not on the loaded picker page', () => {
@@ -114,13 +113,10 @@ describe('owner chat composer session state', () => {
       },
     );
 
-    assert.deepEqual(
-      state.selectedKnowledgeEntries.map(entry => [entry.entry_id, entry.title]),
-      [
-        ['kb_active', 'Fresh title'],
-        ['kb_selected_off_page', 'Already selected'],
-      ],
-    );
+    expect(state.selectedKnowledgeEntries.map(entry => [entry.entry_id, entry.title])).toEqual([
+      ['kb_active', 'Fresh title'],
+      ['kb_selected_off_page', 'Already selected'],
+    ]);
   });
 
   it('clears stale scope clarification when the query text changes', () => {
@@ -132,14 +128,13 @@ describe('owner chat composer session state', () => {
       { tools: [], knowledgeEntries: [], answerProfiles: ['auto'] },
     );
 
-    assert.equal(state.scopeClarification, null);
+    expect(state.scopeClarification).toBeNull();
   });
 
   it('treats selected non-text context as composer intent', () => {
-    assert.equal(hasComposerIntent(emptyComposerSessionState()), false);
-    assert.equal(
+    expect(hasComposerIntent(emptyComposerSessionState())).toBe(false);
+    expect(
       hasComposerIntent(emptyComposerSessionState({ selectedTools: [{ tool_id: 't1', name: 'Tool', slug: 'tool' }] })),
-      true,
-    );
+    ).toBe(true);
   });
 });

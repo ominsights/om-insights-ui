@@ -17,7 +17,11 @@ export function buildOwnerChatSelectedContextMutation(
   origin: AskAiSelectedContextMutation['origin'] = 'ask_ai_picker',
   expectedScopeRevision?: number,
 ): AskAiSelectedContextMutation | undefined {
-  const knowledgeIds = state.selectedKnowledgeEntries.map(entry => entry.entry_id);
+  const knowledgeIds = Array.from(new Set(
+    state.selectedKnowledgeEntries
+      .map(entry => String(entry.entry_id || '').trim())
+      .filter(Boolean),
+  ));
   const knowledge = { entry_ids: knowledgeIds };
   const withExpectedRevision = (
     mutation: AskAiSelectedContextMutation,
@@ -124,6 +128,13 @@ export function seedComposerStateFromActiveContext(
     return { selectedKnowledgeEntries, contextClearRequested: false };
   }
   return {};
+}
+
+export function shouldResetContextClearRequestAfterSubmit(
+  mutation: AskAiSelectedContextMutation | undefined,
+): boolean {
+  return mutation?.action === 'clear'
+    || (mutation?.action === 'replace' && mutation.mode === 'general');
 }
 
 function knowledgeEntriesFromActiveContext(activeContext: AskAiActiveContext, knownEntries: KBEntry[]): KBEntry[] {

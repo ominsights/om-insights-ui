@@ -195,6 +195,14 @@ export class SessionService {
         return sessions;
       }),
       catchError((err) => {
+        if (!this.canUseLocalSessionFallback(err)) {
+          if (this.identityScope.isCurrent(scope)) {
+            this._sessions.set([]);
+            this._sessionsFetchedAt = 0;
+            this.saveToLocalStorage(this._sessions());
+          }
+          return of([]);
+        }
         this.logSessionFallback(
           'SessionService: Failed to load sessions from backend, falling back to localStorage',
           err
@@ -269,6 +277,12 @@ export class SessionService {
           }
           return of(null);
         }
+        if (!this.canUseLocalSessionFallback(err)) {
+          if (this.identityScope.isCurrent(scope)) {
+            this.markSessionHydrating(sessionId, false);
+          }
+          return of(null);
+        }
         const sessions = this.loadFromLocalStorage();
         const local = sessions.find(s => s.id === sessionId) || null;
         this.logSessionFallback(
@@ -313,9 +327,15 @@ export class SessionService {
       switchMap(res => {
         const first = (res.sessions || [])[0];
         const sessionId = first?.id || first?.session_id;
+        if (!sessionId && this.identityScope.isCurrent(scope)) {
+          this.evictLocalDocumentSession(documentId);
+        }
         return sessionId ? this.getSession(sessionId) : of(null);
       }),
       catchError(err => {
+        if (!this.canUseLocalSessionFallback(err)) {
+          return of(null);
+        }
         this.logSessionFallback(
           `SessionService: Failed to fetch document session ${documentId}, falling back to localStorage`,
           err
@@ -543,8 +563,12 @@ export class SessionService {
     }
     const uiSession = this.sessionForUiState(nextSession);
     this._sessions.update(sessions => {
+      const previous = sessions.find(session => session.id === previousId);
+      const mergedSession = previous
+        ? mergeSessionPreservingLocalTransient(previous, uiSession)
+        : uiSession;
       const withoutPrevious = sessions.filter(session => session.id !== previousId && session.id !== uiSession.id);
-      return [uiSession, ...withoutPrevious];
+      return [mergedSession, ...withoutPrevious];
     });
     this._sessionRequests.delete(previousId);
     this._sessionsFetchedAt = Date.now();
@@ -565,6 +589,41 @@ export class SessionService {
     this._sessionsFetchedAt = Date.now();
     this.saveToLocalStorage(this._sessions());
     if (options.broadcast !== false) {
+      this.publishSessionEvent('deleted', sessionId);
+    }
+  }
+
+  private evictLocalDocumentSession(documentId: string): void {
+    const isMatchingDocumentChat = (session: ChatSession): boolean =>
+      session.documentId === documentId
+      && normalizeChatSessionSurface(session.surface, session.documentId).surface === 'document_chat';
+
+    const currentSessions = this._sessions();
+    const localSessions = this.loadFromLocalStorage();
+    const removedIds = new Set<string>([
+      ...currentSessions.filter(isMatchingDocumentChat).map(session => session.id),
+      ...localSessions.filter(isMatchingDocumentChat).map(session => session.id),
+    ]);
+
+    if (removedIds.size === 0) {
+      return;
+    }
+
+    const nextCurrent = currentSessions.filter(session => !isMatchingDocumentChat(session));
+    this._sessions.set(nextCurrent);
+    this._sessionsFetchedAt = Date.now();
+
+    const nextById = new Map<string, ChatSession>();
+    for (const session of localSessions.filter(session => !isMatchingDocumentChat(session))) {
+      nextById.set(session.id, session);
+    }
+    for (const session of nextCurrent) {
+      nextById.set(session.id, session);
+    }
+    this.saveToLocalStorage(Array.from(nextById.values()));
+
+    for (const sessionId of removedIds) {
+      this._sessionRequests.delete(sessionId);
       this.publishSessionEvent('deleted', sessionId);
     }
   }
@@ -877,6 +936,17 @@ export class SessionService {
       return true;
     }
     return status === 404 || status === 410;
+  }
+
+  private canUseLocalSessionFallback(err: unknown): boolean {
+    const status = (err as { status?: number } | null)?.status;
+    if (this.isTerminalSessionMissingError(err)) {
+      return false;
+    }
+    if (status === 401 || status === 403) {
+      return false;
+    }
+    return true;
   }
 
   private errorCode(err: unknown): string | null {
