@@ -327,6 +327,12 @@ export interface LegalProviderWarning {
   trust_state: LegalTrustState;
 }
 
+export interface LegalMatterSourceSnapshotWarning {
+  code: string;
+  message: string;
+  trust_state: LegalTrustState;
+}
+
 // Lean BS-owned court truth for import preview. The UI may hide nulls and let
 // lawyers choose the represented side, but it must not enrich these fields from
 // raw provider labels or local inference.
@@ -646,33 +652,44 @@ export interface LegalMatterImportConfirm {
 }
 
 export interface LegalMatterSourceSnapshot {
-  snapshot_id: string;
-  matter_id?: string | null;
-  provider: string;
-  provider_request_id?: string | null;
-  request_kind: string;
-  request_hash?: string | null;
-  status: string;
-  redacted: boolean;
-  stored: boolean;
-  created_at: string;
-  updated_at: string;
+  provider_label: string;
+  source_check_label: string;
   expires_at?: string | null;
-  raw_payload_hash?: string | null;
-  source_view_version?: string | null;
-  source_view_hash?: string | null;
-  source_diff_summary?: Record<string, unknown>;
-  retention_state?: string | null;
-  compacted_at?: string | null;
-  raw_snapshot_id?: string | null;
-  retained_until?: string | null;
-  warnings: LegalProviderWarning[];
-  source_refs: LegalReadinessSource[];
-  source_index?: Record<string, unknown>;
-  provider_transport?: Record<string, unknown>;
-  quality?: Record<string, unknown>;
-  normalized_payload: Record<string, unknown>;
-  raw_payload?: unknown;
+  warnings: LegalMatterSourceSnapshotWarning[];
+  display_summary: LegalMatterSourceSnapshotDisplaySummary;
+  orders: LegalMatterSourceSnapshotOrder[];
+}
+
+export interface LegalMatterSourceSnapshotDisplaySummary {
+  title?: string | null;
+  court_name?: string | null;
+  case_status?: string | null;
+  parties_line?: string | null;
+  petitioners?: string[];
+  respondents?: string[];
+  cnr_number?: string | null;
+  case_number?: string | null;
+  filing_date?: string | null;
+  next_date?: string | null;
+  limitation_date?: string | null;
+  timeline_count: number;
+  order_count: number;
+  obligation_count: number;
+  change_signal_count: number;
+  trust_state?: string | null;
+}
+
+export interface LegalMatterSourceSnapshotOrder {
+  order_id?: string | null;
+  order_date?: string | null;
+  title?: string | null;
+  filename?: string | null;
+  order_url?: string | null;
+  pdf_status?: string | null;
+  document_id?: string | null;
+  text_available: boolean;
+  markdown_available: boolean;
+  warning_count: number;
 }
 
 export interface LegalReadinessSource {

@@ -1,0 +1,90 @@
+<section id="linked-documents" class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+  <div class="mb-5 flex flex-col gap-1">
+    <h2 class="text-lg font-bold text-gray-900">Project documents</h2>
+    <p class="text-sm text-gray-500">
+      Project files are available to link to this matter or a specific hearing. Readiness and AI use the explicit links you save.
+    </p>
+  </div>
+  <label class="mb-5 block">
+    <span class="sr-only">Search project documents</span>
+    <input
+      class="input"
+      type="search"
+      placeholder="Search project documents"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchChanged.emit($event)"
+    />
+  </label>
+
+  @if (loading()) {
+    <div class="flex items-center justify-center py-10">
+      <div class="h-7 w-7 animate-spin rounded-full border-4 border-slate-500 border-t-transparent"></div>
+    </div>
+  } @else if (documents().length === 0 && !searchQuery()) {
+    <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+      <p class="text-sm font-semibold text-gray-800">No documents found</p>
+      <p class="mt-1 text-sm text-gray-500">Upload documents to this matter's project from the workspace documents area first.</p>
+    </div>
+  } @else if (documents().length === 0) {
+    <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+      <p class="text-sm font-semibold text-gray-800">No matching documents found</p>
+      <p class="mt-1 text-sm text-gray-500">Clear the search or upload/link the order PDF in the workspace documents area.</p>
+    </div>
+  } @else {
+    <div class="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+      @for (document of documents(); track document.id) {
+        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+          <div class="flex items-start justify-between gap-3">
+            <label class="flex min-w-0 flex-1 items-start gap-2">
+              <input
+                type="checkbox"
+                class="mt-0.5 h-4 w-4 rounded border-gray-300 text-slate-700 focus:ring-slate-500"
+                [checked]="isLinked(document.id)"
+                (change)="onToggle(document.id, $event)"
+                [disabled]="saving() || isRequiredByWorkflow(document.id) || (!isLinked(document.id) && !isReady(document))"
+                [attr.aria-label]="'Link ' + document.name + ' to matter'"
+              />
+              <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-gray-900" [title]="document.name">{{ document.name }}</span>
+                <span class="mt-1 block truncate text-xs text-gray-500">{{ document.projectName }}</span>
+                @if (!isReady(document)) {
+                  <span class="mt-1 block text-xs font-medium text-rose-700">{{ issueLabel(document) }}</span>
+                }
+                @if (isRequiredByWorkflow(document.id)) {
+                  <span class="mt-1 inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                    Used by matter workflow
+                  </span>
+                }
+              </span>
+            </label>
+            <div class="flex shrink-0 flex-col items-end gap-2">
+              <span class="rounded-full border px-2 py-0.5 text-[11px] font-bold" [ngClass]="statusClass(document)">
+                {{ statusLabel(document) }}
+              </span>
+              <select
+                class="max-w-36 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-100"
+                [ngModel]="documentRole(document.id)"
+                (ngModelChange)="roleChanged.emit({ documentId: document.id, role: $event })"
+                [disabled]="saving() || !isLinked(document.id) || !isReady(document)"
+                [attr.aria-label]="'Document role for ' + document.name"
+              >
+                @for (option of roleOptions(); track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+    <div class="flex justify-end">
+      <button class="btn-primary btn-sm w-full sm:w-auto" type="button" [disabled]="saving()" (click)="saveRequested.emit()">
+        @if (saving()) {
+          Saving...
+        } @else {
+          Save document links
+        }
+      </button>
+    </div>
+  }
+</section>

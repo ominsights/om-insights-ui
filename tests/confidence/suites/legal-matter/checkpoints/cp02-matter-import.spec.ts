@@ -106,7 +106,7 @@ async function waitForImportPreview(page: any): Promise<void> {
     if (/We are still waiting for court data|Court data still refreshing|Import failed/i.test(bodyText)) {
       throw new Error(bodyText.slice(0, 800));
     }
-    expect(bodyText).toMatch(/Latest court record ready|This CNR is already in your matters/i);
+    expect(bodyText).toMatch(/Latest court record found|This CNR is already in your matters/i);
   }).toPass({ intervals: [3_000, 5_000, 10_000], timeout: 120_000 });
 }
 

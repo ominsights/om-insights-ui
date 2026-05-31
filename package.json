@@ -11,7 +11,7 @@
     "test:responsive": "npm run responsive:auth -- --mode=mock && RESPONSIVE_MODE=mock PLAYWRIGHT_BASE_URL=http://127.0.0.1:4200 playwright test -c tests/responsive/playwright.responsive.config.ts tests/responsive/mobile-interactions.spec.ts tests/responsive/owner-chat-mobile.spec.ts tests/responsive/workspace-mobile.spec.ts",
     "test:legal:matter:real": "playwright test -c tests/confidence/suites/legal-matter/playwright.config.ts",
     "test:legal:matter:cp0-cp1": "playwright test -c tests/confidence/suites/legal-matter/playwright.config.ts cp00-environment.spec.ts cp01-auth-workspace.spec.ts",
-    "test:legal:date-display": "tsx --test tests/verticals/legal/court-date-display.test.ts",
+    "test:legal:date-display": "tsx --test tests/verticals/legal/*.test.ts",
     "responsive:auth": "node --import tsx tests/responsive/setup-auth-state.ts",
     "screenshots": "tsx tests/responsive/scripts/run-responsive.ts screenshots",
     "smoke:deployed": "node tests/responsive/scripts/run-deployed-smoke.mjs",

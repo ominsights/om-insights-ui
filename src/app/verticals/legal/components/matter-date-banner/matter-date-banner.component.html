@@ -1,0 +1,24 @@
+<div class="hero-date-banner" [ngClass]="tone()">
+  <div>
+    <p class="text-xs font-bold uppercase tracking-wide opacity-70">
+      {{ label() }}
+      @if (sourceLabel()) {
+        <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 normal-case tracking-normal">
+          <lucide-icon [name]="sourceIcon()" [size]="10"></lucide-icon>
+          {{ sourceLabel() }}
+        </span>
+      }
+    </p>
+    <p class="mt-0.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+      {{ value() }}
+    </p>
+    <p class="mt-0.5 text-sm font-bold opacity-80">{{ detail() }}</p>
+  </div>
+  <div class="text-right">
+    <p class="text-xs font-bold opacity-60">
+      <lucide-icon name="refresh-cw" [size]="12" class="mr-1 inline-block"></lucide-icon>
+      {{ syncLabel() }}
+    </p>
+  </div>
+</div>
+

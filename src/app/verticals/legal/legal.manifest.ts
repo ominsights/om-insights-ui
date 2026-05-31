@@ -114,7 +114,7 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
     const skippedDocuments = Number(scopeData['skipped_unready_document_count'] || 0);
     const details = Number(scopeData['record_detail_count'] || 0);
     const events = Number(scopeData['event_count'] || scopeData['timeline_event_count'] || 0);
-    const actions = Number(scopeData['action_count'] || scopeData['verified_obligation_count'] || 0);
+    const actions = Number(scopeData['action_count'] || scopeData['checked_direction_count'] || 0);
     const sourceTypes = toStringSet(scopeData['source_types']);
 
     if (linkedDocuments === 0 && skippedDocuments > 0 && sourceTypes.has('record_documents')) {
@@ -129,7 +129,7 @@ export const LEGAL_MATTER_RECORD_SCOPE_PROVIDER: RecordScopeProvider = {
       labels.push(events === 1 ? '1 court event' : 'court timeline');
     }
     if (actions > 0 || sourceTypes.has('record_actions')) {
-      labels.push(actions === 1 ? '1 verified direction' : 'verified directions');
+      labels.push(actions === 1 ? '1 checked direction' : 'checked directions');
     }
     if (linkedDocuments > 0 || sourceTypes.has('record_documents')) {
       labels.push(linkedDocuments === 1 ? '1 linked matter document' : 'linked matter documents');

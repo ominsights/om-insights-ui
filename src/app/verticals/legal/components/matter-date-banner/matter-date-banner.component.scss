@@ -1,0 +1,23 @@
+.hero-date-banner {
+  align-items: center;
+  border-radius: 0.875rem;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  transition: box-shadow 0.2s ease;
+}
+
+.hero-date-banner.attention {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #fde68a;
+  box-shadow: 0 2px 8px rgb(253 230 138 / 0.2);
+}
+
+.hero-date-banner.normal,
+.hero-date-banner.disposed,
+.hero-date-banner.stayed {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+}
+

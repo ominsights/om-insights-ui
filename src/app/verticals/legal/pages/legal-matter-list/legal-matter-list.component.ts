@@ -45,8 +45,9 @@ import {
 import { LegalMatterStore } from '../../stores/legal-matter.store';
 import { buildLegalCourtDateDisplay, courtDateDeltaDays } from '../../utils/court-date-display.util';
 import { buildLegalImportPreviewOrderDisplay } from '../../utils/import-preview-display.util';
+import { legalDateToneClass, legalDateTextClass, legalListedDateLabel } from '../../presentation';
 
-type DateTone = 'overdue' | 'today' | 'upcoming' | 'none';
+type DateTone = 'past' | 'today' | 'future' | 'none';
 type DateFilter = 'all' | LegalMatterListDateFilter;
 
 interface MatterIntelligenceBadge {
@@ -304,7 +305,7 @@ export class LegalMatterListComponent implements OnInit {
   createMatter(payload: CreateLegalMatterPayload): void {
     this.store.createMatter(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: matter => {
-        this.toast.success({ title: 'Matter created', message: 'The legal matter is ready.' });
+        this.toast.success({ title: 'Matter created', message: 'The legal matter was saved.' });
         this.subscriptionService.refresh();
         this.showCreateForm.set(false);
         void this.router.navigate(['/my/business/vertical/legal/matters', matter.matter_id]);
@@ -326,7 +327,7 @@ export class LegalMatterListComponent implements OnInit {
       case 'create_legal_matter':
         return 'Add your next active matter';
       case 'generate_hearing_packet':
-        return 'Prepare more hearing packets';
+        return 'Prepare more hearing notes';
       case 'query':
         return 'Continue matter research';
       case 'upload_document':
@@ -339,7 +340,7 @@ export class LegalMatterListComponent implements OnInit {
   upgradePromptCopy(denial: EntitlementDenial): string {
     switch (denial.action) {
       case 'create_legal_matter':
-        return 'You have already made one matter active. Add the next case when your practice needs another hearing-ready file.';
+        return 'You have already made one matter active. Add the next case when your practice needs another active file.';
       case 'generate_hearing_packet':
         return 'Your next listing packet should not wait until the night before court.';
       case 'query':
@@ -379,7 +380,7 @@ export class LegalMatterListComponent implements OnInit {
         this.cnrInput.set(result.court_record_facts.cnr_number ?? cnrNumber);
         this.importError.set(null);
         this.toast.success({
-          title: 'Latest court record ready',
+          title: 'Latest court record found',
           message: 'Review the imported matter before saving.',
         });
       },
@@ -420,7 +421,7 @@ export class LegalMatterListComponent implements OnInit {
       client_role: this.importClientRole(),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
-        this.toast.success({ title: 'Matter imported', message: 'The imported matter is ready for review.' });
+        this.toast.success({ title: 'Matter imported', message: 'The imported matter was saved for review.' });
         this.closeImportPanel();
         void this.router.navigate(['/my/business/vertical/legal/matters', result.matter_id]);
       },
@@ -438,53 +439,44 @@ export class LegalMatterListComponent implements OnInit {
       return 'none';
     }
     if (days < 0) {
-      return 'overdue';
+      return 'past';
     }
     if (days === 0) {
       return 'today';
     }
-    return 'upcoming';
+    return 'future';
   }
 
   dateChipClass(dateValue: string | null | undefined): string {
     const tone = this.dateTone(dateValue);
-    if (tone === 'overdue') {
-      return 'bg-rose-50 text-rose-700 border-rose-200';
-    }
-    if (tone === 'today') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
-    }
-    if (tone === 'upcoming') {
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    }
-    return 'bg-gray-50 text-gray-500 border-gray-200';
+    if (tone === 'past' || tone === 'today') return legalDateToneClass('attention');
+    if (tone === 'future') return legalDateToneClass('neutral');
+    return legalDateToneClass('neutral');
   }
 
   matterDateChipClass(matter: LegalMatter): string {
     const display = buildLegalCourtDateDisplay(matter);
-    if (display.kind === 'past_listed' || display.kind === 'listed_today') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
-    }
+    if (display.kind === 'past_listed' || display.kind === 'listed_today') return legalDateToneClass('attention');
     if (display.kind === 'listed_after_disposal' || display.kind === 'past_listed_after_disposal') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return legalDateToneClass('attention');
     }
     if (display.kind === 'listed_while_stayed' || display.kind === 'past_listed_while_stayed') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return legalDateToneClass('attention');
     }
     if (display.kind === 'case_status') {
       return matter.status === 'stayed'
-        ? 'bg-amber-50 text-amber-800 border-amber-200'
-        : 'bg-slate-50 text-slate-700 border-slate-200';
+        ? legalDateToneClass('attention')
+        : legalDateToneClass('neutral');
     }
     if (display.kind === 'last_heard' || display.kind === 'awaiting_listing') {
-      return 'bg-gray-50 text-gray-600 border-gray-200';
+      return legalDateToneClass('neutral');
     }
     return this.dateChipClass(display.date);
   }
 
   statusChipClass(status: LegalMatterStatus): string {
     if (status === 'active') {
-      return 'bg-teal-200/80 text-teal-900 border-teal-400';
+      return 'bg-slate-100 text-slate-800 border-slate-300';
     }
     if (status === 'stayed') {
       return 'bg-amber-200/80 text-amber-950 border-amber-400';
@@ -538,22 +530,22 @@ export class LegalMatterListComponent implements OnInit {
       return dateValue;
     }
     if (days < -1) {
-      return `${Math.abs(days)} days overdue`;
+      return `Listed ${Math.abs(days)} days ago`;
     }
     if (days === -1) {
-      return 'Yesterday';
+      return 'Listed yesterday';
     }
     if (days === 0) {
-      return 'TODAY';
+      return 'Listed today';
     }
     if (days === 1) {
-      return 'Tomorrow';
+      return 'Listed tomorrow';
     }
     if (days <= 7) {
-      return `In ${days} days`;
+      return `Listed in ${days} days`;
     }
     if (days <= 30) {
-      return `In ${days} days`;
+      return `Listed in ${days} days`;
     }
     return this.formatDate(dateValue);
   }
@@ -586,15 +578,8 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   relativeDateColorClass(dateValue: string | null | undefined): string {
-    if (!dateValue) return 'text-gray-500';
-    const days = courtDateDeltaDays(dateValue);
-    if (days === null) return 'text-gray-500';
-    if (days < 0) return 'text-rose-700 font-bold';
-    if (days === 0) return 'text-rose-700 font-bold';
-    if (days === 1) return 'text-amber-700';
-    if (days <= 7) return 'text-amber-700';
-    if (days <= 30) return 'text-emerald-700';
-    return 'text-gray-600';
+    const display = legalListedDateLabel(dateValue);
+    return legalDateTextClass(display.tone);
   }
 
   matterDateTextClass(matter: LegalMatter): string {
@@ -751,8 +736,8 @@ export class LegalMatterListComponent implements OnInit {
     if (matter.last_intelligence_brief_refreshed_at && matter.brief_source_status === 'clean') {
       return {
         icon: 'check',
-        label: 'Brief current',
-        className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        label: 'No source changes found',
+        className: 'border-slate-200 bg-slate-50 text-slate-700',
       };
     }
     return null;
@@ -769,7 +754,7 @@ export class LegalMatterListComponent implements OnInit {
         this.cnrInput.set(result.court_record_facts.cnr_number ?? this.cnrInput().trim().toUpperCase());
         this.importError.set(null);
         this.toast.success({
-          title: 'Latest court record ready',
+          title: 'Latest court record found',
           message: 'Review the imported matter before saving.',
         });
       },

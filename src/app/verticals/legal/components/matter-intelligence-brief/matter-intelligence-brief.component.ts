@@ -31,6 +31,7 @@ import {
   LegalMatterIntelligenceRefreshStatus,
   LegalMatterIntelligenceStatus,
 } from '../../models/legal-matter.model';
+import { legalSourceDisplayLabel, legalSourceDisplayLabels } from '../../presentation';
 
 interface LawyerCheck {
   title: string;
@@ -155,7 +156,7 @@ export class MatterIntelligenceBriefComponent {
   readonly currentStatus = computed(() => {
     const brief = this.brief();
     return this.cleanText(brief?.current_position || brief?.one_line_takeaway)
-      || 'Current position could not be determined from the checked material.';
+      || 'Latest checked position could not be determined from the checked material.';
   });
   readonly isCurrentStatusLong = computed(() => this.currentStatus().length > STATUS_PREVIEW_LENGTH);
   readonly currentStatusText = computed(() => this.previewText(
@@ -279,7 +280,7 @@ export class MatterIntelligenceBriefComponent {
       if (headline && headline !== 'Brief is current.') return headline;
       return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'source change') || 'Brief source changed';
     }
-    return 'Brief current';
+    return 'No source changes found';
   }
 
   refreshButtonLabel(): string {
@@ -344,7 +345,7 @@ export class MatterIntelligenceBriefComponent {
     if (value === 'lawyer_attention_points') return 'Lawyer checks';
     if (value === 'key_issues') return 'Case turns on';
     if (value === 'source_refs') return 'Checked material';
-    if (value === 'current_status') return 'Current status';
+    if (value === 'current_status') return 'Latest checked status';
     return value ? value.replace(/_/g, ' ') : 'Brief';
   }
 
@@ -459,7 +460,7 @@ export class MatterIntelligenceBriefComponent {
 
   severityLabel(severity: string | null | undefined): string {
     const value = (severity || '').toLowerCase();
-    if (value === 'critical') return 'Critical';
+    if (value === 'critical') return 'High attention';
     if (value === 'high') return 'High';
     if (value === 'medium') return 'Medium';
     if (value === 'low') return 'Low';
@@ -468,7 +469,7 @@ export class MatterIntelligenceBriefComponent {
 
   severityClass(severity: string | null | undefined): string {
     const value = (severity || '').toLowerCase();
-    if (value === 'high' || value === 'critical') return 'border-rose-200 bg-rose-50 text-rose-900';
+    if (value === 'high' || value === 'critical') return 'border-amber-200 bg-amber-50 text-amber-900';
     if (value === 'medium') return 'border-amber-200 bg-amber-50 text-amber-900';
     if (value === 'low') return 'border-sky-200 bg-sky-50 text-sky-900';
     return 'border-slate-200 bg-slate-50 text-slate-800';
@@ -482,7 +483,7 @@ export class MatterIntelligenceBriefComponent {
     if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
       return 'border-indigo-200 bg-indigo-50 text-indigo-800';
     }
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    return 'border-slate-200 bg-slate-50 text-slate-700';
   }
 
   onRefresh(includeResearch = false): void {
@@ -594,8 +595,7 @@ export class MatterIntelligenceBriefComponent {
   private firstSourceRefLabel(refs: Array<Record<string, unknown> | string> | undefined): string {
     const first = (refs ?? [])[0];
     if (!first) return '';
-    if (typeof first === 'string') return first;
-    return this.cleanText(first['label'] || first['title'] || first['source_id'] || first['locator'] || 'Source');
+    return legalSourceDisplayLabel(first, 'Checked source').label;
   }
 
   private firstSourceRefUrl(refs: Array<Record<string, unknown> | string> | undefined): string {
@@ -605,13 +605,7 @@ export class MatterIntelligenceBriefComponent {
   }
 
   private sourceRefLabels(refs: Array<Record<string, unknown> | string> | undefined): string[] {
-    return (refs ?? [])
-      .map(ref => {
-        if (typeof ref === 'string') return ref;
-        return this.cleanText(ref['label'] || ref['title'] || ref['source_id'] || ref['locator'] || 'Source');
-      })
-      .filter(Boolean)
-      .slice(0, 3);
+    return legalSourceDisplayLabels(refs, 'Checked source', 3);
   }
 
   private previewText(text: string, limit: number, expanded: boolean): string {

@@ -215,7 +215,7 @@ export class BusinessRegisterComponent implements OnInit {
         this.isSubmitting.set(false);
         this.toast.success({
           title: 'Welcome aboard! 🎉',
-          message: 'Your legal practice workspace is ready.'
+          message: 'Your legal practice workspace is set up.'
         });
         this.router.navigate(['/my/dashboard']);
       },
