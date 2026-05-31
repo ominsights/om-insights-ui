@@ -70,9 +70,6 @@ __pycache__/
 /tests/responsive/.tmp/
 /tests/responsive/test-results/
 /tests/responsive/playwright-report/
-/tests/confidence/suites/*/.auth/
-/tests/confidence/suites/*/test-results/
-/tests/confidence/suites/*/playwright-report/
 /evidence/
 
 # Local patch/review tool state
