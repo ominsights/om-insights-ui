@@ -13,8 +13,6 @@
     "test:all": "npm run validate:ui-boundaries && npm run typecheck && npm run test:unit && npm run test:responsive",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test:responsive": "npm run responsive:auth -- --mode=mock && RESPONSIVE_MODE=mock PLAYWRIGHT_BASE_URL=http://127.0.0.1:4200 playwright test -c tests/responsive/playwright.responsive.config.ts tests/responsive/mobile-interactions.spec.ts tests/responsive/owner-chat-mobile.spec.ts tests/responsive/workspace-mobile.spec.ts",
-    "test:legal:matter:real": "playwright test -c tests/confidence/suites/legal-matter/playwright.config.ts",
-    "test:legal:matter:cp0-cp1": "playwright test -c tests/confidence/suites/legal-matter/playwright.config.ts cp00-environment.spec.ts cp01-auth-workspace.spec.ts",
     "test:legal:presentation": "ng test --watch=false --include='../tests/unit/verticals/legal/presentation/*.spec.ts'",
     "responsive:auth": "node --import tsx tests/responsive/setup-auth-state.ts",
     "screenshots": "tsx tests/responsive/scripts/run-responsive.ts screenshots",
