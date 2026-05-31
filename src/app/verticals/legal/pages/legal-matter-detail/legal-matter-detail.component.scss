@@ -44,6 +44,31 @@
   color: #0f766e;
 }
 
+.overview-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.overview-fold > summary::marker {
+  content: "";
+}
+
+.overview-fold > summary lucide-icon {
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+
+.overview-fold[open] > summary {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.overview-fold[open] > summary lucide-icon {
+  transform: rotate(180deg);
+}
+
+.overview-fold > summary + * {
+  display: block;
+}
+
 // --- Timeline vertical line ---
 .timeline-line {
   border-left: 2px solid #cbd5e1;

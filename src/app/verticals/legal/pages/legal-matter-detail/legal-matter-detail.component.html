@@ -113,6 +113,15 @@
       }
     </div>
 
+    @if (visibleChangeSignals().length) {
+      <app-matter-court-updates-panel
+        [signals]="visibleChangeSignals()"
+        [hiddenCount]="hiddenChangeSignalCount()"
+        [saving]="isSaving()"
+        (reviewRequested)="markCourtUpdatesReviewed()"
+      />
+    }
+
     <div class="mb-4 border-b border-gray-200">
       <nav class="flex gap-2 overflow-x-auto" role="tablist" aria-label="Matter sections">
         <button
@@ -193,54 +202,81 @@
             />
           </section>
         } @else if (activeTab() === 'overview') {
-          <app-matter-intelligence-brief
-            [matter]="currentMatter"
-            [brief]="intelligenceBrief()"
-            [status]="intelligenceStatus()"
-            [refresh]="intelligenceRefresh()"
-            [loading]="isIntelligenceLoading()"
-            [refreshing]="isIntelligenceRefreshing()"
-            [error]="intelligenceError()"
-            (refreshRequested)="refreshMatterIntelligence($event)"
-          />
+          <details class="overview-fold overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" open>
+            <summary class="grid min-h-12 cursor-pointer select-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-3 text-slate-700 hover:bg-slate-50">
+              <span class="min-w-0 text-sm font-black text-slate-900">Case at a glance</span>
+              <span class="text-xs font-extrabold text-slate-500">Court facts</span>
+              <lucide-icon name="chevron-down" [size]="16"></lucide-icon>
+            </summary>
+            <app-matter-overview-panel
+              [matter]="currentMatter"
+              [embedded]="true"
+              [caseSections]="caseAtAGlanceSections()"
+              [legalContextItems]="legalContextItems()"
+              [syncNotice]="matterSyncNotice()"
+              [detailItems]="matterDetailItems()"
+            />
+          </details>
 
-          <app-matter-court-updates-panel
-            [signals]="visibleChangeSignals()"
-            [hiddenCount]="hiddenChangeSignalCount()"
-            [saving]="isSaving()"
-            (reviewRequested)="markCourtUpdatesReviewed()"
-          />
+          <details class="overview-fold overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+            <summary class="grid min-h-12 cursor-pointer select-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-3 text-slate-700 hover:bg-slate-50">
+              <span class="min-w-0 text-sm font-black text-slate-900">Matter intelligence brief</span>
+              <span class="text-xs font-extrabold text-slate-500">{{ intelligenceBriefSummaryLine() }}</span>
+              <lucide-icon name="chevron-down" [size]="16"></lucide-icon>
+            </summary>
+            <app-matter-intelligence-brief
+              [matter]="currentMatter"
+              [brief]="intelligenceBrief()"
+              [status]="intelligenceStatus()"
+              [refresh]="intelligenceRefresh()"
+              [loading]="isIntelligenceLoading()"
+              [refreshing]="isIntelligenceRefreshing()"
+              [embedded]="true"
+              [error]="intelligenceError()"
+              (refreshRequested)="refreshMatterIntelligence($event)"
+            />
+          </details>
 
-          <app-matter-overview-panel
-            [matter]="currentMatter"
-            [caseSections]="caseAtAGlanceSections()"
-            [legalContextItems]="legalContextItems()"
-            [syncNotice]="matterSyncNotice()"
-            [detailItems]="matterDetailItems()"
-          />
+          @if (courtOrderRecords().length || (isSourceSnapshotLoading() && !!(currentMatter.import_snapshot_id || currentMatter.last_refresh_snapshot_id))) {
+            <details class="overview-fold overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+              <summary class="grid min-h-12 cursor-pointer select-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-3 text-slate-700 hover:bg-slate-50">
+                <span class="min-w-0 text-sm font-black text-slate-900">Court orders</span>
+                <span class="text-xs font-extrabold text-slate-500">{{ courtOrderRecords().length }} record{{ courtOrderRecords().length === 1 ? '' : 's' }}</span>
+                <lucide-icon name="chevron-down" [size]="16"></lucide-icon>
+              </summary>
+              <app-matter-court-orders-panel
+                [orders]="courtOrderRecords()"
+                [loading]="isSourceSnapshotLoading()"
+                [hasSnapshot]="!!(currentMatter.import_snapshot_id || currentMatter.last_refresh_snapshot_id)"
+                [embedded]="true"
+                (openAllPdfs)="openAllOrderPdfs()"
+                (linkPdfManually)="focusDocumentSearchForOrder($event)"
+              />
+            </details>
+          }
 
-          <app-matter-court-orders-panel
-            [orders]="courtOrderRecords()"
-            [loading]="isSourceSnapshotLoading()"
-            [hasSnapshot]="!!(currentMatter.import_snapshot_id || currentMatter.last_refresh_snapshot_id)"
-            (openAllPdfs)="openAllOrderPdfs()"
-            (linkPdfManually)="focusDocumentSearchForOrder($event)"
-          />
-
-          <app-matter-documents-panel
-            [documents]="filteredDocuments()"
-            [loading]="documentsLoading()"
-            [saving]="isSaving()"
-            [searchQuery]="documentSearch()"
-            [linkedDocumentIds]="linkedDocumentIds()"
-            [requiredDocumentIds]="workflowRequiredDocumentIds()"
-            [documentRoles]="documentRoles()"
-            [roleOptions]="documentRoleOptions"
-            (searchChanged)="documentSearch.set($event)"
-            (documentToggled)="toggleDocument($event.documentId, $event.checked)"
-            (roleChanged)="setDocumentRole($event.documentId, $event.role)"
-            (saveRequested)="saveDocumentLinks()"
-          />
+          <details class="overview-fold overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" [open]="linkedDocumentIds().size > 0 || documentSearch().length > 0">
+            <summary class="grid min-h-12 cursor-pointer select-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-3 text-slate-700 hover:bg-slate-50">
+              <span class="min-w-0 text-sm font-black text-slate-900">Project documents</span>
+              <span class="text-xs font-extrabold text-slate-500">{{ linkedDocumentIds().size }} linked</span>
+              <lucide-icon name="chevron-down" [size]="16"></lucide-icon>
+            </summary>
+            <app-matter-documents-panel
+              [documents]="filteredDocuments()"
+              [loading]="documentsLoading()"
+              [saving]="isSaving()"
+              [embedded]="true"
+              [searchQuery]="documentSearch()"
+              [linkedDocumentIds]="linkedDocumentIds()"
+              [requiredDocumentIds]="workflowRequiredDocumentIds()"
+              [documentRoles]="documentRoles()"
+              [roleOptions]="documentRoleOptions"
+              (searchChanged)="documentSearch.set($event)"
+              (documentToggled)="toggleDocument($event.documentId, $event.checked)"
+              (roleChanged)="setDocumentRole($event.documentId, $event.role)"
+              (saveRequested)="saveDocumentLinks()"
+            />
+          </details>
         } @else if (activeTab() === 'readiness') {
           <app-matter-preparation-panel
             [packet]="readinessPacket()"

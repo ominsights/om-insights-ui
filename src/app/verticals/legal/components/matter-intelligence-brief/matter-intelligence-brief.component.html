@@ -1,19 +1,24 @@
-<section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-  <div class="border-b border-slate-100 px-4 py-3 sm:px-5">
+<section [ngClass]="embedded() ? 'bg-white' : 'overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm'">
+  @if (!embedded() || hasUpdateWaiting() || showRefreshControl() || showResearchRefreshOption()) {
+  <div [ngClass]="embedded() ? 'border-b border-slate-100 px-4 py-3 sm:px-5' : 'border-b border-slate-100 px-4 py-3 sm:px-5'">
     <div class="flex items-start gap-3">
-      <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-        <lucide-icon name="brain" [size]="19"></lucide-icon>
-      </span>
+      @if (!embedded()) {
+        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+          <lucide-icon name="brain" [size]="19"></lucide-icon>
+        </span>
+      }
       <div class="min-w-0 flex-1">
         <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="text-xs font-extrabold uppercase text-teal-700">Matter Intelligence Brief</p>
-            @if (!hasUpdateWaiting()) {
-              <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="summaryStateClass()">
-                {{ summaryStateLabel() }}
-              </span>
-            }
-          </div>
+          @if (!embedded()) {
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-xs font-extrabold uppercase text-teal-700">Matter Intelligence Brief</p>
+              @if (!hasUpdateWaiting()) {
+                <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold" [ngClass]="summaryStateClass()">
+                  {{ summaryStateLabel() }}
+                </span>
+              }
+            </div>
+          }
 
           <div class="flex flex-col gap-2 lg:items-end">
             @if (hasUpdateWaiting()) {
@@ -26,7 +31,7 @@
               >
                 @if (isRefreshInProgress()) {
                   <lucide-icon name="loader-circle" [size]="13" class="animate-spin"></lucide-icon>
-                  Updating brief...
+                  Updating brief
                 } @else {
                   <lucide-icon name="triangle-alert" [size]="13"></lucide-icon>
                   {{ updateWaitingButtonLabel() }}
@@ -52,16 +57,19 @@
           </div>
         </div>
 
-        <p class="mt-1 break-words text-sm font-semibold leading-6 text-gray-600">
-          Case memo from checked material
-          @if (matterLine()) {
-            <span class="text-slate-300">·</span>
-            {{ matterLine() }}
-          }
-        </p>
+        @if (!embedded()) {
+          <p class="mt-1 break-words text-sm font-semibold leading-6 text-gray-600">
+            Case memo from checked material
+            @if (matterLine()) {
+              <span class="text-slate-300">·</span>
+              {{ matterLine() }}
+            }
+          </p>
+        }
       </div>
     </div>
   </div>
+  }
 
   @if (loading()) {
     <div class="grid gap-3 p-4 sm:p-5 lg:grid-cols-3">

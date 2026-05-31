@@ -35,6 +35,7 @@ import {
 })
 export class MatterOverviewPanelComponent {
   readonly matter = input.required<LegalMatter>();
+  readonly embedded = input(false);
   readonly caseSections = input<CaseDiarySection[]>([]);
   readonly legalContextItems = input<LegalContextItem[]>([]);
   readonly syncNotice = input<MatterSyncNotice | null>(null);

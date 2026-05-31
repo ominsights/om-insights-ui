@@ -90,6 +90,7 @@ export class MatterIntelligenceBriefComponent {
   readonly refresh = input<LegalMatterIntelligenceRefreshStatus | null>(null);
   readonly loading = input(false);
   readonly refreshing = input(false);
+  readonly embedded = input(false);
   readonly error = input<string | null>(null);
   readonly refreshRequested = output<{ includeResearch?: boolean }>();
   readonly statusExpanded = signal(false);
@@ -105,8 +106,8 @@ export class MatterIntelligenceBriefComponent {
   readonly isPending = computed(() => ['queued', 'pending'].includes(this.status()?.run_status ?? ''));
   readonly isRefreshInProgress = computed(() =>
     this.refreshing()
-    || ['queued', 'pending'].includes(this.refresh()?.refresh_status ?? '')
-    || ['queued', 'pending'].includes(this.status()?.run_status ?? '')
+    || this.isActiveRefreshStatus(this.refresh()?.refresh_status)
+    || this.isActiveRunStatus(this.status()?.run_status)
   );
   readonly canRefresh = computed(() => Boolean(this.refresh()?.can_refresh) && !this.isRefreshInProgress() && !this.loading());
   readonly showResearchRefreshOption = computed(() =>
@@ -134,9 +135,12 @@ export class MatterIntelligenceBriefComponent {
   );
   readonly changeLog = computed(() => this.brief()?.change_log ?? []);
   readonly changeSummary = computed(() => this.brief()?.change_summary ?? null);
+  readonly isInitialBrief = computed(() =>
+    this.brief()?.generation_mode === 'initial' || this.changeSummary()?.update_scope === 'initial'
+  );
   readonly hasChangeStory = computed(() => {
     const summary = this.changeSummary();
-    return Boolean(summary && (summary.total_changes || summary.no_safe_changes));
+    return Boolean(!this.isInitialBrief() && summary && (summary.total_changes || summary.no_safe_changes));
   });
   readonly visibleSources = computed(() =>
     this.sourcesExpanded() ? (this.brief()?.sources_checked ?? []) : (this.brief()?.sources_checked ?? []).slice(0, DEFAULT_SOURCE_LIMIT)
@@ -209,7 +213,7 @@ export class MatterIntelligenceBriefComponent {
   });
   readonly topTrustNotice = computed(() => {
     if (this.isRefreshInProgress()) {
-      return 'Refreshing this brief from checked material. The existing brief stays visible until the update is ready.';
+      return '';
     }
     if (this.status()?.refresh_failure_reason) {
       return 'The existing brief is still available. The latest refresh could not safely read changed source material, so try again before relying on the update.';
@@ -280,11 +284,11 @@ export class MatterIntelligenceBriefComponent {
       if (headline && headline !== 'Brief is current.') return headline;
       return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'source change') || 'Brief source changed';
     }
-    return 'No source changes found';
+    return 'Brief current';
   }
 
   refreshButtonLabel(): string {
-    if (this.isRefreshInProgress()) return 'Updating brief...';
+    if (this.isRefreshInProgress()) return 'Updating brief';
     const refresh = this.refresh();
     if (refresh?.refresh_mode === 'initial_retry_required') return 'Retry brief';
     if (this.hasCourtRecordDelta()) return 'Update brief with latest court record';
@@ -294,7 +298,7 @@ export class MatterIntelligenceBriefComponent {
   }
 
   updateWaitingButtonLabel(): string {
-    if (this.isRefreshInProgress()) return 'Updating brief...';
+    if (this.isRefreshInProgress()) return 'Updating brief';
     const prefix = this.hasPendingDocumentEvidence() ? 'Retry brief: ' : 'Update brief: ';
     return `${this.canRefresh() ? prefix : 'Brief update: '}${this.refreshLabel()}`;
   }
@@ -318,7 +322,7 @@ export class MatterIntelligenceBriefComponent {
     const summary = this.changeSummary();
     if (summary?.no_safe_changes) return 'No safe summary changes found';
     if (summary?.total_changes) {
-      return `${summary.total_changes} checked-material ${summary.total_changes === 1 ? 'change' : 'changes'} applied`;
+      return `${summary.total_changes} brief ${summary.total_changes === 1 ? 'section' : 'sections'} updated`;
     }
     return 'Summary change record';
   }
@@ -334,7 +338,7 @@ export class MatterIntelligenceBriefComponent {
       this.countLabel(summary?.issue_changes ?? 0, 'issue'),
       this.countLabel(summary?.source_ref_changes ?? 0, 'source note'),
     ].filter(Boolean);
-    const changed = parts.length ? parts.join(' · ') : 'No visible section changes';
+    const changed = parts.length ? parts.join(' · ') : 'Updated from changed checked material';
     const preserved = summary?.stable_sections_preserved?.length ? 'Core facts and authorities stayed preserved.' : '';
     return [changed, preserved].filter(Boolean).join(' ');
   }
@@ -490,6 +494,14 @@ export class MatterIntelligenceBriefComponent {
     if (!includeResearch && !this.canRefresh()) return;
     if (includeResearch && !this.showResearchRefreshOption()) return;
     this.refreshRequested.emit({ includeResearch });
+  }
+
+  private isActiveRunStatus(status: string | null | undefined): boolean {
+    return status === 'queued' || status === 'pending';
+  }
+
+  private isActiveRefreshStatus(status: string | null | undefined): boolean {
+    return status === 'queued' || status === 'running' || status === 'in_progress' || status === 'processing';
   }
 
   toggleStatus(): void {

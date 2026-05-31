@@ -576,6 +576,33 @@ export class LegalMatterDetailComponent implements OnInit {
     const sentence = this.actionSentence();
     return sentence === 'No source changes found in checked records.' ? '' : sentence;
   });
+  readonly intelligenceBriefSummaryLine = computed(() => {
+    const refresh = this.intelligenceRefresh();
+    const matter = this.matter();
+    const brief = this.intelligenceBrief();
+    const pendingCount = refresh?.reviewable_source_delta_count
+      || refresh?.source_delta_count
+      || matter?.pending_brief_source_delta_count
+      || 0;
+    const sourceStatus = refresh?.brief_source_status || matter?.brief_source_status;
+
+    if (this.isActiveMatterIntelligenceRefreshStatus(refresh?.refresh_status)) {
+      return 'Brief refresh pending';
+    }
+    if (sourceStatus === 'evidence_pending') {
+      return 'Document text pending';
+    }
+    if (sourceStatus === 'refresh_available' || sourceStatus === 'refresh_required' || refresh?.can_refresh) {
+      if (pendingCount > 0) {
+        return `${pendingCount} source change${pendingCount === 1 ? '' : 's'}`;
+      }
+      return 'Refresh available';
+    }
+    if (brief) {
+      return 'Brief current';
+    }
+    return 'Brief not ready';
+  });
   readonly preparationActionHeading = computed(() =>
     this.hasTerminalLifecycle() ? 'What to verify next' : 'What to check before hearing'
   );
@@ -1192,7 +1219,7 @@ export class LegalMatterDetailComponent implements OnInit {
       next: response => {
         const status = response.status.run_status;
         const refresh = response.refresh;
-        if (status === 'queued' || status === 'pending' || refresh.refresh_status === 'queued' || refresh.refresh_status === 'pending') {
+        if (status === 'queued' || status === 'pending' || this.isActiveMatterIntelligenceRefreshStatus(refresh.refresh_status)) {
           this.toast.info({
             title: 'Brief refresh started',
             message: event.includeResearch
@@ -1220,6 +1247,10 @@ export class LegalMatterDetailComponent implements OnInit {
         });
       },
     });
+  }
+
+  private isActiveMatterIntelligenceRefreshStatus(status: string | null | undefined): boolean {
+    return status === 'queued' || status === 'running' || status === 'in_progress' || status === 'processing';
   }
 
   openSourceSnapshot(): void {

@@ -5,11 +5,11 @@
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import {
-  Check,
   LucideAngularModule,
   LucideIconProvider,
   LUCIDE_ICONS,
   TriangleAlert,
+  X,
 } from 'lucide-angular';
 import { LegalChangeSignal } from '../../models/legal-matter.model';
 import { courtDateDeltaDays } from '../../utils/court-date-display.util';
@@ -22,7 +22,7 @@ import { courtDateDeltaDays } from '../../utils/court-date-display.util';
     {
       provide: LUCIDE_ICONS,
       multi: true,
-      useValue: new LucideIconProvider({ Check, TriangleAlert }),
+      useValue: new LucideIconProvider({ TriangleAlert, X }),
     },
   ],
   templateUrl: './matter-court-updates-panel.component.html',
