@@ -11,8 +11,8 @@ They protect product boundaries, not implementation trivia:
 - Legal presentation renders source-backed state without inventing legal meaning
 
 Keep unit tests under `tests/unit/**`. Responsive Playwright tests stay under
-`tests/responsive/**`; real workflow confidence tests stay under
-`tests/confidence/**`.
+`tests/responsive/**`. Real workflow and integration suites should be designed
+deliberately before new live-dependency test folders are added.
 
 Current folder ownership:
 
