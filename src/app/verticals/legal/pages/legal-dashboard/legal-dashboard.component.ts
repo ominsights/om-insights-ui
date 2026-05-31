@@ -30,7 +30,7 @@ import {
 import { LegalMatterApiService } from '../../services/legal-matter-api.service';
 import { legalCourtDateIsoFromDate, legalCourtTodayIso } from '../../utils/court-date-display.util';
 
-type DashboardTone = 'rose' | 'amber' | 'blue' | 'emerald';
+type DashboardTone = 'rose' | 'amber' | 'blue' | 'emerald' | 'slate';
 
 interface DashboardPriority {
   label: string;
@@ -115,19 +115,19 @@ export class LegalDashboardComponent implements OnInit {
       {
         label: 'Today',
         value: summary?.today.length ?? 0,
-        tone: summary?.today.length ? 'blue' : 'emerald',
+        tone: summary?.today.length ? 'blue' : 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
         label: 'Past dates',
         value: summary?.stale_listing_count ?? 0,
-        tone: summary?.stale_listing_count ? 'rose' : 'slate',
+        tone: summary?.stale_listing_count ? 'amber' : 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
         label: 'Review',
         value: (summary?.unreviewed_count ?? 0) + (summary?.court_updates_count ?? 0),
-        tone: (summary?.unreviewed_count ?? 0) + (summary?.court_updates_count ?? 0) ? 'amber' : 'emerald',
+        tone: (summary?.unreviewed_count ?? 0) + (summary?.court_updates_count ?? 0) ? 'amber' : 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
@@ -145,13 +145,13 @@ export class LegalDashboardComponent implements OnInit {
 
     const overdue = summary.overdue_obligations.map((item, index) => ({
       id: item.action_id || `${item.matter_id}:overdue:${index}`,
-      label: 'Overdue direction',
+      label: 'Confirmed overdue direction',
       title: item.matter_title,
       detail: item.lawyer_action || item.description,
       meta: item.days_overdue ? `${item.days_overdue} day${item.days_overdue === 1 ? '' : 's'} overdue` : this.dueDateLabel(item),
       icon: 'circle-alert',
       matterId: item.matter_id,
-      tone: 'rose' as const,
+      tone: 'amber' as const,
       sort: index,
     }));
 
@@ -172,14 +172,14 @@ export class LegalDashboardComponent implements OnInit {
       label: 'Past listed date',
       title: item.title,
       detail: item.sync_status === 'provider_unavailable'
-        ? `Court record still shows ${this.formatDate(item.next_date)}. Last check failed, so retry sync before relying on this listing.`
-        : `Court provider still shows ${this.formatDate(item.next_date)}. Verify the latest cause list or registry update before preparation.`,
+        ? `Checked record still shows ${this.formatDate(item.next_date)}. Last court check failed, so retry sync before relying on this listing.`
+        : `Checked record still shows ${this.formatDate(item.next_date)}. Verify the latest cause list or registry update before preparation.`,
       meta: item.sync_status === 'provider_unavailable'
         ? 'Last check failed'
         : (item.last_synced_at ? `Checked ${this.formatDateTime(item.last_synced_at)}` : 'Needs sync'),
       icon: 'calendar-days',
       matterId: item.matter_id,
-      tone: 'rose' as const,
+      tone: 'amber' as const,
       sort: 30 + index,
     }));
 
@@ -212,9 +212,9 @@ export class LegalDashboardComponent implements OnInit {
         title: todayMatters.length === 1 ? firstMatter.title : `${todayMatters.length} matters listed today`,
         detail: todayMatters.length === 1
           ? `${firstMatter.court_name || 'Court not set'}${firstMatter.hearing_purpose ? ` · ${firstMatter.hearing_purpose}` : ''}`
-          : 'Open today’s docket and prepare the matters before court.',
+          : 'Open the listed matters and check the latest cause list before acting.',
         meta: todayMatters.length === 1 ? this.formatDate(firstMatter.next_date) : `${todayMatters.length} listed matters`,
-        actionLabel: 'Prepare',
+        actionLabel: 'Open matter',
         matterId: todayMatters.length === 1 ? firstMatter.matter_id : undefined,
         courtName: todayMatters.length === 1 ? firstMatter.court_name : null,
         lastSyncedAt: firstMatter.last_synced_at,
@@ -243,8 +243,8 @@ export class LegalDashboardComponent implements OnInit {
         label: 'Next listed matter',
         title: nextHearing.title,
         detail: `${this.formatDate(nextHearing.next_date)} at ${nextHearing.court_name || 'Court not set'}`,
-        meta: nextHearing.hearing_purpose || 'Prepare file',
-        actionLabel: 'Prepare file',
+        meta: nextHearing.hearing_purpose || 'Listed date',
+        actionLabel: 'Open matter',
         matterId: nextHearing.matter_id,
         courtName: nextHearing.court_name,
         lastSyncedAt: nextHearing.last_synced_at,
@@ -280,8 +280,8 @@ export class LegalDashboardComponent implements OnInit {
       return {
         label: 'Proof gap',
         title: `${coverage.obligations_without_proof} obligation${coverage.obligations_without_proof === 1 ? '' : 's'} need proof links`,
-        detail: 'Link filing or compliance proof where available so hearing preparation can show source-backed status.',
-        meta: 'Verified directions without proof',
+        detail: 'Link filing or compliance proof where available so preparation can show checked status.',
+        meta: 'Checked directions without proof',
         actionLabel: 'Review obligations',
         tone: 'amber',
         icon: 'list-checks',
@@ -293,12 +293,12 @@ export class LegalDashboardComponent implements OnInit {
       ? `All ${checkedMatterCount} matter${checkedMatterCount === 1 ? '' : 's'} checked.`
       : 'Your matter list was checked.';
     return {
-      label: 'Workspace steady',
-      title: 'No urgent legal work queued',
-      detail: `No court work today, no overdue verified directions, and no court updates waiting for review. ${checkedCopy}`,
+      label: 'Checked records',
+      title: 'No listed action found',
+      detail: `No listed dates today, no confirmed overdue directions, and no court updates found in checked records. ${checkedCopy}`,
       meta: summary?.as_of ? `Checked ${this.formatDateTime(summary.as_of)}` : 'All matters checked',
       actionLabel: 'View matters',
-      tone: 'emerald',
+      tone: 'slate',
       icon: 'check',
     };
   });
@@ -384,18 +384,24 @@ export class LegalDashboardComponent implements OnInit {
     if (tone === 'blue') {
       return 'border-blue-200 bg-blue-50';
     }
+    if (tone === 'slate') {
+      return 'border-slate-200 bg-slate-50';
+    }
     return 'border-emerald-200 bg-emerald-50';
   }
 
   priorityAccentClass(tone: DashboardPriority['tone']): string {
     if (tone === 'rose') {
-      return 'bg-rose-600';
+      return 'bg-amber-600';
     }
     if (tone === 'amber') {
       return 'bg-amber-500';
     }
     if (tone === 'blue') {
       return 'bg-blue-600';
+    }
+    if (tone === 'slate') {
+      return 'bg-slate-500';
     }
     return 'bg-emerald-600';
   }

@@ -110,9 +110,6 @@
               @if (importRefreshTimingHint(); as timingHint) {
                 <p class="text-xs font-semibold text-sky-700 mt-2">{{ timingHint }}</p>
               }
-              @if (refresh.refresh_snapshot_id) {
-                <p class="text-xs font-semibold text-sky-700 mt-2">Refresh {{ refresh.refresh_snapshot_id.slice(0, 8) }}</p>
-              }
             </div>
             <button class="btn-secondary btn-sm border-sky-200 text-sky-900 hover:bg-sky-100" type="button" [disabled]="isImporting() || !refresh.refresh_snapshot_id" (click)="checkImportNow()">
               @if (isImporting()) {
@@ -174,16 +171,13 @@
 
       @if (importPreview(); as preview) {
         <div class="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-4">
-          <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-3">Latest court record ready</p>
+          <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-3">Latest court record found</p>
           @if (preview.court_record_facts; as facts) {
             <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2 mb-2">
-                  <span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                    Refreshed
-                  </span>
-                  <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
-                    Snapshot {{ preview.snapshot_id.slice(0, 8) }}
+                  <span class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700">
+                    Latest checked court record
                   </span>
                   @if (facts.cnr_number) {
                     <span class="inline-flex items-center rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700">

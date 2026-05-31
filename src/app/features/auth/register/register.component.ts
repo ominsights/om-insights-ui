@@ -84,7 +84,7 @@ export class RegisterComponent {
   benefits = [
     'Start with a CNR and build a source-linked matter record',
     'Mark AI obligations as unreviewed until a lawyer accepts them',
-    'Generate a hearing packet that shows what is ready, missing, or stale'
+    'Build a hearing note that shows checked, missing, and stale inputs'
   ];
 
   registerForm: FormGroup = this.fb.group({

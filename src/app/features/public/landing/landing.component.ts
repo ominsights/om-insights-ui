@@ -142,7 +142,7 @@ export class LandingComponent {
 
   readinessChecks = [
     {
-      status: 'Ready',
+      status: 'Organized',
       title: 'Case bundle understood',
       detail: 'FIR, pleadings, orders, court record, and hearing dates are organized.',
       tone: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -151,7 +151,7 @@ export class LandingComponent {
     {
       status: 'Review',
       title: 'Sections and citations to verify',
-      detail: 'Relevant provisions and supporting judgments are ready for lawyer review.',
+      detail: 'Relevant provisions and supporting judgments are shown for lawyer review.',
       tone: 'bg-amber-50 text-amber-800 border-amber-200',
       dot: 'bg-amber-500'
     },
@@ -219,7 +219,7 @@ export class LandingComponent {
     {
       number: 3,
       title: 'Prepare before court',
-      description: 'Resolve gaps, ask focused questions, capture prep notes, and generate a hearing-ready packet.',
+      description: 'Resolve gaps, ask focused questions, capture prep notes, and build a checked hearing note.',
       icon: 'notebook-pen'
     }
   ];
