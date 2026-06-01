@@ -671,7 +671,7 @@ export class LegalMatterDetailComponent implements OnInit {
     ];
 
     const partyItems: CaseDiaryItem[] = [
-      this.diaryItem('Your side', matter.client_name || '-', this.clientRoleLabel(matter)),
+      this.diaryItem('Your side', matter.client_name || '-', this.representationSubLabel(matter)),
       this.diaryItem('Opposite side', matter.opponent_name || '-'),
       this.diaryItem('Your advocate', this.listOrDash(matter.advocates)),
       this.diaryItem('Opp. advocate', this.listOrDash(matter.respondent_advocates)),
@@ -2183,6 +2183,14 @@ export class LegalMatterDetailComponent implements OnInit {
 
   clientRoleLabel(matter: LegalMatter): string {
     return labelForOption(CLIENT_ROLE_OPTIONS, matter.client_role);
+  }
+
+  representationSubLabel(matter: LegalMatter): string {
+    const roleLabel = this.clientRoleLabel(matter);
+    if (matter.representation_context?.status === 'needs_review') {
+      return `${roleLabel} · representation needs review`;
+    }
+    return roleLabel;
   }
 
   private diaryItem(label: string, value: string | null | undefined, hint = ''): CaseDiaryItem {

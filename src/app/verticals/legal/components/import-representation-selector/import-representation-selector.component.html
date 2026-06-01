@@ -1,0 +1,90 @@
+<div class="rounded-lg border border-gray-200 bg-white p-4">
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <p class="text-sm font-bold text-gray-900">Who do you represent?</p>
+      <p class="mt-1 text-sm text-gray-600">
+        Select the court-listed party or parties you represent. Names are shown as received from the checked record.
+      </p>
+    </div>
+    @if (selection()) {
+      <button type="button" class="text-sm font-semibold text-gray-500 hover:text-gray-900" (click)="clear()">
+        Clear
+      </button>
+    }
+  </div>
+
+  <div class="mt-4 space-y-3">
+    @for (side of sides; track side) {
+      <section
+        class="rounded-lg border transition"
+        [ngClass]="selectedSide() === side ? 'border-teal-400 bg-teal-50/40' : 'border-gray-200 bg-white'">
+        <button
+          type="button"
+          class="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
+          (click)="chooseSide(side)">
+          <span class="flex min-w-0 items-center gap-3">
+            <span
+              class="inline-flex h-4 w-4 shrink-0 rounded-full border"
+              [ngClass]="selectedSide() === side ? 'border-teal-600 bg-teal-600 shadow-[inset_0_0_0_3px_white]' : 'border-gray-300 bg-white'">
+            </span>
+            <span class="min-w-0">
+              <span class="block text-sm font-bold text-gray-900">{{ sideTitle(side) }}</span>
+              <span class="block text-xs text-gray-500">{{ partyCount(side) }} court-listed parties</span>
+            </span>
+          </span>
+          @if (selection()?.represented_side === side) {
+            <span class="text-xs font-bold text-teal-700">
+              {{ selectedSummary(side) }}
+            </span>
+          }
+        </button>
+
+        @if (selectedSide() === side) {
+          <div class="border-t border-teal-100 px-3 pb-3 pt-2">
+            @if (partyCount(side)) {
+              <button
+                type="button"
+                class="mb-2 flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm font-semibold text-gray-900 hover:bg-white"
+                (click)="toggleAll(side)">
+                <span
+                  class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border"
+                  [ngClass]="allSelected(side) ? 'border-teal-600 bg-teal-600 text-white' : 'border-gray-300 bg-white'">
+                  @if (allSelected(side)) {
+                    <span class="text-[10px] leading-none">&#10003;</span>
+                  }
+                </span>
+                <span>{{ allLabel(side) }} ({{ partyCount(side) }})</span>
+              </button>
+            }
+
+            <div class="space-y-2">
+              @for (party of visibleParties(side); track party.party_ref) {
+                <button
+                  type="button"
+                  class="flex w-full items-start gap-3 rounded-md border px-3 py-2 text-left transition"
+                  [ngClass]="isSelected(party.party_ref) ? 'border-teal-500 bg-white' : 'border-gray-200 bg-white hover:border-gray-300'"
+                  (click)="toggleParty(side, party)">
+                  <span
+                    class="mt-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-gray-100 px-2 text-xs font-extrabold text-gray-700">
+                    {{ partyLabel(side, party) }}
+                  </span>
+                  <span class="min-w-0 flex-1 text-sm font-semibold text-gray-900">{{ party.name }}</span>
+                </button>
+              } @empty {
+                <p class="rounded-md border border-dashed border-gray-200 bg-white px-3 py-2 text-sm text-gray-500">
+                  No {{ side === 'petitioner' ? 'petitioners' : 'respondents' }} were listed in this checked record.
+                </p>
+              }
+            </div>
+
+            @if (hasHiddenParties(side)) {
+              <button type="button" class="mt-2 text-sm font-semibold text-teal-700 hover:text-teal-900" (click)="showAll(side)">
+                Show all {{ partyCount(side) }}
+              </button>
+            }
+          </div>
+        }
+      </section>
+    }
+  </div>
+</div>

@@ -25,17 +25,17 @@ import {
   X,
 } from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
+import { ImportRepresentationSelectorComponent } from '../../components/import-representation-selector/import-representation-selector.component';
 import { BusinessUpgradePromptComponent } from '@shared/components/feedback/upgrade-prompt/upgrade-prompt.component';
 import {
   COURT_TYPE_OPTIONS,
-  CLIENT_ROLE_OPTIONS,
   CreateLegalMatterPayload,
-  LegalClientRole,
   LegalMatter,
   LegalMatterImportCandidate,
   LegalMatterImportRefreshStatus,
   LegalMatterImportPreview,
   LegalMatterListDateFilter,
+  LegalMatterRepresentationSelectionPayload,
   LegalMatterStatus,
   MATTER_STATUS_OPTIONS,
   MATTER_TYPE_OPTIONS,
@@ -76,7 +76,15 @@ function normalizeCnrInput(value: string | null | undefined): string {
 @Component({
   selector: 'app-legal-matter-list',
   standalone: true,
-  imports: [FormsModule, RouterLink, NgClass, LucideAngularModule, LegalMatterFormComponent, BusinessUpgradePromptComponent],
+  imports: [
+    FormsModule,
+    RouterLink,
+    NgClass,
+    LucideAngularModule,
+    LegalMatterFormComponent,
+    BusinessUpgradePromptComponent,
+    ImportRepresentationSelectorComponent,
+  ],
   providers: [
     {
       provide: LUCIDE_ICONS,
@@ -111,12 +119,11 @@ export class LegalMatterListComponent implements OnInit {
   readonly showCreateForm = signal(false);
   readonly showImportPanel = signal(false);
   readonly cnrInput = signal('');
-  readonly importClientRole = signal<LegalClientRole>('petitioner');
+  readonly importRepresentationSelection = signal<LegalMatterRepresentationSelectionPayload | null>(null);
   readonly importError = signal<string | null>(null);
   readonly importRefreshStatus = signal<LegalMatterImportRefreshStatus | null>(null);
   readonly upgradePrompt = signal<EntitlementDenial | null>(null);
   readonly statusOptions = MATTER_STATUS_OPTIONS;
-  readonly clientRoleOptions = CLIENT_ROLE_OPTIONS;
   readonly dateFilterOptions = DATE_FILTER_OPTIONS;
   readonly importRefreshMaxPolls = 3;
   readonly importRefreshStartedAt = signal<number | null>(null);
@@ -237,8 +244,9 @@ export class LegalMatterListComponent implements OnInit {
     this.applyFilters();
   }
 
-  updateImportClientRole(role: LegalClientRole | string): void {
-    this.importClientRole.set(role as LegalClientRole);
+  updateImportRepresentationSelection(selection: LegalMatterRepresentationSelectionPayload | null): void {
+    this.importRepresentationSelection.set(selection);
+    this.importError.set(null);
   }
 
   updateCnrInput(value: string): void {
@@ -289,14 +297,14 @@ export class LegalMatterListComponent implements OnInit {
   closeImportPanel(): void {
     this.showImportPanel.set(false);
     this.cnrInput.set('');
-    this.importClientRole.set('petitioner');
+    this.importRepresentationSelection.set(null);
     this.importError.set(null);
     this.cancelImportPolling();
     this.store.clearImportPreview();
   }
 
   clearImportPreview(): void {
-    this.importClientRole.set('petitioner');
+    this.importRepresentationSelection.set(null);
     this.importError.set(null);
     this.cancelImportPolling();
     this.store.clearImportPreview();
@@ -356,6 +364,7 @@ export class LegalMatterListComponent implements OnInit {
     const cnrNumber = normalizeCnrInput(this.cnrInput());
     this.importError.set(null);
     this.importRefreshStatus.set(null);
+    this.importRepresentationSelection.set(null);
     this.store.clearImportPreview();
     if (!cnrNumber) {
       this.toast.error({ title: 'CNR required', message: 'Enter a CNR number to import a matter.' });
@@ -378,6 +387,7 @@ export class LegalMatterListComponent implements OnInit {
         }
         this.importRefreshStatus.set(null);
         this.cnrInput.set(result.court_record_facts.cnr_number ?? cnrNumber);
+        this.importRepresentationSelection.set(this.defaultRepresentationSelection(result));
         this.importError.set(null);
         this.toast.success({
           title: 'Latest court record found',
@@ -391,6 +401,26 @@ export class LegalMatterListComponent implements OnInit {
         this.toast.error({ title: 'Import failed', message });
       },
     });
+  }
+
+  private defaultRepresentationSelection(preview: LegalMatterImportPreview): LegalMatterRepresentationSelectionPayload | null {
+    const petitioners = preview.party_selection_options?.petitioners ?? [];
+    const respondents = preview.party_selection_options?.respondents ?? [];
+    if (petitioners.length === 1 && respondents.length === 0) {
+      return {
+        represented_side: 'petitioner',
+        selected_party_refs: [petitioners[0].party_ref],
+        selection_mode: 'single',
+      };
+    }
+    if (respondents.length === 1 && petitioners.length === 0) {
+      return {
+        represented_side: 'respondent',
+        selected_party_refs: [respondents[0].party_ref],
+        selection_mode: 'single',
+      };
+    }
+    return null;
   }
 
   checkImportNow(): void {
@@ -415,13 +445,27 @@ export class LegalMatterListComponent implements OnInit {
       this.toast.warning({ title: 'Already imported', message });
       return;
     }
+    const representation = this.importRepresentationSelection();
+    if (!representation) {
+      const message = 'Select the court-listed party or parties you represent before saving.';
+      this.importError.set(message);
+      this.toast.warning({ title: 'Representation required', message });
+      return;
+    }
 
     this.store.confirmImportFromCnr({
       snapshot_id: preview.snapshot_id,
-      client_role: this.importClientRole(),
+      representation,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
-        this.toast.success({ title: 'Matter imported', message: 'The imported matter was saved for review.' });
+        this.toast.success(
+          result.created_new_matter
+            ? { title: 'Matter imported', message: 'The imported matter was saved for review.' }
+            : {
+              title: 'Already imported',
+              message: 'This CNR is already in your matters. Opening the existing matter.',
+            }
+        );
         this.closeImportPanel();
         void this.router.navigate(['/my/business/vertical/legal/matters', result.matter_id]);
       },
@@ -752,6 +796,7 @@ export class LegalMatterListComponent implements OnInit {
         }
         this.importRefreshStatus.set(null);
         this.cnrInput.set(result.court_record_facts.cnr_number ?? this.cnrInput().trim().toUpperCase());
+        this.importRepresentationSelection.set(this.defaultRepresentationSelection(result));
         this.importError.set(null);
         this.toast.success({
           title: 'Latest court record found',
@@ -774,6 +819,7 @@ export class LegalMatterListComponent implements OnInit {
   ): void {
     this.store.clearImportPreview();
     this.importRefreshStatus.set(refreshStatus);
+    this.importRepresentationSelection.set(null);
     this.importError.set(null);
     this.cnrInput.set(refreshStatus.cnr_number || this.cnrInput().trim().toUpperCase());
     this.trackImportRefreshStatus(refreshStatus);
