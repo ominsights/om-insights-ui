@@ -3072,9 +3072,32 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelineLinkedDocuments(event: LegalTimelineEvent): TimelineLinkedDocument[] {
-    const ids = this.timelineLinkedDocumentIds(event);
     const noteIds = new Set(event.note_document_ids ?? []);
-    return ids.map(id => ({
+    return this.timelineDocumentRefs(this.timelineLinkedDocumentIds(event), noteIds);
+  }
+
+  timelineSourceLinkedDocuments(event: LegalTimelineEvent): TimelineLinkedDocument[] {
+    const noteIds = new Set(event.note_document_ids ?? []);
+    return this.timelineDocumentRefs(
+      this.timelineLinkedDocumentIds(event).filter(id => !noteIds.has(id)),
+      noteIds,
+    );
+  }
+
+  timelineNoteLinkedDocuments(event: LegalTimelineEvent): TimelineLinkedDocument[] {
+    const noteIds = new Set(event.note_document_ids ?? []);
+    return this.timelineDocumentRefs(event.note_document_ids ?? [], noteIds);
+  }
+
+  private timelineDocumentRefs(ids: string[], noteIds: ReadonlySet<string>): TimelineLinkedDocument[] {
+    const seen = new Set<string>();
+    return ids.filter(id => {
+      if (!id || seen.has(id)) {
+        return false;
+      }
+      seen.add(id);
+      return true;
+    }).map(id => ({
       id,
       name: this.documentName(id),
       noteLinked: noteIds.has(id),
@@ -3131,7 +3154,40 @@ export class LegalMatterDetailComponent implements OnInit {
     return `${proofIds.length} linked as proof.`;
   }
 
-  timelineObligations(event: LegalTimelineEvent): LegalObligation[] {
+  timelineTopObligations(event: LegalTimelineEvent): LegalObligation[] {
+    const obligations = this.timelineObligations(event);
+    if (!event.hearing_note) {
+      return obligations;
+    }
+    return obligations.filter(obligation => !(event.event_id && obligation.source_event_id === event.event_id));
+  }
+
+  timelineNoteObligations(event: LegalTimelineEvent): LegalObligation[] {
+    if (!event.hearing_note || !event.event_id) {
+      return [];
+    }
+    const hiddenText = [
+      event.hearing_note,
+      ...this.timelineVisibleNoteDirections(event),
+    ].map(value => normalizeTimelineText(value)).filter(Boolean);
+    const seen = new Set<string>();
+    return this.timelineObligations(event)
+      .filter(obligation => obligation.source_event_id === event.event_id)
+      .filter(obligation => {
+        const normalized = normalizeTimelineText(this.timelineObligationText(obligation));
+        if (!normalized || seen.has(normalized)) {
+          return false;
+        }
+        seen.add(normalized);
+        return !hiddenText.some(text => normalized === text || text.includes(normalized) || normalized.includes(text));
+      });
+  }
+
+  timelineObligationText(obligation: LegalObligation): string {
+    return (obligation.lawyer_action || obligation.description || '').trim();
+  }
+
+  private timelineObligations(event: LegalTimelineEvent): LegalObligation[] {
     const orderIds = event.source_order_ids?.length
       ? event.source_order_ids
       : event.source_order_id
@@ -3161,13 +3217,7 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelineVisibleNoteDirections(event: LegalTimelineEvent): string[] {
-    const narrative = buildLegalTimelineNarrative(event);
-    const hiddenText = [
-      event.hearing_note,
-      narrative.businessText,
-      narrative.plainDescription,
-      event.title,
-    ].map(value => normalizeTimelineText(value)).filter(Boolean);
+    const noteText = normalizeTimelineText(event.hearing_note);
     const seen = new Set<string>();
     return (event.note_directions ?? [])
       .map(direction => String(direction || '').trim())
@@ -3177,7 +3227,7 @@ export class LegalMatterDetailComponent implements OnInit {
           return false;
         }
         seen.add(normalized);
-        return !hiddenText.some(text => normalized === text || text.includes(normalized) || normalized.includes(text));
+        return !noteText || (normalized !== noteText && !noteText.includes(normalized) && !normalized.includes(noteText));
       });
   }
 
