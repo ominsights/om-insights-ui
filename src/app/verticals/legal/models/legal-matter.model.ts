@@ -68,6 +68,9 @@ export type LegalMatterIntelligenceRefreshMode =
   | 'initial_retry_required'
   | 'delta_aware_refresh';
 export type LegalBriefSourceStatus = 'clean' | 'refresh_available' | 'refresh_required' | 'evidence_pending' | string;
+export type LegalRepresentationSide = 'petitioner' | 'respondent';
+export type LegalRepresentationSelectionMode = 'single' | 'multiple' | 'all_on_side';
+export type LegalRepresentationStatus = 'confirmed' | 'needs_review';
 export type LegalReadinessSourceType =
   | 'matter_field'
   | 'court_order'
@@ -99,6 +102,7 @@ export interface LegalMatter {
   client_name: string;
   client_role: LegalClientRole;
   opponent_name?: string | null;
+  representation_context?: LegalMatterRepresentationContext | null;
   petitioners: string[];
   respondents: string[];
   advocates?: string[];
@@ -146,6 +150,33 @@ export interface LegalMatter {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface LegalMatterPartyRef {
+  party_ref: string;
+  side: LegalRepresentationSide;
+  ordinal: number;
+  name: string;
+  source_party_key?: string | null;
+  serial?: string | null;
+}
+
+export interface LegalMatterRepresentationContext {
+  source: 'court_record_selection' | 'manual';
+  status: LegalRepresentationStatus;
+  represented_side: LegalRepresentationSide;
+  selection_mode: LegalRepresentationSelectionMode;
+  represented_parties: LegalMatterPartyRef[];
+  display: {
+    client_name: string;
+    client_role: LegalClientRole;
+    opponent_name?: string | null;
+  };
+  confirmed_at?: string | null;
+  updated_at?: string | null;
+  source_snapshot_id?: string | null;
+  version: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface LegalMatterIntelligenceItem {
@@ -604,11 +635,32 @@ export interface LegalMatterImportPreview {
   provider: string;
   checked_at: string;
   court_record_facts: LegalCourtRecordFacts;
+  party_selection_options: LegalMatterImportPartySelectionOptions;
   timeline_events: LegalTimelineEvent[];
   orders: LegalCourtOrderDraft[];
   obligation_candidates: LegalObligation[];
   change_signals: LegalChangeSignal[];
   warnings: LegalProviderWarning[];
+}
+
+export interface LegalMatterImportPartyOption {
+  party_ref: string;
+  ordinal: number;
+  name: string;
+  serial?: string | null;
+}
+
+export interface LegalMatterImportPartySelectionOptions {
+  petitioners: LegalMatterImportPartyOption[];
+  respondents: LegalMatterImportPartyOption[];
+  recommended_side?: LegalRepresentationSide | null;
+  warnings: string[];
+}
+
+export interface LegalMatterRepresentationSelectionPayload {
+  represented_side: LegalRepresentationSide;
+  selected_party_refs: string[];
+  selection_mode: LegalRepresentationSelectionMode;
 }
 
 export interface LegalMatterImportCandidate {
@@ -646,6 +698,7 @@ export interface LegalMatterImportConfirm {
   matter_id: string;
   snapshot_id: string;
   matter: LegalMatter;
+  created_new_matter: boolean;
   timeline_count: number;
   obligation_count: number;
   change_signal_count: number;
@@ -797,7 +850,7 @@ export interface ImportLegalMatterPreviewPayload {
 
 export interface ConfirmLegalMatterImportPayload {
   snapshot_id: string;
-  client_role: LegalClientRole;
+  representation: LegalMatterRepresentationSelectionPayload;
 }
 
 export interface ReviewLegalObligationPayload {

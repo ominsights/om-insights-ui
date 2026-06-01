@@ -144,16 +144,6 @@
                   }
                   <p class="text-sm text-gray-500 mt-1">{{ importCandidateParties(candidate) }}</p>
                 </div>
-                <div class="w-full lg:w-56">
-                  <label>
-                    <span class="block text-xs font-bold uppercase text-gray-500 mb-1">Client side</span>
-                    <select class="input" [ngModel]="importClientRole()" (ngModelChange)="updateImportClientRole($event)">
-                      @for (option of clientRoleOptions; track option.value) {
-                        <option [value]="option.value">{{ option.label }}</option>
-                      }
-                    </select>
-                  </label>
-                </div>
               </div>
             </div>
           }
@@ -224,22 +214,12 @@
               </div>
             </div>
 
-            <div class="mt-4 grid grid-cols-1 md:grid-cols-[1fr_220px] gap-3 md:items-end">
-              <div>
-                <p class="text-sm font-bold text-gray-900">Review before saving</p>
-                <p class="text-sm text-gray-600 mt-1">
-                  Court records list both sides. Choose the side you represent before saving this matter.
-                </p>
-              </div>
-              <label>
-                <span class="sr-only">Client role</span>
-                <select class="input" [ngModel]="importClientRole()" (ngModelChange)="updateImportClientRole($event)">
-                  @for (option of clientRoleOptions; track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
-                  }
-                </select>
-              </label>
-            </div>
+            <app-import-representation-selector
+              class="mt-4 block"
+              [options]="preview.party_selection_options"
+              [selection]="importRepresentationSelection()"
+              (selectionChange)="updateImportRepresentationSelection($event)">
+            </app-import-representation-selector>
           }
 
           @if (preview.warnings.length) {
@@ -272,7 +252,11 @@
 
           <div class="mt-4 flex flex-col sm:flex-row sm:justify-end gap-3">
             <button class="btn-secondary btn-md" type="button" (click)="clearImportPreview()">Clear preview</button>
-            <button class="btn-primary btn-md" type="button" [disabled]="isImporting() || duplicateImportMatter()" (click)="confirmImport()">
+            <button
+              class="btn-primary btn-md"
+              type="button"
+              [disabled]="isImporting() || duplicateImportMatter() || !importRepresentationSelection()"
+              (click)="confirmImport()">
               @if (isImporting()) {
                 <lucide-icon name="loader-circle" [size]="18" class="animate-spin"></lucide-icon>
               } @else {
@@ -404,6 +388,9 @@
                     <span> vs {{ matter.opponent_name }}</span>
                   }
                 </p>
+                @if (matter.representation_context?.status === 'needs_review') {
+                  <p class="mt-1 text-xs font-semibold text-amber-700">Representation needs review</p>
+                }
               </div>
 
               <div class="flex flex-col sm:flex-row lg:flex-col gap-2 lg:items-end shrink-0">

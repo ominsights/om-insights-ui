@@ -69,9 +69,19 @@ describe('LegalMatterApiService path and query contract', () => {
     http.expectOne(`${apiUrl}/matters/import-cnr/preview/snap%2F1`)
       .flush({ success: true, data: {} });
 
-    service.confirmImportFromCnr({ refresh_snapshot_id: 'snap_1' } as any).subscribe();
+    service.confirmImportFromCnr({
+      snapshot_id: 'snap_1',
+      representation: {
+        represented_side: 'petitioner',
+        selected_party_refs: ['petitioner:0'],
+        selection_mode: 'single',
+      },
+    }).subscribe();
     http.expectOne(`${apiUrl}/matters/import-cnr/confirm`)
-      .flush({ success: true, data: { matter: {} } });
+      .flush({
+        success: true,
+        data: { matter_id: 'matter_1', snapshot_id: 'snap_1', created_new_matter: true, matter: {} },
+      });
 
     service.getMatter('matter/1').subscribe(value => { created = value; });
     http.expectOne(`${apiUrl}/matters/matter%2F1`)
