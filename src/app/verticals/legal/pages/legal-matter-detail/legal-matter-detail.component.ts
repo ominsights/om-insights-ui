@@ -580,10 +580,6 @@ export class LegalMatterDetailComponent implements OnInit {
     const refresh = this.intelligenceRefresh();
     const matter = this.matter();
     const brief = this.intelligenceBrief();
-    const pendingCount = refresh?.reviewable_source_delta_count
-      || refresh?.source_delta_count
-      || matter?.pending_brief_source_delta_count
-      || 0;
     const sourceStatus = refresh?.brief_source_status || matter?.brief_source_status;
 
     if (this.isActiveMatterIntelligenceRefreshStatus(refresh?.refresh_status)) {
@@ -599,10 +595,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Document text pending';
     }
     if (sourceStatus === 'refresh_available' || sourceStatus === 'refresh_required' || refresh?.can_refresh) {
-      if (pendingCount > 0) {
-        return `${pendingCount} source change${pendingCount === 1 ? '' : 's'}`;
-      }
-      return 'Refresh available';
+      return 'Update available';
     }
     if (brief) {
       return 'Brief current';
@@ -1436,8 +1429,8 @@ export class LegalMatterDetailComponent implements OnInit {
             message: isInitialImportMaterialReady
               ? 'Imported court material will be included when the brief update completes.'
               : event.includeResearch
-              ? 'Matter intelligence will update after the research-backed refresh completes.'
-              : 'Matter intelligence will update when the source-backed refresh completes.',
+              ? 'Matter intelligence will update after the research refresh completes.'
+              : 'Matter intelligence will update when the brief refresh completes.',
           });
           return;
         }

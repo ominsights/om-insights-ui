@@ -33,7 +33,7 @@
                   <lucide-icon name="loader-circle" [size]="13" class="animate-spin"></lucide-icon>
                   Updating brief
                 } @else {
-                  <lucide-icon name="triangle-alert" [size]="13"></lucide-icon>
+                  <lucide-icon name="refresh-cw" [size]="13"></lucide-icon>
                   {{ updateWaitingButtonLabel() }}
                 }
               </button>
@@ -51,7 +51,7 @@
             @if (showResearchRefreshOption()) {
               <button class="btn-secondary btn-md min-h-10 w-full border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 lg:w-auto" type="button" [disabled]="isRefreshInProgress()" (click)="onRefresh(true)">
                 <lucide-icon name="book-open" [size]="17"></lucide-icon>
-                Include legal research
+                Include research
               </button>
             }
           </div>
@@ -104,11 +104,58 @@
   } @else {
     @if (brief(); as intelligence) {
       <div class="space-y-5 p-4 sm:p-5">
+        @if (showInlineActions()) {
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            @if (hasUpdateWaiting()) {
+              <button
+                class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-slate-300 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-70"
+                type="button"
+                [disabled]="!canRefresh()"
+                (click)="onRefresh(false)"
+              >
+                @if (isRefreshInProgress()) {
+                  <lucide-icon name="loader-circle" [size]="14" class="animate-spin"></lucide-icon>
+                  Updating
+                } @else {
+                  <lucide-icon name="refresh-cw" [size]="14"></lucide-icon>
+                  {{ updateWaitingButtonLabel() }}
+                }
+              </button>
+            } @else if (showRefreshControl()) {
+              <button
+                class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-slate-300 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-70"
+                type="button"
+                [disabled]="!canRefresh()"
+                (click)="onRefresh(false)"
+              >
+                @if (isRefreshInProgress()) {
+                  <lucide-icon name="loader-circle" [size]="14" class="animate-spin"></lucide-icon>
+                  Updating
+                } @else {
+                  <lucide-icon name="refresh-cw" [size]="14"></lucide-icon>
+                  Refresh brief
+                }
+              </button>
+            }
+            @if (showResearchRefreshOption()) {
+              <button
+                class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-extrabold text-slate-500 transition hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-70"
+                type="button"
+                [disabled]="isRefreshInProgress()"
+                (click)="onRefresh(true)"
+              >
+                <lucide-icon name="book-open" [size]="14"></lucide-icon>
+                Include research
+              </button>
+            }
+          </div>
+        }
+
         @if (nonBlockingErrorNotice()) {
-          <section class="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <section class="rounded-lg border border-slate-200 bg-slate-50 p-3">
             <div class="flex items-start gap-3">
-              <lucide-icon name="triangle-alert" [size]="17" class="mt-0.5 shrink-0 text-amber-700"></lucide-icon>
-              <p class="break-words text-sm font-bold leading-6 text-amber-950">{{ nonBlockingErrorNotice() }}</p>
+              <lucide-icon name="refresh-cw" [size]="17" class="mt-0.5 shrink-0 text-slate-600"></lucide-icon>
+              <p class="break-words text-sm font-bold leading-6 text-slate-700">{{ nonBlockingErrorNotice() }}</p>
             </div>
           </section>
         }
@@ -422,14 +469,14 @@
         }
 
         @if (warningMessages().length) {
-          <section class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <section class="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div class="flex items-start gap-3">
-              <lucide-icon name="triangle-alert" [size]="18" class="mt-0.5 shrink-0 text-amber-700"></lucide-icon>
+              <lucide-icon name="file-text" [size]="18" class="mt-0.5 shrink-0 text-slate-500"></lucide-icon>
               <div class="min-w-0">
-                <h3 class="text-sm font-extrabold text-amber-950">Needs attention</h3>
+                <h3 class="text-sm font-extrabold text-slate-900">Material notes</h3>
                 <ul class="mt-2 space-y-1">
                   @for (warning of warningMessages(); track warning) {
-                    <li class="break-words text-sm font-semibold leading-6 text-amber-900">{{ warning }}</li>
+                    <li class="break-words text-sm font-semibold leading-6 text-slate-700">{{ warning }}</li>
                   }
                 </ul>
               </div>

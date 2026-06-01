@@ -21,6 +21,7 @@ import {
   LucideIconProvider,
   LUCIDE_ICONS,
   Plus,
+  RefreshCw,
   Search,
   X,
 } from 'lucide-angular';
@@ -53,7 +54,7 @@ type DateFilter = 'all' | LegalMatterListDateFilter;
 
 interface MatterIntelligenceBadge {
   label: string;
-  icon: 'check' | 'circle-alert' | 'clock';
+  icon: 'check' | 'circle-alert' | 'clock' | 'refresh-cw';
   className: string;
 }
 
@@ -95,7 +96,7 @@ function normalizeCnrInput(value: string | null | undefined): string {
     {
       provide: LUCIDE_ICONS,
       multi: true,
-      useValue: new LucideIconProvider({ Bell, Check, CircleAlert, Download, LoaderCircle, Plus, Search, X }),
+      useValue: new LucideIconProvider({ Bell, Check, CircleAlert, Download, LoaderCircle, Plus, RefreshCw, Search, X }),
     },
   ],
   templateUrl: './legal-matter-list.component.html',
@@ -772,7 +773,6 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   matterIntelligenceBadge(matter: LegalMatter): MatterIntelligenceBadge | null {
-    const pendingCount = matter.pending_brief_source_delta_count ?? 0;
     if (this.hasMatterIntelligenceAttention(matter)) {
       if (matter.brief_source_status === 'initial_import_settling') {
         return {
@@ -796,11 +796,9 @@ export class LegalMatterListComponent implements OnInit {
         };
       }
       return {
-        icon: 'circle-alert',
-        label: pendingCount > 0
-          ? `${pendingCount} brief source change${pendingCount === 1 ? '' : 's'}`
-          : 'Brief refresh available',
-        className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+        icon: 'refresh-cw',
+        label: 'Brief update available',
+        className: 'border-slate-200 bg-white text-slate-700',
       };
     }
     return null;
