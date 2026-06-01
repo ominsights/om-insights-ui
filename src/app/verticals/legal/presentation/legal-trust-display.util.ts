@@ -9,7 +9,7 @@ export function legalTrustStateLabel(trustState: string | null | undefined): str
     return 'Found in checked source';
   }
   if (state === 'ai_inferred' || state === 'unreviewed' || state === 'ai_extracted_needs_review') {
-    return 'AI candidate - review before relying';
+    return 'AI candidate - review needed';
   }
   if (state === 'cannot_determine') {
     return 'Not found in checked sources';
@@ -37,4 +37,3 @@ export function legalTrustTone(primitive: LegalTrustPrimitive): LegalDisplayTone
   if (primitive === 'ai_candidate' || primitive === 'cannot_determine' || primitive === 'stale_or_needs_check') return 'attention';
   return 'neutral';
 }
-

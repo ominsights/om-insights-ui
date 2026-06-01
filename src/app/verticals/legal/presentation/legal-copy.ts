@@ -9,6 +9,4 @@ export const LEGAL_COPY = {
   noListedFutureDate: 'No listed future date found in checked court records',
   noReviewItemsFound: 'No review items found in checked records',
   sourceBackedRecord: 'Checked matter record',
-  checkBeforeRelying: 'Check before relying',
 } as const;
-

@@ -159,8 +159,8 @@ export class LegalDashboardComponent implements OnInit {
       id: `${item.matter_id}:court-updates`,
       label: 'Court update',
       title: item.title,
-      detail: 'Court changes were detected. Review them before relying on refreshed matter facts.',
-      meta: 'Review before relying',
+      detail: 'Court changes were detected. Review the refreshed matter facts.',
+      meta: 'Review needed',
       icon: 'bell',
       matterId: item.matter_id,
       tone: 'amber' as const,
@@ -172,7 +172,7 @@ export class LegalDashboardComponent implements OnInit {
       label: 'Past listed date',
       title: item.title,
       detail: item.sync_status === 'provider_unavailable'
-        ? `Checked record still shows ${this.formatDate(item.next_date)}. Last court check failed, so retry sync before relying on this listing.`
+        ? `Checked record still shows ${this.formatDate(item.next_date)}. Last court check failed, so retry sync for this listing.`
         : `Checked record still shows ${this.formatDate(item.next_date)}. Verify the latest cause list or registry update before preparation.`,
       meta: item.sync_status === 'provider_unavailable'
         ? 'Last check failed'
@@ -269,7 +269,7 @@ export class LegalDashboardComponent implements OnInit {
       return {
         label: 'Coverage gap',
         title: `${coverage.unprocessed_order_pdfs} order PDF${coverage.unprocessed_order_pdfs === 1 ? '' : 's'} still processing`,
-        detail: 'Wait for processing to finish before relying on extraction or AI preparation for those orders.',
+        detail: 'Wait for processing to finish before using extraction or AI preparation for those orders.',
         meta: `${coverage.processed_order_pdfs}/${coverage.linked_order_pdfs} order PDFs analyzed`,
         actionLabel: 'Review documents',
         tone: 'amber',
@@ -310,7 +310,7 @@ export class LegalDashboardComponent implements OnInit {
     if (Number.isNaN(parsed)) return null;
     const ageDays = Math.max(0, Math.floor((Date.now() - parsed) / 86_400_000));
     if (ageDays <= 7) return null;
-    return `Court data last checked ${ageDays} days ago. Sync before relying on this.`;
+    return `Court data last checked ${ageDays} days ago. Sync for the latest view.`;
   });
 
   ngOnInit(): void {
