@@ -447,24 +447,23 @@
                             }
                           </div>
                           <p class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-gray-800">{{ event.hearing_note }}</p>
-                          @if (timelineVisibleNoteDirections(event).length) {
-                            <div class="mt-2 flex flex-wrap gap-1.5">
-                              @for (direction of timelineVisibleNoteDirections(event); track direction) {
-                                <span class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-700">{{ direction }}</span>
-                              }
-                            </div>
-                          }
-                          @if (timelineNoteObligations(event).length) {
-                            <div class="mt-2 flex flex-wrap gap-1.5">
-                              @for (obl of timelineNoteObligations(event); track obl.action_id || $index) {
-                                <span class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-700">
-                                  <lucide-icon name="list-checks" [size]="13" class="text-slate-500"></lucide-icon>
-                                  {{ timelineObligationText(obl) | slice:0:80 }}
-                                  <span class="text-[10px] font-bold text-slate-500">
-                                    {{ obl.review_status === 'verified' || obl.review_status === 'accepted' ? 'checked' : 'review' }}
+                          @if (timelineVisibleNoteDirections(event).length || timelineNoteObligations(event).length) {
+                            <div class="mt-3">
+                              <p class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Possible directions</p>
+                              <div class="mt-2 flex flex-wrap gap-1.5">
+                                @for (direction of timelineVisibleNoteDirections(event); track direction) {
+                                  <span class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-700">{{ direction }}</span>
+                                }
+                                @for (obl of timelineNoteObligations(event); track obl.action_id || $index) {
+                                  <span class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-700">
+                                    <lucide-icon name="list-checks" [size]="13" class="text-slate-500"></lucide-icon>
+                                    {{ timelineObligationText(obl) | slice:0:80 }}
+                                    <span class="text-[10px] font-bold text-slate-500">
+                                      {{ obl.review_status === 'verified' || obl.review_status === 'accepted' ? 'checked' : 'review' }}
+                                    </span>
                                   </span>
-                                </span>
-                              }
+                                }
+                              </div>
                             </div>
                           }
                           @if (timelineNoteLinkedDocuments(event).length) {
