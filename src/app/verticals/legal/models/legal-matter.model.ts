@@ -67,7 +67,14 @@ export type LegalMatterIntelligenceRefreshMode =
   | 'no_new_sources'
   | 'initial_retry_required'
   | 'delta_aware_refresh';
-export type LegalBriefSourceStatus = 'clean' | 'refresh_available' | 'refresh_required' | 'evidence_pending' | string;
+export type LegalBriefSourceStatus =
+  | 'clean'
+  | 'refresh_available'
+  | 'refresh_required'
+  | 'evidence_pending'
+  | 'initial_import_settling'
+  | 'initial_import_material_ready'
+  | string;
 export type LegalRepresentationSide = 'petitioner' | 'respondent';
 export type LegalRepresentationSelectionMode = 'single' | 'multiple' | 'all_on_side';
 export type LegalRepresentationStatus = 'confirmed' | 'needs_review';
@@ -269,13 +276,20 @@ export interface LegalMatterIntelligenceBrief {
   source_count: number;
 }
 
+export interface LegalMatterUserNotice {
+  code: string;
+  severity: 'info' | 'warning' | 'high' | string;
+  message: string;
+  action: 'retry' | 'wait' | 'review_sources' | 'none' | string;
+}
+
 export interface LegalMatterIntelligenceStatus {
   run_status: LegalMatterIntelligenceRunStatus;
   latest_summary_id?: string | null;
   active_summary_id?: string | null;
   active_run_status?: LegalMatterIntelligenceRunStatus | null;
-  failure_reason?: string | null;
-  refresh_failure_reason?: string | null;
+  failure_notice?: LegalMatterUserNotice | null;
+  refresh_failure_notice?: LegalMatterUserNotice | null;
   refresh_failed_at?: string | null;
   queued_at?: string | null;
   started_at?: string | null;

@@ -589,8 +589,8 @@
                   {{ unreviewedObligationCount() }} pending review · {{ obligations().length }} total
                   @if (unreviewedObligationCount() > 0) {
                   <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
-                    <lucide-icon name="sparkles" [size]="10"></lucide-icon>
-                    AI-suggested: review before relying
+                    <lucide-icon name="circle-alert" [size]="10"></lucide-icon>
+                    Suggested: review before relying
                   </span>
                   }
                 </p>
@@ -620,7 +620,7 @@
                 <p class="text-sm text-gray-500 mt-1">{{ extractionReadinessMessage() }}</p>
                 @if (linkedOrderDocumentCount() > 0 && readyOrderDocumentCount() === 0) {
                   <p class="mx-auto mt-2 max-w-md text-xs font-semibold text-amber-700">
-                    Extraction stays disabled until linked order PDFs are present in this matter's loaded document set and File Processing marks them processed.
+                    Direction preparation stays disabled until linked order PDFs are present in this matter's loaded document set and order text is ready.
                   </p>
                 }
                 <button

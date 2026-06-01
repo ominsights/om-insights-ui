@@ -169,13 +169,13 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
       return 'We are loading your current access before enabling checkout.';
     }
     if (this.checkoutPlan() === plan.plan_code) {
-      return 'Secure checkout is opening. Your current plan stays active until Business Service confirms payment.';
+      return 'Secure checkout is opening. Your current plan stays active until payment is confirmed.';
     }
     if (this.activationPlan() === plan.plan_code) {
       return 'Payment received. We are confirming activation from the backend before changing access.';
     }
     if (this.downgradePlan() === plan.plan_code) {
-      return 'Recording the renewal change in Business Service. Your current access is not changing right now.';
+      return 'Recording the renewal change. Your current access is not changing right now.';
     }
     if (plan.plan_code === 'enterprise') {
       return 'Send a billing request from this page. OmInsights stores it and follows up by email.';
@@ -344,7 +344,7 @@ export class WorkspaceSubscriptionComponent implements OnInit, AfterViewInit {
           this.activationPlan.set(null);
           this.toast.warning({
             title: 'Payment needs review',
-            message: 'Your previous plan is preserved while Business Service verifies provider confirmation.',
+            message: 'Your previous plan is preserved while payment confirmation is verified.',
           });
         },
       });

@@ -493,7 +493,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (missing) {
       return `${missing} linked order PDF(s) are not visible in the loaded document set. Refresh documents or relink before extraction.`;
     }
-    return 'Linked order PDF(s) are still processing. Try again after File Processing marks them processed.';
+    return 'Linked order PDF(s) are still being prepared. Try again after order text is ready.';
   });
   readonly hearingOutcomeCharacters = computed(() => this.hearingOutcome().trim().length);
   readonly hearingDirectionCount = computed(() => this.directionLines().length);
@@ -589,6 +589,12 @@ export class LegalMatterDetailComponent implements OnInit {
     if (this.isActiveMatterIntelligenceRefreshStatus(refresh?.refresh_status)) {
       return 'Brief refresh pending';
     }
+    if (sourceStatus === 'initial_import_settling') {
+      return 'Import material settling';
+    }
+    if (sourceStatus === 'initial_import_material_ready') {
+      return 'Imported court material ready';
+    }
     if (sourceStatus === 'evidence_pending') {
       return 'Document text pending';
     }
@@ -621,7 +627,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (Number.isNaN(generatedMs)) return false;
     const matter = this.matter();
     const hasMatterSourceDelta =
-      ['refresh_available', 'refresh_required', 'evidence_pending'].includes(matter?.brief_source_status ?? '') ||
+      ['refresh_available', 'refresh_required', 'evidence_pending', 'initial_import_material_ready'].includes(matter?.brief_source_status ?? '') ||
       Number(matter?.pending_brief_source_delta_count || 0) > 0;
     const timeline = this.timeline();
     const obligations = this.obligations();
@@ -838,8 +844,8 @@ export class LegalMatterDetailComponent implements OnInit {
       return [];
     }
     return this.uniqueStrings([
-      ...packet.staleness_warnings.map(warning => this.humanReadinessWarning(`staleness:${warning}`)),
-      ...packet.warnings.map(warning => this.humanReadinessWarning(warning)),
+      ...packet.staleness_warnings.map(warning => this.readinessNoticeMessage(`staleness:${warning}`)),
+      ...packet.warnings.map(warning => this.readinessNoticeMessage(warning)),
     ].filter(Boolean));
   });
   readonly preparationBrief = computed<PreparationBrief | null>(() => {
@@ -1015,7 +1021,7 @@ export class LegalMatterDetailComponent implements OnInit {
     });
     this.toast.info({
       title: 'Link order document',
-      message: `Search filtered for "${order.searchText}". Select the PDF and set its role to Order to enable AI analysis.`,
+      message: `Search filtered for "${order.searchText}". Select the PDF and set its role to Order to use it in preparation.`,
     });
   }
 
@@ -1160,25 +1166,25 @@ export class LegalMatterDetailComponent implements OnInit {
       next: packet => {
         this.toast.success({
           title: 'Preparation note available',
-          message: 'Core checklist is available. AI is checking linked orders now.',
+          message: 'Core checklist is available. Linked orders are being checked now.',
         });
         this.store.augmentReadinessPacket(matter.matter_id, packet.packet_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: augmented => {
             if (augmented.ai_sections_included) {
               this.toast.success({
-                title: 'AI readiness added',
-                message: 'Sourced augmentation sections were added for review.',
+                title: 'Preparation detail added',
+                message: 'Linked material details were added for review.',
               });
               return;
             }
             this.toast.info({
-              title: 'AI check completed',
-              message: augmented.degraded_reason || 'No sourced AI sections were added.',
+              title: 'Linked material check completed',
+              message: 'No additional preparation details were added.',
             });
           },
           error: () => {
             this.toast.info({
-              title: 'AI check unavailable',
+              title: 'Preparation detail unavailable',
               message: 'The source-checkable packet stays visible for review.',
             });
           },
@@ -1220,9 +1226,13 @@ export class LegalMatterDetailComponent implements OnInit {
         const status = response.status.run_status;
         const refresh = response.refresh;
         if (status === 'queued' || status === 'pending' || this.isActiveMatterIntelligenceRefreshStatus(refresh.refresh_status)) {
+          const isInitialImportMaterialReady = refresh.brief_source_status === 'initial_import_material_ready'
+            || refresh.source_delta_summary?.primary_change_type === 'initial_import_material_ready';
           this.toast.info({
             title: 'Brief refresh started',
-            message: event.includeResearch
+            message: isInitialImportMaterialReady
+              ? 'Imported court material will be included when the brief update completes.'
+              : event.includeResearch
               ? 'Matter intelligence will update after the research-backed refresh completes.'
               : 'Matter intelligence will update when the source-backed refresh completes.',
           });
@@ -1729,7 +1739,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!documentIds.length) {
       this.toast.info({
         title: 'Order PDFs still processing',
-        message: 'Extraction starts only after File Processing marks the linked order PDFs as processed.',
+        message: 'Directions can be prepared after the linked order text is ready.',
       });
       return;
     }
@@ -1741,8 +1751,8 @@ export class LegalMatterDetailComponent implements OnInit {
       next: run => {
         if (run.status === 'failed') {
           this.toast.error({
-            title: 'Extraction failed',
-            message: run.degraded_reason || 'No directions were saved. Try again after the documents are ready.',
+            title: 'Could not prepare directions',
+            message: 'No directions were saved. Try again after the order text is ready.',
           });
           return;
         }
@@ -2425,24 +2435,33 @@ export class LegalMatterDetailComponent implements OnInit {
     ].filter(Boolean).join(' · ');
   }
 
-  private humanReadinessWarning(warning: string): string {
+  private readinessNoticeMessage(warning: string): string {
     const raw = String(warning || '').trim();
     const lower = raw.toLowerCase();
     if (!raw) {
       return '';
     }
+    if (/(adapter|bedrock|business service|ce response|context engine|exception|file processing|invalid json|json|lambda|llm|malformed|mcp|mongo|openai|parser|redis|schema repair|sqs|stack trace|structured extraction|template output|tool output|traceback)/i.test(raw)) {
+      return '';
+    }
+    if (lower.includes('ai enhancement') || lower.includes('ai readiness') || lower.includes('readiness augmentation')) {
+      return 'Preparation detail is limited. The court-record checklist is still available.';
+    }
+    if (lower.includes('ai-suggested')) {
+      return 'Suggested directions need lawyer review before relying.';
+    }
     if (lower.startsWith('staleness:')) {
       return `Review freshness: ${raw.replace(/^staleness:/i, '').trim()}`;
     }
     if (lower.includes('candidate lacks enough certainty') || lower.includes('source evidence')) {
-      return 'One AI preparation item needs your review before relying on it.';
+      return 'One preparation item needs your review before relying on it.';
     }
     const aiReviewMatch = raw.match(/(\d+)\s+rejected\s+and\s+(\d+)\s+downgraded/i);
     if (aiReviewMatch) {
       const rejected = Number(aiReviewMatch[1]);
       const downgraded = Number(aiReviewMatch[2]);
       if (rejected || downgraded) {
-        const reviewCopy = `${downgraded} AI preparation item${downgraded === 1 ? '' : 's'} ${downgraded === 1 ? 'needs' : 'need'} review`;
+        const reviewCopy = `${downgraded} preparation item${downgraded === 1 ? '' : 's'} ${downgraded === 1 ? 'needs' : 'need'} review`;
         return `${reviewCopy}; ${rejected} could not be used.`;
       }
     }
@@ -2564,7 +2583,7 @@ export class LegalMatterDetailComponent implements OnInit {
     }
 
     if (packet.degradation_level === 'full') {
-      addWarning('AI analysis unavailable for this preparation.', 7);
+      addWarning('Preparation detail is limited. The court-record checklist is still available.', 7);
     }
     return this.uniqueStrings(
       warnings

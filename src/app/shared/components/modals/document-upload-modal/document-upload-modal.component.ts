@@ -294,7 +294,7 @@ export class DocumentUploadModalComponent {
   });
   completionMessage = computed(() => {
     if (this.processingCount() > 0) {
-      return 'The upload is stored and File Processing is still indexing. You can close this and the document list will keep showing the current status.';
+      return 'The upload is stored and document text is being prepared for search. You can close this and the document list will keep showing the current status.';
     }
     if (this.errorCount() > 0) {
       return 'Some files need attention. Ready documents are already available for Ask AI.';
@@ -473,7 +473,7 @@ export class DocumentUploadModalComponent {
       case 'uploading':
         return 'Uploading to your workspace...';
       case 'processing':
-        return 'Stored. File Processing is indexing it for Ask AI...';
+        return 'Stored. Preparing document text for Ask AI...';
       case 'success':
         return 'Ready for Ask AI search.';
       case 'error':
@@ -533,7 +533,7 @@ export class DocumentUploadModalComponent {
 
     item.status = 'processing';
     item.progress = 100;
-    item.message = 'Stored. Waiting for File Processing to index it...';
+    item.message = 'Stored. Waiting for document text to be prepared...';
     this.files.update(f => [...f]);
 
     for (let attempt = 0; attempt < this.PROCESSING_POLL_ATTEMPTS && !this.destroyed; attempt += 1) {
@@ -548,14 +548,14 @@ export class DocumentUploadModalComponent {
         }
         if (this.isFailedStatus(status)) {
           item.status = 'error';
-          item.error = result.data?.processing_error || 'File Processing failed';
-          item.message = 'Processing failed.';
+          item.error = 'Document text could not be prepared.';
+          item.message = 'Document text could not be prepared.';
           this.files.update(f => [...f]);
           return;
         }
         item.message = status === 'uploaded'
-          ? 'Stored. Queued for File Processing...'
-          : 'File Processing is indexing it for Ask AI...';
+          ? 'Stored. Queued for text preparation...'
+          : 'Preparing document text for Ask AI...';
       } catch {
         item.message = 'Stored. Waiting for the status check...';
       }
