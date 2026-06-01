@@ -8,7 +8,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListene
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, forkJoin } from 'rxjs';
+import { EMPTY, forkJoin, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
@@ -35,6 +35,7 @@ import {
   Sparkles,
   Trash2,
   TriangleAlert, ChevronDown, MoreHorizontal,
+  Upload,
   X,
 } from 'lucide-angular';
 import { LegalMatterFormComponent } from '../../components/legal-matter-form/legal-matter-form.component';
@@ -82,7 +83,7 @@ import {
   TimelineYearGroup,
 } from '../../models/legal-matter-detail-view.model';
 import { LegalMatterStore } from '../../stores/legal-matter.store';
-import { ConfirmDialogComponent } from '@shared/components/modals';
+import { ConfirmDialogComponent, DocumentUploadModalComponent } from '@shared/components/modals';
 import {
   buildLegalCourtDateDisplay,
   courtDateDeltaDays,
@@ -90,9 +91,21 @@ import {
   type LegalCourtDateDisplay,
 } from '../../utils/court-date-display.util';
 import { buildLegalCourtOrderRecords, legalSourceDisplayLabel, type ReadinessDisplayOptions } from '../../presentation';
+import { buildLegalTimelineNarrative } from '../../presentation/legal-timeline-display.util';
 
 type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
+type LegalMatterUploadContext =
+  | { kind: 'matter'; role: LegalMatterDocumentRole }
+  | { kind: 'order'; role: 'order'; orderSearchText?: string }
+  | { kind: 'timeline'; role: LegalMatterDocumentRole; eventId: string }
+  | { kind: 'hearing-note'; role: LegalMatterDocumentRole }
+  | { kind: 'proof'; role: LegalMatterDocumentRole; actionId: string };
+
+interface UploadedDocumentRef {
+  documentId: string;
+  filename: string;
+}
 
 interface RawProjectDocument {
   document_id?: string;
@@ -133,6 +146,7 @@ interface RawProject {
     MatterOverviewPanelComponent,
     MatterPreparationPanelComponent,
     ConfirmDialogComponent,
+    DocumentUploadModalComponent,
   ],
   providers: [
     {
@@ -158,6 +172,7 @@ interface RawProject {
         Sparkles,
         Trash2,
         TriangleAlert, ChevronDown, MoreHorizontal,
+        Upload,
         X,
       }),
     },
@@ -216,6 +231,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly showSourceSnapshot = signal(false);
   readonly showActionsMenu = signal(false);
   readonly showReadinessDetail = signal(false);
+  readonly uploadContext = signal<LegalMatterUploadContext | null>(null);
   readonly expandedTimelineEventIds = signal<Set<string>>(new Set<string>());
   readonly expandedTimelineYears = signal<Set<string>>(new Set<string>());
   readonly collapsedTimelineYears = signal<Set<string>>(new Set<string>());
@@ -480,18 +496,18 @@ export class LegalMatterDetailComponent implements OnInit {
   );
   readonly extractionReadinessMessage = computed(() => {
     if (this.documentsLoading()) {
-      return 'Checking linked order PDFs before extraction.';
+      return 'Checking linked order PDFs before preparing directions.';
     }
     if (this.linkedOrderDocumentCount() === 0) {
-      return 'Link at least one court order PDF to this matter before extraction.';
+      return 'Link at least one court order PDF to this matter before preparing directions.';
     }
     if (this.readyOrderDocumentCount() > 0) {
-      return `${this.readyOrderDocumentCount()} processed order PDF(s) available. Review original orders for completeness after extraction.`;
+      return `${this.readyOrderDocumentCount()} order PDF(s) have searchable text for direction preparation.`;
     }
     const documentsById = new Map(this.documents().map(document => [document.id, document]));
     const missing = this.linkedOrderDocumentIds().filter(documentId => !documentsById.has(documentId)).length;
     if (missing) {
-      return `${missing} linked order PDF(s) are not visible in the loaded document set. Refresh documents or relink before extraction.`;
+      return `${missing} linked order PDF(s) are not visible in the loaded document set. Refresh documents or relink before preparing directions.`;
     }
     return 'Linked order PDF(s) are still being prepared. Try again after order text is ready.';
   });
@@ -524,12 +540,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (this.hasTerminalLifecycle() || matter.status === 'disposed') {
       if (lifecycle?.next_action) return lifecycle.next_action || '';
       if (matter.next_date) {
-        return 'Case is disposed but still listed. Verify pending IA/application and prepare for that listing.';
+        return 'Case is disposed but still has a listed date in the checked court record.';
       }
-      return 'Case is disposed. Review post-disposal steps before closing.';
-    }
-    if (lifecycle?.state === 'active' && lifecycle.urgency === 'critical' && lifecycle.next_action) {
-      return lifecycle.next_action;
+      return 'Case is disposed in the checked court record.';
     }
     if (this.hasSyncFailure(matter)) {
       return 'Last eCourts check failed. Retry sync.';
@@ -546,36 +559,23 @@ export class LegalMatterDetailComponent implements OnInit {
       return lifecycle.next_action;
     }
     if (unreviewedCount > 0) {
-      return `${unreviewedCount} new court direction(s) found. Review them before court.`;
+      return `${unreviewedCount} source-linked direction candidate${unreviewedCount === 1 ? '' : 's'} found.`;
     }
     if (days !== null && days < -180) {
-      return 'Last known listed date is over 6 months old. Sync eCourts or check if the matter was disposed.';
-    }
-    if (days !== null && days <= 7 && days >= 0) {
-      const obligationsWithoutProof = this.obligations().filter(
-        o => this.canReviewObligation(o) === false &&
-          (o.review_status === 'accepted' || o.review_status === 'verified') &&
-          (!o.proof_document_ids || o.proof_document_ids.length === 0)
-      );
-      if (obligationsWithoutProof.length > 0) {
-        return `Reply filing due in ${days} day(s). No proof linked.`;
-      }
+      return 'Last known listed date is over 6 months old in the checked court record.';
     }
     if (days !== null && days <= 1 && days >= 0 && !this.readinessPacket()) {
-      return 'Matter is listed soon. Build a preparation note from checked sources if you need it.';
+      return 'Matter is listed soon in the checked court record.';
     }
     if (days === null) {
-      return 'No next listed date is in the court record. Sync eCourts or verify listing.';
+      return 'No next listed date is in the checked court record.';
     }
     if (syncAge > 7) {
-      return `Court data last checked ${syncAge} days ago. Sync for the latest view.`;
+      return `Court data last checked ${syncAge} days ago.`;
     }
-    return 'No source changes found in checked records.';
+    return '';
   });
-  readonly headerActionSentence = computed(() => {
-    const sentence = this.actionSentence();
-    return sentence === 'No source changes found in checked records.' ? '' : sentence;
-  });
+  readonly headerActionSentence = computed(() => this.actionSentence());
   readonly intelligenceBriefSummaryLine = computed(() => {
     const refresh = this.intelligenceRefresh();
     const matter = this.matter();
@@ -976,7 +976,11 @@ export class LegalMatterDetailComponent implements OnInit {
             });
           }
         }
-        this.documents.set(documents);
+        const loadedIds = new Set(documents.map(document => document.id));
+        const linkedPlaceholders = this.documents().filter(document =>
+          this.linkedDocumentIds().has(document.id) && !loadedIds.has(document.id)
+        );
+        this.documents.set([...linkedPlaceholders, ...documents]);
         this.documentsLoading.set(false);
       },
       error: () => {
@@ -1098,6 +1102,205 @@ export class LegalMatterDetailComponent implements OnInit {
     });
   }
 
+  openUploadForMatter(role: LegalMatterDocumentRole = 'other'): void {
+    this.uploadContext.set({ kind: 'matter', role });
+  }
+
+  openUploadForOrder(order?: CourtOrderRecord): void {
+    this.uploadContext.set({
+      kind: 'order',
+      role: 'order',
+      orderSearchText: order?.searchText || order?.title,
+    });
+  }
+
+  openUploadForTimeline(event: LegalTimelineEvent): void {
+    if (!event.event_id) {
+      this.toast.error({ title: 'Could not upload for this event', message: 'This timeline event is not ready for file linking.' });
+      return;
+    }
+    this.uploadContext.set({ kind: 'timeline', role: 'other', eventId: event.event_id });
+  }
+
+  openUploadForHearingNote(): void {
+    this.uploadContext.set({ kind: 'hearing-note', role: 'other' });
+  }
+
+  openUploadForProof(obligation: LegalObligation): void {
+    if (!obligation.action_id) {
+      this.toast.error({ title: 'Could not upload proof', message: 'This direction is not ready for proof linking.' });
+      return;
+    }
+    this.uploadContext.set({ kind: 'proof', role: 'evidence', actionId: obligation.action_id });
+  }
+
+  closeUploadModal(): void {
+    this.uploadContext.set(null);
+  }
+
+  onMatterDocumentsUploaded(documents: UploadedDocumentRef[]): void {
+    const matter = this.matter();
+    const context = this.uploadContext();
+    this.uploadContext.set(null);
+    const uploadedDocs = documents.filter(document => document.documentId);
+    if (!matter || uploadedDocs.length === 0 || !context) {
+      if (uploadedDocs.length) {
+        this.loadDocuments();
+      }
+      return;
+    }
+
+    const links = this.mergedDocumentLinks(uploadedDocs, context.role);
+    this.store.linkDocuments(matter.matter_id, links).pipe(
+      switchMap(updatedMatter => {
+        this.hydrateDocumentLinks(updatedMatter);
+        this.addUploadedDocumentPlaceholders(uploadedDocs, updatedMatter, context.role);
+        return this.applyUploadContextLinks(context, uploadedDocs, updatedMatter);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: () => {
+        this.loadDocuments();
+        this.toast.success({
+          title: 'File linked',
+          message: this.uploadCompletionMessage(context, uploadedDocs.length),
+        });
+      },
+      error: () => {
+        this.loadDocuments();
+        this.toast.error({
+          title: 'File uploaded',
+          message: this.uploadLinkFailureMessage(context),
+        });
+      },
+    });
+  }
+
+  private mergedDocumentLinks(
+    documents: UploadedDocumentRef[],
+    role: LegalMatterDocumentRole,
+  ): LegalMatterDocumentLink[] {
+    const byDocumentId = new Map(this.linkedDocumentLinks().map(link => [link.document_id, link]));
+    for (const document of documents) {
+      byDocumentId.set(document.documentId, {
+        document_id: document.documentId,
+        role,
+      });
+    }
+    return Array.from(byDocumentId.values());
+  }
+
+  private addUploadedDocumentPlaceholders(
+    documents: UploadedDocumentRef[],
+    matter: LegalMatter,
+    role: LegalMatterDocumentRole,
+  ): void {
+    const existingIds = new Set(this.documents().map(document => document.id));
+    const now = new Date().toISOString();
+    const uploaded: MatterDocument[] = documents
+      .filter(document => !existingIds.has(document.documentId))
+      .map(document => ({
+        id: document.documentId,
+        name: document.filename,
+        projectId: matter.linked_project_id || '',
+        projectName: 'Uploaded files',
+        status: 'uploaded',
+        uploadedAt: now,
+      }));
+    if (uploaded.length) {
+      this.documents.update(current => [...uploaded, ...current]);
+    }
+    this.linkedDocumentIds.update(current => new Set([...current, ...documents.map(document => document.documentId)]));
+    this.documentRoles.update(roles => {
+      const next = { ...roles };
+      for (const document of documents) {
+        next[document.documentId] = role;
+      }
+      return next;
+    });
+  }
+
+  private applyUploadContextLinks(
+    context: LegalMatterUploadContext,
+    documents: UploadedDocumentRef[],
+    matter: LegalMatter,
+  ) {
+    if (context.kind === 'timeline') {
+      const calls = documents.map(document =>
+        this.store.linkTimelineDocument(matter.matter_id, context.eventId, {
+          document_id: document.documentId,
+          role: context.role,
+        })
+      );
+      return calls.length ? forkJoin(calls) : of(null);
+    }
+
+    if (context.kind === 'hearing-note') {
+      this.hearingDocumentIds.update(current => new Set([...current, ...documents.map(document => document.documentId)]));
+      return of(null);
+    }
+
+    if (context.kind === 'proof') {
+      const obligation = this.obligations().find(item => item.action_id === context.actionId);
+      if (!obligation) {
+        return of(null);
+      }
+      const key = this.obligationKey(obligation);
+      const proofIds = new Set([
+        ...(obligation.proof_document_ids ?? []),
+        ...(this.proofDraftDocumentIds()[key] ?? []),
+        ...documents.map(document => document.documentId),
+      ]);
+      return this.store.linkObligationProofDocuments(
+        matter.matter_id,
+        context.actionId,
+        Array.from(proofIds).sort()
+      ).pipe(
+        tap(() => {
+          this.proofDraftDocumentIds.update(drafts => {
+            const next = { ...drafts };
+            delete next[key];
+            return next;
+          });
+          this.activeProofObligationId.set(null);
+          this.proofDocumentSearch.set('');
+        })
+      );
+    }
+
+    return of(null);
+  }
+
+  private uploadCompletionMessage(context: LegalMatterUploadContext, count: number): string {
+    const label = count === 1 ? 'file' : 'files';
+    if (context.kind === 'timeline') {
+      return `${count} ${label} uploaded and linked to this timeline event.`;
+    }
+    if (context.kind === 'proof') {
+      return `${count} ${label} uploaded and linked as proof.`;
+    }
+    if (context.kind === 'hearing-note') {
+      return `${count} ${label} uploaded. Save the hearing note to keep the hearing-specific link.`;
+    }
+    if (context.kind === 'order') {
+      return `${count} order ${label} uploaded and linked to this matter. Document text will appear when ready.`;
+    }
+    return `${count} ${label} uploaded and linked to this matter.`;
+  }
+
+  private uploadLinkFailureMessage(context: LegalMatterUploadContext): string {
+    if (context.kind === 'timeline') {
+      return 'The file was uploaded, but it could not be linked to this timeline event. Try linking it from the event.';
+    }
+    if (context.kind === 'proof') {
+      return 'The file was uploaded, but it could not be saved as proof. Try linking it from the proof picker.';
+    }
+    if (context.kind === 'hearing-note') {
+      return 'The file was uploaded, but it could not be added to the hearing note. Save the note after selecting it again.';
+    }
+    return 'The file was uploaded, but the matter link could not be fully saved. Try linking it from project documents.';
+  }
+
   checkForUpdates(): void {
     const matter = this.matter();
     if (!matter) {
@@ -1114,28 +1317,28 @@ export class LegalMatterDetailComponent implements OnInit {
         if (result.status === 'no_cnr') {
           this.toast.info({
             title: 'CNR needed',
-            message: result.message || 'Add a CNR before checking court updates.',
+            message: this.courtCheckStatusNotice(result),
           });
           return;
         }
         if (result.status === 'provider_unavailable') {
           this.toast.warning({
             title: 'Court check unavailable',
-            message: result.message || 'Provider refresh is unavailable. Last successful court check is still shown on the matter.',
+            message: this.courtCheckStatusNotice(result),
           });
           return;
         }
         if (result.status === 'refresh_requested' || result.status === 'refreshing') {
           this.toast.info({
             title: 'Court refresh started',
-            message: result.message || 'Court record is being refreshed. Try again in 10-30 seconds.',
+            message: this.courtCheckStatusNotice(result),
           });
           return;
         }
         if (result.status === 'refresh_timeout' || result.status === 'not_found_after_refresh') {
           this.toast.warning({
             title: 'Court refresh checked',
-            message: result.message || 'Fresh court record is not available yet.',
+            message: this.courtCheckStatusNotice(result),
           });
           return;
         }
@@ -1240,8 +1443,8 @@ export class LegalMatterDetailComponent implements OnInit {
         }
         if (refresh.refresh_mode === 'no_new_sources') {
           this.toast.info({
-            title: 'No source changes found',
-            message: refresh.source_delta_summary?.headline || 'No reviewable source changes were found for this matter.',
+            title: 'Checked sources are current',
+            message: refresh.source_delta_summary?.headline || 'No new checked source material was found for this matter.',
           });
           return;
         }
@@ -1477,14 +1680,6 @@ export class LegalMatterDetailComponent implements OnInit {
       }
       return 'reviewed';
     }
-    const dueDate = obligation.due_date;
-    if (!dueDate) return 'candidate-normal';
-    const today = this.todayIso();
-    if (dueDate < today) return 'candidate-attention';
-    const target = new Date(`${dueDate}T00:00:00`).getTime();
-    const todayMs = new Date(`${today}T00:00:00`).getTime();
-    const days = Math.round((target - todayMs) / 86_400_000);
-    if (days <= 7) return 'candidate-attention';
     return 'candidate-normal';
   }
 
@@ -1493,7 +1688,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'text-rose-700';
     }
     if (this.canReviewObligation(obligation)) {
-      return 'text-amber-700';
+      return 'text-gray-500';
     }
     return 'text-gray-500';
   }
@@ -1647,6 +1842,7 @@ export class LegalMatterDetailComponent implements OnInit {
     this.showHearingCapture.set(false);
     this.showSourceSnapshot.set(false);
     this.showReadinessDetail.set(false);
+    this.uploadContext.set(null);
     this.expandedTimelineEventIds.set(new Set<string>());
     this.expandedTimelineYears.set(new Set<string>());
     this.collapsedTimelineYears.set(new Set<string>());
@@ -1732,7 +1928,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!linkedDocumentIds.length) {
       this.toast.info({
         title: 'Link an order PDF first',
-        message: 'Upload or link at least one court order PDF before extracting directions.',
+        message: 'Upload or link at least one court order PDF before preparing directions.',
       });
       return;
     }
@@ -1767,7 +1963,7 @@ export class LegalMatterDetailComponent implements OnInit {
       },
       error: error => {
         this.toast.error({
-          title: 'Could not extract directions',
+          title: 'Could not prepare directions',
           message: this.apiErrorMessage(error, 'Check that the order PDFs finished processing, then try again.'),
         });
       },
@@ -2538,22 +2734,18 @@ export class LegalMatterDetailComponent implements OnInit {
   private actionablePreparationWarnings(packet: LegalReadinessPacket): string[] {
     const matter = this.matter();
     const warnings: PreparationWarning[] = [];
-    const addWarning = (message: string, priority: number): void => {
-      warnings.push({ message, priority });
+    const addWarning = (text: string, priority: number): void => {
+      warnings.push({ text, priority });
     };
     if (this.packetNeedsRegeneration()) {
-      addWarning('Brief source changed. Refresh brief.', 0);
-    }
-    const overdueObligation = this.obligations().find(obligation => this.isOverdueOpenObligation(obligation));
-    if (overdueObligation) {
-      addWarning(`Confirmed overdue direction: ${this.toShortSentence(overdueObligation.description)}`, 1);
+      addWarning('New checked material is available for the brief.', 0);
     }
     if (matter && this.hasSyncFailure(matter)) {
       addWarning('Last eCourts check failed. Retry sync.', 2);
     }
     const days = this.daysUntilNextDate();
     if (!this.hasTerminalLifecycle() && days !== null && days < -180) {
-      addWarning('Last known listed date was over 6 months ago. Court record may be stale or disposed.', 2);
+      addWarning('Last known listed date is over 6 months old in the checked court record.', 2);
     }
     if (!this.hasTerminalLifecycle() && !matter?.next_date) {
       addWarning('No next listed date found in court record.', 4);
@@ -2562,24 +2754,9 @@ export class LegalMatterDetailComponent implements OnInit {
       addWarning(`Court data has not been checked in ${this.syncAgeDays(matter)} days.`, 5);
     }
     if (this.linkedOrderDocumentCount() === 0) {
-      addWarning('No court order PDF is linked for AI preparation.', 6);
+      addWarning('No court order PDF is linked for source-backed preparation.', 6);
     } else if (this.readyOrderDocumentCount() < this.linkedOrderDocumentCount()) {
-      addWarning('Some linked order PDFs are still processing.', 4);
-    }
-
-    const upcomingProofGap = this.obligations().find(obligation => {
-      if (!obligation.due_date || obligation.proof_document_ids?.length) {
-        return false;
-      }
-      const dueMs = new Date(`${obligation.due_date}T00:00:00`).getTime();
-      if (Number.isNaN(dueMs)) {
-        return false;
-      }
-      const days = Math.ceil((dueMs - Date.now()) / 86_400_000);
-      return days >= 0 && days <= 14;
-    });
-    if (upcomingProofGap) {
-      addWarning(`Proof not linked for: ${this.toShortSentence(upcomingProofGap.description)}`, 3);
+      addWarning('Some linked order text is still being prepared.', 4);
     }
 
     if (packet.degradation_level === 'full') {
@@ -2588,7 +2765,7 @@ export class LegalMatterDetailComponent implements OnInit {
     return this.uniqueStrings(
       warnings
         .sort((left, right) => left.priority - right.priority)
-        .map(warning => warning.message)
+        .map(warning => warning.text)
     );
   }
 
@@ -2779,7 +2956,7 @@ export class LegalMatterDetailComponent implements OnInit {
   obligationConfidenceLabel(obligation: LegalObligation): string {
     const label = (obligation.confidence_label || '').toLowerCase();
     if (label === 'candidate') {
-      return 'AI candidate';
+      return 'Candidate';
     }
     if (label === 'needs_careful_review') {
       return 'Needs careful review';
@@ -2787,7 +2964,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (label === 'cannot_determine' || obligation.review_status === 'cannot_determine') {
       return 'Cannot determine';
     }
-    return obligation.trust_state === 'ai_extracted_needs_review' ? 'AI candidate' : '';
+    return obligation.trust_state === 'ai_extracted_needs_review' ? 'Candidate' : '';
   }
 
   obligationConfidenceClass(obligation: LegalObligation): string {
@@ -2981,50 +3158,15 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelineBusinessText(event: LegalTimelineEvent): string | null {
-    const explicitBusiness = event.business_text?.trim();
-    if (explicitBusiness) {
-      return explicitBusiness;
-    }
-
-    const raw = (event.description || '').replace(/\s+/g, ' ').trim();
-    if (!raw.includes('·')) {
-      return null;
-    }
-
-    const parts = raw.split('·').map(part => part.trim()).filter(Boolean);
-    const firstPart = parts[0] || '';
-    if (!/^Before:/i.test(firstPart)) {
-      return null;
-    }
-
-    const businessText = parts.slice(1).join(' · ').trim();
-    return businessText || null;
+    return buildLegalTimelineNarrative(event).businessText;
   }
 
   timelineCourtOfficerText(event: LegalTimelineEvent): string | null {
-    const explicitOfficer = event.court_officer?.trim();
-    if (explicitOfficer) {
-      return explicitOfficer;
-    }
-
-    const raw = (event.description || '').replace(/\s+/g, ' ').trim();
-    const beforeMatch = raw.match(/^Before:\s*([^·]+)(?:·|$)/i);
-    return beforeMatch?.[1]?.trim() || null;
+    return buildLegalTimelineNarrative(event).courtOfficerText;
   }
 
   hasRichDescription(event: LegalTimelineEvent): boolean {
-    // Only show description if it contains actual business text beyond just "Before: Judge Name"
-    const desc = (event.description || '').trim();
-    if (!desc || desc === event.title) return false;
-    // If description is ONLY "Before: {judge}" with nothing else, it's not rich
-    if (/^Before:\s*[^·]+$/.test(desc) && !desc.includes('·')) return false;
-    // If it contains a separator (·) check if there's content after the judge
-    if (desc.includes('·')) {
-      const parts = desc.split('·').map(p => p.trim());
-      // If only one part after "Before:" and it's empty, not rich
-      return parts.some((part, i) => i > 0 && part.length > 0);
-    }
-    return true;
+    return buildLegalTimelineNarrative(event).hasRichDescription;
   }
 
   private timelineHasOrder(event: LegalTimelineEvent): boolean {
@@ -3084,21 +3226,7 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelinePlainDescription(event: LegalTimelineEvent): string {
-    if (event.business_text?.trim()) {
-      return event.business_text.trim();
-    }
-    const raw = (event.description || '').replace(/\s+/g, ' ').trim();
-    if (!raw) {
-      return '';
-    }
-    if (raw.includes('·')) {
-      const parts = raw.split('·').map(part => part.trim()).filter(Boolean);
-      const afterJudge = parts.slice(1).join(' · ').trim();
-      if (afterJudge) {
-        return afterJudge;
-      }
-    }
-    return raw.replace(/^Before:\s*/i, '').trim();
+    return buildLegalTimelineNarrative(event).plainDescription;
   }
 
   private shortTimelineText(value: string, maxLength: number): string {
@@ -3258,9 +3386,6 @@ export class LegalMatterDetailComponent implements OnInit {
     if (result.refresh_summary?.headline) {
       return result.refresh_summary.headline;
     }
-    if (result.message) {
-      return result.message;
-    }
     const providerModifiedAt = result.matter.provider_data_modified_at;
     if (providerModifiedAt) {
       return `Provider data last updated: ${this.formatDateTime(providerModifiedAt)}. If you expected newer activity, registry upload may still be pending. Try again tomorrow.`;
@@ -3270,6 +3395,25 @@ export class LegalMatterDetailComponent implements OnInit {
       return `Provider record checked at ${this.formatDateTime(checkedAt)}. If you expected newer activity, registry upload may still be pending. Try again tomorrow.`;
     }
     return 'Provider record checked. If you expected newer activity, registry upload may still be pending. Try again tomorrow.';
+  }
+
+  private courtCheckStatusNotice(result: LegalMatterCheckUpdatesResult): string {
+    if (result.status === 'no_cnr') {
+      return 'Add a CNR before checking court updates.';
+    }
+    if (result.status === 'provider_unavailable') {
+      return 'Court data could not be checked right now. The last saved court record is still shown.';
+    }
+    if (result.status === 'refresh_requested' || result.status === 'refreshing') {
+      return 'Court record is being refreshed. Check again shortly.';
+    }
+    if (result.status === 'refresh_timeout') {
+      return 'Court data is still being refreshed. Try again in a minute.';
+    }
+    if (result.status === 'not_found_after_refresh') {
+      return 'No newer court record was found after checking the provider.';
+    }
+    return 'Court record checked.';
   }
 
   private countLabel(count: number, label: string): string | null {

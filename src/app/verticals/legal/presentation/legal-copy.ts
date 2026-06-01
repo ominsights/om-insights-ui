@@ -5,7 +5,6 @@
 export const LEGAL_COPY = {
   checkedSources: 'Checked sources',
   latestChecked: 'Latest checked',
-  noSourceChangesFound: 'No source changes found',
   noListedFutureDate: 'No listed future date found in checked court records',
   noReviewItemsFound: 'No review items found in checked records',
   sourceBackedRecord: 'Checked matter record',

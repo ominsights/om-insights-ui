@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Scale,
   TriangleAlert,
+  X,
 } from 'lucide-angular';
 import {
   LegalMatter,
@@ -56,6 +57,11 @@ const DEFAULT_RISK_LIMIT = 3;
 const DEFAULT_CHECK_LIMIT = 5;
 const DEFAULT_SOURCE_LIMIT = 5;
 
+interface PendingChangeStory {
+  matterId: string;
+  baseSummaryId: string | null;
+}
+
 @Component({
   selector: 'app-matter-intelligence-brief',
   standalone: true,
@@ -77,6 +83,7 @@ const DEFAULT_SOURCE_LIMIT = 5;
         RefreshCw,
         Scale,
         TriangleAlert,
+        X,
       }),
     },
   ],
@@ -102,6 +109,8 @@ export class MatterIntelligenceBriefComponent {
   readonly checksExpanded = signal(false);
   readonly changesExpanded = signal(false);
   readonly sourcesExpanded = signal(false);
+  readonly pendingChangeStory = signal<PendingChangeStory | null>(null);
+  readonly dismissedChangeStoryKeys = signal<ReadonlySet<string>>(new Set<string>());
 
   readonly hasBrief = computed(() => Boolean(this.brief()));
   readonly isPending = computed(() => ['queued', 'pending'].includes(this.status()?.run_status ?? ''));
@@ -155,17 +164,44 @@ export class MatterIntelligenceBriefComponent {
   );
   readonly changeLog = computed(() => this.brief()?.change_log ?? []);
   readonly changeSummary = computed(() => this.brief()?.change_summary ?? null);
+  readonly changeStoryKey = computed(() => {
+    const matterId = this.matter()?.matter_id || this.brief()?.matter_id;
+    const summaryId = this.brief()?.summary_id;
+    return matterId && summaryId ? `${matterId}:${summaryId}` : null;
+  });
+  readonly isCurrentSessionChangeStory = computed(() => {
+    const pending = this.pendingChangeStory();
+    const matterId = this.matter()?.matter_id || this.brief()?.matter_id;
+    const summaryId = this.brief()?.summary_id ?? null;
+    if (!pending || !matterId || !summaryId || pending.matterId !== matterId) {
+      return false;
+    }
+    return !pending.baseSummaryId || pending.baseSummaryId !== summaryId;
+  });
   readonly isInitialBrief = computed(() =>
     this.brief()?.generation_mode === 'initial' || this.changeSummary()?.update_scope === 'initial'
   );
   readonly hasChangeStory = computed(() => {
     const summary = this.changeSummary();
-    return Boolean(!this.isInitialBrief() && summary && (summary.total_changes || summary.no_safe_changes));
+    const key = this.changeStoryKey();
+    return Boolean(
+      key
+      && !this.dismissedChangeStoryKeys().has(key)
+      && this.isCurrentSessionChangeStory()
+      && !this.isInitialBrief()
+      && summary
+      && (summary.total_changes || summary.no_safe_changes)
+    );
   });
   readonly visibleSources = computed(() =>
     this.sourcesExpanded() ? (this.brief()?.sources_checked ?? []) : (this.brief()?.sources_checked ?? []).slice(0, DEFAULT_SOURCE_LIMIT)
   );
   readonly hiddenSourceCount = computed(() => Math.max(0, (this.brief()?.sources_checked ?? []).length - this.visibleSources().length));
+  readonly nonBlockingErrorNotice = computed(() =>
+    this.brief() && this.error()
+      ? 'The existing brief is still available. The latest update could not be included. Try again.'
+      : ''
+  );
 
   readonly matterLine = computed(() => {
     const matter = this.matter();
@@ -249,9 +285,6 @@ export class MatterIntelligenceBriefComponent {
     if (this.hasInitialImportSettling()) {
       return 'Imported court material is still being incorporated into this matter.';
     }
-    if (this.refresh()?.research_recommendation?.show_option) {
-      return this.refresh()?.research_recommendation?.headline || 'Legal research refresh is available if you want it included.';
-    }
     if (this.hasPendingDocumentEvidence()) {
       return 'Linked document text is not available yet. Refresh after document processing finishes.';
     }
@@ -305,9 +338,6 @@ export class MatterIntelligenceBriefComponent {
     if (this.hasInitialImportSettling()) {
       return 'Import material settling';
     }
-    if (refresh.research_recommendation?.show_option && !this.hasUpdateWaiting()) {
-      return refresh.research_recommendation.headline || 'Research refresh available';
-    }
     if (this.hasPendingDocumentEvidence()) {
       return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'document waiting for searchable text')
         || 'Document text pending';
@@ -328,7 +358,7 @@ export class MatterIntelligenceBriefComponent {
     if (this.hasInitialImportMaterialReady()) return 'Update brief with imported court material';
     if (this.hasInitialImportSettling()) return 'Waiting for imported court material';
     if (this.hasPendingDocumentEvidence()) return 'Retry missing document text';
-    if (this.hasUpdateWaiting()) return 'Refresh brief with source changes';
+    if (this.hasUpdateWaiting()) return 'Update brief';
     return 'Refresh brief';
   }
 
@@ -557,6 +587,14 @@ export class MatterIntelligenceBriefComponent {
   onRefresh(includeResearch = false): void {
     if (!includeResearch && !this.canRefresh()) return;
     if (includeResearch && !this.showResearchRefreshOption()) return;
+    const matterId = this.matter()?.matter_id || this.brief()?.matter_id;
+    if (matterId) {
+      this.pendingChangeStory.set({
+        matterId,
+        baseSummaryId: this.brief()?.summary_id ?? null,
+      });
+      this.changesExpanded.set(false);
+    }
     this.refreshRequested.emit({ includeResearch });
   }
 
@@ -594,6 +632,15 @@ export class MatterIntelligenceBriefComponent {
 
   toggleChanges(): void {
     this.changesExpanded.set(!this.changesExpanded());
+  }
+
+  dismissChangeStory(): void {
+    const key = this.changeStoryKey();
+    if (!key) {
+      return;
+    }
+    this.dismissedChangeStoryKeys.update(keys => new Set([...keys, key]));
+    this.changesExpanded.set(false);
   }
 
   toggleSources(): void {

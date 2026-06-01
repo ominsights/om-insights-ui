@@ -12,6 +12,7 @@ import {
   LucideIconProvider,
   LUCIDE_ICONS,
   Search,
+  Upload,
 } from 'lucide-angular';
 import { CourtOrderRecord } from '../../models/legal-matter-detail-view.model';
 
@@ -23,7 +24,7 @@ import { CourtOrderRecord } from '../../models/legal-matter-detail-view.model';
     {
       provide: LUCIDE_ICONS,
       multi: true,
-      useValue: new LucideIconProvider({ FileText, Link2, LoaderCircle, Search }),
+      useValue: new LucideIconProvider({ FileText, Link2, LoaderCircle, Search, Upload }),
     },
   ],
   templateUrl: './matter-court-orders-panel.component.html',
@@ -37,6 +38,7 @@ export class MatterCourtOrdersPanelComponent {
 
   readonly openAllPdfs = output<void>();
   readonly linkPdfManually = output<CourtOrderRecord>();
+  readonly uploadPdfRequested = output<CourtOrderRecord>();
 
   readonly pdfAvailableCount = computed(() =>
     this.orders().filter(order => order.orderUrl || (order.pdfStatus === 'downloaded' && order.linkedDocumentId)).length

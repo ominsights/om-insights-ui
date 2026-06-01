@@ -297,9 +297,9 @@ export class DocumentUploadModalComponent {
       return 'The upload is stored and document text is being prepared for search. You can close this and the document list will keep showing the current status.';
     }
     if (this.errorCount() > 0) {
-      return 'Some files need attention. Ready documents are already available for Ask AI.';
+      return 'Some files need attention. Ready documents are already available for search.';
     }
-    return 'The uploaded documents are indexed and ready for Ask AI search.';
+    return 'The uploaded documents are indexed and ready for search.';
   });
   
   private uploadedDocs: {documentId: string; filename: string}[] = [];
@@ -473,9 +473,9 @@ export class DocumentUploadModalComponent {
       case 'uploading':
         return 'Uploading to your workspace...';
       case 'processing':
-        return 'Stored. Preparing document text for Ask AI...';
+        return 'Stored. Preparing document text for search...';
       case 'success':
-        return 'Ready for Ask AI search.';
+        return 'Ready for search.';
       case 'error':
         return 'Needs attention.';
       default:
@@ -542,7 +542,7 @@ export class DocumentUploadModalComponent {
         const status = this.normalizeStatus(result.data?.status);
         if (this.isReadyStatus(status)) {
           item.status = 'success';
-          item.message = 'Ready for Ask AI search.';
+          item.message = 'Ready for search.';
           this.files.update(f => [...f]);
           return;
         }
@@ -555,7 +555,7 @@ export class DocumentUploadModalComponent {
         }
         item.message = status === 'uploaded'
           ? 'Stored. Queued for text preparation...'
-          : 'Preparing document text for Ask AI...';
+          : 'Preparing document text for search...';
       } catch {
         item.message = 'Stored. Waiting for the status check...';
       }

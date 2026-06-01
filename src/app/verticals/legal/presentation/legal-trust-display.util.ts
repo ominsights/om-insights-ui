@@ -9,7 +9,7 @@ export function legalTrustStateLabel(trustState: string | null | undefined): str
     return 'Found in checked source';
   }
   if (state === 'ai_inferred' || state === 'unreviewed' || state === 'ai_extracted_needs_review') {
-    return 'AI candidate - review needed';
+    return 'Candidate - review needed';
   }
   if (state === 'cannot_determine') {
     return 'Not found in checked sources';

@@ -95,6 +95,6 @@ export interface PreparationBrief {
 }
 
 export interface PreparationWarning {
-  message: string;
+  text: string;
   priority: number;
 }

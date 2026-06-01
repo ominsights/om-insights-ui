@@ -74,6 +74,10 @@
                   <lucide-icon name="search" [size]="15"></lucide-icon>
                   Link PDF manually
                 </button>
+                <button class="btn-secondary btn-sm" type="button" (click)="uploadPdfRequested.emit(order)">
+                  <lucide-icon name="upload" [size]="15"></lucide-icon>
+                  Upload PDF
+                </button>
               }
               @if (order.orderUrl) {
                 <a class="btn-secondary btn-sm" [href]="order.orderUrl" target="_blank" rel="noopener noreferrer">

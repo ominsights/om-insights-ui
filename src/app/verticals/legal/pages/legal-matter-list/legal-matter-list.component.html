@@ -222,15 +222,17 @@
             </app-import-representation-selector>
           }
 
-          @if (preview.warnings.length) {
+          @if (importWarningNotices(preview); as notices) {
+            @if (notices.length) {
             <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <p class="text-sm font-bold text-amber-900">Warning details</p>
+              <p class="text-sm font-bold text-amber-900">Source details to review</p>
               <ul class="mt-2 space-y-1">
-                @for (warning of preview.warnings; track warning.code + warning.field) {
-                  <li class="text-sm text-amber-800">{{ warning.message }}</li>
+                @for (notice of notices; track notice.code) {
+                  <li class="text-sm text-amber-800">{{ notice.message }}</li>
                 }
               </ul>
             </div>
+            }
           }
 
           @if (duplicateImportMatter(); as duplicate) {
@@ -347,7 +349,7 @@
           <a
             class="block rounded-lg border bg-white p-4 sm:p-5 transition"
             [ngClass]="[
-              matter.unreviewed_change_signal_count > 0 || hasMatterIntelligenceAttention(matter) ? 'border-amber-300' : 'border-gray-200',
+              matter.unreviewed_change_signal_count > 0 ? 'border-amber-300' : 'border-gray-200',
               'hover:border-emerald-300 hover:shadow-sm'
             ]"
             [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
