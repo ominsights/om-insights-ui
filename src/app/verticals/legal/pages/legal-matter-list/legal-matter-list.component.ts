@@ -530,7 +530,7 @@ export class LegalMatterListComponent implements OnInit {
       return 'bg-slate-100 text-slate-800 border-slate-300';
     }
     if (status === 'stayed') {
-      return 'bg-amber-200/80 text-amber-950 border-amber-400';
+      return 'bg-slate-100 text-slate-800 border-slate-300';
     }
     if (status === 'disposed') {
       return 'bg-slate-200/80 text-slate-800 border-slate-400';
@@ -636,10 +636,10 @@ export class LegalMatterListComponent implements OnInit {
   matterDateTextClass(matter: LegalMatter): string {
     const display = buildLegalCourtDateDisplay(matter);
     if (display.kind === 'listed_after_disposal' || display.kind === 'past_listed_after_disposal') {
-      return 'text-amber-800';
+      return 'text-slate-800';
     }
     if (display.kind === 'listed_while_stayed' || display.kind === 'past_listed_while_stayed') {
-      return 'text-amber-800';
+      return 'text-slate-800';
     }
     if (display.kind === 'case_status') {
       return 'text-slate-700';
@@ -756,9 +756,9 @@ export class LegalMatterListComponent implements OnInit {
   changeSignalLabel(matter: LegalMatter): string {
     const count = matter.unreviewed_change_signal_count ?? 0;
     if (count === 1) {
-      return '1 new court update';
+      return '1 court update';
     }
-    return `${count} new court updates`;
+    return `${count} court updates`;
   }
 
   hasMatterIntelligenceAttention(matter: LegalMatter): boolean {

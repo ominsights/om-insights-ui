@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
+  Clock,
   ExternalLink,
   FileText,
   FileX,
@@ -20,7 +21,6 @@ import {
   LUCIDE_ICONS,
   RefreshCw,
   Scale,
-  TriangleAlert,
   X,
 } from 'lucide-angular';
 import {
@@ -76,13 +76,13 @@ interface PendingChangeStory {
         ChevronDown,
         ChevronUp,
         Check,
+        Clock,
         ExternalLink,
         FileText,
         FileX,
         LoaderCircle,
         RefreshCw,
         Scale,
-        TriangleAlert,
         X,
       }),
     },
@@ -353,7 +353,7 @@ export class MatterIntelligenceBriefComponent {
 
   summaryStateClass(): string {
     if (this.isRefreshInProgress()) return 'border-teal-200 bg-teal-50 text-teal-800';
-    if (this.status()?.run_status === 'failed') return 'border-amber-200 bg-amber-50 text-amber-800';
+    if (this.status()?.run_status === 'failed') return 'border-rose-200 bg-rose-50 text-rose-800';
     if (!this.brief()) return 'border-slate-200 bg-slate-50 text-slate-700';
     return this.refreshChipClass();
   }
@@ -510,8 +510,8 @@ export class MatterIntelligenceBriefComponent {
 
   severityClass(severity: string | null | undefined): string {
     const value = (severity || '').toLowerCase();
-    if (value === 'high' || value === 'critical') return 'border-amber-200 bg-amber-50 text-amber-900';
-    if (value === 'medium') return 'border-amber-200 bg-amber-50 text-amber-900';
+    if (value === 'high' || value === 'critical') return 'border-slate-200 bg-slate-50 text-slate-800';
+    if (value === 'medium') return 'border-slate-200 bg-slate-50 text-slate-800';
     if (value === 'low') return 'border-sky-200 bg-sky-50 text-sky-900';
     return 'border-slate-200 bg-slate-50 text-slate-800';
   }

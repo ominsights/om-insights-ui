@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  FileText,
   ListChecks,
   LoaderCircle,
   LucideAngularModule,
@@ -17,7 +18,6 @@ import {
   Printer,
   RefreshCw,
   ShieldCheck,
-  TriangleAlert,
 } from 'lucide-angular';
 import { LegalReadinessPacket, LegalReadinessSection, LegalReadinessSource } from '../../models/legal-matter.model';
 import { PreparationBrief } from '../../models/legal-matter-detail-view.model';
@@ -42,12 +42,12 @@ import {
         Check,
         ChevronDown,
         Copy,
+        FileText,
         ListChecks,
         LoaderCircle,
         Printer,
         RefreshCw,
         ShieldCheck,
-        TriangleAlert,
       }),
     },
   ],
@@ -129,7 +129,7 @@ export class MatterPreparationPanelComponent {
   trustStateClass(trustState: string | null | undefined): string {
     const normalized = String(trustState || '').trim().toLowerCase();
     if (normalized === 'cannot_determine' || normalized === 'conflicting_sources') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return 'bg-slate-50 text-slate-700 border-slate-200';
     }
     if (normalized === 'stale') {
       return 'bg-gray-100 text-gray-700 border-gray-300';

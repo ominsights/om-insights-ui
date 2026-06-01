@@ -62,14 +62,14 @@ export class MatterDocumentsPanelComponent {
     const normalized = String(document.status || '').trim().toLowerCase();
     if (this.isReady(document)) return 'Text available';
     if (['uploaded', 'processing', 'queued', 'pending'].includes(normalized)) return 'Processing';
-    if (['failed', 'error'].includes(normalized)) return 'Needs attention';
+    if (['failed', 'error'].includes(normalized)) return 'Text unavailable';
     return 'Unknown';
   }
 
   statusClass(document: MatterDocument): string {
     const normalized = String(document.status || '').trim().toLowerCase();
     if (this.isReady(document)) return 'border-sky-100 bg-sky-50 text-sky-700';
-    if (['uploaded', 'processing', 'queued', 'pending'].includes(normalized)) return 'border-amber-100 bg-amber-50 text-amber-700';
+    if (['uploaded', 'processing', 'queued', 'pending'].includes(normalized)) return 'border-sky-100 bg-sky-50 text-sky-700';
     return 'border-rose-100 bg-rose-50 text-rose-700';
   }
 

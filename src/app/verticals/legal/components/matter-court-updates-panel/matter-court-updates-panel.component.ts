@@ -8,7 +8,7 @@ import {
   LucideAngularModule,
   LucideIconProvider,
   LUCIDE_ICONS,
-  TriangleAlert,
+  RefreshCw,
   X,
 } from 'lucide-angular';
 import { LegalChangeSignal } from '../../models/legal-matter.model';
@@ -22,7 +22,7 @@ import { courtDateDeltaDays } from '../../utils/court-date-display.util';
     {
       provide: LUCIDE_ICONS,
       multi: true,
-      useValue: new LucideIconProvider({ TriangleAlert, X }),
+      useValue: new LucideIconProvider({ RefreshCw, X }),
     },
   ],
   templateUrl: './matter-court-updates-panel.component.html',
@@ -62,7 +62,7 @@ export class MatterCourtUpdatesPanelComponent {
   dotClass(changeSignal: LegalChangeSignal): string {
     const severity = String(changeSignal.severity || '').toLowerCase();
     if (severity === 'critical' || severity === 'high') {
-      return 'bg-amber-600';
+      return 'bg-slate-600';
     }
     return 'bg-gray-400';
   }

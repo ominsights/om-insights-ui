@@ -29,7 +29,7 @@ export function legalListedDateLabel(
 
 export function legalDateToneClass(tone: LegalDisplayTone): string {
   if (tone === 'failure') return 'bg-rose-50 text-rose-800 border-rose-200';
-  if (tone === 'attention') return 'bg-amber-50 text-amber-800 border-amber-200';
+  if (tone === 'attention') return 'bg-slate-50 text-slate-800 border-slate-200';
   if (tone === 'pending') return 'bg-sky-50 text-sky-800 border-sky-200';
   if (tone === 'confirmed') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
   return 'bg-slate-50 text-slate-700 border-slate-200';
@@ -37,9 +37,8 @@ export function legalDateToneClass(tone: LegalDisplayTone): string {
 
 export function legalDateTextClass(tone: LegalDisplayTone): string {
   if (tone === 'failure') return 'text-rose-800';
-  if (tone === 'attention') return 'text-amber-800';
+  if (tone === 'attention') return 'text-slate-800';
   if (tone === 'pending') return 'text-sky-800';
   if (tone === 'confirmed') return 'text-emerald-800';
   return 'text-slate-700';
 }
-

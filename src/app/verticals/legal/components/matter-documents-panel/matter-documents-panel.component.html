@@ -2,7 +2,7 @@
 	<div class="mb-5 flex flex-col gap-1" [ngClass]="embedded() ? 'sr-only' : ''">
 	  <h2 class="text-lg font-bold text-gray-900">Project documents</h2>
 	  <p class="text-sm text-gray-500">
-	    Project files are available to link to this matter or a specific hearing. Source-backed preparation uses the explicit links you save.
+	    Project files are available to link to this matter or a specific hearing. Preparation uses the explicit links you save.
 	  </p>
 	</div>
   <label class="mb-5 block">
@@ -65,7 +65,7 @@
                   <span class="mt-1 block text-xs font-medium text-rose-700">{{ issueLabel(document) }}</span>
                 }
                 @if (isRequiredByWorkflow(document.id)) {
-                  <span class="mt-1 inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                  <span class="mt-1 inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
                     Used by matter workflow
                   </span>
                 }

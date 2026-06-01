@@ -5,7 +5,7 @@
   </a>
 
   @if (matter(); as currentMatter) {
-    <!-- Preparation attention banner -->
+    <!-- Preparation state banner -->
     @if (isPlanLockedMatter(currentMatter)) {
       <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-4 flex items-start gap-3">
         <lucide-icon name="lock" [size]="20" class="text-rose-700 mt-0.5"></lucide-icon>
@@ -17,9 +17,9 @@
     }
 
     @if (!isPlanLockedMatter(currentMatter) && readinessAttentionBanner(); as urgencyBanner) {
-      <div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <p class="text-sm font-bold text-amber-900">{{ urgencyBanner }}</p>
-        <button class="btn-primary btn-md w-full sm:w-auto" type="button" [disabled]="isPreparingReadiness()" (click)="prepareReadinessPacket()">
+      <div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p class="text-sm font-bold text-slate-800">{{ urgencyBanner }}</p>
+        <button class="btn-secondary btn-md w-full sm:w-auto" type="button" [disabled]="isPreparingReadiness()" (click)="prepareReadinessPacket()">
           Prepare note
         </button>
       </div>
@@ -164,7 +164,7 @@
           @if (isWorkflowsLoading() && obligations().length === 0 && dismissedObligations().length === 0) {
             <span>Loading</span>
           } @else if (unreviewedObligationCount() > 0) {
-            <span class="bg-amber-100 text-amber-800">{{ unreviewedObligationCount() }} to review</span>
+            <span class="bg-slate-100 text-slate-700">{{ unreviewedObligationCount() }} to review</span>
           } @else {
             <span>{{ obligations().length }}</span>
           }
@@ -180,7 +180,7 @@
           <lucide-icon name="shield-check" [size]="16"></lucide-icon>
           Preparation
           @if (preparationAlertCount() > 0) {
-            <span class="bg-amber-100 text-amber-800">{{ preparationAlertCount() }} check</span>
+            <span class="bg-slate-100 text-slate-700">{{ preparationAlertCount() }} note</span>
           } @else if (readinessPacket()) {
             <span>Latest checked</span>
           }
@@ -430,10 +430,10 @@
                       @if (timelineObligations(event).length) {
                         <div class="mt-2 flex flex-wrap gap-1.5">
                           @for (obl of timelineObligations(event); track obl.action_id || $index) {
-                            <div class="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1">
-                              <lucide-icon name="list-checks" [size]="13" class="text-amber-700"></lucide-icon>
-                              <span class="text-xs font-bold text-amber-800 line-clamp-1">{{ (obl.lawyer_action || obl.description) | slice:0:60 }}</span>
-                              <span class="text-[10px] font-bold" [ngClass]="obl.review_status === 'verified' || obl.review_status === 'accepted' ? 'text-gray-600' : 'text-amber-600'">
+                            <div class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1">
+                              <lucide-icon name="list-checks" [size]="13" class="text-slate-500"></lucide-icon>
+                              <span class="text-xs font-bold text-slate-700 line-clamp-1">{{ (obl.lawyer_action || obl.description) | slice:0:60 }}</span>
+                              <span class="text-[10px] font-bold text-slate-500">
                                 {{ obl.review_status === 'verified' || obl.review_status === 'accepted' ? 'checked' : 'review' }}
                               </span>
                             </div>
@@ -450,10 +450,10 @@
                             }
                           </div>
                           <p class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-gray-800">{{ event.hearing_note }}</p>
-                          @if (event.note_directions?.length) {
+                          @if (timelineVisibleNoteDirections(event).length) {
                             <div class="mt-2 flex flex-wrap gap-1.5">
-                              @for (direction of event.note_directions; track direction) {
-                                <span class="rounded-md border border-amber-200 bg-white px-2 py-1 text-xs font-bold text-amber-800">{{ direction }}</span>
+                              @for (direction of timelineVisibleNoteDirections(event); track direction) {
+                                <span class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-700">{{ direction }}</span>
                               }
                             </div>
                           }
@@ -599,9 +599,9 @@
                 <p class="text-sm text-gray-500 mt-1">
                   {{ unreviewedObligationCount() }} pending review · {{ obligations().length }} total
                   @if (unreviewedObligationCount() > 0) {
-                  <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
-                    <lucide-icon name="circle-alert" [size]="10"></lucide-icon>
-                    Suggested: review needed
+                  <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                    <lucide-icon name="list-checks" [size]="10"></lucide-icon>
+                    Suggested directions
                   </span>
                   }
                 </p>
@@ -630,7 +630,7 @@
                 <p class="text-sm font-semibold text-gray-800">No obligations found</p>
                 <p class="text-sm text-gray-500 mt-1">{{ extractionReadinessMessage() }}</p>
                 @if (linkedOrderDocumentCount() > 0 && readyOrderDocumentCount() === 0) {
-                  <p class="mx-auto mt-2 max-w-md text-xs font-semibold text-amber-700">
+                  <p class="mx-auto mt-2 max-w-md text-xs font-semibold text-slate-600">
                     Direction preparation stays disabled until linked order PDFs are present in this matter's loaded document set and order text is ready.
                   </p>
                 }
@@ -670,7 +670,7 @@
                             </span>
                           }
                           @if (obligation.appears_repeated) {
-                            <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700">
                               Previously directed
                             </span>
                           }
@@ -680,8 +680,8 @@
                         </div>
                         <h3 class="text-base font-extrabold leading-snug text-gray-900">{{ obligationHeadline(obligation) }}</h3>
                         @if (obligationAdvisoryLine(obligation); as advisoryLine) {
-                          <p class="mt-2 flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">
-                            <lucide-icon class="mt-0.5 shrink-0" name="triangle-alert" [size]="14"></lucide-icon>
+                          <p class="mt-2 flex items-start gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-700">
+                            <lucide-icon class="mt-0.5 shrink-0" name="file-text" [size]="14"></lucide-icon>
                             <span>{{ advisoryLine }}</span>
                           </p>
                         }
@@ -689,7 +689,7 @@
                           <p class="mt-2 text-xs text-gray-600">{{ obligation.reasoning_summary }}</p>
                         }
                         @if (obligation.condition) {
-                          <p class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
+                          <p class="mt-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">
                             Conditional: {{ obligation.condition }}
                           </p>
                         }
@@ -713,7 +713,7 @@
                           <p class="mt-2 text-xs font-semibold text-gray-500">
                             Checked source: court order record
                             @if (obligation.source_order_pdf_status === 'unavailable') {
-                              <span class="text-amber-600 ml-1">· No PDF from court — upload yours</span>
+                              <span class="text-slate-500 ml-1">· No PDF from court. Upload yours.</span>
                             } @else if (obligation.source_order_pdf_status === 'downloading') {
                               <span class="text-sky-600 ml-1">· PDF downloading...</span>
                             }
@@ -970,8 +970,8 @@
             <span class="text-xs font-bold uppercase text-emerald-800">Next listed date, if known</span>
             <input class="input mt-1" type="date" [ngModel]="hearingNextDate()" (ngModelChange)="hearingNextDate.set($event)" />
             @if (currentMatter.status === 'disposed' && hearingNextDate()) {
-              <p class="text-xs text-amber-600 mt-1.5 font-medium flex items-center gap-1">
-                <lucide-icon name="alert-triangle" [size]="14"></lucide-icon>
+              <p class="mt-1.5 flex items-center gap-1 text-xs font-medium text-slate-600">
+                <lucide-icon name="file-text" [size]="14"></lucide-icon>
                 Adding listed date to disposed case
               </p>
             }
@@ -1101,12 +1101,12 @@
       }
     } @else {
     @if (detailLoadError(); as errorMessage) {
-      <section class="mx-auto max-w-2xl rounded-lg border border-amber-200 bg-amber-50 p-5 sm:p-6 text-center">
-        <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
-          <lucide-icon name="triangle-alert" [size]="22"></lucide-icon>
+      <section class="mx-auto max-w-2xl rounded-lg border border-rose-200 bg-rose-50 p-5 text-center sm:p-6">
+        <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-rose-100 text-rose-800">
+          <lucide-icon name="circle-alert" [size]="22"></lucide-icon>
         </div>
-        <h1 class="mt-4 text-xl font-extrabold text-amber-950">Matter could not be opened</h1>
-        <p class="mt-2 text-sm leading-6 text-amber-800">{{ errorMessage }}</p>
+        <h1 class="mt-4 text-xl font-extrabold text-rose-950">Matter could not be opened</h1>
+        <p class="mt-2 text-sm leading-6 text-rose-800">{{ errorMessage }}</p>
         <div class="mt-5 flex flex-col sm:flex-row sm:justify-center gap-3">
           <button class="btn-primary btn-md w-full sm:w-auto" type="button" (click)="retryMatterLoad()">
             <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
