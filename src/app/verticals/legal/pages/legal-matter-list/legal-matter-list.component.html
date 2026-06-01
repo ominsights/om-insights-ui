@@ -224,11 +224,11 @@
 
           @if (importWarningNotices(preview); as notices) {
             @if (notices.length) {
-            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <p class="text-sm font-bold text-amber-900">Source details to review</p>
+            <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p class="text-sm font-bold text-slate-900">Source details to review</p>
               <ul class="mt-2 space-y-1">
                 @for (notice of notices; track notice.code) {
-                  <li class="text-sm text-amber-800">{{ notice.message }}</li>
+                  <li class="text-sm text-slate-700">{{ notice.message }}</li>
                 }
               </ul>
             </div>
@@ -236,15 +236,15 @@
           }
 
           @if (duplicateImportMatter(); as duplicate) {
-            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4" role="alert">
+            <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4" role="status">
               <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div>
-                  <p class="text-sm font-bold text-amber-900">This CNR is already in your matters</p>
-                  <p class="text-sm text-amber-800 mt-1">
+                  <p class="text-sm font-bold text-slate-900">This CNR is already in your matters</p>
+                  <p class="text-sm text-slate-700 mt-1">
                     Open the existing matter instead of creating a duplicate record.
                   </p>
                 </div>
-                <a class="btn-secondary btn-sm border-amber-200 text-amber-900 hover:bg-amber-100"
+                <a class="btn-secondary btn-sm"
                    [routerLink]="['/my/business/vertical/legal/matters', duplicate.matter_id]">
                   Open existing matter
                 </a>
@@ -349,7 +349,7 @@
           <a
             class="block rounded-lg border bg-white p-4 sm:p-5 transition"
             [ngClass]="[
-              matter.unreviewed_change_signal_count > 0 ? 'border-amber-300' : 'border-gray-200',
+              matter.unreviewed_change_signal_count > 0 ? 'border-slate-300' : 'border-gray-200',
               'hover:border-emerald-300 hover:shadow-sm'
             ]"
             [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
@@ -367,7 +367,7 @@
                     {{ primaryCaseLabel(matter) }}
                   </span>
                   @if (matter.unreviewed_change_signal_count > 0) {
-                    <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                    <span class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700">
                       <lucide-icon name="bell" [size]="13"></lucide-icon>
                       {{ changeSignalLabel(matter) }}
                     </span>
@@ -391,7 +391,7 @@
                   }
                 </p>
                 @if (matter.representation_context?.status === 'needs_review') {
-                  <p class="mt-1 text-xs font-semibold text-amber-700">Representation needs review</p>
+                  <p class="mt-1 text-xs font-semibold text-slate-600">Representation needs review</p>
                 }
               </div>
 
@@ -404,7 +404,7 @@
                     {{ matter.linked_document_ids.length }} docs
                   </span>
                   @if (syncFreshnessLabel(matter); as syncLabel) {
-                    <span class="inline-flex items-center justify-center rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">
+                    <span class="inline-flex items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-600">
                       {{ syncLabel }}
                     </span>
                   }

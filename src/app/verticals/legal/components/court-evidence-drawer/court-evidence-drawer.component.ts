@@ -101,7 +101,7 @@ export class CourtEvidenceDrawerComponent {
   trustStateClass(trustState: string | null | undefined): string {
     const normalized = String(trustState || '').toLowerCase();
     if (normalized === 'cannot_determine' || normalized === 'conflicting_sources') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return 'bg-slate-50 text-slate-700 border-slate-200';
     }
     return 'bg-slate-50 text-slate-700 border-slate-200';
   }

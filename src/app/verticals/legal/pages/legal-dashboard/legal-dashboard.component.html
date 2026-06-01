@@ -3,7 +3,7 @@
     <div>
       <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">Legal matters</p>
       <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">What is in checked records?</h1>
-      <p class="text-sm text-gray-500 mt-1">Listed dates, source-backed review items, and evidence shortcuts for the practice day.</p>
+      <p class="text-sm text-gray-500 mt-1">Listed dates, checked review items, and evidence shortcuts for the practice day.</p>
     </div>
     <div class="hidden lg:flex gap-2 w-auto">
       <a routerLink="/my/business/vertical/legal/matters" class="btn-secondary btn-md justify-center">
@@ -131,10 +131,10 @@
     </section>
 
     @if (priorityMatterSyncWarning(); as syncWarning) {
-      <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <p class="text-sm font-bold text-amber-900">{{ syncWarning }}</p>
+      <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p class="text-sm font-bold text-slate-800">{{ syncWarning }}</p>
         @if (nextPriority().matterId; as syncMatterId) {
-          <a [routerLink]="['/my/business/vertical/legal/matters', syncMatterId]" class="btn-secondary btn-sm border-amber-200 text-amber-900 hover:bg-amber-100">
+          <a [routerLink]="['/my/business/vertical/legal/matters', syncMatterId]" class="btn-secondary btn-sm">
             Sync now
           </a>
         }
@@ -192,7 +192,7 @@
             <h2 class="text-lg font-extrabold text-gray-950">Next listed dates</h2>
             <p class="text-sm text-gray-500 mt-1">The next five active matters by date.</p>
           </div>
-          <lucide-icon name="calendar-days" [size]="22" class="text-amber-600"></lucide-icon>
+          <lucide-icon name="calendar-days" [size]="22" class="text-slate-500"></lucide-icon>
         </div>
 
         @if (upcomingHearings().length) {
@@ -211,7 +211,7 @@
                     }
                   </div>
                   <div class="text-right shrink-0">
-                    <p class="text-sm font-extrabold text-amber-800">{{ formatDate(matter.next_date) }}</p>
+                    <p class="text-sm font-extrabold text-slate-800">{{ formatDate(matter.next_date) }}</p>
                     <p class="text-xs text-gray-500">{{ matter.lifecycle_state || matter.status || 'active' }}</p>
                   </div>
                 </div>
@@ -230,7 +230,7 @@
           <div class="grid grid-cols-2 gap-2 mt-3 text-sm">
             <div>
               <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Need order PDFs</p>
-              <p class="text-lg font-extrabold text-amber-900">{{ summary()?.coverage_gaps?.matters_without_order_pdf ?? 0 }}</p>
+              <p class="text-lg font-extrabold text-slate-800">{{ summary()?.coverage_gaps?.matters_without_order_pdf ?? 0 }}</p>
             </div>
             <div>
               <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Orders analyzed</p>
@@ -240,7 +240,7 @@
             </div>
             <div>
               <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Proof missing</p>
-              <p class="text-lg font-extrabold text-amber-900">{{ summary()?.coverage_gaps?.obligations_without_proof ?? 0 }}</p>
+              <p class="text-lg font-extrabold text-slate-800">{{ summary()?.coverage_gaps?.obligations_without_proof ?? 0 }}</p>
             </div>
             <div>
               <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Disposed watch</p>

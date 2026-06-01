@@ -121,19 +121,19 @@ export class LegalDashboardComponent implements OnInit {
       {
         label: 'Past dates',
         value: summary?.stale_listing_count ?? 0,
-        tone: summary?.stale_listing_count ? 'amber' : 'slate',
+        tone: 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
         label: 'Review',
         value: (summary?.unreviewed_count ?? 0) + (summary?.court_updates_count ?? 0),
-        tone: (summary?.unreviewed_count ?? 0) + (summary?.court_updates_count ?? 0) ? 'amber' : 'slate',
+        tone: 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
         label: 'Orders analyzed',
         value: `${processedOrders}/${linkedOrders}`,
-        tone: linkedOrders && processedOrders === linkedOrders ? 'emerald' : linkedOrders ? 'amber' : 'slate',
+        tone: linkedOrders && processedOrders === linkedOrders ? 'emerald' : linkedOrders ? 'blue' : 'slate',
         route: '/my/business/documents',
       },
     ];
@@ -159,11 +159,11 @@ export class LegalDashboardComponent implements OnInit {
       id: `${item.matter_id}:court-updates`,
       label: 'Court update',
       title: item.title,
-      detail: 'Court changes were detected. Review the refreshed matter facts.',
-      meta: 'Review needed',
+      detail: 'Latest court check found updated record details.',
+      meta: 'Updated record',
       icon: 'bell',
       matterId: item.matter_id,
-      tone: 'amber' as const,
+      tone: 'slate' as const,
       sort: 20 + index,
     }));
 
@@ -179,7 +179,7 @@ export class LegalDashboardComponent implements OnInit {
         : (item.last_synced_at ? `Checked ${this.formatDateTime(item.last_synced_at)}` : 'Needs sync'),
       icon: 'calendar-days',
       matterId: item.matter_id,
-      tone: 'amber' as const,
+      tone: 'slate' as const,
       sort: 30 + index,
     }));
 
@@ -258,10 +258,10 @@ export class LegalDashboardComponent implements OnInit {
       return {
         label: 'Coverage gap',
         title: `${coverage.matters_without_order_pdf} matter${coverage.matters_without_order_pdf === 1 ? '' : 's'} need order PDFs`,
-        detail: 'Link the latest court order PDFs so source-backed preparation can include the record.',
+        detail: 'Link the latest court order PDFs so preparation can include the record.',
         meta: `${coverage.processed_order_pdfs}/${coverage.linked_order_pdfs} order PDFs analyzed`,
         actionLabel: 'Review matters',
-        tone: 'amber',
+        tone: 'slate',
         icon: 'file-text',
       };
     }
@@ -272,7 +272,7 @@ export class LegalDashboardComponent implements OnInit {
         detail: 'Direction preparation can start after the linked order text is ready.',
         meta: `${coverage.processed_order_pdfs}/${coverage.linked_order_pdfs} order PDFs analyzed`,
         actionLabel: 'Review documents',
-        tone: 'amber',
+        tone: 'slate',
         icon: 'file-text',
       };
     }
@@ -283,7 +283,7 @@ export class LegalDashboardComponent implements OnInit {
         detail: 'Link filing or compliance proof where available so preparation can show checked status.',
         meta: 'Checked directions without proof',
         actionLabel: 'Review obligations',
-        tone: 'amber',
+        tone: 'slate',
         icon: 'list-checks',
       };
     }
@@ -379,7 +379,7 @@ export class LegalDashboardComponent implements OnInit {
       return 'border-rose-200 bg-rose-50';
     }
     if (tone === 'amber') {
-      return 'border-amber-200 bg-amber-50';
+      return 'border-slate-200 bg-slate-50';
     }
     if (tone === 'blue') {
       return 'border-blue-200 bg-blue-50';
@@ -392,10 +392,10 @@ export class LegalDashboardComponent implements OnInit {
 
   priorityAccentClass(tone: DashboardPriority['tone']): string {
     if (tone === 'rose') {
-      return 'bg-amber-600';
+      return 'bg-rose-600';
     }
     if (tone === 'amber') {
-      return 'bg-amber-500';
+      return 'bg-slate-500';
     }
     if (tone === 'blue') {
       return 'bg-blue-600';
@@ -411,7 +411,7 @@ export class LegalDashboardComponent implements OnInit {
       return 'text-rose-700';
     }
     if (tone === 'amber') {
-      return 'text-amber-800';
+      return 'text-slate-800';
     }
     if (tone === 'blue') {
       return 'text-blue-700';
@@ -427,7 +427,7 @@ export class LegalDashboardComponent implements OnInit {
       return 'border-rose-200 bg-rose-50 hover:border-rose-300';
     }
     if (tone === 'amber') {
-      return 'border-amber-200 bg-amber-50 hover:border-amber-300';
+      return 'border-slate-200 bg-slate-50 hover:border-slate-300';
     }
     if (tone === 'slate') {
       return 'border-slate-200 bg-slate-50 hover:border-slate-300';

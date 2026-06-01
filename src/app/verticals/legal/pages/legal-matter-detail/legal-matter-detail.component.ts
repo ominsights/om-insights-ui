@@ -15,6 +15,7 @@ import { ToastService } from '@core/services/toast.service';
 import {
   ArrowLeft,
   Check,
+  CircleAlert,
   Clock3,
   Copy,
   FileText,
@@ -34,7 +35,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  TriangleAlert, ChevronDown, MoreHorizontal,
+  ChevronDown, MoreHorizontal,
   Upload,
   X,
 } from 'lucide-angular';
@@ -91,7 +92,7 @@ import {
   type LegalCourtDateDisplay,
 } from '../../utils/court-date-display.util';
 import { buildLegalCourtOrderRecords, legalSourceDisplayLabel, type ReadinessDisplayOptions } from '../../presentation';
-import { buildLegalTimelineNarrative } from '../../presentation/legal-timeline-display.util';
+import { buildLegalTimelineNarrative, normalizeTimelineText } from '../../presentation/legal-timeline-display.util';
 
 type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
@@ -155,6 +156,7 @@ interface RawProject {
       useValue: new LucideIconProvider({
         ArrowLeft,
         Check,
+        CircleAlert,
         Clock3,
         Copy,
         FileText,
@@ -171,7 +173,7 @@ interface RawProject {
         ShieldCheck,
         Sparkles,
         Trash2,
-        TriangleAlert, ChevronDown, MoreHorizontal,
+        ChevronDown, MoreHorizontal,
         Upload,
         X,
       }),
@@ -603,7 +605,7 @@ export class LegalMatterDetailComponent implements OnInit {
     return 'Brief not ready';
   });
   readonly preparationActionHeading = computed(() =>
-    this.hasTerminalLifecycle() ? 'What to verify next' : 'What to check before hearing'
+    this.hasTerminalLifecycle() ? 'Items to verify' : 'Preparation notes'
   );
   readonly packetFreshnessLabel = computed(() => {
     const packet = this.readinessPacket();
@@ -639,7 +641,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (days === null || days > 3 || days < 0) return null;
     const packet = this.readinessPacket();
     if (packet && !this.packetNeedsRegeneration()) return null;
-    return `Listed in ${days} day(s). ${packet ? 'Preparation note may need a refresh.' : 'No preparation note generated.'}`;
+    return `Listed in ${days} day(s). ${packet ? 'Preparation note can be updated.' : 'No preparation note generated.'}`;
   });
   readonly hearingOutcomePresets = ['Adjourned', 'Arguments', 'Order passed', 'Final hearing', 'Ex-parte', 'Other'];
   readonly newChangeSignals = computed(() =>
@@ -2608,7 +2610,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'border-rose-200 bg-rose-50 text-rose-800';
     }
     if (!matter.last_synced_at || this.syncAgeDays(matter) >= 7) {
-      return 'border-amber-200 bg-amber-50 text-amber-800';
+      return 'border-slate-200 bg-slate-50 text-slate-700';
     }
     if (this.syncAgeDays(matter) >= 3) {
       return 'border-gray-200 bg-gray-50 text-gray-700';
@@ -2731,7 +2733,7 @@ export class LegalMatterDetailComponent implements OnInit {
       warnings.push({ text, priority });
     };
     if (this.packetNeedsRegeneration()) {
-      addWarning('New checked material is available for the brief.', 0);
+      addWarning('New checked material is available for this preparation note.', 0);
     }
     if (matter && this.hasSyncFailure(matter)) {
       addWarning('Last eCourts check failed. Retry sync.', 2);
@@ -2747,7 +2749,7 @@ export class LegalMatterDetailComponent implements OnInit {
       addWarning(`Court data has not been checked in ${this.syncAgeDays(matter)} days.`, 5);
     }
     if (this.linkedOrderDocumentCount() === 0) {
-      addWarning('No court order PDF is linked for source-backed preparation.', 6);
+      addWarning('No court order PDF is linked for preparation.', 6);
     } else if (this.readyOrderDocumentCount() < this.linkedOrderDocumentCount()) {
       addWarning('Some linked order text is still being prepared.', 4);
     }
@@ -2966,7 +2968,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'bg-sky-50 text-sky-700 border-sky-200';
     }
     if (label === 'needs_careful_review' || label === 'cannot_determine' || obligation.review_status === 'cannot_determine') {
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return 'bg-slate-50 text-slate-700 border-slate-200';
     }
     return 'bg-gray-50 text-gray-600 border-gray-200';
   }
@@ -3156,6 +3158,27 @@ export class LegalMatterDetailComponent implements OnInit {
 
   timelineCourtOfficerText(event: LegalTimelineEvent): string | null {
     return buildLegalTimelineNarrative(event).courtOfficerText;
+  }
+
+  timelineVisibleNoteDirections(event: LegalTimelineEvent): string[] {
+    const narrative = buildLegalTimelineNarrative(event);
+    const hiddenText = [
+      event.hearing_note,
+      narrative.businessText,
+      narrative.plainDescription,
+      event.title,
+    ].map(value => normalizeTimelineText(value)).filter(Boolean);
+    const seen = new Set<string>();
+    return (event.note_directions ?? [])
+      .map(direction => String(direction || '').trim())
+      .filter(direction => {
+        const normalized = normalizeTimelineText(direction);
+        if (!normalized || seen.has(normalized)) {
+          return false;
+        }
+        seen.add(normalized);
+        return !hiddenText.some(text => normalized === text || text.includes(normalized) || normalized.includes(text));
+      });
   }
 
   hasRichDescription(event: LegalTimelineEvent): boolean {
@@ -3444,7 +3467,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (obligation.status === 'dismissed') {
       return 'bg-gray-50 text-gray-600 border-gray-200';
     }
-    return 'bg-amber-50 text-amber-800 border-amber-200';
+    return 'bg-slate-50 text-slate-700 border-slate-200';
   }
 
   private hasSyncFailure(matter: LegalMatter): boolean {
@@ -3580,13 +3603,13 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'bg-slate-200/80 text-slate-800 border-slate-400 font-bold';
     }
     if (matter.case_lifecycle?.state === 'stayed') {
-      return 'bg-amber-200/80 text-amber-950 border-amber-400 font-bold';
+      return 'bg-slate-200/80 text-slate-800 border-slate-400 font-bold';
     }
     if (matter.status === 'active') {
       return 'bg-slate-100 text-slate-800 border-slate-300 font-bold';
     }
     if (matter.status === 'stayed') {
-      return 'bg-amber-200/80 text-amber-950 border-amber-400 font-bold';
+      return 'bg-slate-200/80 text-slate-800 border-slate-400 font-bold';
     }
     if (matter.status === 'disposed') {
       return 'bg-slate-200/80 text-slate-800 border-slate-400 font-bold';
@@ -3599,7 +3622,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'bg-rose-500';
     }
     if (matter.case_lifecycle?.state === 'stayed' || matter.status === 'stayed') {
-      return 'bg-amber-500';
+      return 'bg-slate-500';
     }
     if (
       matter.case_lifecycle?.state === 'disposed' ||

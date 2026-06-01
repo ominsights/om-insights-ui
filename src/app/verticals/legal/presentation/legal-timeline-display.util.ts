@@ -40,7 +40,14 @@ function suppressDuplicateText(value: string | null, noteText: string): string |
   if (!normalized) {
     return null;
   }
-  if (noteText && normalized === noteText) {
+  if (
+    noteText &&
+    (
+      normalized === noteText ||
+      noteText.includes(normalized) ||
+      normalized.includes(noteText)
+    )
+  ) {
     return null;
   }
   return value;
