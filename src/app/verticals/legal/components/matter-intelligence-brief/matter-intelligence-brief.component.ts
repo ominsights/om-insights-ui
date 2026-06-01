@@ -241,7 +241,7 @@ export class MatterIntelligenceBriefComponent {
     const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.noticeCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
     if (staleWarning) return this.noticeMessage(staleWarning);
     if (this.hasCourtRecordDelta()) {
-      return 'Court record changed after this brief. Update before relying on this memo.';
+      return 'Court record changed after this brief. Update to include the latest checked record.';
     }
     if (this.hasInitialImportMaterialReady()) {
       return 'Imported court order text is ready to add to this brief.';
@@ -261,16 +261,17 @@ export class MatterIntelligenceBriefComponent {
       return 'Linked document text is now available. Refresh to include it.';
     }
     if (primaryChange === 'source_removed') {
-      return 'Checked material changed after this brief. Refresh before relying.';
+      return 'Checked material changed after this brief. Update available.';
     }
     if (
       (primaryChange === 'source_added' || primaryChange === 'content_changed')
       && (refresh?.source_change_types ?? []).includes('hearing_outcome')
     ) {
-      return 'A hearing outcome was logged after this brief. Refresh before relying.';
+      return 'A hearing outcome was logged after this brief. Update available.';
     }
     if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
-      return refresh?.source_delta_summary?.headline || 'Brief source changed. Refresh before relying.';
+      return this.cleanSourceDeltaHeadline(refresh?.source_delta_summary?.headline)
+        || 'Checked material changed after this brief. Update available.';
     }
     return '';
   });
@@ -312,7 +313,7 @@ export class MatterIntelligenceBriefComponent {
         || 'Document text pending';
     }
     if (refresh.brief_source_status === 'refresh_available' || refresh.brief_source_status === 'refresh_required') {
-      const headline = this.cleanText(refresh.source_delta_summary?.headline);
+      const headline = this.cleanSourceDeltaHeadline(refresh.source_delta_summary?.headline);
       if (headline && headline !== 'Brief is current.') return headline;
       return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'source change') || 'Brief source changed';
     }
@@ -409,6 +410,10 @@ export class MatterIntelligenceBriefComponent {
     if (value === 'lawyer_note') return 'Lawyer note';
     if (value === 'indian_kanoon_authority') return 'Authority';
     return value ? value.replace(/_/g, ' ') : 'Source';
+  }
+
+  private cleanSourceDeltaHeadline(value: string | null | undefined): string {
+    return this.cleanText(value).replace(/\s+Refresh\s+before\s+\w+\.?$/i, ' Update available.');
   }
 
   emptyStateText(): string {

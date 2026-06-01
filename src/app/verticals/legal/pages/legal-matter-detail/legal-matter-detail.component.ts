@@ -327,7 +327,7 @@ export class LegalMatterDetailComponent implements OnInit {
           ? 'Case stayed. Monitor for stay vacation or fresh listing.'
           : this.lifecycleDetail(lifecycle);
       case 'last_heard':
-        return 'No next listed date is reported. Sync eCourts or check the cause list before relying.';
+        return 'No next listed date is reported. Sync eCourts or check the cause list.';
       case 'awaiting_listing':
         return 'No next listed or last hearing date is reported by the court provider.';
     }
@@ -352,7 +352,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   private pastListedDateDetail(matter: LegalMatter, days: number): string {
     if (this.hasSyncFailure(matter)) {
-      return `Last known listed date was ${Math.abs(days)} day(s) ago. Last court check failed; retry before relying.`;
+      return `Last known listed date was ${Math.abs(days)} day(s) ago. Last court check failed; retry sync.`;
     }
     if (matter.last_synced_at && this.syncAgeDays(matter) <= 1) {
       return `Court provider still reports a listed date ${Math.abs(days)} day(s) ago. Verify the latest cause list or registry update before preparation.`;
@@ -532,10 +532,10 @@ export class LegalMatterDetailComponent implements OnInit {
       return lifecycle.next_action;
     }
     if (this.hasSyncFailure(matter)) {
-      return 'Last eCourts check failed. Retry before relying on court freshness.';
+      return 'Last eCourts check failed. Retry sync.';
     }
     if (!matter.last_synced_at) {
-      return 'Court data has not been checked yet. Sync before relying on this matter.';
+      return 'Court data has not been checked yet. Sync this matter.';
     }
     if (
       lifecycle?.state === 'active' &&
@@ -565,10 +565,10 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Matter is listed soon. Build a preparation note from checked sources if you need it.';
     }
     if (days === null) {
-      return 'No next listed date is in the court record. Sync eCourts or verify listing before relying.';
+      return 'No next listed date is in the court record. Sync eCourts or verify listing.';
     }
     if (syncAge > 7) {
-      return `Court data last checked ${syncAge} days ago. Sync before relying on this.`;
+      return `Court data last checked ${syncAge} days ago. Sync for the latest view.`;
     }
     return 'No source changes found in checked records.';
   });
@@ -1761,7 +1761,7 @@ export class LegalMatterDetailComponent implements OnInit {
         this.toast.success({
           title: run.candidates_accepted > 0 ? 'Directions found for review' : 'No directions found',
           message: run.candidates_accepted > 0
-            ? `${run.candidates_accepted} candidate direction(s) found. ${coverage} Review the original order before relying.`
+            ? `${run.candidates_accepted} candidate direction(s) found. ${coverage} Review the original order.`
             : `No party directions found in the analyzed source. ${coverage} Review the original order for completeness.`,
         });
       },
@@ -2384,17 +2384,17 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Court data refresh is in progress. Check again in 10-30 seconds.';
     }
     if (this.hasSyncFailure(matter)) {
-      return 'Provider refresh did not complete. Try again before relying on readiness facts.';
+      return 'The latest court check did not complete. Try sync again.';
     }
     if (!matter.last_synced_at) {
       return 'Run a court check before hearing preparation.';
     }
     const ageDays = this.syncAgeDays(matter);
     if (!Number.isFinite(ageDays)) {
-      return 'Refresh before relying on readiness facts.';
+      return 'Refresh court data for the latest preparation view.';
     }
     if (ageDays >= 7) {
-      return 'Refresh before relying on hearing prep.';
+      return 'Refresh court data for hearing preparation.';
     }
     if (ageDays >= 3) {
       return 'Court data is aging. Refresh if a hearing is close.';
@@ -2448,13 +2448,13 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Preparation detail is limited. The court-record checklist is still available.';
     }
     if (lower.includes('ai-suggested')) {
-      return 'Suggested directions need lawyer review before relying.';
+      return 'Suggested directions need lawyer review.';
     }
     if (lower.startsWith('staleness:')) {
       return `Review freshness: ${raw.replace(/^staleness:/i, '').trim()}`;
     }
     if (lower.includes('candidate lacks enough certainty') || lower.includes('source evidence')) {
-      return 'One preparation item needs your review before relying on it.';
+      return 'One preparation item needs your review.';
     }
     const aiReviewMatch = raw.match(/(\d+)\s+rejected\s+and\s+(\d+)\s+downgraded/i);
     if (aiReviewMatch) {
@@ -2530,7 +2530,7 @@ export class LegalMatterDetailComponent implements OnInit {
       actions.push('Upload or link the latest court order PDF.');
     }
     if (/stale|not checked|court data/.test(text)) {
-      actions.push('Sync eCourts before relying on this brief.');
+      actions.push('Sync eCourts for the latest preparation view.');
     }
     return this.uniqueStrings(actions);
   }
@@ -2542,14 +2542,14 @@ export class LegalMatterDetailComponent implements OnInit {
       warnings.push({ message, priority });
     };
     if (this.packetNeedsRegeneration()) {
-      addWarning('Brief source changed. Refresh brief before relying.', 0);
+      addWarning('Brief source changed. Refresh brief.', 0);
     }
     const overdueObligation = this.obligations().find(obligation => this.isOverdueOpenObligation(obligation));
     if (overdueObligation) {
       addWarning(`Confirmed overdue direction: ${this.toShortSentence(overdueObligation.description)}`, 1);
     }
     if (matter && this.hasSyncFailure(matter)) {
-      addWarning('Last eCourts check failed. Retry before relying on court freshness.', 2);
+      addWarning('Last eCourts check failed. Retry sync.', 2);
     }
     const days = this.daysUntilNextDate();
     if (!this.hasTerminalLifecycle() && days !== null && days < -180) {

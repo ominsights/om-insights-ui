@@ -32,6 +32,6 @@ describe('legal presentation trust primitives', () => {
   it('softens provider verification language', () => {
     expect(legalTrustStateLabel('provider_verified')).toBe('Found in checked source');
     expect(legalTrustStateLabel('user_verified')).toBe('Confirmed by you');
-    expect(legalTrustStateLabel('ai_extracted_needs_review')).toBe('AI candidate - review before relying');
+    expect(legalTrustStateLabel('ai_extracted_needs_review')).toBe('AI candidate - review needed');
   });
 });
