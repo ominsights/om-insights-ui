@@ -81,17 +81,6 @@
           </section>
         }
 
-        @if (sourceSnapshot.warnings.length) {
-          <section class="rounded-lg border border-amber-200 bg-amber-50 p-4">
-            <h3 class="text-sm font-extrabold text-amber-950">Provider warnings</h3>
-            <ul class="mt-2 space-y-1">
-              @for (warning of sourceSnapshot.warnings; track warning.code + warning.message) {
-                <li class="text-sm text-amber-800">{{ warning.message }}</li>
-              }
-            </ul>
-          </section>
-        }
-
         <details class="rounded-lg border border-gray-200 bg-gray-50 p-4">
           <summary class="cursor-pointer text-sm font-extrabold text-gray-900">Source check details</summary>
           <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">

@@ -60,7 +60,7 @@ interface LegalAttentionItem {
   meta: string;
   icon: string;
   matterId: string;
-  tone: 'rose' | 'amber' | 'blue';
+  tone: 'rose' | 'amber' | 'blue' | 'slate';
   sort: number;
 }
 
@@ -172,8 +172,8 @@ export class LegalDashboardComponent implements OnInit {
       label: 'Past listed date',
       title: item.title,
       detail: item.sync_status === 'provider_unavailable'
-        ? `Checked record still shows ${this.formatDate(item.next_date)}. Last court check failed, so retry sync for this listing.`
-        : `Checked record still shows ${this.formatDate(item.next_date)}. Verify the latest cause list or registry update before preparation.`,
+        ? `Checked record still shows ${this.formatDate(item.next_date)}. Last court check failed.`
+        : `Checked record still shows ${this.formatDate(item.next_date)}.`,
       meta: item.sync_status === 'provider_unavailable'
         ? 'Last check failed'
         : (item.last_synced_at ? `Checked ${this.formatDateTime(item.last_synced_at)}` : 'Needs sync'),
@@ -185,13 +185,13 @@ export class LegalDashboardComponent implements OnInit {
 
     const suggestions = summary.unreviewed_obligations.map((item, index) => ({
       id: item.action_id || `${item.matter_id}:suggestion:${index}`,
-      label: 'AI suggestion',
+      label: 'Direction candidate',
       title: item.matter_title,
       detail: item.lawyer_action || item.description,
       meta: this.dueDateLabel(item),
       icon: 'list-checks',
       matterId: item.matter_id,
-      tone: 'amber' as const,
+      tone: 'slate' as const,
       sort: 50 + index,
     }));
 
@@ -258,7 +258,7 @@ export class LegalDashboardComponent implements OnInit {
       return {
         label: 'Coverage gap',
         title: `${coverage.matters_without_order_pdf} matter${coverage.matters_without_order_pdf === 1 ? '' : 's'} need order PDFs`,
-        detail: 'Link the latest court order PDFs so preparation and extraction can analyze the record.',
+        detail: 'Link the latest court order PDFs so source-backed preparation can include the record.',
         meta: `${coverage.processed_order_pdfs}/${coverage.linked_order_pdfs} order PDFs analyzed`,
         actionLabel: 'Review matters',
         tone: 'amber',
@@ -269,7 +269,7 @@ export class LegalDashboardComponent implements OnInit {
       return {
         label: 'Coverage gap',
         title: `${coverage.unprocessed_order_pdfs} order PDF${coverage.unprocessed_order_pdfs === 1 ? '' : 's'} still processing`,
-        detail: 'Wait for processing to finish before using extraction or AI preparation for those orders.',
+        detail: 'Direction preparation can start after the linked order text is ready.',
         meta: `${coverage.processed_order_pdfs}/${coverage.linked_order_pdfs} order PDFs analyzed`,
         actionLabel: 'Review documents',
         tone: 'amber',
@@ -428,6 +428,9 @@ export class LegalDashboardComponent implements OnInit {
     }
     if (tone === 'amber') {
       return 'border-amber-200 bg-amber-50 hover:border-amber-300';
+    }
+    if (tone === 'slate') {
+      return 'border-slate-200 bg-slate-50 hover:border-slate-300';
     }
     return 'border-blue-200 bg-blue-50 hover:border-blue-300';
   }

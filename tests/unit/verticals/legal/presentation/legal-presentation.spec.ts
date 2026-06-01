@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { LegalTimelineEvent } from '../../../../../src/app/verticals/legal/models/legal-matter.model';
 import { legalListedDateLabel } from '../../../../../src/app/verticals/legal/presentation/legal-date-display.util';
 import { legalSourceDisplayLabel, legalSourceDisplayLabels } from '../../../../../src/app/verticals/legal/presentation/legal-source-label.util';
+import { buildLegalTimelineNarrative } from '../../../../../src/app/verticals/legal/presentation/legal-timeline-display.util';
 import { legalTrustStateLabel } from '../../../../../src/app/verticals/legal/presentation/legal-trust-display.util';
 
 describe('legal presentation trust primitives', () => {
@@ -32,6 +34,25 @@ describe('legal presentation trust primitives', () => {
   it('softens provider verification language', () => {
     expect(legalTrustStateLabel('provider_verified')).toBe('Found in checked source');
     expect(legalTrustStateLabel('user_verified')).toBe('Confirmed by you');
-    expect(legalTrustStateLabel('ai_extracted_needs_review')).toBe('AI candidate - review needed');
+    expect(legalTrustStateLabel('ai_extracted_needs_review')).toBe('Candidate - review needed');
+  });
+
+  it('shows a matching lawyer note once in the timeline narrative', () => {
+    const narrative = buildLegalTimelineNarrative({
+      event_id: 'evt-1',
+      event_date: '2026-06-01',
+      event_type: 'hearing',
+      title: 'Hearing',
+      description: 'Before: Senior Civil Judge · Arguments heard. Matter stood over for consideration/orders.',
+      hearing_note: 'Arguments heard. Matter stood over for consideration/orders.',
+      linked_document_ids: [],
+      note_document_ids: [],
+      source_refs: [],
+      trust_state: 'manual',
+    } as unknown as LegalTimelineEvent);
+
+    expect(narrative.businessText).toBeNull();
+    expect(narrative.plainDescription).toBe('');
+    expect(narrative.courtOfficerText).toBe('Senior Civil Judge');
   });
 });

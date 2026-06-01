@@ -35,6 +35,7 @@ import {
   LegalMatterImportRefreshStatus,
   LegalMatterImportPreview,
   LegalMatterListDateFilter,
+  LegalProviderWarning,
   LegalMatterRepresentationSelectionPayload,
   LegalMatterStatus,
   MATTER_STATUS_OPTIONS,
@@ -54,6 +55,11 @@ interface MatterIntelligenceBadge {
   label: string;
   icon: 'check' | 'circle-alert' | 'clock';
   className: string;
+}
+
+interface ImportWarningNotice {
+  code: string;
+  message: string;
 }
 
 const DATE_FILTER_OPTIONS: { value: DateFilter; label: string }[] = [
@@ -797,11 +803,34 @@ export class LegalMatterListComponent implements OnInit {
         className: 'border-indigo-200 bg-indigo-50 text-indigo-800',
       };
     }
-    if (matter.last_intelligence_brief_refreshed_at && matter.brief_source_status === 'clean') {
+    return null;
+  }
+
+  importWarningNotices(preview: LegalMatterImportPreview): ImportWarningNotice[] {
+    return (preview.warnings ?? [])
+      .map(warning => this.importWarningNotice(warning))
+      .filter((notice): notice is ImportWarningNotice => Boolean(notice))
+      .slice(0, 3);
+  }
+
+  private importWarningNotice(warning: LegalProviderWarning): ImportWarningNotice | null {
+    const code = String(warning.code ?? '').toLowerCase();
+    if (code.includes('party')) {
       return {
-        icon: 'check',
-        label: 'No source changes found',
-        className: 'border-slate-200 bg-slate-50 text-slate-700',
+        code: warning.code,
+        message: 'Some court party details need review before saving.',
+      };
+    }
+    if (code.includes('date') || code.includes('listing') || code.includes('hearing')) {
+      return {
+        code: warning.code,
+        message: 'Some listed-date details need review before saving.',
+      };
+    }
+    if (code.includes('provider') || code.includes('source') || code.includes('snapshot') || code.includes('raw_payload')) {
+      return {
+        code: warning.code,
+        message: 'Some checked source details need review before saving.',
       };
     }
     return null;
@@ -847,7 +876,7 @@ export class LegalMatterListComponent implements OnInit {
     if (pollCount === 0 && refreshStatus.status === 'refreshing') {
       this.toast.info({
         title: refreshStatus.candidate ? 'Court match found' : 'Checking latest court record',
-        message: refreshStatus.message || 'We will check again shortly.',
+        message: this.importRefreshNotice(refreshStatus),
       });
     }
 
@@ -858,7 +887,7 @@ export class LegalMatterListComponent implements OnInit {
         : refreshStatus.status === 'not_found_after_refresh'
           ? 'Court record not found'
           : 'Court data still refreshing';
-      this.toast.warning({ title, message: refreshStatus.message });
+      this.toast.warning({ title, message: this.importRefreshNotice(refreshStatus) });
       return;
     }
 
@@ -885,6 +914,21 @@ export class LegalMatterListComponent implements OnInit {
       pollCount + 1,
       pollToken
     );
+  }
+
+  private importRefreshNotice(refreshStatus: LegalMatterImportRefreshStatus): string {
+    if (refreshStatus.status === 'provider_unavailable') {
+      return 'Court data could not be checked right now. Try again later.';
+    }
+    if (refreshStatus.status === 'not_found_after_refresh') {
+      return 'No matching court record was found after checking the provider.';
+    }
+    if (refreshStatus.status === 'refresh_timeout') {
+      return 'Court data is still being refreshed. Try again in a minute.';
+    }
+    return refreshStatus.candidate
+      ? 'Review the court match before saving.'
+      : 'We will check again shortly.';
   }
 
   private scheduleImportPoll(refreshSnapshotId: string, retryAfterSeconds: number, pollCount: number, pollToken: number): void {

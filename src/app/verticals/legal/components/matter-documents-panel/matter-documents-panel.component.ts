@@ -5,6 +5,7 @@
 import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { LucideAngularModule, LucideIconProvider, LUCIDE_ICONS, Upload } from 'lucide-angular';
 import { readableDocumentIssue } from '@shared/utils/document-issue.util';
 import { LegalMatterDocumentRole, SelectOption } from '../../models/legal-matter.model';
 import { MatterDocument } from '../../models/legal-matter-detail-view.model';
@@ -12,7 +13,14 @@ import { MatterDocument } from '../../models/legal-matter-detail-view.model';
 @Component({
   selector: 'app-matter-documents-panel',
   standalone: true,
-  imports: [FormsModule, NgClass],
+  imports: [FormsModule, NgClass, LucideAngularModule],
+  providers: [
+    {
+      provide: LUCIDE_ICONS,
+      multi: true,
+      useValue: new LucideIconProvider({ Upload }),
+    },
+  ],
   templateUrl: './matter-documents-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -31,6 +39,7 @@ export class MatterDocumentsPanelComponent {
   readonly documentToggled = output<{ documentId: string; checked: boolean }>();
   readonly roleChanged = output<{ documentId: string; role: LegalMatterDocumentRole | string }>();
   readonly saveRequested = output<void>();
+  readonly uploadRequested = output<void>();
 
   isLinked(documentId: string): boolean {
     return this.linkedDocumentIds().has(documentId);
