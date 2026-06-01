@@ -29,7 +29,7 @@
           Preparing...
         } @else if (augmenting()) {
           <lucide-icon name="loader-circle" [size]="17" class="animate-spin"></lucide-icon>
-          AI checking...
+          Checking linked material...
         } @else if (packet()) {
           <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
           Refresh note
@@ -83,20 +83,20 @@
           <div class="mt-4 flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
             <lucide-icon name="loader-circle" [size]="17" class="mt-0.5 animate-spin text-sky-700"></lucide-icon>
             <div>
-              <p class="font-extrabold">AI is checking linked orders</p>
-              <p class="mt-1 font-semibold text-sky-800">The court-record checklist is available now. The note will refresh when sourced AI analysis finishes.</p>
+              <p class="font-extrabold">Checking linked orders</p>
+              <p class="mt-1 font-semibold text-sky-800">The court-record checklist is available now. The note will refresh when the linked material check finishes.</p>
             </div>
           </div>
         }
 
         @if (currentBrief.needsOrderPdf) {
           <div class="mt-4 rounded-lg border border-dashed border-sky-200 bg-sky-50 p-4">
-            <p class="text-sm font-extrabold text-sky-950">Link a court order PDF to get AI-powered hearing preparation.</p>
+            <p class="text-sm font-extrabold text-sky-950">Link a court order PDF to get source-backed hearing preparation.</p>
             <p class="mt-1 text-sm font-semibold text-sky-800">Upload the latest order in Documents, or download it from Orders above and link it to this matter.</p>
           </div>
         } @else if (currentBrief.aiUnavailable && !augmenting()) {
           <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
-            <p class="text-sm font-extrabold text-amber-950">AI analysis unavailable for this preparation.</p>
+            <p class="text-sm font-extrabold text-amber-950">Preparation detail is limited.</p>
             <p class="mt-1 text-sm font-semibold text-amber-800">The checklist below is based on court record, checked directions, and your notes.</p>
           </div>
         }
@@ -291,7 +291,7 @@
         <p class="text-sm font-bold text-slate-950">No preparation note yet</p>
         <p class="mt-1 text-sm text-slate-700">Click Prepare note to build a short, source-backed hearing note from linked orders, court activity, checked directions, and your notes.</p>
         @if (readyOrderDocumentCount() === 0) {
-          <p class="mt-2 text-sm font-semibold text-amber-800">Linked order PDFs are still processing. Try again after File Processing marks them processed.</p>
+          <p class="mt-2 text-sm font-semibold text-amber-800">Linked order PDFs are still being prepared. Try again after order text is ready.</p>
         }
       </div>
     }

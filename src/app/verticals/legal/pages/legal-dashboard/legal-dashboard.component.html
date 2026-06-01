@@ -45,7 +45,7 @@
     <section class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-10 text-center">
       <lucide-icon name="circle-alert" [size]="34" class="text-rose-700 mx-auto mb-3"></lucide-icon>
       <h2 class="text-lg font-extrabold text-rose-950">Could not load the morning brief.</h2>
-      <p class="text-sm text-rose-800 mt-1">{{ error() || 'Please retry once the Business Service is reachable.' }}</p>
+      <p class="text-sm text-rose-800 mt-1">{{ error() || 'Please retry once the workspace connection is restored.' }}</p>
       <button class="btn-primary btn-md mt-5" type="button" (click)="loadDashboardSummary()">Retry</button>
     </section>
   } @else if (!hasMatters()) {

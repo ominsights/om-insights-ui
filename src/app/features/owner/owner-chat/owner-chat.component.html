@@ -307,7 +307,7 @@
                       <p class="whitespace-pre-wrap text-[15px] leading-snug">{{ message.content }}</p>
                     } @else if (message.isError && hasLaterAssistantSuccess(message)) {
                       <div class="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                        Previous attempt failed before Ask AI recovered. The later response in this chat is the current result.
+                        Earlier attempt skipped. The latest answer is shown below.
                       </div>
                     } @else {
                       <div class="group/msg">

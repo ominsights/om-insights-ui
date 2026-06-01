@@ -247,7 +247,7 @@ export class BusinessWorkspaceComponent implements OnInit {
       : undefined;
 
     if (status === 0) {
-      return 'Business Service is unreachable. Keep this page open and retry once the connection is restored.';
+      return 'Workspace is temporarily unavailable. Keep this page open and retry once the connection is restored.';
     }
     return 'Workspace details could not be refreshed. Retry before making changes.';
   }

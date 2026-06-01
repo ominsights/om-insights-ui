@@ -32,6 +32,7 @@ import {
   LegalMatterIntelligenceStatus,
 } from '../../models/legal-matter.model';
 import { legalSourceDisplayLabel, legalSourceDisplayLabels } from '../../presentation';
+import { legalNoticeCode, legalNoticeMessage } from '../../utils/legal-user-notices';
 
 interface LawyerCheck {
   title: string;
@@ -149,7 +150,7 @@ export class MatterIntelligenceBriefComponent {
     this.hasInitialImportSettling() ||
     this.refresh()?.brief_source_status === 'evidence_pending' ||
     (this.brief()?.warnings ?? []).some(warning =>
-      this.warningCode(warning) === 'LEGAL_SUMMARY_DELTA_DOCUMENT_EVIDENCE_NOT_COVERED'
+      this.noticeCode(warning) === 'LEGAL_SUMMARY_DELTA_DOCUMENT_EVIDENCE_NOT_COVERED'
     )
   );
   readonly changeLog = computed(() => this.brief()?.change_log ?? []);
@@ -225,8 +226,8 @@ export class MatterIntelligenceBriefComponent {
   readonly warningMessages = computed(() => {
     const topMessage = this.topTrustNotice();
     return (this.brief()?.warnings ?? [])
-      .filter(warning => !(this.status()?.refresh_failure_reason && this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE'))
-      .map(warning => this.warningMessage(warning))
+      .filter(warning => !(this.status()?.refresh_failure_notice && this.noticeCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE'))
+      .map(warning => this.noticeMessage(warning))
       .filter(message => message && message !== topMessage)
       .slice(0, 2);
   });
@@ -234,11 +235,11 @@ export class MatterIntelligenceBriefComponent {
     if (this.isRefreshInProgress()) {
       return '';
     }
-    if (this.status()?.refresh_failure_reason) {
-      return 'The existing brief is still available. The latest refresh could not safely read changed source material, so try again before relying on the update.';
+    if (this.status()?.refresh_failure_notice) {
+      return 'The existing brief is still available. The latest update could not be included. Try again.';
     }
-    const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.warningCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
-    if (staleWarning) return this.warningMessage(staleWarning);
+    const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.noticeCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
+    if (staleWarning) return this.noticeMessage(staleWarning);
     if (this.hasCourtRecordDelta()) {
       return 'Court record changed after this brief. Update before relying on this memo.';
     }
@@ -427,7 +428,7 @@ export class MatterIntelligenceBriefComponent {
       return 'The checked court record and linked files are being shaped into a lawyer-readable brief.';
     }
     if (runStatus === 'failed') {
-      return this.status()?.failure_reason || 'Check the matter material and try again.';
+      return this.noticeMessage(this.status()?.failure_notice) || 'Check the matter material and try again.';
     }
     return 'Import the matter and link available pleadings, orders, or notes to make this section useful.';
   }
@@ -486,15 +487,12 @@ export class MatterIntelligenceBriefComponent {
     return [authority.provider, authority.source_label].map(value => this.cleanText(value)).filter(Boolean).join(' · ');
   }
 
-  warningMessage(warning: Record<string, unknown>): string {
-    if (this.warningCode(warning) === 'LEGAL_SUMMARY_DELTA_DOCUMENT_EVIDENCE_NOT_COVERED') {
-      return 'One linked document is not searchable yet, so it was not used in this refresh.';
-    }
-    return this.cleanText(warning['message'] || warning['detail'] || warning['code'] || 'Review before relying.');
+  noticeMessage(notice: unknown): string {
+    return legalNoticeMessage(notice);
   }
 
-  warningCode(warning: Record<string, unknown>): string {
-    return this.cleanText(warning['code']);
+  noticeCode(notice: unknown): string {
+    return legalNoticeCode(notice);
   }
 
   severityLabel(severity: string | null | undefined): string {
