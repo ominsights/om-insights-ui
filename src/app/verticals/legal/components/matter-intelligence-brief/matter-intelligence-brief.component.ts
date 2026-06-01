@@ -128,13 +128,13 @@ export class MatterIntelligenceBriefComponent {
   readonly showRefreshControl = computed(() => !this.loading() && (this.canRefresh() || this.isRefreshInProgress()));
   readonly showActionHeader = computed(() => {
     const isFirstBriefPending = this.embedded() && !this.brief() && this.isRefreshInProgress();
-    return !isFirstBriefPending && (
-      !this.embedded()
-      || this.hasUpdateWaiting()
-      || this.showRefreshControl()
-      || this.showResearchRefreshOption()
-    );
+    return !isFirstBriefPending && !this.embedded();
   });
+  readonly showInlineActions = computed(() =>
+    this.embedded()
+    && !this.loading()
+    && (this.hasUpdateWaiting() || this.showRefreshControl() || this.showResearchRefreshOption())
+  );
   readonly hasCourtRecordDelta = computed(() => {
     const refresh = this.refresh();
     return refresh?.brief_source_status === 'refresh_required' && (refresh?.court_signal_count ?? 0) > 0;
@@ -262,7 +262,7 @@ export class MatterIntelligenceBriefComponent {
   readonly warningMessages = computed(() => {
     const topMessage = this.topTrustNotice();
     return (this.brief()?.warnings ?? [])
-      .filter(warning => !(this.status()?.refresh_failure_notice && this.noticeCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE'))
+      .filter(warning => !this.isQuietBriefNoticeCode(this.noticeCode(warning)))
       .map(warning => this.noticeMessage(warning))
       .filter(message => message && message !== topMessage)
       .slice(0, 2);
@@ -274,11 +274,6 @@ export class MatterIntelligenceBriefComponent {
     if (this.status()?.refresh_failure_notice) {
       return 'The existing brief is still available. The latest update could not be included. Try again.';
     }
-    const staleWarning = (this.brief()?.warnings ?? []).find(warning => this.noticeCode(warning) === 'LEGAL_MATTER_SUMMARY_STALE');
-    if (staleWarning) return this.noticeMessage(staleWarning);
-    if (this.hasCourtRecordDelta()) {
-      return 'Court record changed after this brief. Update to include the latest checked record.';
-    }
     if (this.hasInitialImportMaterialReady()) {
       return 'Imported court order text is ready to add to this brief.';
     }
@@ -286,25 +281,7 @@ export class MatterIntelligenceBriefComponent {
       return 'Imported court material is still being incorporated into this matter.';
     }
     if (this.hasPendingDocumentEvidence()) {
-      return 'Linked document text is not available yet. Refresh after document processing finishes.';
-    }
-    const refresh = this.refresh();
-    const primaryChange = refresh?.source_delta_summary?.primary_change_type;
-    if (primaryChange === 'processing_enriched') {
-      return 'Linked document text is now available. Refresh to include it.';
-    }
-    if (primaryChange === 'source_removed') {
-      return 'Checked material changed after this brief. Update available.';
-    }
-    if (
-      (primaryChange === 'source_added' || primaryChange === 'content_changed')
-      && (refresh?.source_change_types ?? []).includes('hearing_outcome')
-    ) {
-      return 'A hearing outcome was logged after this brief. Update available.';
-    }
-    if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
-      return this.cleanSourceDeltaHeadline(refresh?.source_delta_summary?.headline)
-        || 'Checked material changed after this brief. Update available.';
+      return 'Linked document text is not available yet. Refresh after document text is ready.';
     }
     return '';
   });
@@ -343,9 +320,7 @@ export class MatterIntelligenceBriefComponent {
         || 'Document text pending';
     }
     if (refresh.brief_source_status === 'refresh_available' || refresh.brief_source_status === 'refresh_required') {
-      const headline = this.cleanSourceDeltaHeadline(refresh.source_delta_summary?.headline);
-      if (headline && headline !== 'Brief is current.') return headline;
-      return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'source change') || 'Brief source changed';
+      return 'Update available';
     }
     return 'Brief current';
   }
@@ -364,10 +339,8 @@ export class MatterIntelligenceBriefComponent {
 
   updateWaitingButtonLabel(): string {
     if (this.isRefreshInProgress()) return 'Updating brief';
-    const prefix = this.hasPendingDocumentEvidence() && !this.hasInitialImportMaterialReady()
-      ? 'Retry brief: '
-      : 'Update brief: ';
-    return `${this.canRefresh() ? prefix : 'Brief update: '}${this.refreshLabel()}`;
+    if (this.hasPendingDocumentEvidence() && !this.hasInitialImportMaterialReady()) return 'Retry brief';
+    return 'Update brief';
   }
 
   summaryStateLabel(): string {
@@ -440,10 +413,6 @@ export class MatterIntelligenceBriefComponent {
     if (value === 'lawyer_note') return 'Lawyer note';
     if (value === 'indian_kanoon_authority') return 'Authority';
     return value ? value.replace(/_/g, ' ') : 'Source';
-  }
-
-  private cleanSourceDeltaHeadline(value: string | null | undefined): string {
-    return this.cleanText(value).replace(/\s+Refresh\s+before\s+\w+\.?$/i, ' Update available.');
   }
 
   emptyStateText(): string {
@@ -549,39 +518,54 @@ export class MatterIntelligenceBriefComponent {
 
   refreshChipClass(): string {
     const refresh = this.refresh();
-    if (this.hasCourtRecordDelta()) return 'border-amber-200 bg-amber-50 text-amber-800';
+    if (this.hasCourtRecordDelta()) return 'border-slate-200 bg-white text-slate-700';
     if (this.hasInitialImportMaterialReady()) return 'border-teal-200 bg-teal-50 text-teal-800';
     if (this.hasInitialImportSettling()) return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.research_recommendation?.show_option && !this.hasUpdateWaiting()) return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.brief_source_status === 'evidence_pending') return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
-      return 'border-indigo-200 bg-indigo-50 text-indigo-800';
+      return 'border-slate-200 bg-white text-slate-700';
     }
     return 'border-slate-200 bg-slate-50 text-slate-700';
+  }
+
+  private isQuietBriefNoticeCode(code: string): boolean {
+    return [
+      'LEGAL_MATTER_SUMMARY_STALE',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_UNAVAILABLE',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_EMPTY',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_FAILED',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_NO_AUTHORITIES',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_NOT_INCLUDED',
+    ].includes(code);
   }
 
   topTrustNoticeClass(): string {
     if (this.hasInitialImportMaterialReady()) return 'border-teal-200 bg-teal-50';
     if (this.hasInitialImportSettling()) return 'border-sky-200 bg-sky-50';
-    return 'border-amber-200 bg-amber-50';
+    if (this.hasPendingDocumentEvidence()) return 'border-sky-200 bg-sky-50';
+    return 'border-slate-200 bg-slate-50';
   }
 
   topTrustNoticeIcon(): string {
     if (this.hasInitialImportMaterialReady()) return 'file-text';
     if (this.hasInitialImportSettling()) return 'clock';
-    return 'triangle-alert';
+    if (this.hasPendingDocumentEvidence()) return 'clock';
+    return 'refresh-cw';
   }
 
   topTrustNoticeIconClass(): string {
     if (this.hasInitialImportMaterialReady()) return 'text-teal-700';
     if (this.hasInitialImportSettling()) return 'text-sky-700';
-    return 'text-amber-700';
+    if (this.hasPendingDocumentEvidence()) return 'text-sky-700';
+    return 'text-slate-600';
   }
 
   topTrustNoticeTextClass(): string {
     if (this.hasInitialImportMaterialReady()) return 'text-teal-950';
     if (this.hasInitialImportSettling()) return 'text-sky-950';
-    return 'text-amber-950';
+    if (this.hasPendingDocumentEvidence()) return 'text-sky-950';
+    return 'text-slate-700';
   }
 
   onRefresh(includeResearch = false): void {
