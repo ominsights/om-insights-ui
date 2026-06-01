@@ -67,7 +67,14 @@ export type LegalMatterIntelligenceRefreshMode =
   | 'no_new_sources'
   | 'initial_retry_required'
   | 'delta_aware_refresh';
-export type LegalBriefSourceStatus = 'clean' | 'refresh_available' | 'refresh_required' | 'evidence_pending' | string;
+export type LegalBriefSourceStatus =
+  | 'clean'
+  | 'refresh_available'
+  | 'refresh_required'
+  | 'evidence_pending'
+  | 'initial_import_settling'
+  | 'initial_import_material_ready'
+  | string;
 export type LegalRepresentationSide = 'petitioner' | 'respondent';
 export type LegalRepresentationSelectionMode = 'single' | 'multiple' | 'all_on_side';
 export type LegalRepresentationStatus = 'confirmed' | 'needs_review';

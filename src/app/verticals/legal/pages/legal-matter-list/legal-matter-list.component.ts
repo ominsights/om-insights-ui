@@ -755,13 +755,33 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   hasMatterIntelligenceAttention(matter: LegalMatter): boolean {
-    return ['refresh_available', 'refresh_required', 'evidence_pending'].includes(matter.brief_source_status ?? '')
+    return [
+      'refresh_available',
+      'refresh_required',
+      'evidence_pending',
+      'initial_import_settling',
+      'initial_import_material_ready',
+    ].includes(matter.brief_source_status ?? '')
       || (matter.pending_brief_source_delta_count ?? 0) > 0;
   }
 
   matterIntelligenceBadge(matter: LegalMatter): MatterIntelligenceBadge | null {
     const pendingCount = matter.pending_brief_source_delta_count ?? 0;
     if (this.hasMatterIntelligenceAttention(matter)) {
+      if (matter.brief_source_status === 'initial_import_settling') {
+        return {
+          icon: 'clock',
+          label: 'Import material settling',
+          className: 'border-sky-200 bg-sky-50 text-sky-800',
+        };
+      }
+      if (matter.brief_source_status === 'initial_import_material_ready') {
+        return {
+          icon: 'check',
+          label: 'Imported court material ready',
+          className: 'border-teal-200 bg-teal-50 text-teal-800',
+        };
+      }
       if (matter.brief_source_status === 'evidence_pending') {
         return {
           icon: 'clock',

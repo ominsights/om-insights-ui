@@ -105,10 +105,10 @@
     @if (brief(); as intelligence) {
       <div class="space-y-5 p-4 sm:p-5">
         @if (topTrustNotice()) {
-          <section class="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <section class="rounded-lg border p-3" [ngClass]="topTrustNoticeClass()">
             <div class="flex items-start gap-3">
-              <lucide-icon name="triangle-alert" [size]="17" class="mt-0.5 shrink-0 text-amber-700"></lucide-icon>
-              <p class="break-words text-sm font-bold leading-6 text-amber-950">{{ topTrustNotice() }}</p>
+              <lucide-icon [name]="topTrustNoticeIcon()" [size]="17" class="mt-0.5 shrink-0" [ngClass]="topTrustNoticeIconClass()"></lucide-icon>
+              <p class="break-words text-sm font-bold leading-6" [ngClass]="topTrustNoticeTextClass()">{{ topTrustNotice() }}</p>
             </div>
           </section>
         }

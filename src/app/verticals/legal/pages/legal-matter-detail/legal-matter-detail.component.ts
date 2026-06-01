@@ -589,6 +589,12 @@ export class LegalMatterDetailComponent implements OnInit {
     if (this.isActiveMatterIntelligenceRefreshStatus(refresh?.refresh_status)) {
       return 'Brief refresh pending';
     }
+    if (sourceStatus === 'initial_import_settling') {
+      return 'Import material settling';
+    }
+    if (sourceStatus === 'initial_import_material_ready') {
+      return 'Imported court material ready';
+    }
     if (sourceStatus === 'evidence_pending') {
       return 'Document text pending';
     }
@@ -621,7 +627,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (Number.isNaN(generatedMs)) return false;
     const matter = this.matter();
     const hasMatterSourceDelta =
-      ['refresh_available', 'refresh_required', 'evidence_pending'].includes(matter?.brief_source_status ?? '') ||
+      ['refresh_available', 'refresh_required', 'evidence_pending', 'initial_import_material_ready'].includes(matter?.brief_source_status ?? '') ||
       Number(matter?.pending_brief_source_delta_count || 0) > 0;
     const timeline = this.timeline();
     const obligations = this.obligations();
@@ -1220,9 +1226,13 @@ export class LegalMatterDetailComponent implements OnInit {
         const status = response.status.run_status;
         const refresh = response.refresh;
         if (status === 'queued' || status === 'pending' || this.isActiveMatterIntelligenceRefreshStatus(refresh.refresh_status)) {
+          const isInitialImportMaterialReady = refresh.brief_source_status === 'initial_import_material_ready'
+            || refresh.source_delta_summary?.primary_change_type === 'initial_import_material_ready';
           this.toast.info({
             title: 'Brief refresh started',
-            message: event.includeResearch
+            message: isInitialImportMaterialReady
+              ? 'Imported court material will be included when the brief update completes.'
+              : event.includeResearch
               ? 'Matter intelligence will update after the research-backed refresh completes.'
               : 'Matter intelligence will update when the source-backed refresh completes.',
           });
