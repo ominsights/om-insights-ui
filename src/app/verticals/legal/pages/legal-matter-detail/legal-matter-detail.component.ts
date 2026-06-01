@@ -3166,10 +3166,9 @@ export class LegalMatterDetailComponent implements OnInit {
     if (!event.hearing_note || !event.event_id) {
       return [];
     }
-    const hiddenText = [
-      event.hearing_note,
-      ...this.timelineVisibleNoteDirections(event),
-    ].map(value => normalizeTimelineText(value)).filter(Boolean);
+    const hiddenText = this.timelineVisibleNoteDirections(event)
+      .map(value => normalizeTimelineText(value))
+      .filter(Boolean);
     const seen = new Set<string>();
     return this.timelineObligations(event)
       .filter(obligation => obligation.source_event_id === event.event_id)
@@ -3217,7 +3216,6 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelineVisibleNoteDirections(event: LegalTimelineEvent): string[] {
-    const noteText = normalizeTimelineText(event.hearing_note);
     const seen = new Set<string>();
     return (event.note_directions ?? [])
       .map(direction => String(direction || '').trim())
@@ -3227,7 +3225,7 @@ export class LegalMatterDetailComponent implements OnInit {
           return false;
         }
         seen.add(normalized);
-        return !noteText || (normalized !== noteText && !noteText.includes(normalized) && !normalized.includes(noteText));
+        return true;
       });
   }
 
