@@ -58,22 +58,37 @@ export class MatterDocumentsPanelComponent {
     return ['processed', 'completed', 'ready', 'indexed', 'available'].includes(status);
   }
 
+  isProcessing(document: MatterDocument): boolean {
+    const status = String(document.status || '').trim().toLowerCase();
+    return ['uploaded', 'processing', 'queued', 'pending'].includes(status);
+  }
+
+  isFailed(document: MatterDocument): boolean {
+    const status = String(document.status || '').trim().toLowerCase();
+    return ['failed', 'error'].includes(status);
+  }
+
   statusLabel(document: MatterDocument): string {
-    const normalized = String(document.status || '').trim().toLowerCase();
     if (this.isReady(document)) return 'Text available';
-    if (['uploaded', 'processing', 'queued', 'pending'].includes(normalized)) return 'Processing';
-    if (['failed', 'error'].includes(normalized)) return 'Text unavailable';
+    if (this.isProcessing(document)) return 'Processing';
+    if (this.isFailed(document)) return 'Text unavailable';
     return 'Unknown';
   }
 
   statusClass(document: MatterDocument): string {
-    const normalized = String(document.status || '').trim().toLowerCase();
     if (this.isReady(document)) return 'border-sky-100 bg-sky-50 text-sky-700';
-    if (['uploaded', 'processing', 'queued', 'pending'].includes(normalized)) return 'border-sky-100 bg-sky-50 text-sky-700';
+    if (this.isProcessing(document)) return 'border-sky-100 bg-sky-50 text-sky-700';
+    if (!this.isFailed(document)) return 'border-slate-100 bg-slate-50 text-slate-700';
     return 'border-rose-100 bg-rose-50 text-rose-700';
   }
 
   issueLabel(document: MatterDocument): string {
+    if (this.isProcessing(document)) {
+      return 'Document text is being prepared. It can be linked after processing finishes.';
+    }
+    if (!this.isFailed(document)) {
+      return 'Document text is not available yet.';
+    }
     return readableDocumentIssue(document.processingError, document.name);
   }
 

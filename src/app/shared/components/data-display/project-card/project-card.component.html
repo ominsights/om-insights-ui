@@ -100,7 +100,9 @@
                     </span>
                   </p>
                   @if (!isDocumentReady(doc)) {
-                    <p class="mt-1 text-xs font-medium text-rose-700">{{ documentAttentionMessage(doc) }}</p>
+                    <p [class]="'mt-1 text-xs font-medium ' + (isDocumentFailed(doc) ? 'text-rose-700' : isDocumentProcessing(doc) ? 'text-sky-700' : 'text-slate-600')">
+                      {{ documentAttentionMessage(doc) }}
+                    </p>
                   }
                 </div>
                 <div class="flex flex-shrink-0 items-center gap-1 opacity-100">
