@@ -348,7 +348,7 @@
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                       <span class="inline-flex items-center gap-1 font-medium text-gray-500">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 010 5.656l-2 2a4 4 0 01-5.656-5.656l1.172-1.172m5.484-1.828a4 4 0 010-5.656l2-2a4 4 0 015.656 5.656l-1.172 1.172"/></svg>
-                        Sources
+                        Sources used
                       </span>
                       @for (source of getMessageSources(message).slice(0, 4); track (source.tool + source.label + (source.locator || ''))) {
                         <span class="px-2 py-0.5 bg-white rounded-md border border-gray-200 text-gray-600 shadow-sm">
@@ -372,7 +372,7 @@
                   </p>
                 }
                 @if (message.role === 'assistant' && shouldShowScopeNudge(message)) {
-                  <p class="mt-2 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                  <p class="mt-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-600">
                     Select a document, record, or workspace search for source-backed answers.
                   </p>
                 }

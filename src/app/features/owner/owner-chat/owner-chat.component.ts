@@ -2468,7 +2468,16 @@ export class OwnerChatComponent implements OnInit, AfterViewChecked {
 
   formatSourceLabel(source: { label?: string; locator?: string | null }): string {
     const label = source.label || 'Source';
-    return source.locator ? `${label} - ${source.locator}` : label;
+    const locator = String(source.locator || '').trim();
+    if (!locator || this.isTechnicalSourceLocator(locator)) {
+      return label;
+    }
+    return `${label} - ${locator}`;
+  }
+
+  private isTechnicalSourceLocator(locator: string): boolean {
+    return /^[a-f0-9-]{24,}$/i.test(locator)
+      || /^(chunk|doc|document|source|run|job|snapshot)[_:]/i.test(locator);
   }
 
   /**

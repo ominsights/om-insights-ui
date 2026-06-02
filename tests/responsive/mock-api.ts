@@ -688,9 +688,9 @@ function queryResponse(data: MockData, requestPayload: Record<string, any> = {})
       schema_version: 'query_response.v1',
       request_id: 'req_responsive_mock',
       trace_id: 'trace_responsive_mock',
-      session_id: requestPayload.session_id || (requestPayload.client_session_id ? 'session_responsive_mock' : undefined),
+      session_id: requestPayload['session_id'] || (requestPayload['client_session_id'] ? 'session_responsive_mock' : undefined),
       active_context: activeContext,
-      scope_revision: activeContext?.revision ?? 0,
+      scope_revision: activeContext?.['revision'] ?? 0,
       response: data.longAnswer,
       response_mode: 'detailed',
       tools_used: ['document_evidence_synthesizer'],
@@ -717,7 +717,7 @@ function queryResponse(data: MockData, requestPayload: Record<string, any> = {})
 }
 
 function activeContextFromRequest(requestPayload: Record<string, any>): Record<string, any> {
-  const selected = requestPayload.selected_context || {};
+  const selected = requestPayload['selected_context'] || {};
   const mode = selected.mode || 'general';
   if (selected.action === 'clear') {
     return {

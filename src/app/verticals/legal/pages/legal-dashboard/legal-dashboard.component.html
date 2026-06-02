@@ -1,7 +1,7 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
   <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-5">
     <div>
-      <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">Legal matters</p>
+      <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Legal matters</p>
       <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">What is in checked records?</h1>
       <p class="text-sm text-gray-500 mt-1">Listed dates, checked review items, and evidence shortcuts for the practice day.</p>
     </div>
@@ -49,9 +49,9 @@
       <button class="btn-primary btn-md mt-5" type="button" (click)="loadDashboardSummary()">Retry</button>
     </section>
   } @else if (!hasMatters()) {
-    <section class="rounded-lg border-2 border-dashed border-emerald-200 bg-emerald-50/60 px-4 py-12 text-center">
+    <section class="rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 px-4 py-12 text-center">
       <div class="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center mx-auto mb-4">
-        <lucide-icon name="scale" [size]="34" class="text-emerald-600"></lucide-icon>
+        <lucide-icon name="scale" [size]="34" class="text-slate-600"></lucide-icon>
       </div>
       <h2 class="text-xl font-extrabold text-gray-900">Your legal workspace is set up.</h2>
       <p class="text-sm text-gray-600 mt-2 max-w-xl mx-auto">
@@ -68,6 +68,12 @@
       </div>
     </section>
   } @else {
+    <app-week-calendar-strip
+      [summary]="summary()"
+      [activeDate]="selectedWeekDate()"
+      (selectedDate)="selectedWeekDate.set($event)"
+    />
+
     <section class="rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden mb-4">
       <div class="h-1" [ngClass]="priorityAccentClass(nextPriority().tone)"></div>
       <div class="p-4 sm:p-5" [ngClass]="priorityBriefClass(nextPriority().tone)">
@@ -96,9 +102,9 @@
           </div>
           <div class="grid grid-cols-2 sm:flex gap-2 lg:justify-end lg:min-w-max">
             @if (nextPriority().matterId; as priorityMatterId) {
-              <a [routerLink]="['/my/business/vertical/legal/matters', priorityMatterId]" class="btn-primary btn-sm col-span-2 sm:col-span-1 sm:w-auto justify-center">
+              <a [routerLink]="['/my/business/vertical/legal/matters', priorityMatterId, 'brief']" class="btn-primary btn-sm col-span-2 sm:col-span-1 sm:w-auto justify-center">
                 <lucide-icon name="arrow-right" [size]="18"></lucide-icon>
-                {{ nextPriority().actionLabel || 'Open matter' }}
+                Court brief
               </a>
             } @else {
               <a routerLink="/my/business/vertical/legal/matters" class="btn-primary btn-sm col-span-2 sm:col-span-1 sm:w-auto justify-center">
@@ -198,10 +204,7 @@
         @if (upcomingHearings().length) {
           <div class="space-y-2">
             @for (matter of upcomingHearings(); track matter.matter_id) {
-              <a
-                class="block rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 hover:bg-white hover:border-gray-300 transition"
-                [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id]"
-              >
+              <article class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 transition hover:border-gray-300 hover:bg-white">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
                     <p class="font-bold text-gray-950 leading-snug line-clamp-2 break-words" [title]="matter.title">{{ matter.title }}</p>
@@ -215,7 +218,18 @@
                     <p class="text-xs text-gray-500">{{ matter.lifecycle_state || matter.status || 'active' }}</p>
                   </div>
                 </div>
-              </a>
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <a class="btn-primary btn-sm" [routerLink]="['/my/business/vertical/legal/matters', matter.matter_id, 'brief']">
+                    <lucide-icon name="arrow-right" [size]="16"></lucide-icon>
+                    Court brief
+                  </a>
+                  @if (isTodayMatter(matter)) {
+                    <button class="btn-secondary btn-sm" type="button" (click)="openQuickCapture(matter)">
+                      Capture outcome
+                    </button>
+                  }
+                </div>
+              </article>
             }
           </div>
         } @else {
@@ -252,3 +266,13 @@
     </div>
   }
 </div>
+
+@if (quickCaptureMatter(); as captureMatter) {
+  <app-quick-capture-sheet
+    [open]="true"
+    [matterTitle]="captureMatter.title"
+    [saving]="store.isLoggingHearing()"
+    (closed)="closeQuickCapture()"
+    (saved)="saveQuickCapture($event)"
+  />
+}

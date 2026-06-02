@@ -24,6 +24,11 @@ export const LEGAL_ROUTES: Routes = [
         title: 'Legal Matters | OmInsights',
       },
       {
+        path: 'matters/:matterId/brief',
+        loadComponent: () => import('./pages/legal-court-day-brief/legal-court-day-brief.component').then(m => m.LegalCourtDayBriefComponent),
+        title: 'Court Brief | OmInsights',
+      },
+      {
         path: 'matters/:matterId',
         loadComponent: () => import('./pages/legal-matter-detail/legal-matter-detail.component').then(m => m.LegalMatterDetailComponent),
         title: 'Matter Detail | OmInsights',
