@@ -156,7 +156,6 @@ export class MatterIntelligenceBriefComponent {
     this.refresh()?.source_delta_summary?.primary_change_type === 'initial_import_material_ready'
   );
   readonly hasPendingDocumentEvidence = computed(() =>
-    this.hasInitialImportSettling() ||
     this.refresh()?.brief_source_status === 'evidence_pending' ||
     (this.brief()?.warnings ?? []).some(warning =>
       this.noticeCode(warning) === 'LEGAL_SUMMARY_DELTA_DOCUMENT_EVIDENCE_NOT_COVERED'
@@ -274,12 +273,6 @@ export class MatterIntelligenceBriefComponent {
     if (this.status()?.refresh_failure_notice) {
       return 'The existing brief is still available. The latest update could not be included. Try again.';
     }
-    if (this.hasInitialImportMaterialReady()) {
-      return 'Imported court order text is ready to add to this brief.';
-    }
-    if (this.hasInitialImportSettling()) {
-      return 'Imported court material is still being incorporated into this matter.';
-    }
     if (this.hasPendingDocumentEvidence()) {
       return 'Linked document text is not available yet. Refresh after document text is ready.';
     }
@@ -310,10 +303,10 @@ export class MatterIntelligenceBriefComponent {
       return this.countLabel(refresh.court_signal_count || refresh.reviewable_source_delta_count, 'new court signal') || 'Court record changed';
     }
     if (this.hasInitialImportMaterialReady()) {
-      return 'Imported court material ready';
+      return 'Update available';
     }
     if (this.hasInitialImportSettling()) {
-      return 'Import material settling';
+      return 'Checking material';
     }
     if (this.hasPendingDocumentEvidence()) {
       return this.countLabel(refresh.reviewable_source_delta_count || refresh.source_delta_count, 'document waiting for searchable text')
@@ -330,8 +323,8 @@ export class MatterIntelligenceBriefComponent {
     const refresh = this.refresh();
     if (refresh?.refresh_mode === 'initial_retry_required') return 'Retry brief';
     if (this.hasCourtRecordDelta()) return 'Update brief with latest court record';
-    if (this.hasInitialImportMaterialReady()) return 'Update brief with imported court material';
-    if (this.hasInitialImportSettling()) return 'Waiting for imported court material';
+    if (this.hasInitialImportMaterialReady()) return 'Update brief';
+    if (this.hasInitialImportSettling()) return 'Checking material';
     if (this.hasPendingDocumentEvidence()) return 'Retry missing document text';
     if (this.hasUpdateWaiting()) return 'Update brief';
     return 'Refresh brief';
@@ -519,8 +512,6 @@ export class MatterIntelligenceBriefComponent {
   refreshChipClass(): string {
     const refresh = this.refresh();
     if (this.hasCourtRecordDelta()) return 'border-slate-200 bg-white text-slate-700';
-    if (this.hasInitialImportMaterialReady()) return 'border-teal-200 bg-teal-50 text-teal-800';
-    if (this.hasInitialImportSettling()) return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.research_recommendation?.show_option && !this.hasUpdateWaiting()) return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.brief_source_status === 'evidence_pending') return 'border-sky-200 bg-sky-50 text-sky-800';
     if (refresh?.brief_source_status === 'refresh_available' || refresh?.brief_source_status === 'refresh_required') {
@@ -541,29 +532,21 @@ export class MatterIntelligenceBriefComponent {
   }
 
   topTrustNoticeClass(): string {
-    if (this.hasInitialImportMaterialReady()) return 'border-teal-200 bg-teal-50';
-    if (this.hasInitialImportSettling()) return 'border-sky-200 bg-sky-50';
     if (this.hasPendingDocumentEvidence()) return 'border-sky-200 bg-sky-50';
     return 'border-slate-200 bg-slate-50';
   }
 
   topTrustNoticeIcon(): string {
-    if (this.hasInitialImportMaterialReady()) return 'file-text';
-    if (this.hasInitialImportSettling()) return 'clock';
     if (this.hasPendingDocumentEvidence()) return 'clock';
     return 'refresh-cw';
   }
 
   topTrustNoticeIconClass(): string {
-    if (this.hasInitialImportMaterialReady()) return 'text-teal-700';
-    if (this.hasInitialImportSettling()) return 'text-sky-700';
     if (this.hasPendingDocumentEvidence()) return 'text-sky-700';
     return 'text-slate-600';
   }
 
   topTrustNoticeTextClass(): string {
-    if (this.hasInitialImportMaterialReady()) return 'text-teal-950';
-    if (this.hasInitialImportSettling()) return 'text-sky-950';
     if (this.hasPendingDocumentEvidence()) return 'text-sky-950';
     return 'text-slate-700';
   }
