@@ -58,6 +58,8 @@ import {
   LegalMatter,
   LegalMatterDocumentLink,
   LegalMatterDocumentRole,
+  LegalMatterPrimaryAction,
+  LegalMatterDetailTab,
   LegalMatterFormPayload,
   LegalObligation,
   LegalReadinessPacket,
@@ -95,8 +97,9 @@ import {
 import { newLegalClientRequestId } from '../../utils/legal-client-request-id.util';
 import { buildLegalCourtOrderRecords, legalSourceDisplayLabel, type ReadinessDisplayOptions } from '../../presentation';
 import { buildLegalTimelineNarrative, normalizeTimelineText } from '../../presentation/legal-timeline-display.util';
+import { isLegalMatterDetailTab, legalMatterPrimaryActionIcon } from '../../presentation/legal-matter-detail-presentation.util';
 
-type MatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
+type MatterDetailTab = LegalMatterDetailTab;
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
 type LegalMatterUploadContext =
   | { kind: 'matter'; role: LegalMatterDocumentRole }
@@ -229,6 +232,8 @@ export class LegalMatterDetailComponent implements OnInit {
 
   readonly isEditing = signal(false);
   readonly activeTab = signal<MatterDetailTab>('overview');
+  private readonly hasExplicitTabSelection = signal(false);
+  private readonly hasAppliedMatterDefaultTab = signal(false);
   readonly detailLoadError = signal<string | null>(null);
   readonly showDeleteConfirm = signal(false);
   readonly showHearingCapture = signal(false);
@@ -535,6 +540,19 @@ export class LegalMatterDetailComponent implements OnInit {
     this.obligations().filter(obligation => this.canReviewObligation(obligation)).length
   );
   readonly dismissedObligationCount = computed(() => this.dismissedObligations().length);
+  readonly primaryAction = computed(() => this.matter()?.primary_action ?? null);
+  readonly showSecondaryAskAction = computed(() => this.primaryAction()?.key !== 'ask_ai');
+  readonly shouldOpenProjectDocuments = computed(() => {
+    const summary = (this.matter()?.summary_line || '').toLowerCase();
+    const actionKey = (this.primaryAction()?.key || '').toLowerCase();
+    return Boolean(
+      this.documentSearch().trim()
+      || actionKey.includes('document')
+      || actionKey.includes('order_pdf')
+      || summary.includes('document')
+      || summary.includes('pdf')
+    );
+  });
   readonly actionSentence = computed(() => {
     const matter = this.matter();
     if (!matter) return '';
@@ -939,6 +957,7 @@ export class LegalMatterDetailComponent implements OnInit {
           tap(matter => {
             this.detailLoadError.set(null);
             this.hydrateDocumentLinks(matter);
+            this.applyDefaultTabForMatter(matter);
             this.store.loadMatterWorkflows(matter.matter_id);
             this.store.loadLatestReadinessPacket(matter.matter_id);
             this.store.loadMatterIntelligence(matter.matter_id);
@@ -1006,6 +1025,7 @@ export class LegalMatterDetailComponent implements OnInit {
       tap(matter => {
         this.detailLoadError.set(null);
         this.hydrateDocumentLinks(matter);
+        this.applyDefaultTabForMatter(matter);
         this.store.loadMatterWorkflows(matter.matter_id);
         this.store.loadLatestReadinessPacket(matter.matter_id);
         this.store.loadMatterIntelligence(matter.matter_id);
@@ -1414,6 +1434,46 @@ export class LegalMatterDetailComponent implements OnInit {
         linked_documents: matter.linked_document_ids?.length ?? 0,
       },
     });
+  }
+
+  handlePrimaryAction(action: LegalMatterPrimaryAction | null): void {
+    if (!action || action.disabled) {
+      return;
+    }
+
+    const matter = this.matter();
+    if (!matter) {
+      return;
+    }
+
+    if (action.key === 'ask_ai') {
+      this.askAboutMatter();
+      return;
+    }
+    if (action.key === 'sync_court_record') {
+      this.checkForUpdates();
+      return;
+    }
+    if (action.key === 'capture_outcome') {
+      this.setTab('timeline');
+      this.openStandaloneHearingCapture();
+      return;
+    }
+    if (action.key === 'prepare_for_hearing') {
+      this.setTab('readiness');
+      return;
+    }
+    if (action.target_tab && isLegalMatterDetailTab(action.target_tab)) {
+      this.setTab(action.target_tab);
+      return;
+    }
+    if (action.route) {
+      void this.router.navigate([action.route], { queryParams: action.query_params ?? undefined });
+    }
+  }
+
+  primaryActionIcon(action: LegalMatterPrimaryAction | null): string {
+    return legalMatterPrimaryActionIcon(action);
   }
 
   refreshMatterIntelligence(event: { includeResearch?: boolean } = {}): void {
@@ -1837,6 +1897,8 @@ export class LegalMatterDetailComponent implements OnInit {
   private resetRouteState(): void {
     this.isEditing.set(false);
     this.activeTab.set('overview');
+    this.hasExplicitTabSelection.set(false);
+    this.hasAppliedMatterDefaultTab.set(false);
     this.showDeleteConfirm.set(false);
     this.showHearingCapture.set(false);
     this.showSourceSnapshot.set(false);
@@ -2978,7 +3040,10 @@ export class LegalMatterDetailComponent implements OnInit {
     return 'bg-gray-50 text-gray-600 border-gray-200';
   }
 
-  setTab(tab: MatterDetailTab): void {
+  setTab(tab: MatterDetailTab, options: { userSelected?: boolean } = { userSelected: true }): void {
+    if (options.userSelected !== false) {
+      this.hasExplicitTabSelection.set(true);
+    }
     this.activeTab.set(tab);
   }
 
@@ -2986,9 +3051,21 @@ export class LegalMatterDetailComponent implements OnInit {
     const tabParam = this.route.snapshot.queryParamMap.get('tab');
     if (tabParam === 'obligations' || tabParam === 'timeline' || tabParam === 'overview' || tabParam === 'readiness') {
       this.activeTab.set(tabParam);
-    } else if (this.unreviewedObligationCount() > 0 && this.newChangeSignalCount() === 0) {
-      this.activeTab.set('obligations');
+      this.hasExplicitTabSelection.set(true);
     }
+  }
+
+  private applyDefaultTabForMatter(matter: LegalMatter): void {
+    if (this.hasExplicitTabSelection() || this.hasAppliedMatterDefaultTab()) {
+      return;
+    }
+    const targetTab = matter.primary_action?.target_tab;
+    if (!targetTab || !isLegalMatterDetailTab(targetTab) || targetTab === 'overview') {
+      this.hasAppliedMatterDefaultTab.set(true);
+      return;
+    }
+    this.setTab(targetTab, { userSelected: false });
+    this.hasAppliedMatterDefaultTab.set(true);
   }
 
   timelineEventLabel(event: LegalTimelineEvent): string {
