@@ -100,6 +100,28 @@ export interface LegalMatterObligationSummary {
   proof_linked: number;
 }
 
+export type LegalMatterPrimaryActionKey =
+  | 'review_court_updates'
+  | 'review_directions'
+  | 'capture_outcome'
+  | 'prepare_for_hearing'
+  | 'sync_court_record'
+  | 'view_timeline'
+  | 'ask_ai'
+  | string;
+
+export type LegalMatterDetailTab = 'overview' | 'timeline' | 'obligations' | 'readiness';
+
+export interface LegalMatterPrimaryAction {
+  key: LegalMatterPrimaryActionKey;
+  label: string;
+  route?: string | null;
+  query_params?: Record<string, string | number | boolean | null> | null;
+  target_tab?: LegalMatterDetailTab | null;
+  disabled?: boolean;
+  reason?: string | null;
+}
+
 export interface LegalMatter {
   matter_id: string;
   business_id: string;
@@ -158,6 +180,8 @@ export interface LegalMatter {
   trust_state?: LegalTrustState | null;
   unreviewed_change_signal_count: number;
   obligation_summary?: LegalMatterObligationSummary | null;
+  primary_action?: LegalMatterPrimaryAction | null;
+  summary_line?: string | null;
   latest_change_signal_at?: string | null;
   case_lifecycle?: LegalCaseLifecycleSignal | null;
   district?: string | null;
