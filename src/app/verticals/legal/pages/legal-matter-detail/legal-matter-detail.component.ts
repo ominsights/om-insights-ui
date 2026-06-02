@@ -698,7 +698,7 @@ export class LegalMatterDetailComponent implements OnInit {
     ];
 
     const partyItems: CaseDiaryItem[] = [
-      this.diaryItem('Your side', matter.client_name || '-', this.representationSubLabel(matter)),
+      this.diaryItem('Your side', this.representedPartyLabel(matter), this.representationSubLabel(matter)),
       this.diaryItem('Opposite side', matter.opponent_name || '-'),
       this.diaryItem('Your advocate', this.listOrDash(matter.advocates)),
       this.diaryItem('Opp. advocate', this.listOrDash(matter.respondent_advocates)),
@@ -2459,6 +2459,20 @@ export class LegalMatterDetailComponent implements OnInit {
       return `${roleLabel} · representation needs review`;
     }
     return roleLabel;
+  }
+
+  private representedPartyLabel(matter: LegalMatter): string {
+    const representedNames = this.uniqueStrings(
+      (matter.representation_context?.represented_parties ?? [])
+        .map(party => party.name)
+        .filter(name => name && !this.isProviderPlaceholderValue(name))
+    );
+    if (!representedNames.length) {
+      return matter.client_name || '-';
+    }
+    const visibleNames = representedNames.slice(0, 3).join(', ');
+    const hiddenCount = representedNames.length - 3;
+    return hiddenCount > 0 ? `${visibleNames} +${hiddenCount} more` : visibleNames;
   }
 
   private diaryItem(label: string, value: string | null | undefined, hint = ''): CaseDiaryItem {

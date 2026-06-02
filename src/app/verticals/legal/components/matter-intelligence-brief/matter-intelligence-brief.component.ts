@@ -246,6 +246,15 @@ export class MatterIntelligenceBriefComponent {
       ? 'Authorities that matter'
       : 'Authorities to verify'
   );
+  readonly authorityResearchNotice = computed(() => {
+    if (this.allAuthorities().length || this.cleanText(this.brief()?.supporting_law)) {
+      return '';
+    }
+    const notice = (this.brief()?.warnings ?? []).find(warning =>
+      this.isAuthorityResearchNoticeCode(this.noticeCode(warning))
+    );
+    return notice ? this.noticeMessage(notice) : '';
+  });
   readonly allLawyerChecks = computed<LawyerCheck[]>(() => {
     const checks: LawyerCheck[] = [];
     for (const item of this.brief()?.lawyer_attention_points ?? []) {
@@ -523,6 +532,16 @@ export class MatterIntelligenceBriefComponent {
   private isQuietBriefNoticeCode(code: string): boolean {
     return [
       'LEGAL_MATTER_SUMMARY_STALE',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_UNAVAILABLE',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_EMPTY',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_FAILED',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_NO_AUTHORITIES',
+      'LEGAL_MATTER_INTELLIGENCE_RESEARCH_NOT_INCLUDED',
+    ].includes(code);
+  }
+
+  private isAuthorityResearchNoticeCode(code: string): boolean {
+    return [
       'LEGAL_MATTER_INTELLIGENCE_RESEARCH_UNAVAILABLE',
       'LEGAL_MATTER_INTELLIGENCE_RESEARCH_EMPTY',
       'LEGAL_MATTER_INTELLIGENCE_RESEARCH_FAILED',

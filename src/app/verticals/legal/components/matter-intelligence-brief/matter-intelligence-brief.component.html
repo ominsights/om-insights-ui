@@ -410,6 +410,16 @@
             </div>
             <p class="mt-3 break-words text-sm font-semibold leading-6 text-gray-700">{{ intelligence.supporting_law }}</p>
           </section>
+        } @else if (authorityResearchNotice()) {
+          <section class="rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
+            <div class="flex items-start gap-3">
+              <lucide-icon name="book-open" [size]="17" class="mt-0.5 shrink-0 text-slate-600"></lucide-icon>
+              <div class="min-w-0">
+                <h3 class="text-sm font-extrabold text-gray-950">Authorities to verify</h3>
+                <p class="mt-1 break-words text-sm font-semibold leading-6 text-slate-700">{{ authorityResearchNotice() }}</p>
+              </div>
+            </div>
+          </section>
         }
 
         @if (visibleRisks().length) {
