@@ -1333,14 +1333,14 @@ export class LegalMatterDetailComponent implements OnInit {
         }
         if (result.status === 'refresh_requested' || result.status === 'refreshing') {
           this.toast.info({
-            title: 'Court refresh started',
+            title: 'Court record is still updating',
             message: this.courtCheckStatusNotice(result),
           });
           return;
         }
         if (result.status === 'refresh_timeout' || result.status === 'not_found_after_refresh') {
           this.toast.warning({
-            title: 'Court refresh checked',
+            title: 'Court record is still updating',
             message: this.courtCheckStatusNotice(result),
           });
           return;
@@ -3460,13 +3460,13 @@ export class LegalMatterDetailComponent implements OnInit {
     }
     const providerModifiedAt = result.matter.provider_data_modified_at;
     if (providerModifiedAt) {
-      return `Provider data last updated: ${this.formatDateTime(providerModifiedAt)}. If you expected newer activity, registry upload may still be pending. Try again tomorrow.`;
+      return `Court record checked. Provider last updated: ${this.formatDateTime(providerModifiedAt)}.`;
     }
     const checkedAt = result.checked_at || result.matter.last_synced_at;
     if (checkedAt) {
-      return `Provider record checked at ${this.formatDateTime(checkedAt)}. If you expected newer activity, registry upload may still be pending. Try again tomorrow.`;
+      return `Court record checked at ${this.formatDateTime(checkedAt)}.`;
     }
-    return 'Provider record checked. If you expected newer activity, registry upload may still be pending. Try again tomorrow.';
+    return 'Court record checked.';
   }
 
   private courtCheckStatusNotice(result: LegalMatterCheckUpdatesResult): string {
@@ -3477,10 +3477,10 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Court data could not be checked right now. The last saved court record is still shown.';
     }
     if (result.status === 'refresh_requested' || result.status === 'refreshing') {
-      return 'Court record is being refreshed. Check again shortly.';
+      return 'Court record is still updating. The saved court record is still shown.';
     }
     if (result.status === 'refresh_timeout') {
-      return 'Court data is still being refreshed. Try again in a minute.';
+      return 'Court record is still updating. Try again later.';
     }
     if (result.status === 'not_found_after_refresh') {
       return 'No newer court record was found after checking the provider.';

@@ -132,7 +132,7 @@ export class LegalMatterListComponent implements OnInit {
   readonly upgradePrompt = signal<EntitlementDenial | null>(null);
   readonly statusOptions = MATTER_STATUS_OPTIONS;
   readonly dateFilterOptions = DATE_FILTER_OPTIONS;
-  readonly importRefreshMaxPolls = 3;
+  readonly importRefreshMaxPolls = 30;
   readonly importRefreshStartedAt = signal<number | null>(null);
   readonly importRefreshElapsedSeconds = signal(0);
   readonly importPollingPaused = signal(false);
@@ -149,7 +149,7 @@ export class LegalMatterListComponent implements OnInit {
       return null;
     }
 
-    const maxWaitSeconds = refresh.max_wait_seconds || 30;
+    const maxWaitSeconds = refresh.max_wait_seconds || 300;
     const elapsedSeconds = this.importRefreshElapsedSeconds();
     const elapsedPrefix = elapsedSeconds > 0
       ? `Elapsed ${this.formatElapsedSeconds(elapsedSeconds)}. `
@@ -158,7 +158,7 @@ export class LegalMatterListComponent implements OnInit {
     if (refresh.status === 'refreshing') {
       const nextStep = this.importPollingPaused()
         ? 'Automatic checks paused. Use Check now to continue this same refresh.'
-        : `Usually takes 10-${maxWaitSeconds} seconds. You can review the court match while we check.`;
+        : `This can take up to ${this.formatElapsedSeconds(maxWaitSeconds)}. You can review the court match while we check.`;
       return `${elapsedPrefix}${nextStep}`;
     }
 
@@ -886,22 +886,22 @@ export class LegalMatterListComponent implements OnInit {
         ? 'Court data unavailable'
         : refreshStatus.status === 'not_found_after_refresh'
           ? 'Court record not found'
-          : 'Court data still refreshing';
+          : 'Court record is still updating';
       this.toast.warning({ title, message: this.importRefreshNotice(refreshStatus) });
       return;
     }
 
     if (!refreshStatus.refresh_snapshot_id) {
-      const message = 'We are still waiting for court data. Try again in a minute.';
+      const message = 'Court record is still updating. Try again later.';
       this.importError.set(message);
-      this.toast.warning({ title: 'Court data still refreshing', message });
+      this.toast.warning({ title: 'Court record is still updating', message });
       return;
     }
 
     if (pollCount >= this.importRefreshMaxPolls) {
       this.importPollingPaused.set(true);
       this.toast.warning({
-        title: 'Court data still refreshing',
+        title: 'Court record is still updating',
         message: 'Automatic checks paused. Use Check now to continue this same refresh.',
       });
       return;
@@ -924,7 +924,7 @@ export class LegalMatterListComponent implements OnInit {
       return 'No matching court record was found after checking the provider.';
     }
     if (refreshStatus.status === 'refresh_timeout') {
-      return 'Court data is still being refreshed. Try again in a minute.';
+      return 'Court record is still updating. Try again later.';
     }
     return refreshStatus.candidate
       ? 'Review the court match before saving.'
