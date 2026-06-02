@@ -13,6 +13,7 @@ import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/oper
 import { BusinessService } from '@core/services/business.service';
 import { ToastService } from '@core/services/toast.service';
 import {
+  ArrowRight,
   ArrowLeft,
   Check,
   CircleAlert,
@@ -91,6 +92,7 @@ import {
   legalCourtTodayIso,
   type LegalCourtDateDisplay,
 } from '../../utils/court-date-display.util';
+import { newLegalClientRequestId } from '../../utils/legal-client-request-id.util';
 import { buildLegalCourtOrderRecords, legalSourceDisplayLabel, type ReadinessDisplayOptions } from '../../presentation';
 import { buildLegalTimelineNarrative, normalizeTimelineText } from '../../presentation/legal-timeline-display.util';
 
@@ -155,6 +157,7 @@ interface RawProject {
       multi: true,
       useValue: new LucideIconProvider({
         ArrowLeft,
+        ArrowRight,
         Check,
         CircleAlert,
         Clock3,
@@ -404,6 +407,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly documentsLoading = signal(false);
   readonly documentSearch = signal('');
   readonly hearingDate = signal(this.todayIso());
+  readonly hearingClientRequestId = signal(newLegalClientRequestId());
   readonly hearingOutcome = signal('');
   readonly hearingNextDate = signal('');
   readonly hearingDirections = signal('');
@@ -2280,6 +2284,7 @@ export class LegalMatterDetailComponent implements OnInit {
     const isAnnotatingExistingEvent = Boolean(this.activeTimelineEventId());
     this.store.logHearingOutcome(matter.matter_id, {
       event_id: this.activeTimelineEventId(),
+      client_request_id: isAnnotatingExistingEvent ? null : this.hearingClientRequestId(),
       hearing_date: this.hearingDate(),
       outcome: this.hearingOutcome().trim(),
       next_date: this.hearingNextDate().trim() || null,
@@ -3204,7 +3209,10 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   timelineContextReasons(event: LegalTimelineEvent): string {
-    return (event.context_reasons ?? []).map(reason => this.titleCase(reason)).join(', ');
+    return (event.context_reasons ?? [])
+      .filter(reason => reason !== 'missing_business_detail')
+      .map(reason => this.titleCase(reason))
+      .join(', ');
   }
 
   timelineBusinessText(event: LegalTimelineEvent): string | null {
@@ -3596,6 +3604,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   private resetHearingCapture(): void {
     this.hearingDate.set(this.todayIso());
+    this.hearingClientRequestId.set(newLegalClientRequestId());
     this.hearingOutcome.set('');
     this.hearingNextDate.set('');
     this.hearingDirections.set('');

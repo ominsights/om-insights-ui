@@ -3,7 +3,7 @@
  * labels cautious: text availability is not legal readiness.
  */
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, LucideIconProvider, LUCIDE_ICONS, Upload } from 'lucide-angular';
 import { readableDocumentIssue } from '@shared/utils/document-issue.util';
@@ -39,7 +39,8 @@ export class MatterDocumentsPanelComponent {
   readonly documentToggled = output<{ documentId: string; checked: boolean }>();
   readonly roleChanged = output<{ documentId: string; role: LegalMatterDocumentRole | string }>();
   readonly saveRequested = output<void>();
-  readonly uploadRequested = output<void>();
+  readonly uploadRequested = output<LegalMatterDocumentRole>();
+  readonly uploadRole = signal<LegalMatterDocumentRole>('order');
 
   isLinked(documentId: string): boolean {
     return this.linkedDocumentIds().has(documentId);
@@ -95,5 +96,9 @@ export class MatterDocumentsPanelComponent {
   onToggle(documentId: string, event: Event): void {
     const target = event.target instanceof HTMLInputElement ? event.target : null;
     this.documentToggled.emit({ documentId, checked: target?.checked ?? false });
+  }
+
+  requestUpload(): void {
+    this.uploadRequested.emit(this.uploadRole());
   }
 }

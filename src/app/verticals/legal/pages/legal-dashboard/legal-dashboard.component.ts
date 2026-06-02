@@ -6,6 +6,7 @@ import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ToastService } from '@core/services/toast.service';
 import {
   ArrowRight,
   Bell,
@@ -26,11 +27,15 @@ import {
   LegalDashboardMatterSummary,
   LegalDashboardObligationSummary,
   LegalDashboardSummary,
+  LogLegalHearingOutcomePayload,
 } from '../../models/legal-matter.model';
 import { LegalMatterApiService } from '../../services/legal-matter-api.service';
+import { LegalMatterStore } from '../../stores/legal-matter.store';
+import { QuickCaptureSheetComponent } from '../../components/quick-capture-sheet/quick-capture-sheet.component';
+import { WeekCalendarStripComponent } from '../../components/week-calendar-strip/week-calendar-strip.component';
 import { legalCourtDateIsoFromDate, legalCourtTodayIso } from '../../utils/court-date-display.util';
 
-type DashboardTone = 'rose' | 'amber' | 'blue' | 'emerald' | 'slate';
+type DashboardTone = 'slate';
 
 interface DashboardPriority {
   label: string;
@@ -60,14 +65,14 @@ interface LegalAttentionItem {
   meta: string;
   icon: string;
   matterId: string;
-  tone: 'rose' | 'amber' | 'blue' | 'slate';
+  tone: 'slate';
   sort: number;
 }
 
 @Component({
   selector: 'app-legal-dashboard',
   standalone: true,
-  imports: [RouterLink, NgClass, LucideAngularModule],
+  imports: [RouterLink, NgClass, LucideAngularModule, QuickCaptureSheetComponent, WeekCalendarStripComponent],
   providers: [
     {
       provide: LUCIDE_ICONS,
@@ -92,12 +97,16 @@ interface LegalAttentionItem {
 })
 export class LegalDashboardComponent implements OnInit {
   private readonly api = inject(LegalMatterApiService);
+  readonly store = inject(LegalMatterStore);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   readonly summary = signal<LegalDashboardSummary | null>(null);
   readonly isLoading = signal(false);
   readonly error = signal('');
+  readonly selectedWeekDate = signal<string | null>(null);
+  readonly quickCaptureMatter = signal<LegalDashboardMatterSummary | null>(null);
 
   readonly hasMatters = computed(() => (this.summary()?.matter_count ?? 0) > 0);
   readonly activeMatterCount = computed(() => this.summary()?.active_matter_count ?? 0);
@@ -115,7 +124,7 @@ export class LegalDashboardComponent implements OnInit {
       {
         label: 'Today',
         value: summary?.today.length ?? 0,
-        tone: summary?.today.length ? 'blue' : 'slate',
+        tone: 'slate',
         route: '/my/business/vertical/legal/matters',
       },
       {
@@ -133,7 +142,7 @@ export class LegalDashboardComponent implements OnInit {
       {
         label: 'Orders analyzed',
         value: `${processedOrders}/${linkedOrders}`,
-        tone: linkedOrders && processedOrders === linkedOrders ? 'emerald' : linkedOrders ? 'blue' : 'slate',
+        tone: 'slate',
         route: '/my/business/documents',
       },
     ];
@@ -151,7 +160,7 @@ export class LegalDashboardComponent implements OnInit {
       meta: item.days_overdue ? `${item.days_overdue} day${item.days_overdue === 1 ? '' : 's'} overdue` : this.dueDateLabel(item),
       icon: 'circle-alert',
       matterId: item.matter_id,
-      tone: 'amber' as const,
+      tone: 'slate' as const,
       sort: index,
     }));
 
@@ -200,7 +209,24 @@ export class LegalDashboardComponent implements OnInit {
       .slice(0, 5);
   });
 
-  readonly upcomingHearings = computed(() => this.summary()?.upcoming.slice(0, 5) ?? []);
+  readonly upcomingHearings = computed(() => {
+    const summary = this.summary();
+    if (!summary) {
+      return [];
+    }
+    const selectedDate = this.selectedWeekDate();
+    const seen = new Set<string>();
+    return [...summary.today, ...summary.this_week, ...summary.upcoming]
+      .filter(matter => !selectedDate || matter.next_date === selectedDate)
+      .filter(matter => {
+        if (seen.has(matter.matter_id)) {
+          return false;
+        }
+        seen.add(matter.matter_id);
+        return true;
+      })
+      .slice(0, 5);
+  });
 
   readonly nextPriority = computed<DashboardPriority>(() => {
     const summary = this.summary();
@@ -218,7 +244,7 @@ export class LegalDashboardComponent implements OnInit {
         matterId: todayMatters.length === 1 ? firstMatter.matter_id : undefined,
         courtName: todayMatters.length === 1 ? firstMatter.court_name : null,
         lastSyncedAt: firstMatter.last_synced_at,
-        tone: 'blue',
+        tone: 'slate',
         icon: 'calendar-days',
       };
     }
@@ -248,7 +274,7 @@ export class LegalDashboardComponent implements OnInit {
         matterId: nextHearing.matter_id,
         courtName: nextHearing.court_name,
         lastSyncedAt: nextHearing.last_synced_at,
-        tone: 'blue',
+        tone: 'slate',
         icon: 'calendar-days',
       };
     }
@@ -333,6 +359,40 @@ export class LegalDashboardComponent implements OnInit {
     });
   }
 
+  openQuickCapture(matter: LegalDashboardMatterSummary): void {
+    this.quickCaptureMatter.set(matter);
+  }
+
+  closeQuickCapture(): void {
+    this.quickCaptureMatter.set(null);
+  }
+
+  isTodayMatter(matter: LegalDashboardMatterSummary): boolean {
+    return matter.next_date === legalCourtTodayIso();
+  }
+
+  saveQuickCapture(payload: LogLegalHearingOutcomePayload): void {
+    const matter = this.quickCaptureMatter();
+    if (!matter) {
+      return;
+    }
+    this.store.logHearingOutcome(matter.matter_id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.toast.success({
+          title: 'Hearing note saved',
+          message: result.obligation_candidates.length
+            ? `${result.obligation_candidates.length} direction(s) ready for review.`
+            : 'The matter timeline was updated.',
+        });
+        this.quickCaptureMatter.set(null);
+        this.loadDashboardSummary();
+      },
+      error: () => {
+        this.toast.error({ title: 'Could not save hearing note', message: 'Try again with the entered details.' });
+      },
+    });
+  }
+
   importFromCnr(): void {
     void this.router.navigate(['/my/business/vertical/legal/matters'], { queryParams: { import: 'cnr' } });
   }
@@ -374,65 +434,20 @@ export class LegalDashboardComponent implements OnInit {
     });
   }
 
-  priorityBriefClass(tone: DashboardPriority['tone']): string {
-    if (tone === 'rose') {
-      return 'border-rose-200 bg-rose-50';
-    }
-    if (tone === 'amber') {
-      return 'border-slate-200 bg-slate-50';
-    }
-    if (tone === 'blue') {
-      return 'border-blue-200 bg-blue-50';
-    }
-    if (tone === 'slate') {
-      return 'border-slate-200 bg-slate-50';
-    }
-    return 'border-emerald-200 bg-emerald-50';
+  priorityBriefClass(_tone: DashboardPriority['tone']): string {
+    return 'border-slate-200 bg-slate-50';
   }
 
-  priorityAccentClass(tone: DashboardPriority['tone']): string {
-    if (tone === 'rose') {
-      return 'bg-rose-600';
-    }
-    if (tone === 'amber') {
-      return 'bg-slate-500';
-    }
-    if (tone === 'blue') {
-      return 'bg-blue-600';
-    }
-    if (tone === 'slate') {
-      return 'bg-slate-500';
-    }
-    return 'bg-emerald-600';
+  priorityAccentClass(_tone: DashboardPriority['tone']): string {
+    return 'bg-slate-300';
   }
 
-  readinessTextClass(tone: ReadinessSignal['tone']): string {
-    if (tone === 'rose') {
-      return 'text-rose-700';
-    }
-    if (tone === 'amber') {
-      return 'text-slate-800';
-    }
-    if (tone === 'blue') {
-      return 'text-blue-700';
-    }
-    if (tone === 'emerald') {
-      return 'text-emerald-700';
-    }
+  readinessTextClass(_tone: ReadinessSignal['tone']): string {
     return 'text-slate-800';
   }
 
-  attentionItemClass(tone: LegalAttentionItem['tone']): string {
-    if (tone === 'rose') {
-      return 'border-rose-200 bg-rose-50 hover:border-rose-300';
-    }
-    if (tone === 'amber') {
-      return 'border-slate-200 bg-slate-50 hover:border-slate-300';
-    }
-    if (tone === 'slate') {
-      return 'border-slate-200 bg-slate-50 hover:border-slate-300';
-    }
-    return 'border-blue-200 bg-blue-50 hover:border-blue-300';
+  attentionItemClass(_tone: LegalAttentionItem['tone']): string {
+    return 'border-slate-200 bg-slate-50 hover:border-slate-300';
   }
 
   private dueDateLabel(item: LegalDashboardObligationSummary): string {

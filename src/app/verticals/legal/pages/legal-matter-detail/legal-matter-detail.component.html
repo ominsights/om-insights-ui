@@ -47,6 +47,13 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <a
+            class="btn-primary btn-md"
+            [routerLink]="['/my/business/vertical/legal/matters', currentMatter.matter_id, 'brief']"
+          >
+            <lucide-icon name="arrow-right" [size]="17"></lucide-icon>
+            Court brief
+          </a>
           <button
             class="btn-secondary btn-md"
             type="button"
@@ -276,7 +283,7 @@
               (documentToggled)="toggleDocument($event.documentId, $event.checked)"
               (roleChanged)="setDocumentRole($event.documentId, $event.role)"
               (saveRequested)="saveDocumentLinks()"
-              (uploadRequested)="openUploadForMatter()"
+              (uploadRequested)="openUploadForMatter($event)"
             />
           </details>
         } @else if (activeTab() === 'readiness') {

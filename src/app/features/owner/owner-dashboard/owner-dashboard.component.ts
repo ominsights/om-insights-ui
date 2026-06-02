@@ -18,10 +18,12 @@ import { AuthService } from '@core/services/auth.service';
 import { BusinessService } from '@core/services/business.service';
 import { DashboardPrefetchService } from '@core/services/dashboard-prefetch.service';
 import { DomainCatalogService } from '@core/services/domain-catalog.service';
-import { SessionService } from '@core/services/session.service';
+import { ChatSession, SessionService } from '@core/services/session.service';
+import { isMainAskAiSession } from '@core/services/chat-session-surface';
 import { SubscriptionService } from '@core/services/subscription.service';
 import { Business } from '@core/models/business.model';
 import { UsageLimit } from '@core/models/subscription.model';
+import { recordScopeProviderForScope } from '../../../verticals/vertical-manifest';
 
 /** A notification/alert item surfaced on the dashboard */
 export interface DashboardAlert {
@@ -43,6 +45,7 @@ export interface ActivityItem {
   subtitle: string;
   timestamp: string;
   icon: string;
+  route?: string;
 }
 
 interface UsageStats {
@@ -103,6 +106,7 @@ export class OwnerDashboardComponent implements OnInit {
 
   // Alerts & notifications (will come from API in future)
   alerts = signal<DashboardAlert[]>([]);
+  attentionLoadFailed = signal(false);
 
   // Activity feed (will come from API in future)
   activities = signal<ActivityItem[]>([]);
@@ -165,10 +169,15 @@ export class OwnerDashboardComponent implements OnInit {
   secondaryAlerts = computed(() => this.alerts().slice(1, 4));
   attentionSummary = computed(() => {
     const count = this.alerts().length;
-    if (count === 0) return 'No critical items';
-    if (count === 1) return '1 critical item';
-    return `${count} critical items`;
+    if (count === 0) return 'No items to review';
+    if (count === 1) return '1 item to review';
+    return `${count} items to review`;
   });
+  resumeSession = computed(() => (
+    this.sessionService.sessions()
+      .filter(session => isMainAskAiSession(session.surface, session.documentId))
+      .find(session => !!session.activeContext && !session.isTemporary) || null
+  ));
 
   readonly quickActions: DashboardQuickAction[] = [
     {
@@ -297,8 +306,14 @@ export class OwnerDashboardComponent implements OnInit {
 
   private loadAlerts(): void {
     this.businessService.getDashboardAttention(5).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: alerts => this.alerts.set(alerts),
-      error: () => this.alerts.set([])
+      next: alerts => {
+        this.attentionLoadFailed.set(false);
+        this.alerts.set(alerts);
+      },
+      error: () => {
+        this.attentionLoadFailed.set(true);
+        this.alerts.set([]);
+      }
     });
   }
 
@@ -316,6 +331,7 @@ export class OwnerDashboardComponent implements OnInit {
           subtitle: session.lastMessagePreview || `${session.messageCount || session.messages.length || 0} messages`,
           timestamp: this.formatRelativeDate(session.updatedAt),
           icon: '💬',
+          route: '/my/chat',
         }));
         this.activities.set(recentChats);
       },
@@ -343,31 +359,14 @@ export class OwnerDashboardComponent implements OnInit {
     void this.router.navigateByUrl(route);
   }
 
-  getAlertColorClass(type: string): string {
-    switch (type) {
-      case 'deadline': return 'border-amber-200 bg-amber-50';
-      case 'warning': return 'border-red-200 bg-red-50';
-      case 'success': return 'border-emerald-200 bg-emerald-50';
-      default: return 'border-blue-200 bg-blue-50';
-    }
-  }
-
   getAlertTextClass(type: string): string {
-    switch (type) {
-      case 'deadline': return 'text-amber-700';
-      case 'warning': return 'text-red-700';
-      case 'success': return 'text-emerald-700';
-      default: return 'text-blue-700';
-    }
+    void type;
+    return 'text-slate-600';
   }
 
   getAttentionAccentClass(type: string): string {
-    switch (type) {
-      case 'deadline': return 'bg-amber-500';
-      case 'warning': return 'bg-red-500';
-      case 'success': return 'bg-emerald-500';
-      default: return 'bg-blue-500';
-    }
+    void type;
+    return 'bg-slate-300';
   }
 
   getQuickActionClass(tone: DashboardQuickAction['tone']): string {
@@ -376,5 +375,37 @@ export class OwnerDashboardComponent implements OnInit {
       case 'blue': return 'hover:border-blue-200 hover:bg-blue-50/70';
       default: return 'hover:border-slate-300 hover:bg-slate-50';
     }
+  }
+
+  resumeSessionContextLabel(session: ChatSession): string {
+    const context = session.activeContext;
+    if (!context) return session.lastMessagePreview || 'Open the last Ask AI thread.';
+    if (context.mode === 'record' && context.record) {
+      const provider = recordScopeProviderForScope(context.record.domain || '', context.record.kind || '');
+      const label = provider?.singularLabel || context.record.kind || 'record';
+      return `Last context: ${label} - ${context.record.label || context.record.id}`;
+    }
+    if (context.mode === 'documents' && context.documents?.labels?.length) {
+      return `Last context: ${context.documents.labels[0]}`;
+    }
+    if (context.mode === 'documents' && context.documents?.ids?.length) {
+      return `${context.documents.ids.length} document${context.documents.ids.length === 1 ? '' : 's'} selected`;
+    }
+    if (context.mode === 'workspace') {
+      return 'Last context: workspace search';
+    }
+    return session.lastMessagePreview || 'Open the last Ask AI thread.';
+  }
+
+  resumeSessionQueryParams(session: ChatSession): Record<string, string | number> | null {
+    const record = session.activeContext?.record;
+    if (!record) return null;
+    const provider = recordScopeProviderForScope(record.domain || '', record.kind || '');
+    if (!provider) return null;
+    return {
+      [provider.routeParams.id]: record.id,
+      [provider.routeParams.title]: record.label || record.id,
+      [provider.routeParams.linkedDocumentCount]: record.linked_document_count ?? record.record_document_ids?.length ?? 0,
+    };
   }
 }

@@ -16,6 +16,26 @@
     />
   </label>
 
+  <div class="mb-4 flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wide text-slate-500">New upload role</p>
+      <select
+        class="mt-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-gray-700 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-100"
+        [ngModel]="uploadRole()"
+        (ngModelChange)="uploadRole.set($event)"
+        aria-label="Role for the next uploaded matter document"
+      >
+        @for (option of roleOptions(); track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+    <button class="btn-secondary btn-sm sm:self-end" type="button" (click)="requestUpload()">
+      <lucide-icon name="upload" [size]="15"></lucide-icon>
+      Upload file
+    </button>
+  </div>
+
   @if (loading()) {
     <div class="flex items-center justify-center py-10">
       <div class="h-7 w-7 animate-spin rounded-full border-4 border-slate-500 border-t-transparent"></div>
@@ -24,7 +44,7 @@
 	  <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
 	    <p class="text-sm font-semibold text-gray-800">No documents found</p>
 	    <p class="mt-1 text-sm text-gray-500">Upload a file here, then link it to the matter or hearing that needs it.</p>
-	    <button class="btn-secondary btn-sm mx-auto mt-4" type="button" (click)="uploadRequested.emit()">
+	    <button class="btn-secondary btn-sm mx-auto mt-4" type="button" (click)="requestUpload()">
 	      <lucide-icon name="upload" [size]="15"></lucide-icon>
 	      Upload file
 	    </button>
@@ -33,18 +53,12 @@
 	  <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
 	    <p class="text-sm font-semibold text-gray-800">No matching documents found</p>
 	    <p class="mt-1 text-sm text-gray-500">Clear the search or upload the file here.</p>
-	    <button class="btn-secondary btn-sm mx-auto mt-4" type="button" (click)="uploadRequested.emit()">
+	    <button class="btn-secondary btn-sm mx-auto mt-4" type="button" (click)="requestUpload()">
 	      <lucide-icon name="upload" [size]="15"></lucide-icon>
 	      Upload file
 	    </button>
 	  </div>
 	} @else {
-	  <div class="mb-4 flex justify-end">
-	    <button class="btn-secondary btn-sm" type="button" (click)="uploadRequested.emit()">
-	      <lucide-icon name="upload" [size]="15"></lucide-icon>
-	      Upload file
-	    </button>
-	  </div>
 	  <div class="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">
       @for (document of documents(); track document.id) {
         <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">

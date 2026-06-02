@@ -696,6 +696,21 @@ export class LegalMatterListComponent implements OnInit {
     return `Synced ${ageDays}d ago`;
   }
 
+  matterObligationLine(matter: LegalMatter): string | null {
+    const summary = matter.obligation_summary;
+    if (!summary) {
+      return null;
+    }
+    const parts = [
+      summary.confirmed_past_due ? `${summary.confirmed_past_due} confirmed past due` : '',
+      summary.candidate_past_suggested ? `${summary.candidate_past_suggested} suggested past date` : '',
+      summary.candidates ? `${summary.candidates} to review` : '',
+      summary.confirmed ? `${summary.confirmed} confirmed` : '',
+      summary.proof_linked ? `${summary.proof_linked} proof linked` : '',
+    ].filter(Boolean);
+    return parts.length ? parts.join(' · ') : null;
+  }
+
   matterDateLabel(matter: LegalMatter): string {
     return buildLegalCourtDateDisplay(matter).label;
   }

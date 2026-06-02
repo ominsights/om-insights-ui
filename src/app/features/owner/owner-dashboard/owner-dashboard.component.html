@@ -33,7 +33,7 @@
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{{ greeting() }}, {{ firstName() }} 👋</h1>
-          <p class="text-slate-500 mt-2 font-medium text-sm sm:text-lg">Critical attention first, then the fastest routes back into work.</p>
+          <p class="text-slate-500 mt-2 font-medium text-sm sm:text-lg">Today's work, recent context, and the fastest routes back in.</p>
         </div>
         <div class="flex items-center gap-3">
           <a routerLink="/my/business/documents" class="px-4 py-2 bg-white text-slate-700 font-semibold rounded-xl border border-slate-200 shadow-sm hover:shadow hover:border-slate-300 transition-all text-sm">
@@ -42,7 +42,7 @@
         </div>
       </div>
 
-      <!-- Critical Attention Launcher -->
+      <!-- Attention Launcher -->
       <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4">
         <section class="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           @if (primaryAlert(); as alert) {
@@ -53,7 +53,7 @@
                   <div class="flex flex-wrap items-center gap-2 mb-3">
                     <span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">
                       <span class="h-2 w-2 rounded-full" [class]="getAttentionAccentClass(alert.type)"></span>
-                      Critical attention
+                      For your work
                     </span>
                     <span class="text-xs font-semibold text-slate-400">{{ attentionSummary() }}</span>
                   </div>
@@ -72,7 +72,7 @@
                       <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                     </a>
                   }
-                  <button (click)="dismissAlert(alert.id)" class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-600" aria-label="Dismiss critical attention item">
+                  <button (click)="dismissAlert(alert.id)" class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-600" aria-label="Dismiss attention item">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                   </button>
                 </div>
@@ -97,6 +97,20 @@
                 </div>
               }
             </div>
+          } @else if (attentionLoadFailed()) {
+            <div class="p-5 sm:p-6">
+              <div class="flex items-start gap-4">
+                <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-slate-50 text-xl text-slate-500">!</div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">Updates unavailable</span>
+                    <span class="text-xs font-semibold text-slate-400">{{ attentionSummary() }}</span>
+                  </div>
+                  <h2 class="mt-3 text-lg font-extrabold text-slate-900">Work updates could not be checked.</h2>
+                  <p class="mt-1 text-sm leading-6 text-slate-500">Workspace tools are still available. Refresh to check deadlines, processing changes, and workflow updates again.</p>
+                </div>
+              </div>
+            </div>
           } @else {
             <div class="p-5 sm:p-6">
               <div class="flex items-start gap-4">
@@ -106,8 +120,8 @@
                     <span class="inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-700">Clear</span>
                     <span class="text-xs font-semibold text-slate-400">{{ attentionSummary() }}</span>
                   </div>
-                  <h2 class="mt-3 text-lg font-extrabold text-slate-900">No critical attention items right now.</h2>
-                  <p class="mt-1 text-sm leading-6 text-slate-500">Deadlines, processing changes, and workflow alerts will land here when they need action.</p>
+                  <h2 class="mt-3 text-lg font-extrabold text-slate-900">No items need review right now.</h2>
+                  <p class="mt-1 text-sm leading-6 text-slate-500">Deadlines, processing changes, and workflow updates will appear here when they need review.</p>
                 </div>
               </div>
             </div>
@@ -136,42 +150,9 @@
 
       <!-- Bento Grid Layout -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6 auto-rows-min">
-        
-        <!-- Hero: Ask AI (Spans 8 cols) -->
-        <div class="md:col-span-8">
-          <a routerLink="/my/chat" class="block h-full group">
-            <div class="relative h-full min-h-[200px] md:min-h-[280px] overflow-hidden rounded-3xl bg-slate-900 p-6 sm:p-8 md:p-10 shadow-xl hover:shadow-2xl transition-all duration-300 transform group-hover:-translate-y-1">
-              <!-- Decorative Gradients -->
-              <div class="absolute -top-24 -right-24 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl group-hover:bg-emerald-500/30 transition-colors duration-500"></div>
-              <div class="absolute -bottom-24 -left-24 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl"></div>
-              
-              <div class="relative z-10 flex flex-col h-full justify-between">
-                <div>
-                  <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/10 mb-6 backdrop-blur-md">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
-                    <span class="text-emerald-50 text-xs font-bold tracking-wider uppercase">AI Assistant Ready</span>
-                  </div>
-                  <h2 class="text-3xl md:text-4xl font-extrabold text-white leading-tight max-w-lg mb-4">
-                    What insights do you<br/>need today?
-                  </h2>
-                  <p class="text-slate-300 text-lg max-w-md font-medium">
-                    Analyze documents, extract data, or ask complex questions about your business in plain English.
-                  </p>
-                </div>
-                
-                <div class="mt-8 flex items-center gap-4">
-                  <span class="inline-flex items-center gap-3 px-6 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-white rounded-2xl font-bold transition-all shadow-lg shadow-emerald-500/25 group-hover:shadow-emerald-500/40">
-                    Start Chatting
-                    <svg class="w-5 h-5 text-white/90" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </a>
-        </div>
 
-        <!-- Right Side: Vitals Grid (Spans 4 cols) -->
-        <div class="md:col-span-4 grid grid-cols-2 gap-4">
+        <!-- Vitals Grid -->
+        <div class="md:col-span-12 grid grid-cols-2 lg:grid-cols-4 gap-4">
           <!-- Plan -->
           <a routerLink="/my/business/subscription" class="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex flex-col justify-between hover:shadow-md hover:border-emerald-200 transition-shadow">
             <div class="flex items-start justify-between mb-4">
@@ -233,6 +214,22 @@
           </div>
         </div>
 
+        @if (resumeSession(); as session) {
+          <section class="md:col-span-12 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Continue</p>
+                <h2 class="mt-1 text-lg font-extrabold text-slate-900">Continue where you left off</h2>
+                <p class="mt-1 truncate text-sm font-semibold text-slate-500">{{ resumeSessionContextLabel(session) }}</p>
+              </div>
+              <a routerLink="/my/chat" [queryParams]="resumeSessionQueryParams(session)" class="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-slate-800">
+                Continue
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </a>
+            </div>
+          </section>
+        }
+
         <!-- Activity Feed (Spans 8 cols) -->
         <div class="md:col-span-8 bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[300px]">
           <div class="px-6 py-5 border-b border-slate-50 flex items-center justify-between bg-white backdrop-blur-sm sticky top-0 z-10">
@@ -247,7 +244,7 @@
             @if (hasActivities()) {
               <div class="divide-y divide-slate-50">
                 @for (activity of activities(); track activity.id) {
-                  <div class="flex items-start gap-4 px-6 py-5 hover:bg-slate-50/50 transition-colors group cursor-pointer">
+                  <a [routerLink]="activity.route || '/my/chat'" class="flex items-start gap-4 px-6 py-5 hover:bg-slate-50/50 transition-colors group">
                     <div class="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-lg shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
                       {{ activity.icon }}
                     </div>
@@ -256,7 +253,7 @@
                       <p class="text-sm text-slate-500 line-clamp-1">{{ activity.subtitle }}</p>
                     </div>
                     <span class="text-xs font-semibold text-slate-400 whitespace-nowrap bg-slate-50 px-2 py-1 rounded-md">{{ activity.timestamp }}</span>
-                  </div>
+                  </a>
                 }
               </div>
             } @else {

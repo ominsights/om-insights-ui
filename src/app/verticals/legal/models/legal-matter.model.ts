@@ -92,6 +92,14 @@ export interface SelectOption<T extends string = string> {
   label: string;
 }
 
+export interface LegalMatterObligationSummary {
+  confirmed: number;
+  candidates: number;
+  confirmed_past_due: number;
+  candidate_past_suggested: number;
+  proof_linked: number;
+}
+
 export interface LegalMatter {
   matter_id: string;
   business_id: string;
@@ -149,6 +157,7 @@ export interface LegalMatter {
   last_refresh_snapshot_id?: string | null;
   trust_state?: LegalTrustState | null;
   unreviewed_change_signal_count: number;
+  obligation_summary?: LegalMatterObligationSummary | null;
   latest_change_signal_at?: string | null;
   case_lifecycle?: LegalCaseLifecycleSignal | null;
   district?: string | null;
@@ -895,6 +904,7 @@ export interface LinkLegalObligationProofDocumentsPayload {
 
 export interface LogLegalHearingOutcomePayload {
   event_id?: string | null;
+  client_request_id?: string | null;
   hearing_date: string;
   outcome: string;
   next_date?: string | null;

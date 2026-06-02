@@ -313,9 +313,9 @@ test.describe('owner chat mobile drawer', () => {
     await page.getByRole('button', { name: /try this query again/i }).click();
     await expect(page.getByText(/Recovered with latest scope/i)).toBeVisible();
 
-    expect(payloads[1].session_id).toBe('session_conflict_recovered');
-    expect(payloads[1].client_session_id).toBeUndefined();
-    expect(payloads[1].selected_context).toMatchObject({
+    expect(payloads[1]['session_id']).toBe('session_conflict_recovered');
+    expect(payloads[1]['client_session_id']).toBeUndefined();
+    expect(payloads[1]['selected_context']).toMatchObject({
       action: 'replace',
       mode: 'record',
       expected_scope_revision: 7,
