@@ -181,6 +181,12 @@ export class WorkspaceDocumentsComponent implements OnInit {
   }
 
   documentAttentionMessage(doc: FlatDocument): string {
+    if (this.isProcessingStatus(doc.status)) {
+      return 'Document text is being prepared.';
+    }
+    if (!this.isFailedStatus(doc.status)) {
+      return 'Document text is not available yet.';
+    }
     return readableDocumentIssue(doc.processingError, doc.name);
   }
 
@@ -198,7 +204,7 @@ export class WorkspaceDocumentsComponent implements OnInit {
         return 'Processing';
       case 'failed':
       case 'error':
-        return 'Needs attention';
+        return 'Text unavailable';
       default:
         return 'Unknown';
     }
@@ -208,10 +214,13 @@ export class WorkspaceDocumentsComponent implements OnInit {
     if (this.isReadyStatus(status)) {
       return 'bg-emerald-50 text-emerald-700 border-emerald-100';
     }
-    if (['uploaded', 'processing', 'queued', 'pending'].includes(status)) {
-      return 'bg-amber-50 text-amber-700 border-amber-100';
+    if (this.isProcessingStatus(status)) {
+      return 'bg-sky-50 text-sky-700 border-sky-100';
     }
-    return 'bg-red-50 text-red-700 border-red-100';
+    if (!this.isFailedStatus(status)) {
+      return 'bg-slate-50 text-slate-700 border-slate-100';
+    }
+    return 'bg-rose-50 text-rose-700 border-rose-100';
   }
 
   private normalizeStatus(status: string): string {
@@ -220,5 +229,13 @@ export class WorkspaceDocumentsComponent implements OnInit {
 
   private isReadyStatus(status: string): boolean {
     return ['ready', 'completed', 'processed'].includes(status);
+  }
+
+  isProcessingStatus(status: string): boolean {
+    return ['uploaded', 'processing', 'queued', 'pending'].includes(this.normalizeStatus(status));
+  }
+
+  isFailedStatus(status: string): boolean {
+    return ['failed', 'error'].includes(this.normalizeStatus(status));
   }
 }

@@ -60,7 +60,9 @@
               </span>
             </p>
             @if (!canChat(doc)) {
-              <p class="mt-1 text-xs font-medium text-rose-700">{{ documentAttentionMessage(doc) }}</p>
+              <p [class]="'mt-1 text-xs font-medium ' + (isFailedStatus(doc.status) ? 'text-rose-700' : isProcessingStatus(doc.status) ? 'text-sky-700' : 'text-slate-600')">
+                {{ documentAttentionMessage(doc) }}
+              </p>
             }
           </div>
           <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">

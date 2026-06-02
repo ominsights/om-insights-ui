@@ -63,22 +63,36 @@ export class ProjectCardComponent {
     return ['ready', 'completed', 'processed'].includes(this.normalizeStatus(doc.status));
   }
 
+  isDocumentProcessing(doc: Project['documents'][number]): boolean {
+    return ['uploaded', 'processing', 'queued', 'pending'].includes(this.normalizeStatus(doc.status));
+  }
+
+  isDocumentFailed(doc: Project['documents'][number]): boolean {
+    return ['failed', 'error'].includes(this.normalizeStatus(doc.status));
+  }
+
   documentStatusLabel(doc: Project['documents'][number]): string {
     const status = this.normalizeStatus(doc.status);
     if (this.isDocumentReady(doc)) return 'Ready';
-    if (['uploaded', 'processing', 'queued', 'pending'].includes(status)) return 'Processing';
-    if (['failed', 'error'].includes(status)) return 'Needs attention';
+    if (this.isDocumentProcessing(doc)) return 'Processing';
+    if (this.isDocumentFailed(doc)) return 'Text unavailable';
     return 'Unknown';
   }
 
   documentStatusClass(doc: Project['documents'][number]): string {
-    const status = this.normalizeStatus(doc.status);
     if (this.isDocumentReady(doc)) return 'bg-emerald-50 text-emerald-700 border-emerald-100';
-    if (['uploaded', 'processing', 'queued', 'pending'].includes(status)) return 'bg-amber-50 text-amber-700 border-amber-100';
+    if (this.isDocumentProcessing(doc)) return 'bg-sky-50 text-sky-700 border-sky-100';
+    if (!this.isDocumentFailed(doc)) return 'bg-slate-50 text-slate-700 border-slate-100';
     return 'bg-rose-50 text-rose-700 border-rose-100';
   }
 
   documentAttentionMessage(doc: Project['documents'][number]): string {
+    if (this.isDocumentProcessing(doc)) {
+      return 'Document text is being prepared.';
+    }
+    if (!this.isDocumentFailed(doc)) {
+      return 'Document text is not available yet.';
+    }
     return readableDocumentIssue(doc.processingError, doc.name);
   }
 
