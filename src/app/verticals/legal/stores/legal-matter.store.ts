@@ -5,7 +5,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, timer } from 'rxjs';
-import { finalize, map, switchMap, take, takeWhile, tap } from 'rxjs/operators';
+import { exhaustMap, finalize, map, switchMap, take, takeWhile, tap } from 'rxjs/operators';
 import { IdentityScopeService, type IdentityScopeSnapshot } from '@core/services/identity-scope.service';
 import {
   ConfirmLegalMatterImportPayload,
@@ -715,13 +715,14 @@ export class LegalMatterStore {
     this._intelligenceStatus.set(response.status ?? null);
     this._intelligenceRefresh.set(response.refresh ?? null);
     this._intelligenceError.set(null);
+    this.syncSelectedMatterIntelligenceState(response);
   }
 
   private pollMatterIntelligence(matterId: string, scope: IdentityScopeSnapshot, pollToken: number): void {
     let lastResponse: LegalMatterIntelligenceResponse | null = null;
     timer(INTELLIGENCE_POLL_INTERVAL_MS, INTELLIGENCE_POLL_INTERVAL_MS).pipe(
       take(INTELLIGENCE_POLL_ATTEMPTS),
-      switchMap(() => this.api.getMatterIntelligence(matterId)),
+      exhaustMap(() => this.api.getMatterIntelligence(matterId)),
       takeWhile(response =>
         this.intelligencePollToken === pollToken &&
         this.isCurrentMatter(scope, matterId) &&
@@ -751,6 +752,28 @@ export class LegalMatterStore {
           this._intelligenceError.set('Matter intelligence is taking longer than expected. Try again in a minute.');
         }
       },
+    });
+  }
+
+  private syncSelectedMatterIntelligenceState(response: LegalMatterIntelligenceResponse): void {
+    const matter = this._selectedMatter();
+    if (!matter) {
+      return;
+    }
+    const briefMatterId = response.brief?.matter_id;
+    if (briefMatterId && briefMatterId !== matter.matter_id) {
+      return;
+    }
+    const refresh = response.refresh;
+    this.setSelectedMatter({
+      ...matter,
+      brief_source_status: refresh?.brief_source_status ?? matter.brief_source_status,
+      pending_brief_source_delta_count: refresh?.reviewable_source_delta_count
+        ?? refresh?.source_delta_count
+        ?? matter.pending_brief_source_delta_count,
+      last_intelligence_brief_refreshed_at: response.brief?.generated_at
+        ?? response.status?.completed_at
+        ?? matter.last_intelligence_brief_refreshed_at,
     });
   }
 
