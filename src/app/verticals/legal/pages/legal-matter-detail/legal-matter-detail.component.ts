@@ -588,10 +588,10 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Brief refresh pending';
     }
     if (sourceStatus === 'initial_import_settling') {
-      return 'Import material settling';
+      return 'Checking material';
     }
     if (sourceStatus === 'initial_import_material_ready') {
-      return 'Imported court material ready';
+      return 'Update available';
     }
     if (sourceStatus === 'evidence_pending') {
       return 'Document text pending';
@@ -621,9 +621,13 @@ export class LegalMatterDetailComponent implements OnInit {
     const generatedMs = this.parseBackendDateTimeMs(packet.generated_at);
     if (Number.isNaN(generatedMs)) return false;
     const matter = this.matter();
+    const sourceStatus = matter?.brief_source_status ?? '';
+    const isFirstImportSettling = sourceStatus === 'initial_import_settling' || sourceStatus === 'initial_import_material_ready';
     const hasMatterSourceDelta =
-      ['refresh_available', 'refresh_required', 'evidence_pending', 'initial_import_material_ready'].includes(matter?.brief_source_status ?? '') ||
-      Number(matter?.pending_brief_source_delta_count || 0) > 0;
+      !isFirstImportSettling && (
+        ['refresh_available', 'refresh_required', 'evidence_pending'].includes(sourceStatus) ||
+        Number(matter?.pending_brief_source_delta_count || 0) > 0
+      );
     const timeline = this.timeline();
     const obligations = this.obligations();
     const hasNewerTimeline = timeline.some(e => {
@@ -1424,13 +1428,9 @@ export class LegalMatterDetailComponent implements OnInit {
         const status = response.status.run_status;
         const refresh = response.refresh;
         if (status === 'queued' || status === 'pending' || this.isActiveMatterIntelligenceRefreshStatus(refresh.refresh_status)) {
-          const isInitialImportMaterialReady = refresh.brief_source_status === 'initial_import_material_ready'
-            || refresh.source_delta_summary?.primary_change_type === 'initial_import_material_ready';
           this.toast.info({
             title: 'Brief refresh started',
-            message: isInitialImportMaterialReady
-              ? 'Imported court material will be included when the brief update completes.'
-              : event.includeResearch
+            message: event.includeResearch
               ? 'Matter intelligence will update after the research refresh completes.'
               : 'Matter intelligence will update when the brief refresh completes.',
           });
