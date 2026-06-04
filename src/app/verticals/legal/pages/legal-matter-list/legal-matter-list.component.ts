@@ -777,20 +777,17 @@ export class LegalMatterListComponent implements OnInit {
   }
 
   hasMatterIntelligenceAttention(matter: LegalMatter): boolean {
-    if (matter.brief_source_status === 'initial_import_settling' || matter.brief_source_status === 'initial_import_material_ready') {
+    if (matter.brief_source_status === 'initial_import_settling') {
       return false;
     }
-    return [
-      'refresh_available',
-      'refresh_required',
-      'evidence_pending',
-    ].includes(matter.brief_source_status ?? '')
-      || (matter.pending_brief_source_delta_count ?? 0) > 0;
+    return matter.brief_source_status === 'brief_update_available'
+      || matter.brief_source_status === 'source_text_pending'
+      || (matter.pending_brief_update_source_count ?? 0) > 0;
   }
 
   matterIntelligenceBadge(matter: LegalMatter): MatterIntelligenceBadge | null {
     if (this.hasMatterIntelligenceAttention(matter)) {
-      if (matter.brief_source_status === 'evidence_pending') {
+      if (matter.brief_source_status === 'source_text_pending') {
         return {
           icon: 'clock',
           label: 'Document text pending',

@@ -612,13 +612,10 @@ export class LegalMatterDetailComponent implements OnInit {
     if (sourceStatus === 'initial_import_settling') {
       return 'Checking material';
     }
-    if (sourceStatus === 'initial_import_material_ready') {
-      return 'Update available';
-    }
-    if (sourceStatus === 'evidence_pending') {
+    if (sourceStatus === 'source_text_pending') {
       return 'Document text pending';
     }
-    if (sourceStatus === 'refresh_available' || sourceStatus === 'refresh_required' || refresh?.can_refresh) {
+    if (sourceStatus === 'brief_update_available' || refresh?.can_refresh) {
       return 'Update available';
     }
     if (brief) {
@@ -644,11 +641,11 @@ export class LegalMatterDetailComponent implements OnInit {
     if (Number.isNaN(generatedMs)) return false;
     const matter = this.matter();
     const sourceStatus = matter?.brief_source_status ?? '';
-    const isFirstImportSettling = sourceStatus === 'initial_import_settling' || sourceStatus === 'initial_import_material_ready';
+    const isFirstImportSettling = sourceStatus === 'initial_import_settling';
     const hasMatterSourceDelta =
       !isFirstImportSettling && (
-        ['refresh_available', 'refresh_required', 'evidence_pending'].includes(sourceStatus) ||
-        Number(matter?.pending_brief_source_delta_count || 0) > 0
+        ['brief_update_available', 'source_text_pending'].includes(sourceStatus) ||
+        Number(matter?.pending_brief_update_source_count || 0) > 0
       );
     const timeline = this.timeline();
     const obligations = this.obligations();
@@ -1476,7 +1473,7 @@ export class LegalMatterDetailComponent implements OnInit {
     return legalMatterPrimaryActionIcon(action);
   }
 
-  refreshMatterIntelligence(event: { includeResearch?: boolean } = {}): void {
+  refreshMatterIntelligence(): void {
     const matter = this.matter();
     if (!matter) {
       return;
@@ -1485,18 +1482,14 @@ export class LegalMatterDetailComponent implements OnInit {
       return;
     }
 
-    this.store.refreshMatterIntelligence(matter.matter_id, {
-      include_research: Boolean(event.includeResearch),
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.store.refreshMatterIntelligence(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         const status = response.status.run_status;
         const refresh = response.refresh;
         if (status === 'queued' || status === 'pending' || this.isActiveMatterIntelligenceRefreshStatus(refresh.refresh_status)) {
           this.toast.info({
             title: 'Brief refresh started',
-            message: event.includeResearch
-              ? 'Matter intelligence will update after the research refresh completes.'
-              : 'Matter intelligence will update when the brief refresh completes.',
+            message: 'Matter intelligence will update when the brief refresh completes.',
           });
           return;
         }

@@ -27,7 +27,7 @@
                 [ngClass]="refreshChipClass()"
                 type="button"
                 [disabled]="!canRefresh()"
-                (click)="onRefresh(false)"
+                (click)="onRefresh()"
               >
                 @if (isRefreshInProgress()) {
                   <lucide-icon name="loader-circle" [size]="13" class="animate-spin"></lucide-icon>
@@ -46,12 +46,6 @@
                   <lucide-icon name="refresh-cw" [size]="17"></lucide-icon>
                 }
                 {{ refreshButtonLabel() }}
-              </button>
-            }
-            @if (showResearchRefreshOption()) {
-              <button class="btn-secondary btn-md min-h-10 w-full border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 lg:w-auto" type="button" [disabled]="isRefreshInProgress()" (click)="onRefresh(true)">
-                <lucide-icon name="book-open" [size]="17"></lucide-icon>
-                Include research
               </button>
             }
           </div>
@@ -111,7 +105,7 @@
                 class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-slate-300 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-70"
                 type="button"
                 [disabled]="!canRefresh()"
-                (click)="onRefresh(false)"
+                (click)="onRefresh()"
               >
                 @if (isRefreshInProgress()) {
                   <lucide-icon name="loader-circle" [size]="14" class="animate-spin"></lucide-icon>
@@ -126,26 +120,15 @@
                 class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-slate-300 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-70"
                 type="button"
                 [disabled]="!canRefresh()"
-                (click)="onRefresh(false)"
+                (click)="onRefresh()"
               >
                 @if (isRefreshInProgress()) {
                   <lucide-icon name="loader-circle" [size]="14" class="animate-spin"></lucide-icon>
                   Updating
                 } @else {
                   <lucide-icon name="refresh-cw" [size]="14"></lucide-icon>
-                  Refresh brief
+                  {{ refreshButtonLabel() }}
                 }
-              </button>
-            }
-            @if (showResearchRefreshOption()) {
-              <button
-                class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-extrabold text-slate-500 transition hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-70"
-                type="button"
-                [disabled]="isRefreshInProgress()"
-                (click)="onRefresh(true)"
-              >
-                <lucide-icon name="book-open" [size]="14"></lucide-icon>
-                Include research
               </button>
             }
           </div>
