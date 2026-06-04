@@ -268,7 +268,7 @@ export class MatterIntelligenceBriefComponent {
       return 'The existing brief is still available. The latest update could not be included. Try again.';
     }
     if (this.hasPendingDocumentEvidence()) {
-      return 'Linked document text is not available yet. Refresh after document text is ready.';
+      return 'Linked document text is being prepared. The current brief stays available.';
     }
     return '';
   });
