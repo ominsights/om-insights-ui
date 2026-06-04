@@ -19,7 +19,6 @@ import {
   LegalMatterDocumentLink,
   LegalMatterDocumentRole,
   LegalMatterIntelligenceBrief,
-  LegalMatterIntelligenceRefreshPayload,
   LegalMatterIntelligenceRefreshStatus,
   LegalMatterIntelligenceResponse,
   LegalMatterIntelligenceStatus,
@@ -489,16 +488,13 @@ export class LegalMatterStore {
     });
   }
 
-  refreshMatterIntelligence(
-    matterId: string,
-    payload: LegalMatterIntelligenceRefreshPayload = {}
-  ): Observable<LegalMatterIntelligenceResponse> {
+  refreshMatterIntelligence(matterId: string): Observable<LegalMatterIntelligenceResponse> {
     const refreshToken = ++this.intelligenceRefreshToken;
     this._isIntelligenceRefreshing.set(true);
     this._intelligenceError.set(null);
     const scope = this.identityScope.capture();
 
-    return this.api.refreshMatterIntelligence(matterId, payload).pipe(
+    return this.api.refreshMatterIntelligence(matterId).pipe(
       tap(refresh => {
         if (this.intelligenceRefreshToken === refreshToken && this.isCurrentMatter(scope, matterId)) {
           this._intelligenceRefresh.set(refresh);
@@ -768,9 +764,8 @@ export class LegalMatterStore {
     this.setSelectedMatter({
       ...matter,
       brief_source_status: refresh?.brief_source_status ?? matter.brief_source_status,
-      pending_brief_source_delta_count: refresh?.reviewable_source_delta_count
-        ?? refresh?.source_delta_count
-        ?? matter.pending_brief_source_delta_count,
+      pending_brief_update_source_count: refresh?.brief_update_source_count
+        ?? matter.pending_brief_update_source_count,
       last_intelligence_brief_refreshed_at: response.brief?.generated_at
         ?? response.status?.completed_at
         ?? matter.last_intelligence_brief_refreshed_at,

@@ -22,7 +22,6 @@ import {
   LegalMatter,
   LegalMatterCheckUpdatesResult,
   LegalMatterIntelligenceRefreshStatus,
-  LegalMatterIntelligenceRefreshPayload,
   LegalMatterIntelligenceResponse,
   LegalDashboardSummary,
   LegalMatterImportConfirm,
@@ -165,13 +164,10 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data));
   }
 
-  refreshMatterIntelligence(
-    matterId: string,
-    payload: LegalMatterIntelligenceRefreshPayload = {}
-  ): Observable<LegalMatterIntelligenceRefreshStatus> {
+  refreshMatterIntelligence(matterId: string): Observable<LegalMatterIntelligenceRefreshStatus> {
     const id = this.pathId(matterId);
     return this.http
-      .post<ApiResponse<LegalMatterIntelligenceRefreshStatus>>(`${this.apiUrl}/matters/${id}/intelligence-brief/refresh`, payload)
+      .post<ApiResponse<LegalMatterIntelligenceRefreshStatus>>(`${this.apiUrl}/matters/${id}/intelligence-brief/refresh`, {})
       .pipe(map(response => response.data));
   }
 
