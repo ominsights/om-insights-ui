@@ -652,7 +652,7 @@
                   type="button"
                   [disabled]="!canReviewObligationSources()"
                   [attr.aria-busy]="isReviewingObligationSources()"
-                  (click)="reviewObligationSources(false)"
+                  (click)="reviewObligationSources(shouldForceObligationReview())"
                   title="Review matter sources for obligation candidates"
                 >
                   @if (isReviewingObligationSources()) {
@@ -692,7 +692,7 @@
                   type="button"
                   [disabled]="!canReviewObligationSources()"
                   [attr.aria-busy]="isReviewingObligationSources()"
-                  (click)="reviewObligationSources(false)"
+                  (click)="reviewObligationSources(shouldForceObligationReview())"
                 >
                   @if (isReviewingObligationSources()) {
                     <lucide-icon class="animate-spin" name="loader-circle" [size]="17"></lucide-icon>

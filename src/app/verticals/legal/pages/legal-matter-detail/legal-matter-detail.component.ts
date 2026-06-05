@@ -592,6 +592,10 @@ export class LegalMatterDetailComponent implements OnInit {
     if (['pending', 'queued', 'started'].includes(status)) return 'Check again';
     return 'Review sources';
   });
+  readonly shouldForceObligationReview = computed(() => {
+    const status = this.obligationReviewStatus();
+    return status === 'failed' || status === 'completed' || status === 'partial';
+  });
   readonly obligationEmptyTitle = computed(() => {
     const status = this.obligationReviewStatus();
     if (this.isReviewingObligationSources() || ['pending', 'queued', 'started'].includes(status)) {
