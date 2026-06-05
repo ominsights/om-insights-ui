@@ -248,6 +248,22 @@ export interface LegalMatterIntelligenceSource {
   url?: string | null;
 }
 
+export interface LegalMatterObligationSourceRef {
+  type: string;
+  source_id: string;
+  locator?: string | null;
+  label?: string | null;
+  url?: string | null;
+}
+
+export interface LegalMatterObligationSourceLabel {
+  label?: string | null;
+  type?: string | null;
+  source_id?: string | null;
+  locator?: string | null;
+  url?: string | null;
+}
+
 export interface LegalMatterIntelligenceAuthority {
   title: string;
   citation?: string | null;
@@ -528,8 +544,24 @@ export interface LegalObligation {
   source_document_id?: string | null;
   source_order_pdf_status?: string | null;
   source_order_document_id?: string | null;
+  source_order_download_attempted_at?: string | null;
+  source_order_download_error?: string | null;
   source_snapshot_id?: string | null;
   source_ref?: string | null;
+  source_refs?: Array<LegalMatterObligationSourceRef | string | Record<string, unknown>>;
+  source_labels?: LegalMatterObligationSourceLabel[];
+  source_document_ids?: string[];
+  source_event_ids?: string[];
+  source_snapshot_ids?: string[];
+  obligation_group_key?: string | null;
+  source_signature_key?: string | null;
+  source_packet_hash?: string | null;
+  first_seen_at?: string | null;
+  last_seen_at?: string | null;
+  last_seen_run_id?: string | null;
+  supersedes_action_id?: string | null;
+  superseded_by_action_id?: string | null;
+  duplicate_of_action_id?: string | null;
   proof_required?: string | null;
   proof_document_ids?: string[];
   confidence?: number | null;
@@ -612,26 +644,52 @@ export interface LegalDashboardSummary {
   last_activity_at?: string | null;
 }
 
-export interface ExtractLegalObligationsPayload {
-  document_ids?: string[];
+export interface LegalObligationListParams {
+  includeDismissed?: boolean;
+  reviewStatus?: string;
+  lifecycleStatus?: string;
+  sourceType?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface LegalObligationPage {
+  limit: number;
+  offset: number;
+  total: number;
+}
+
+export interface LegalObligationListResponse {
+  obligations: LegalObligation[];
+  page: LegalObligationPage;
+}
+
+export interface RequestLegalObligationReviewPayload {
   idempotency_key?: string;
   force_rerun?: boolean;
 }
 
-export interface LegalObligationExtractionRun {
+export interface LegalObligationReviewRun {
   run_id: string;
-  status: 'pending' | 'completed' | 'partial' | 'failed' | 'superseded' | string;
-  message: string;
-  document_ids: string[];
+  status: 'pending' | 'queued' | 'started' | 'completed' | 'partial' | 'failed' | 'superseded' | 'skipped' | string;
+  message?: string | null;
+  workflow_kind?: string;
+  source_packet_hash?: string | null;
+  source_scope_key?: string | null;
+  source_coverage?: Record<string, unknown>;
   candidates_produced: number;
-  candidates_accepted: number;
-  candidates_dismissed?: number;
-  candidates_downgraded?: number;
-  candidates_rejected?: number;
+  candidates_created: number;
+  candidates_updated: number;
+  candidates_linked_to_existing: number;
+  candidates_downgraded: number;
+  candidates_rejected: number;
   degradation_level: 'none' | 'partial' | 'full' | string;
   degraded_reason?: string | null;
-  skipped_document_ids?: string[];
-  source_coverage?: Record<string, unknown> | null;
+  queued_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  can_review_sources: boolean;
+  notice?: Record<string, unknown> | null;
 }
 
 export interface LegalChangeSignal {

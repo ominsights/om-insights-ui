@@ -62,6 +62,7 @@ import {
   LegalMatterDetailTab,
   LegalMatterFormPayload,
   LegalObligation,
+  LegalObligationReviewRun,
   LegalReadinessPacket,
   LegalReadinessSection,
   LegalReadinessSource,
@@ -101,6 +102,8 @@ import { isLegalMatterDetailTab, legalMatterPrimaryActionIcon } from '../../pres
 
 type MatterDetailTab = LegalMatterDetailTab;
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
+type ObligationFilter = 'needs_review' | 'confirmed' | 'due_soon' | 'cannot_determine';
+type ObligationReviewTone = 'idle' | 'running' | 'success' | 'warning' | 'danger';
 type LegalMatterUploadContext =
   | { kind: 'matter'; role: LegalMatterDocumentRole }
   | { kind: 'order'; role: 'order'; orderSearchText?: string }
@@ -204,6 +207,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly timeline = this.store.timeline;
   readonly obligations = computed(() => this.sortedObligations(this.store.obligations()));
   readonly dismissedObligations = this.store.dismissedObligations;
+  readonly obligationPage = this.store.obligationPage;
   readonly changeSignals = this.store.changeSignals;
   readonly sourceSnapshot = this.store.sourceSnapshot;
   readonly isSourceSnapshotLoading = this.store.isSourceSnapshotLoading;
@@ -219,9 +223,10 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly isIntelligenceRefreshing = this.store.isIntelligenceRefreshing;
   readonly isCheckingUpdates = this.store.isCheckingUpdates;
   readonly isLoggingHearing = this.store.isLoggingHearing;
-  readonly isExtractingObligations = this.store.isExtractingObligations;
+  readonly isReviewingObligationSources = this.store.isReviewingObligationSources;
+  readonly isLoadingMoreObligations = this.store.isLoadingMoreObligations;
   readonly isWorkflowsLoading = this.store.isWorkflowsLoading;
-  readonly lastExtractionRun = this.store.lastExtractionRun;
+  readonly lastObligationReviewRun = this.store.lastObligationReviewRun;
   readonly documentRoleOptions = DOCUMENT_ROLE_OPTIONS;
   readonly readinessDisplayOptions: ReadinessDisplayOptions = {
     formatDate: value => this.formatDate(value),
@@ -247,6 +252,8 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly collapsedTimelineYears = signal<Set<string>>(new Set<string>());
   readonly editingObligationId = signal<string | null>(null);
   readonly obligationEditDescription = signal('');
+  readonly obligationFilter = signal<ObligationFilter>('needs_review');
+  readonly visibleObligationLimit = signal(50);
   readonly activeProofObligationId = signal<string | null>(null);
   readonly proofDocumentSearch = signal('');
   readonly proofDraftDocumentIds = signal<Record<string, string[]>>({});
@@ -502,25 +509,110 @@ export class LegalMatterDetailComponent implements OnInit {
       .filter(document => this.isDocumentRequiredByWorkflow(document.id))
       .map(document => document.id))
   );
-  readonly canExtractObligations = computed(() =>
-    !this.documentsLoading() && this.readyOrderDocumentIds().length > 0 && !this.isExtractingObligations()
+  readonly canReviewObligationSources = computed(() =>
+    Boolean(this.matter()) && !this.isReviewingObligationSources()
   );
-  readonly extractionReadinessMessage = computed(() => {
+  readonly hasObligationReviewStatus = computed(() =>
+    Boolean(this.lastObligationReviewRun()) || this.isReviewingObligationSources()
+  );
+  readonly obligationReviewStatusTone = computed<ObligationReviewTone>(() => {
+    const status = this.obligationReviewStatus();
+    if (this.isReviewingObligationSources() || ['pending', 'queued', 'started'].includes(status)) {
+      return this.isReviewingObligationSources() ? 'running' : 'warning';
+    }
+    if (status === 'failed') return 'danger';
+    if (status === 'partial') return 'warning';
+    if (status === 'completed') return 'success';
+    return 'idle';
+  });
+  readonly obligationReviewStatusTitle = computed(() => {
+    const status = this.obligationReviewStatus();
+    if (this.isReviewingObligationSources() || ['pending', 'queued', 'started'].includes(status)) {
+      return this.isReviewingObligationSources() ? 'Checking matter sources' : 'Review still in progress';
+    }
+    if (status === 'failed') return 'Source review needs attention';
+    if (status === 'partial') return 'Source review finished with notes';
+    if (status === 'completed') return 'Source review complete';
+    return 'Source review ready';
+  });
+  readonly obligationReviewReadinessMessage = computed(() => {
+    const run = this.lastObligationReviewRun();
+    const status = (run?.status || '').toLowerCase();
+    if (this.isReviewingObligationSources() || ['pending', 'queued', 'started'].includes(status)) {
+      return this.isReviewingObligationSources()
+        ? 'Checking current court record, timeline notes, linked files, and existing matter context.'
+        : 'This is taking longer than usual. You can retry, or come back after a minute.';
+    }
+    if (status === 'completed' || status === 'partial') {
+      const changed = (run?.candidates_created || 0) + (run?.candidates_updated || 0);
+      if (changed > 0) {
+        return `${changed} source-linked candidate${changed === 1 ? '' : 's'} added or refreshed in the review queue.`;
+      }
+      return 'Latest source review found no new obligation candidates.';
+    }
+    if (status === 'failed') {
+      return this.safeProductMessage(
+        run?.message,
+        'Source review could not finish. Try again after matter sources are ready.'
+      );
+    }
     if (this.documentsLoading()) {
-      return 'Checking linked order PDFs before preparing directions.';
+      return 'Linked files are still loading; available court record and matter notes can still be reviewed.';
     }
-    if (this.linkedOrderDocumentCount() === 0) {
-      return 'Link at least one court order PDF to this matter before preparing directions.';
+    return 'Review matter sources for obligations that should be confirmed, edited, or dismissed.';
+  });
+  readonly obligationReviewMeta = computed(() => {
+    const run = this.lastObligationReviewRun();
+    if (!run) {
+      return ['Court record', 'Matter notes', 'Linked files', 'Existing ledger'];
     }
-    if (this.readyOrderDocumentCount() > 0) {
-      return `${this.readyOrderDocumentCount()} order PDF(s) have searchable text for direction preparation.`;
+    const parts: string[] = [];
+    const completedAt = run.completed_at || null;
+    const startedAt = run.started_at || run.queued_at || null;
+    if (completedAt) {
+      parts.push(`Checked ${this.formatDateTime(completedAt)}`);
+    } else if (startedAt) {
+      parts.push(`Started ${this.formatDateTime(startedAt)}`);
     }
-    const documentsById = new Map(this.documents().map(document => [document.id, document]));
-    const missing = this.linkedOrderDocumentIds().filter(documentId => !documentsById.has(documentId)).length;
-    if (missing) {
-      return `${missing} linked order PDF(s) are not visible in the loaded document set. Refresh documents or relink before preparing directions.`;
+    const summary = this.obligationReviewCandidateSummary(run);
+    if (summary) {
+      parts.push(summary);
     }
-    return 'Linked order PDF(s) are still being prepared. Try again after order text is ready.';
+    const coverage = this.extractionCoverageLabel(run);
+    if (coverage) {
+      parts.push(coverage);
+    }
+    return parts.length ? parts : ['Court record', 'Matter notes', 'Linked files', 'Existing ledger'];
+  });
+  readonly obligationReviewActionLabel = computed(() => {
+    const status = this.obligationReviewStatus();
+    if (this.isReviewingObligationSources()) return 'Reviewing';
+    if (status === 'failed') return 'Retry review';
+    if (status === 'completed' || status === 'partial') return 'Review again';
+    if (['pending', 'queued', 'started'].includes(status)) return 'Check again';
+    return 'Review sources';
+  });
+  readonly obligationEmptyTitle = computed(() => {
+    const status = this.obligationReviewStatus();
+    if (this.isReviewingObligationSources() || ['pending', 'queued', 'started'].includes(status)) {
+      return 'Checking current sources';
+    }
+    if (status === 'failed') return 'Source review did not finish';
+    if (status === 'completed' || status === 'partial') return 'No active obligations found';
+    return 'No obligations in review yet';
+  });
+  readonly obligationEmptyMessage = computed(() => {
+    const status = this.obligationReviewStatus();
+    if (this.isReviewingObligationSources() || ['pending', 'queued', 'started'].includes(status)) {
+      return 'Candidates will appear here when the source review finishes.';
+    }
+    if (status === 'failed') {
+      return 'Retry after adding or checking matter sources. No candidates were saved from the last run.';
+    }
+    if (status === 'completed' || status === 'partial') {
+      return 'The latest review found no active candidates in the current matter sources.';
+    }
+    return 'Start with the current court record, notes, linked files, and existing matter context.';
   });
   readonly hearingOutcomeCharacters = computed(() => this.hearingOutcome().trim().length);
   readonly hearingDirectionCount = computed(() => this.directionLines().length);
@@ -539,7 +631,42 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly unreviewedObligationCount = computed(() =>
     this.obligations().filter(obligation => this.canReviewObligation(obligation)).length
   );
+  readonly confirmedObligationCount = computed(() =>
+    this.obligations().filter(obligation => this.isOpenConfirmedObligation(obligation)).length
+  );
+  readonly dueSoonObligationCount = computed(() =>
+    this.obligations().filter(obligation => this.isDueSoonObligation(obligation)).length
+  );
+  readonly cannotDetermineObligationCount = computed(() =>
+    this.obligations().filter(obligation => this.isCannotDetermineObligation(obligation)).length
+  );
   readonly dismissedObligationCount = computed(() => this.dismissedObligations().length);
+  readonly loadedObligationCount = computed(() => this.obligations().length + this.dismissedObligations().length);
+  readonly obligationTotalCount = computed(() => this.obligationPage()?.total ?? this.loadedObligationCount());
+  readonly canLoadMoreObligations = computed(() =>
+    this.loadedObligationCount() < this.obligationTotalCount()
+  );
+  readonly filteredObligations = computed(() => {
+    const filter = this.obligationFilter();
+    return this.obligations().filter(obligation => {
+      if (filter === 'needs_review') {
+        return this.canReviewObligation(obligation);
+      }
+      if (filter === 'confirmed') {
+        return this.isOpenConfirmedObligation(obligation);
+      }
+      if (filter === 'due_soon') {
+        return this.isDueSoonObligation(obligation);
+      }
+      return this.isCannotDetermineObligation(obligation);
+    });
+  });
+  readonly visibleObligations = computed(() =>
+    this.filteredObligations().slice(0, this.visibleObligationLimit())
+  );
+  readonly hiddenLoadedObligationCount = computed(() =>
+    Math.max(this.filteredObligations().length - this.visibleObligations().length, 0)
+  );
   readonly primaryAction = computed(() => this.matter()?.primary_action ?? null);
   readonly showSecondaryAskAction = computed(() => this.primaryAction()?.key !== 'ask_ai');
   readonly shouldOpenProjectDocuments = computed(() => {
@@ -583,7 +710,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return lifecycle.next_action;
     }
     if (unreviewedCount > 0) {
-      return `${unreviewedCount} source-linked direction candidate${unreviewedCount === 1 ? '' : 's'} found.`;
+      return `${unreviewedCount} source-linked obligation candidate${unreviewedCount === 1 ? '' : 's'} found.`;
     }
     if (days !== null && days < -180) {
       return 'Last known listed date is over 6 months old in the checked court record.';
@@ -1148,7 +1275,7 @@ export class LegalMatterDetailComponent implements OnInit {
 
   openUploadForProof(obligation: LegalObligation): void {
     if (!obligation.action_id) {
-      this.toast.error({ title: 'Could not upload proof', message: 'This direction is not ready for proof linking.' });
+      this.toast.error({ title: 'Could not upload proof', message: 'This obligation is not ready for proof linking.' });
       return;
     }
     this.uploadContext.set({ kind: 'proof', role: 'evidence', actionId: obligation.action_id });
@@ -1811,7 +1938,7 @@ export class LegalMatterDetailComponent implements OnInit {
   obligationRelevanceLabel(obligation: LegalObligation): string | null {
     const relevance = (obligation.relevance || '').toLowerCase();
     if (relevance === 'our_side') return 'Your side';
-    if (relevance === 'opponent_side') return "Opponent's direction";
+    if (relevance === 'opponent_side') return "Opponent's obligation";
     if (relevance === 'both') return 'Both sides';
     return null;
   }
@@ -1959,76 +2086,95 @@ export class LegalMatterDetailComponent implements OnInit {
     this.store.restoreObligation(matter.matter_id, obligation.action_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.toast.success({
-          title: 'Direction restored',
+          title: 'Obligation restored',
           message: 'The candidate is back in the review list.',
         });
       },
       error: () => {
-        this.toast.error({ title: 'Could not restore direction', message: 'Please try again.' });
+        this.toast.error({ title: 'Could not restore obligation', message: 'Please try again.' });
       },
     });
   }
 
-  extractDirectionsFromOrders(forceRerun = false): void {
+  reviewObligationSources(forceRerun = false): void {
     const matter = this.matter();
-    const linkedDocumentIds = this.linkedOrderDocumentIds();
-    const documentIds = this.readyOrderDocumentIds();
     if (!matter) {
       return;
     }
     if (this.blockPlanLockedMatter(matter)) {
       return;
     }
-    if (!linkedDocumentIds.length) {
-      this.toast.info({
-        title: 'Link an order PDF first',
-        message: 'Upload or link at least one court order PDF before preparing directions.',
-      });
-      return;
-    }
-    if (!documentIds.length) {
-      this.toast.info({
-        title: 'Order PDFs still processing',
-        message: 'Directions can be prepared after the linked order text is ready.',
-      });
-      return;
-    }
 
-    this.store.extractObligations(matter.matter_id, {
-      document_ids: documentIds,
+    this.setObligationFilter('needs_review');
+    this.store.requestObligationReview(matter.matter_id, {
       force_rerun: forceRerun,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: run => {
-        if (run.status === 'failed') {
-          this.toast.error({
-            title: 'Could not prepare directions',
-            message: 'No directions were saved. Try again after the order text is ready.',
+        const status = (run.status || '').toLowerCase();
+        if (status === 'failed') {
+          this.toast.warning({
+            title: 'Source review did not finish',
+            message: this.safeProductMessage(
+              run.message,
+              'No candidates were saved. Try again after matter sources are ready.'
+            ),
           });
           return;
         }
         this.activeTab.set('obligations');
-        const coverage = this.extractionCoverageLabel(run);
-        this.toast.success({
-          title: run.candidates_accepted > 0 ? 'Directions found for review' : 'No directions found',
-          message: run.candidates_accepted > 0
-            ? `${run.candidates_accepted} candidate direction(s) found. ${coverage} Review the original order.`
-            : `No party directions found in the analyzed source. ${coverage} Review the original order for completeness.`,
-        });
+        if (['pending', 'queued', 'started'].includes(status)) {
+          this.toast.info({
+            title: 'Source review started',
+            message: 'Candidates will appear here when the review finishes.',
+          });
+          return;
+        }
+        const changed = (run.candidates_created || 0) + (run.candidates_updated || 0);
+        const linked = run.candidates_linked_to_existing || 0;
+        const message = changed > 0
+          ? `${changed} candidate${changed === 1 ? '' : 's'} added or refreshed. ${linked > 0 ? linked + ' existing item(s) also matched.' : 'Review the source labels before confirming.'}`
+          : 'No new obligation candidates were found in the checked sources.';
+        if (status === 'partial') {
+          this.toast.info({ title: 'Source review complete', message });
+          return;
+        }
+        this.toast.success({ title: 'Source review complete', message });
       },
       error: error => {
         this.toast.error({
-          title: 'Could not prepare directions',
-          message: this.apiErrorMessage(error, 'Check that the order PDFs finished processing, then try again.'),
+          title: 'Could not review sources',
+          message: this.apiErrorMessage(error, 'Please try again after the matter sources are ready.'),
         });
       },
     });
   }
 
-  private apiErrorMessage(error: unknown, fallback: string): string {
-    if (error instanceof HttpErrorResponse) {
-      return this.errorBodyMessage(error.error) || error.statusText || fallback;
+  setObligationFilter(filter: ObligationFilter): void {
+    this.obligationFilter.set(filter);
+    this.visibleObligationLimit.set(50);
+  }
+
+  showMoreVisibleObligations(): void {
+    this.visibleObligationLimit.update(limit => limit + 50);
+  }
+
+  loadMoreObligations(): void {
+    const matter = this.matter();
+    if (!matter || !this.canLoadMoreObligations() || this.isLoadingMoreObligations()) {
+      return;
     }
-    return fallback;
+    this.store.loadMoreObligations(matter.matter_id);
+  }
+
+  private apiErrorMessage(error: unknown, fallback: string): string {
+    let candidate: string | null = null;
+    if (error instanceof HttpErrorResponse) {
+      candidate = this.errorBodyMessage(error.error) || error.statusText || null;
+    }
+    if (!candidate || candidate === 'Unknown Error' || this.looksInternalDiagnostic(candidate)) {
+      return fallback;
+    }
+    return candidate;
   }
 
   private errorBodyMessage(body: unknown): string | null {
@@ -2046,10 +2192,50 @@ export class LegalMatterDetailComponent implements OnInit {
     return this.errorBodyMessage(record['detail']) || this.errorBodyMessage(record['error']);
   }
 
+  private looksInternalDiagnostic(value: string): boolean {
+    return /(adapter|arn:|bedrock|business service|ce response|connection string|context engine|exception|file processing|invalid json|lambda|llm|malformed|mcp|mongo|openai|parser|redis|schema repair|sqs|stack trace|structured extraction|template output|tool output|traceback)/i
+      .test(value);
+  }
+
+  private safeProductMessage(value: string | null | undefined, fallback: string): string {
+    const candidate = (value || '').trim();
+    if (!candidate || this.looksInternalDiagnostic(candidate)) {
+      return fallback;
+    }
+    return candidate;
+  }
+
+  private obligationReviewStatus(): string {
+    return (this.lastObligationReviewRun()?.status || '').toLowerCase();
+  }
+
+  private obligationReviewCandidateSummary(run: LegalObligationReviewRun): string {
+    const changed = (run.candidates_created || 0) + (run.candidates_updated || 0);
+    const linked = run.candidates_linked_to_existing || 0;
+    const leftOut = (run.candidates_downgraded || 0) + (run.candidates_rejected || 0);
+    const parts: string[] = [];
+    if (changed > 0) {
+      parts.push(`${changed} added or refreshed`);
+    }
+    if (linked > 0) {
+      parts.push(`${linked} matched existing`);
+    }
+    if (leftOut > 0) {
+      parts.push(`${leftOut} held back as uncertain`);
+    }
+    if (parts.length > 0) {
+      return parts.join(' · ');
+    }
+    if ((run.candidates_produced || 0) > 0) {
+      return `${run.candidates_produced} source suggestion${run.candidates_produced === 1 ? '' : 's'} checked`;
+    }
+    return '';
+  }
+
   private extractionCoverageLabel(run: { source_coverage?: Record<string, unknown> | null }): string {
     const coverage = run.source_coverage;
     if (!coverage) {
-      return 'Coverage unknown.';
+      return '';
     }
     const estimate = Number(coverage['coverage_estimate']);
     if (Number.isFinite(estimate)) {
@@ -2060,7 +2246,7 @@ export class LegalMatterDetailComponent implements OnInit {
     if (Number.isFinite(analyzed) && Number.isFinite(total) && total > 0) {
       return `${analyzed} of ${total} pages analyzed.`;
     }
-    return 'Coverage unknown.';
+    return '';
   }
 
   startEditObligation(obligation: LegalObligation): void {
@@ -2079,7 +2265,7 @@ export class LegalMatterDetailComponent implements OnInit {
   saveEditedObligation(obligation: LegalObligation): void {
     const description = this.obligationEditDescription().trim();
     if (!description) {
-      this.toast.error({ title: 'Direction text required', message: 'Add the corrected direction before saving.' });
+      this.toast.error({ title: 'Obligation text required', message: 'Add the corrected obligation before saving.' });
       return;
     }
     this.reviewObligation(obligation, 'edited', { description });
@@ -2090,11 +2276,22 @@ export class LegalMatterDetailComponent implements OnInit {
     return ['', 'needs_review', 'unreviewed', 'cannot_determine'].includes(reviewStatus);
   }
 
+  private isCannotDetermineObligation(obligation: LegalObligation): boolean {
+    const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
+    const confidence = (obligation.confidence_label || '').toLowerCase();
+    return reviewStatus === 'cannot_determine' || confidence === 'cannot_determine' || obligation.is_obligation === null;
+  }
+
   private isOpenConfirmedObligation(obligation: LegalObligation): boolean {
     const reviewStatus = (obligation.review_status || obligation.status || '').toLowerCase();
     const lifecycleStatus = (obligation.lifecycle_status || 'open').toLowerCase();
     return ['verified', 'edited', 'accepted'].includes(reviewStatus)
       && ['open', 'in_progress'].includes(lifecycleStatus);
+  }
+
+  private isDueSoonObligation(obligation: LegalObligation): boolean {
+    return this.isOpenConfirmedObligation(obligation)
+      && (this.isOverdueOpenObligation(obligation) || this.isDueWithinDays(obligation, 14));
   }
 
   private isOverdueOpenObligation(obligation: LegalObligation): boolean {
@@ -2122,9 +2319,9 @@ export class LegalMatterDetailComponent implements OnInit {
         this.cancelEditObligation();
         const remaining = this.unreviewedObligationCount() - 1;
         this.toast.success({
-          title: decision === 'dismiss' ? 'Marked not applicable' : 'Direction confirmed',
+          title: decision === 'dismiss' ? 'Marked not applicable' : 'Obligation confirmed',
           message: decision !== 'dismiss'
-            ? `Direction confirmed. ${remaining > 0 ? remaining + ' remaining to review.' : 'All reviewed.'}`
+            ? `Obligation confirmed. ${remaining > 0 ? remaining + ' remaining to review.' : 'All reviewed.'}`
             : 'Marked not applicable.',
         });
       },
@@ -2713,7 +2910,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Preparation detail is limited. The court-record checklist is still available.';
     }
     if (lower.includes('ai-suggested')) {
-      return 'Suggested directions need lawyer review.';
+      return 'Suggested obligations need lawyer review.';
     }
     if (lower.startsWith('staleness:')) {
       return `Review freshness: ${raw.replace(/^staleness:/i, '').trim()}`;
@@ -3007,6 +3204,23 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   obligationSourceLabel(obligation: LegalObligation): string {
+    const explicitLabels = (obligation.source_labels ?? [])
+      .map(source => (source.label || '').trim())
+      .filter(Boolean);
+    if (explicitLabels.length > 0) {
+      const [first] = explicitLabels;
+      const remaining = explicitLabels.length - 1;
+      return remaining > 0 ? `Checked sources: ${first} + ${remaining} more` : `Checked source: ${first}`;
+    }
+    const refs = obligation.source_refs ?? [];
+    if (refs.length > 0) {
+      const labels = refs.map(ref => this.obligationSourceRefLabel(ref)).filter(Boolean);
+      if (labels.length > 0) {
+        const [first] = labels;
+        const remaining = labels.length - 1;
+        return remaining > 0 ? `Checked sources: ${first} + ${remaining} more` : `Checked source: ${first}`;
+      }
+    }
     if ((obligation.source_ref || '').startsWith('post_hearing:')) {
       return 'Source: hearing note';
     }
@@ -3020,6 +3234,29 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Checked source: linked court document';
     }
     return obligation.source_ref ? 'Checked source: imported court record' : '';
+  }
+
+  private obligationSourceRefLabel(ref: unknown): string {
+    if (typeof ref === 'string') {
+      return this.humanSourceRef(ref);
+    }
+    if (!ref || typeof ref !== 'object') {
+      return '';
+    }
+    const record = ref as Record<string, unknown>;
+    const label = this.asString(record['label']);
+    if (label) {
+      return label;
+    }
+    const type = this.asString(record['type']);
+    if (type === 'court_snapshot') return 'court record';
+    if (type === 'uploaded_document') return 'linked file';
+    if (type === 'lawyer_note') return 'matter notes';
+    if (type === 'hearing_outcome') return 'hearing note';
+    if (type === 'timeline_event') return 'timeline event';
+    if (type === 'representation_context') return 'representation details';
+    if (type === 'existing_obligation') return 'existing obligation';
+    return type ? this.titleCase(type.replace(/_/g, ' ')) : '';
   }
 
   obligationConfidenceLabel(obligation: LegalObligation): string {
@@ -3143,12 +3380,40 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   obligationSourceUrl(obligation: LegalObligation): string | null {
+    const labelledUrl = (obligation.source_labels ?? [])
+      .map(source => source.url || null)
+      .map(url => this.safeObligationSourceUrl(url))
+      .find((url): url is string => Boolean(url));
+    if (labelledUrl) return labelledUrl;
+    const refUrl = (obligation.source_refs ?? [])
+      .map(ref => {
+        if (!ref || typeof ref !== 'object') {
+          return null;
+        }
+        return this.safeObligationSourceUrl(this.asString((ref as Record<string, unknown>)['url']));
+      })
+      .find((url): url is string => Boolean(url));
+    if (refUrl) return refUrl;
     if (!obligation.source_order_id) return null;
     const orderRecord = this.courtOrderRecords().find(
       record => record.id.startsWith(obligation.source_order_id!) ||
                 record.searchText.includes(obligation.source_order_id!)
     );
     return orderRecord?.orderUrl || null;
+  }
+
+  private safeObligationSourceUrl(url: string | null | undefined): string | null {
+    const value = (url || '').trim();
+    if (!value) {
+      return null;
+    }
+    if (/^https?:\/\//i.test(value) || value.startsWith('/my/')) {
+      return value;
+    }
+    if (value.startsWith('/documents/')) {
+      return '/my/business/documents';
+    }
+    return null;
   }
 
   // --- Timeline note helpers ---
@@ -3585,7 +3850,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return 'Needs lawyer review';
     }
     if (['accepted', 'approved', 'verified', 'reviewed', 'edited'].includes(reviewStatus)) {
-      return 'Confirmed direction';
+      return 'Confirmed obligation';
     }
     if (reviewStatus === 'dismissed' || reviewStatus === 'rejected' || reviewStatus === 'ignored') {
       return 'Marked not applicable';

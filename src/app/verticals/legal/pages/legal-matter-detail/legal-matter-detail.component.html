@@ -635,58 +635,131 @@
           <section class="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
               <div>
-                <h2 class="text-lg font-bold text-gray-900">Court directions &amp; obligations</h2>
+                <h2 class="text-lg font-bold text-gray-900">Obligations</h2>
                 <p class="text-sm text-gray-500 mt-1">
-                  {{ unreviewedObligationCount() }} pending review · {{ obligations().length }} total
+                  {{ unreviewedObligationCount() }} to review · {{ confirmedObligationCount() }} confirmed
                   @if (unreviewedObligationCount() > 0) {
                   <span class="ml-2 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                     <lucide-icon name="list-checks" [size]="10"></lucide-icon>
-                    Suggested directions
+                    Candidates
                   </span>
                   }
                 </p>
-                <p class="mt-1 text-xs font-semibold text-gray-500">{{ extractionReadinessMessage() }}</p>
               </div>
               <div class="flex flex-col sm:flex-row gap-2">
                 <button
-                  class="btn-primary btn-md w-full sm:w-auto"
+                  class="btn-primary btn-sm w-full sm:w-auto"
                   type="button"
-                  [disabled]="!canExtractObligations()"
-                  (click)="extractDirectionsFromOrders(false)"
-                  title="Extract source-linked obligation candidates from linked order PDFs"
+                  [disabled]="!canReviewObligationSources()"
+                  [attr.aria-busy]="isReviewingObligationSources()"
+                  (click)="reviewObligationSources(false)"
+                  title="Review matter sources for obligation candidates"
                 >
-                  @if (isExtractingObligations()) {
+                  @if (isReviewingObligationSources()) {
                     <lucide-icon class="animate-spin" name="loader-circle" [size]="17"></lucide-icon>
                   } @else {
                     <lucide-icon name="scan-search" [size]="17"></lucide-icon>
                   }
-                  Prepare directions from orders
+                  {{ obligationReviewActionLabel() }}
                 </button>
               </div>
             </div>
 
+            @if (hasObligationReviewStatus()) {
+              <div
+                class="obligation-review-status mb-4"
+                [ngClass]="'review-status-' + obligationReviewStatusTone()"
+                aria-live="polite"
+              >
+                <div class="min-w-0">
+                  <p class="text-sm font-extrabold text-gray-900">{{ obligationReviewStatusTitle() }}</p>
+                  <p class="mt-1 text-sm text-gray-600">{{ obligationReviewReadinessMessage() }}</p>
+                </div>
+                <div class="obligation-review-meta">
+                  @for (item of obligationReviewMeta(); track item) {
+                    <span>{{ item }}</span>
+                  }
+                </div>
+              </div>
+            }
+
             @if (obligations().length === 0) {
               <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-8 text-center">
-                <p class="text-sm font-semibold text-gray-800">No obligations found</p>
-                <p class="text-sm text-gray-500 mt-1">{{ extractionReadinessMessage() }}</p>
-                @if (linkedOrderDocumentCount() > 0 && readyOrderDocumentCount() === 0) {
-                  <p class="mx-auto mt-2 max-w-md text-xs font-semibold text-slate-600">
-                    Direction preparation stays disabled until linked order PDFs are present in this matter's loaded document set and order text is ready.
-                  </p>
-                }
+                <p class="text-sm font-semibold text-gray-800">{{ obligationEmptyTitle() }}</p>
+                <p class="text-sm text-gray-500 mt-1">{{ obligationEmptyMessage() }}</p>
                 <button
-                  class="btn-secondary btn-md mt-4 mx-auto"
+                  class="btn-secondary btn-sm mt-4 mx-auto"
                   type="button"
-                  [disabled]="!canExtractObligations()"
-                  (click)="extractDirectionsFromOrders(false)"
+                  [disabled]="!canReviewObligationSources()"
+                  [attr.aria-busy]="isReviewingObligationSources()"
+                  (click)="reviewObligationSources(false)"
                 >
-                  <lucide-icon name="scan-search" [size]="17"></lucide-icon>
-                  Prepare directions
+                  @if (isReviewingObligationSources()) {
+                    <lucide-icon class="animate-spin" name="loader-circle" [size]="17"></lucide-icon>
+                  } @else {
+                    <lucide-icon name="scan-search" [size]="17"></lucide-icon>
+                  }
+                  {{ obligationReviewActionLabel() }}
                 </button>
               </div>
             } @else {
+              <div class="mb-4 flex flex-wrap items-center gap-2">
+                <button
+                  class="obligation-filter-chip"
+                  type="button"
+                  [class.active]="obligationFilter() === 'needs_review'"
+                  [attr.aria-pressed]="obligationFilter() === 'needs_review'"
+                  (click)="setObligationFilter('needs_review')"
+                >
+                  Review
+                  <span>{{ unreviewedObligationCount() }}</span>
+                </button>
+                <button
+                  class="obligation-filter-chip"
+                  type="button"
+                  [class.active]="obligationFilter() === 'confirmed'"
+                  [attr.aria-pressed]="obligationFilter() === 'confirmed'"
+                  (click)="setObligationFilter('confirmed')"
+                >
+                  Confirmed
+                  <span>{{ confirmedObligationCount() }}</span>
+                </button>
+                <button
+                  class="obligation-filter-chip"
+                  type="button"
+                  [class.active]="obligationFilter() === 'due_soon'"
+                  [attr.aria-pressed]="obligationFilter() === 'due_soon'"
+                  (click)="setObligationFilter('due_soon')"
+                >
+                  Due soon
+                  <span>{{ dueSoonObligationCount() }}</span>
+                </button>
+                <button
+                  class="obligation-filter-chip"
+                  type="button"
+                  [class.active]="obligationFilter() === 'cannot_determine'"
+                  [attr.aria-pressed]="obligationFilter() === 'cannot_determine'"
+                  (click)="setObligationFilter('cannot_determine')"
+                >
+                  Cannot determine
+                  <span>{{ cannotDetermineObligationCount() }}</span>
+                </button>
+                <span class="ml-auto text-xs font-semibold text-gray-500">
+                  Showing {{ visibleObligations().length }} of {{ filteredObligations().length }} loaded
+                  @if (canLoadMoreObligations()) {
+                    · {{ obligationTotalCount() - loadedObligationCount() }} more in matter
+                  }
+                </span>
+              </div>
+
+              @if (visibleObligations().length === 0) {
+                <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center">
+                  <p class="text-sm font-semibold text-gray-800">No items in this view</p>
+                  <p class="mt-1 text-sm text-gray-500">Switch filters or review sources again after adding matter notes or files.</p>
+                </div>
+              } @else {
               <div class="space-y-3">
-                @for (obligation of obligations(); track obligation.action_id || $index) {
+                @for (obligation of visibleObligations(); track obligation.action_id || $index) {
                   <article class="obligation-card" [ngClass]="obligationAttentionClass(obligation)">
                     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
                       <div class="min-w-0">
@@ -742,12 +815,11 @@
                         @if (obligationSourceLabel(obligation); as sourceLabel) {
                           <p class="text-xs font-semibold text-gray-500 mt-2">{{ sourceLabel }}</p>
                         }
-                        <!-- Enhancement 1: View source order link -->
                         @if (obligationSourceUrl(obligation); as sourceUrl) {
                           <a class="inline-flex items-center gap-1.5 mt-2 text-xs font-bold text-sky-700 hover:text-sky-900 transition"
                              [href]="sourceUrl" target="_blank" rel="noopener noreferrer">
                             <lucide-icon name="file-text" [size]="14"></lucide-icon>
-                            View source order PDF
+                            Open source
                           </a>
                         } @else if (obligation.source_order_id) {
                           <p class="mt-2 text-xs font-semibold text-gray-500">
@@ -764,7 +836,7 @@
                     @if (canReviewObligation(obligation)) {
                       @if (editingObligationId() === obligation.action_id) {
                         <div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 p-3">
-                          <label class="text-xs font-bold uppercase text-sky-800" [attr.for]="'obligation-edit-' + obligation.action_id">Correct direction before confirming</label>
+                          <label class="text-xs font-bold uppercase text-sky-800" [attr.for]="'obligation-edit-' + obligation.action_id">Correct obligation before confirming</label>
                           <textarea
                             class="mt-2 w-full rounded-md border border-sky-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100"
                             rows="3"
@@ -773,11 +845,11 @@
                             (ngModelChange)="obligationEditDescription.set($event)"
                           ></textarea>
                           <div class="mt-3 flex flex-col sm:flex-row gap-2">
-                            <button class="btn-primary btn-md w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="saveEditedObligation(obligation)">
+                            <button class="btn-primary btn-sm w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="saveEditedObligation(obligation)">
                               <lucide-icon name="check" [size]="17"></lucide-icon>
-                              Save corrected direction
+                              Save
                             </button>
-                            <button class="btn-secondary btn-md w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="cancelEditObligation()">
+                            <button class="btn-secondary btn-sm w-full sm:w-auto" type="button" [disabled]="isSaving()" (click)="cancelEditObligation()">
                               Cancel
                             </button>
                           </div>
@@ -785,31 +857,31 @@
                       }
                       <div class="mt-4 flex flex-col sm:flex-row gap-2">
                         <button
-                          class="btn-primary btn-md w-full sm:w-auto"
+                          class="btn-primary btn-sm w-full sm:w-auto"
                           type="button"
                           [disabled]="isSaving()"
                           (click)="acceptObligation(obligation)"
                         >
                           <lucide-icon name="check" [size]="17"></lucide-icon>
-                          Confirm as court direction
+                          Confirm
                         </button>
                         <button
-                          class="btn-secondary btn-md w-full sm:w-auto"
+                          class="btn-secondary btn-sm w-full sm:w-auto"
                           type="button"
                           [disabled]="isSaving()"
                           (click)="startEditObligation(obligation)"
                         >
                           <lucide-icon name="pencil" [size]="17"></lucide-icon>
-                          Edit and confirm
+                          Edit
                         </button>
                         <button
-                          class="btn-secondary btn-md w-full sm:w-auto"
+                          class="btn-secondary btn-sm w-full sm:w-auto"
                           type="button"
                           [disabled]="isSaving()"
                           (click)="dismissObligation(obligation)"
                         >
                           <lucide-icon name="x" [size]="17"></lucide-icon>
-                          Not applicable
+                          Dismiss
                         </button>
                       </div>
                     } @else if (obligation.reviewed_at) {
@@ -930,6 +1002,28 @@
                   </article>
                 }
               </div>
+              }
+
+              @if (hiddenLoadedObligationCount() > 0 || canLoadMoreObligations()) {
+                <div class="mt-4 flex flex-col items-center justify-center gap-2 sm:flex-row">
+                  @if (hiddenLoadedObligationCount() > 0) {
+                    <button class="btn-secondary btn-sm" type="button" (click)="showMoreVisibleObligations()">
+                      <lucide-icon name="chevron-down" [size]="15"></lucide-icon>
+                      Show more
+                    </button>
+                  }
+                  @if (canLoadMoreObligations()) {
+                    <button class="btn-secondary btn-sm" type="button" [disabled]="isLoadingMoreObligations()" (click)="loadMoreObligations()">
+                      @if (isLoadingMoreObligations()) {
+                        <lucide-icon class="animate-spin" name="loader-circle" [size]="15"></lucide-icon>
+                      } @else {
+                        <lucide-icon name="refresh-cw" [size]="15"></lucide-icon>
+                      }
+                      {{ isLoadingMoreObligations() ? 'Loading' : 'Load older items' }}
+                    </button>
+                  }
+                </div>
+              }
             }
 
             @if (dismissedObligationCount() > 0) {

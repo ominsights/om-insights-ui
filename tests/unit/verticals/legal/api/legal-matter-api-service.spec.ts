@@ -131,9 +131,24 @@ describe('LegalMatterApiService path and query contract', () => {
     expect(obligations.request.params.get('include_dismissed')).toBe('true');
     obligations.flush({ success: true, data: { obligations: [{ action_id: 'action_1' }] } });
 
-    service.extractObligations('matter/1', { source: 'timeline' } as any).subscribe();
-    http.expectOne(`${apiUrl}/matters/matter%2F1/obligations/extract`)
-      .flush({ success: true, data: { run_id: 'run_1' } });
+    service.listObligationsPage('matter/1', { includeDismissed: true, limit: 100, offset: 200 }).subscribe();
+    const obligationPage = http.expectOne(req => req.url === `${apiUrl}/matters/matter%2F1/obligations`);
+    expect(obligationPage.request.params.get('include_dismissed')).toBe('true');
+    expect(obligationPage.request.params.get('limit')).toBe('100');
+    expect(obligationPage.request.params.get('offset')).toBe('200');
+    obligationPage.flush({
+      success: true,
+      data: { obligations: [{ action_id: 'action_2' }], page: { limit: 100, offset: 200, total: 250 } },
+    });
+
+    service.requestObligationReview('matter/1', { force_rerun: true }).subscribe();
+    const reviewRequest = http.expectOne(`${apiUrl}/matters/matter%2F1/obligations/review`);
+    expect(reviewRequest.request.body).toEqual({ force_rerun: true });
+    reviewRequest.flush({ success: true, data: { obligation_review_run: { run_id: 'run_2', status: 'queued' } } });
+
+    service.getObligationReviewStatus('matter/1').subscribe();
+    http.expectOne(`${apiUrl}/matters/matter%2F1/obligations/review-status`)
+      .flush({ success: true, data: { obligation_review_run: { run_id: 'run_2', status: 'completed' } } });
 
     service.reviewObligation('matter/1', 'action/2', { status: 'dismissed' } as any).subscribe();
     http.expectOne(`${apiUrl}/matters/matter%2F1/obligations/action%2F2/review`)
