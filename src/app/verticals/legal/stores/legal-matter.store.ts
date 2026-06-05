@@ -11,7 +11,6 @@ import {
   ConfirmLegalMatterImportPayload,
   CreateLegalMatterPayload,
   ImportLegalMatterPreviewPayload,
-  ExtractLegalObligationsPayload,
   LegalChangeSignal,
   LegalHearingOutcomeResult,
   LegalMatter,
@@ -29,11 +28,14 @@ import {
   LegalMatterSourceSnapshot,
   LegalObligationReviewDecision,
   LegalObligation,
-  LegalObligationExtractionRun,
+  LegalObligationListResponse,
+  LegalObligationPage,
+  LegalObligationReviewRun,
   LegalReadinessPacket,
   LegalTimelineEvent,
   LinkLegalTimelineDocumentPayload,
   LogLegalHearingOutcomePayload,
+  RequestLegalObligationReviewPayload,
   UpdateLegalMatterPayload,
   isLegalMatterImportPreview,
 } from '../models/legal-matter.model';
@@ -41,6 +43,9 @@ import { LegalMatterApiService } from '../services/legal-matter-api.service';
 
 const INTELLIGENCE_POLL_INTERVAL_MS = 5000;
 const INTELLIGENCE_POLL_ATTEMPTS = 48;
+const OBLIGATION_REVIEW_POLL_INTERVAL_MS = 5000;
+const OBLIGATION_REVIEW_POLL_ATTEMPTS = 48;
+const OBLIGATION_PAGE_SIZE = 100;
 
 @Injectable()
 export class LegalMatterStore {
@@ -64,7 +69,8 @@ export class LegalMatterStore {
   private readonly _isIntelligenceRefreshing = signal(false);
   private readonly _isCheckingUpdates = signal(false);
   private readonly _isLoggingHearing = signal(false);
-  private readonly _isExtractingObligations = signal(false);
+  private readonly _isReviewingObligationSources = signal(false);
+  private readonly _isLoadingMoreObligations = signal(false);
   private readonly _isWorkflowsLoading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _importPreview = signal<LegalMatterImportPreview | null>(null);
@@ -77,11 +83,14 @@ export class LegalMatterStore {
   private readonly _timeline = signal<LegalTimelineEvent[]>([]);
   private readonly _obligations = signal<LegalObligation[]>([]);
   private readonly _dismissedObligations = signal<LegalObligation[]>([]);
-  private readonly _lastExtractionRun = signal<LegalObligationExtractionRun | null>(null);
+  private readonly _obligationPage = signal<LegalObligationPage | null>(null);
+  private readonly _lastObligationReviewRun = signal<LegalObligationReviewRun | null>(null);
   private readonly _changeSignals = signal<LegalChangeSignal[]>([]);
   private intelligenceLoadToken = 0;
   private intelligenceRefreshToken = 0;
   private intelligencePollToken = 0;
+  private obligationReviewPollToken = 0;
+  private obligationLoadMoreToken = 0;
 
   readonly matters = this._matters.asReadonly();
   readonly selectedMatter = this._selectedMatter.asReadonly();
@@ -99,7 +108,8 @@ export class LegalMatterStore {
   readonly isIntelligenceRefreshing = this._isIntelligenceRefreshing.asReadonly();
   readonly isCheckingUpdates = this._isCheckingUpdates.asReadonly();
   readonly isLoggingHearing = this._isLoggingHearing.asReadonly();
-  readonly isExtractingObligations = this._isExtractingObligations.asReadonly();
+  readonly isReviewingObligationSources = this._isReviewingObligationSources.asReadonly();
+  readonly isLoadingMoreObligations = this._isLoadingMoreObligations.asReadonly();
   readonly isWorkflowsLoading = this._isWorkflowsLoading.asReadonly();
   readonly error = this._error.asReadonly();
   readonly importPreview = this._importPreview.asReadonly();
@@ -112,7 +122,8 @@ export class LegalMatterStore {
   readonly timeline = this._timeline.asReadonly();
   readonly obligations = this._obligations.asReadonly();
   readonly dismissedObligations = this._dismissedObligations.asReadonly();
-  readonly lastExtractionRun = this._lastExtractionRun.asReadonly();
+  readonly obligationPage = this._obligationPage.asReadonly();
+  readonly lastObligationReviewRun = this._lastObligationReviewRun.asReadonly();
   readonly changeSignals = this._changeSignals.asReadonly();
 
   loadMatters(params: LegalMatterListParams = {}): void {
@@ -313,9 +324,13 @@ export class LegalMatterStore {
     this.intelligenceLoadToken += 1;
     this.intelligenceRefreshToken += 1;
     this.intelligencePollToken += 1;
+    this.obligationReviewPollToken += 1;
+    this.obligationLoadMoreToken += 1;
     this._selectedMatter.set(null);
     this._isIntelligenceLoading.set(false);
     this._isIntelligenceRefreshing.set(false);
+    this._isReviewingObligationSources.set(false);
+    this._isLoadingMoreObligations.set(false);
     this._isWorkflowsLoading.set(false);
     this._sourceSnapshot.set(null);
     this._readinessPacket.set(null);
@@ -326,6 +341,8 @@ export class LegalMatterStore {
     this._timeline.set([]);
     this._obligations.set([]);
     this._dismissedObligations.set([]);
+    this._obligationPage.set(null);
+    this._lastObligationReviewRun.set(null);
     this._changeSignals.set([]);
   }
 
@@ -384,7 +401,7 @@ export class LegalMatterStore {
   loadMatterWorkflows(matterId: string): void {
     const scope = this.identityScope.capture();
     this._isWorkflowsLoading.set(true);
-    let pendingRequests = 3;
+    let pendingRequests = 4;
     const finish = (): void => {
       pendingRequests -= 1;
       if (pendingRequests <= 0 && this.isCurrentMatter(scope, matterId)) {
@@ -405,10 +422,15 @@ export class LegalMatterStore {
         finish();
       },
     });
-    this.api.listObligations(matterId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: obligations => {
+    this.api.listObligationsPage(matterId, {
+      includeDismissed: true,
+      limit: OBLIGATION_PAGE_SIZE,
+      offset: 0,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
         if (this.isCurrentMatter(scope, matterId)) {
-          this.setObligationLists(obligations);
+          this.setObligationLists(response.obligations);
+          this._obligationPage.set(response.page);
         }
         finish();
       },
@@ -416,6 +438,25 @@ export class LegalMatterStore {
         if (this.isCurrentMatter(scope, matterId)) {
           this._obligations.set([]);
           this._dismissedObligations.set([]);
+          this._obligationPage.set(null);
+        }
+        finish();
+      },
+    });
+    this.api.getObligationReviewStatus(matterId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: run => {
+        if (this.isCurrentMatter(scope, matterId)) {
+          this.applyObligationReviewRun(run, matterId, { reloadTerminal: false });
+          if (this.shouldPollObligationReview(run)) {
+            this._isReviewingObligationSources.set(true);
+            this.pollObligationReview(matterId, scope, ++this.obligationReviewPollToken);
+          }
+        }
+        finish();
+      },
+      error: () => {
+        if (this.isCurrentMatter(scope, matterId)) {
+          this._lastObligationReviewRun.set(null);
         }
         finish();
       },
@@ -570,33 +611,75 @@ export class LegalMatterStore {
     );
   }
 
-  extractObligations(
+  requestObligationReview(
     matterId: string,
-    payload: ExtractLegalObligationsPayload
-  ): Observable<LegalObligationExtractionRun> {
-    this._isExtractingObligations.set(true);
+    payload: RequestLegalObligationReviewPayload
+  ): Observable<LegalObligationReviewRun> {
+    const reviewToken = ++this.obligationReviewPollToken;
+    this._isReviewingObligationSources.set(true);
     this._error.set(null);
     const scope = this.identityScope.capture();
 
-    return this.api.extractObligations(matterId, payload).pipe(
-      tap(run => {
-        if (this.isCurrentMatter(scope, matterId)) {
-          this._lastExtractionRun.set(run);
-        }
-      }),
-      switchMap(run =>
-        this.api.listObligations(matterId, true).pipe(
-          tap(obligations => {
-            if (this.isCurrentMatter(scope, matterId)) {
-              this.setObligationLists(obligations);
-              this._readinessPacket.set(null);
-            }
-          }),
-          map(() => run)
-        )
-      ),
-      finalize(() => this._isExtractingObligations.set(false))
+    return this.api.requestObligationReview(matterId, payload).pipe(
+      tap({
+        next: run => {
+          if (!this.isCurrentMatter(scope, matterId) || this.obligationReviewPollToken !== reviewToken) {
+            return;
+          }
+          this.applyObligationReviewRun(run, matterId);
+          if (this.shouldPollObligationReview(run)) {
+            this.pollObligationReview(matterId, scope, reviewToken);
+          }
+        },
+        error: () => {
+          if (this.isCurrentMatter(scope, matterId) && this.obligationReviewPollToken === reviewToken) {
+            this._isReviewingObligationSources.set(false);
+          }
+        },
+      })
     );
+  }
+
+  loadMoreObligations(matterId: string): void {
+    if (this._isLoadingMoreObligations()) {
+      return;
+    }
+    const currentPage = this._obligationPage();
+    if (!currentPage) {
+      return;
+    }
+    const loaded = this._obligations().length + this._dismissedObligations().length;
+    if (loaded >= currentPage.total) {
+      return;
+    }
+    const loadToken = ++this.obligationLoadMoreToken;
+    this._isLoadingMoreObligations.set(true);
+    const scope = this.identityScope.capture();
+    this.api.listObligationsPage(matterId, {
+      includeDismissed: true,
+      limit: currentPage.limit || OBLIGATION_PAGE_SIZE,
+      offset: loaded,
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        if (this.obligationLoadMoreToken === loadToken) {
+          this._isLoadingMoreObligations.set(false);
+        }
+      })
+    ).subscribe({
+      next: response => {
+        if (!this.isCurrentMatter(scope, matterId)) {
+          return;
+        }
+        const merged = [
+          ...this._obligations(),
+          ...this._dismissedObligations(),
+          ...response.obligations,
+        ];
+        this.setObligationLists(this.dedupeObligations(merged));
+        this._obligationPage.set(response.page);
+      },
+    });
   }
 
   restoreObligation(matterId: string, actionId: string): Observable<LegalObligation> {
@@ -783,6 +866,85 @@ export class LegalMatterStore {
       || refreshStatus === 'processing';
   }
 
+  private pollObligationReview(matterId: string, scope: IdentityScopeSnapshot, pollToken: number): void {
+    let lastRun: LegalObligationReviewRun | null = null;
+    timer(OBLIGATION_REVIEW_POLL_INTERVAL_MS, OBLIGATION_REVIEW_POLL_INTERVAL_MS).pipe(
+      take(OBLIGATION_REVIEW_POLL_ATTEMPTS),
+      exhaustMap(() => this.api.getObligationReviewStatus(matterId)),
+      takeWhile(run =>
+        this.obligationReviewPollToken === pollToken &&
+        this.isCurrentMatter(scope, matterId) &&
+        this.shouldPollObligationReview(run),
+        true
+      ),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: run => {
+        lastRun = run;
+        if (this.obligationReviewPollToken === pollToken && this.isCurrentMatter(scope, matterId)) {
+          this.applyObligationReviewRun(run, matterId);
+        }
+      },
+      error: () => {
+        if (this.obligationReviewPollToken === pollToken && this.isCurrentMatter(scope, matterId)) {
+          this._isReviewingObligationSources.set(false);
+        }
+      },
+      complete: () => {
+        if (
+          lastRun &&
+          this.obligationReviewPollToken === pollToken &&
+          this.isCurrentMatter(scope, matterId) &&
+          this.shouldPollObligationReview(lastRun)
+        ) {
+          this._isReviewingObligationSources.set(false);
+        }
+      },
+    });
+  }
+
+  private applyObligationReviewRun(
+    run: LegalObligationReviewRun,
+    matterId: string,
+    options: { reloadTerminal?: boolean } = {}
+  ): void {
+    this._lastObligationReviewRun.set(run);
+    if (this.shouldPollObligationReview(run)) {
+      return;
+    }
+    this._isReviewingObligationSources.set(false);
+    const reloadTerminal = options.reloadTerminal ?? true;
+    if (!reloadTerminal || !['completed', 'partial'].includes((run.status || '').toLowerCase())) {
+      return;
+    }
+    const scope = this.identityScope.capture();
+    this.reloadObligations(matterId, scope).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  private shouldPollObligationReview(run: LegalObligationReviewRun | null | undefined): boolean {
+    const status = (run?.status || '').toLowerCase();
+    return ['pending', 'queued', 'started'].includes(status);
+  }
+
+  private reloadObligations(
+    matterId: string,
+    scope: IdentityScopeSnapshot
+  ): Observable<LegalObligationListResponse> {
+    return this.api.listObligationsPage(matterId, {
+      includeDismissed: true,
+      limit: OBLIGATION_PAGE_SIZE,
+      offset: 0,
+    }).pipe(
+      tap(response => {
+        if (this.isCurrentMatter(scope, matterId)) {
+          this.setObligationLists(response.obligations);
+          this._obligationPage.set(response.page);
+          this._readinessPacket.set(null);
+        }
+      })
+    );
+  }
+
   private isCurrentMatter(scope: IdentityScopeSnapshot, matterId: string): boolean {
     return this.identityScope.isCurrent(scope) && this._selectedMatter()?.matter_id === matterId;
   }
@@ -870,6 +1032,18 @@ export class LegalMatterStore {
     return obligations.map(obligation =>
       obligation.action_id === updatedObligation.action_id ? updatedObligation : obligation
     );
+  }
+
+  private dedupeObligations(obligations: LegalObligation[]): LegalObligation[] {
+    const seen = new Map<string, LegalObligation>();
+    for (const obligation of obligations) {
+      const key = obligation.action_id
+        || `${obligation.description}:${obligation.source_ref || ''}:${obligation.source_signature_key || ''}`;
+      if (!seen.has(key)) {
+        seen.set(key, obligation);
+      }
+    }
+    return Array.from(seen.values());
   }
 
   private isDismissedObligation(obligation: LegalObligation): boolean {

@@ -11,7 +11,6 @@ import { environment } from '@env';
 import {
   ConfirmLegalMatterImportPayload,
   CreateLegalMatterPayload,
-  ExtractLegalObligationsPayload,
   ImportLegalMatterPreviewPayload,
   LegalChangeSignal,
   LegalHearingOutcomeResult,
@@ -30,8 +29,11 @@ import {
   LegalMatterListResponse,
   LegalReadinessPacket,
   LegalObligation,
-  LegalObligationExtractionRun,
+  LegalObligationListParams,
+  LegalObligationListResponse,
+  LegalObligationReviewRun,
   LegalMatterSourceSnapshot,
+  RequestLegalObligationReviewPayload,
   ReviewLegalChangeSignalPayload,
   ReviewLegalObligationPayload,
   LegalTimelineEvent,
@@ -164,7 +166,10 @@ export class LegalMatterApiService {
       .pipe(map(response => response.data));
   }
 
-  refreshMatterIntelligence(matterId: string): Observable<LegalMatterIntelligenceRefreshStatus> {
+  refreshMatterIntelligence(
+    matterId: string,
+    _options: { force?: boolean } = {}
+  ): Observable<LegalMatterIntelligenceRefreshStatus> {
     const id = this.pathId(matterId);
     return this.http
       .post<ApiResponse<LegalMatterIntelligenceRefreshStatus>>(`${this.apiUrl}/matters/${id}/intelligence-brief/refresh`, {})
@@ -179,21 +184,51 @@ export class LegalMatterApiService {
   }
 
   listObligations(matterId: string, includeDismissed = false): Observable<LegalObligation[]> {
-    const id = this.pathId(matterId);
-    const params = includeDismissed ? new HttpParams().set('include_dismissed', 'true') : undefined;
-    return this.http
-      .get<ApiResponse<{ obligations: LegalObligation[] }>>(`${this.apiUrl}/matters/${id}/obligations`, { params })
-      .pipe(map(response => response.data.obligations));
+    return this.listObligationsPage(matterId, { includeDismissed }).pipe(
+      map(response => response.obligations)
+    );
   }
 
-  extractObligations(
+  listObligationsPage(
     matterId: string,
-    payload: ExtractLegalObligationsPayload
-  ): Observable<LegalObligationExtractionRun> {
+    params: LegalObligationListParams = {}
+  ): Observable<LegalObligationListResponse> {
+    const id = this.pathId(matterId);
+    let httpParams = new HttpParams()
+      .set('limit', String(params.limit ?? 50))
+      .set('offset', String(params.offset ?? 0));
+    if (params.includeDismissed) {
+      httpParams = httpParams.set('include_dismissed', 'true');
+    }
+    if (params.reviewStatus) {
+      httpParams = httpParams.set('review_status', params.reviewStatus);
+    }
+    if (params.lifecycleStatus) {
+      httpParams = httpParams.set('lifecycle_status', params.lifecycleStatus);
+    }
+    if (params.sourceType) {
+      httpParams = httpParams.set('source_type', params.sourceType);
+    }
+    return this.http
+      .get<ApiResponse<LegalObligationListResponse>>(`${this.apiUrl}/matters/${id}/obligations`, { params: httpParams })
+      .pipe(map(response => response.data));
+  }
+
+  requestObligationReview(
+    matterId: string,
+    payload: RequestLegalObligationReviewPayload
+  ): Observable<LegalObligationReviewRun> {
     const id = this.pathId(matterId);
     return this.http
-      .post<ApiResponse<LegalObligationExtractionRun>>(`${this.apiUrl}/matters/${id}/obligations/extract`, payload)
-      .pipe(map(response => response.data));
+      .post<ApiResponse<{ obligation_review_run: LegalObligationReviewRun }>>(`${this.apiUrl}/matters/${id}/obligations/review`, payload)
+      .pipe(map(response => response.data.obligation_review_run));
+  }
+
+  getObligationReviewStatus(matterId: string): Observable<LegalObligationReviewRun> {
+    const id = this.pathId(matterId);
+    return this.http
+      .get<ApiResponse<{ obligation_review_run: LegalObligationReviewRun }>>(`${this.apiUrl}/matters/${id}/obligations/review-status`)
+      .pipe(map(response => response.data.obligation_review_run));
   }
 
   reviewObligation(
