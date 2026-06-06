@@ -22,8 +22,10 @@ import {
   LegalMatterIntelligenceResponse,
   LegalMatterIntelligenceStatus,
   LegalMatterImportConfirm,
+  LegalMatterImportRefreshStatus,
   LegalMatterImportPreview,
   LegalMatterImportPreviewResult,
+  LegalMatterPendingImportRefreshState,
   LegalMatterListParams,
   LegalMatterSourceSnapshot,
   LegalObligationReviewDecision,
@@ -35,6 +37,7 @@ import {
   LegalTimelineEvent,
   LinkLegalTimelineDocumentPayload,
   LogLegalHearingOutcomePayload,
+  LegalMatterRepresentationSelectionPayload,
   RequestLegalObligationReviewPayload,
   UpdateLegalMatterPayload,
   isLegalMatterImportPreview,
@@ -46,6 +49,7 @@ const INTELLIGENCE_POLL_ATTEMPTS = 48;
 const OBLIGATION_REVIEW_POLL_INTERVAL_MS = 5000;
 const OBLIGATION_REVIEW_POLL_ATTEMPTS = 48;
 const OBLIGATION_PAGE_SIZE = 100;
+const PENDING_IMPORT_REFRESH_STORAGE_PREFIX = 'om_legal_pending_import_refresh';
 
 @Injectable()
 export class LegalMatterStore {
@@ -74,6 +78,7 @@ export class LegalMatterStore {
   private readonly _isWorkflowsLoading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _importPreview = signal<LegalMatterImportPreview | null>(null);
+  private readonly _pendingImportRefresh = signal<LegalMatterPendingImportRefreshState | null>(null);
   private readonly _sourceSnapshot = signal<LegalMatterSourceSnapshot | null>(null);
   private readonly _readinessPacket = signal<LegalReadinessPacket | null>(null);
   private readonly _intelligenceBrief = signal<LegalMatterIntelligenceBrief | null>(null);
@@ -113,6 +118,7 @@ export class LegalMatterStore {
   readonly isWorkflowsLoading = this._isWorkflowsLoading.asReadonly();
   readonly error = this._error.asReadonly();
   readonly importPreview = this._importPreview.asReadonly();
+  readonly pendingImportRefresh = this._pendingImportRefresh.asReadonly();
   readonly sourceSnapshot = this._sourceSnapshot.asReadonly();
   readonly readinessPacket = this._readinessPacket.asReadonly();
   readonly intelligenceBrief = this._intelligenceBrief.asReadonly();
@@ -356,6 +362,7 @@ export class LegalMatterStore {
       tap(result => {
         if (this.identityScope.isCurrent(scope)) {
           this._importPreview.set(isLegalMatterImportPreview(result) ? result : null);
+          this.applyImportRefreshPersistence(result);
         }
       }),
       finalize(() => this._isImporting.set(false))
@@ -371,6 +378,7 @@ export class LegalMatterStore {
       tap(result => {
         if (this.identityScope.isCurrent(scope)) {
           this._importPreview.set(isLegalMatterImportPreview(result) ? result : null);
+          this.applyImportRefreshPersistence(result);
         }
       }),
       finalize(() => this._isImporting.set(false))
@@ -389,6 +397,7 @@ export class LegalMatterStore {
         }
         this.setSelectedMatter(result.matter, { upsertList: true });
         this._importPreview.set(null);
+        this.clearPendingImportRefreshState();
       }),
       finalize(() => this._isImporting.set(false))
     );
@@ -396,6 +405,49 @@ export class LegalMatterStore {
 
   clearImportPreview(): void {
     this._importPreview.set(null);
+    this.clearPendingImportRefreshState();
+  }
+
+  restorePendingImportRefreshState(): LegalMatterPendingImportRefreshState | null {
+    const state = this.readPendingImportRefreshState();
+    this._pendingImportRefresh.set(state);
+    return state;
+  }
+
+  savePendingImportRefreshState(
+    refreshStatus: LegalMatterImportRefreshStatus,
+    representationSelection?: LegalMatterRepresentationSelectionPayload | null
+  ): LegalMatterPendingImportRefreshState | null {
+    const refreshSnapshotId = refreshStatus.refresh_snapshot_id;
+    if (!refreshSnapshotId) {
+      this.clearPendingImportRefreshState();
+      return null;
+    }
+    const existing = this._pendingImportRefresh();
+    const sameSnapshot = existing?.refresh_snapshot_id === refreshSnapshotId;
+    const startedAt = sameSnapshot ? existing.started_at : Date.now();
+    const state: LegalMatterPendingImportRefreshState = {
+      cnr_number: refreshStatus.cnr_number,
+      refresh_snapshot_id: refreshSnapshotId,
+      refresh_status: refreshStatus,
+      started_at: startedAt,
+      updated_at: Date.now(),
+      retry_after_seconds: refreshStatus.retry_after_seconds,
+      elapsed_seconds: Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
+      representation_selection: representationSelection ?? existing?.representation_selection ?? null,
+    };
+    this._pendingImportRefresh.set(state);
+    this.writePendingImportRefreshState(state);
+    return state;
+  }
+
+  clearPendingImportRefreshState(): void {
+    this._pendingImportRefresh.set(null);
+    try {
+      sessionStorage.removeItem(this.pendingImportRefreshStorageKey());
+    } catch {
+      // Browser storage is only a resume cache.
+    }
   }
 
   loadMatterWorkflows(matterId: string): void {
@@ -943,6 +995,55 @@ export class LegalMatterStore {
         }
       })
     );
+  }
+
+  private applyImportRefreshPersistence(result: LegalMatterImportPreviewResult): void {
+    if (isLegalMatterImportPreview(result)) {
+      this.clearPendingImportRefreshState();
+      return;
+    }
+    if (['refreshing', 'observed_case_detail'].includes(result.status) && result.refresh_snapshot_id) {
+      this.savePendingImportRefreshState(result);
+      return;
+    }
+    this.clearPendingImportRefreshState();
+  }
+
+  private readPendingImportRefreshState(): LegalMatterPendingImportRefreshState | null {
+    try {
+      const raw = sessionStorage.getItem(this.pendingImportRefreshStorageKey());
+      if (!raw) {
+        return null;
+      }
+      const parsed = JSON.parse(raw) as Partial<LegalMatterPendingImportRefreshState>;
+      if (!parsed.refresh_snapshot_id || !parsed.refresh_status || !parsed.cnr_number) {
+        return null;
+      }
+      return {
+        cnr_number: String(parsed.cnr_number),
+        refresh_snapshot_id: String(parsed.refresh_snapshot_id),
+        refresh_status: parsed.refresh_status as LegalMatterImportRefreshStatus,
+        started_at: Number(parsed.started_at) || Date.now(),
+        updated_at: Number(parsed.updated_at) || Date.now(),
+        retry_after_seconds: Number(parsed.retry_after_seconds) || 10,
+        elapsed_seconds: Number(parsed.elapsed_seconds) || 0,
+        representation_selection: parsed.representation_selection ?? null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private writePendingImportRefreshState(state: LegalMatterPendingImportRefreshState): void {
+    try {
+      sessionStorage.setItem(this.pendingImportRefreshStorageKey(), JSON.stringify(state));
+    } catch {
+      // Resume cache failures must not block import.
+    }
+  }
+
+  private pendingImportRefreshStorageKey(): string {
+    return `${PENDING_IMPORT_REFRESH_STORAGE_PREFIX}:${this.identityScope.storageSuffix()}:legal`;
   }
 
   private isCurrentMatter(scope: IdentityScopeSnapshot, matterId: string): boolean {

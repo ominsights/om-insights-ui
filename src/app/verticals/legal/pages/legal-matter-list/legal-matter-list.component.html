@@ -94,7 +94,7 @@
           <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-bold text-sky-950">
-                @if (refresh.status === 'refreshing') {
+                @if (refresh.status === 'refreshing' || refresh.status === 'observed_case_detail') {
                   Checking latest court record
                 } @else if (refresh.status === 'refresh_timeout') {
                   Court record is still updating
