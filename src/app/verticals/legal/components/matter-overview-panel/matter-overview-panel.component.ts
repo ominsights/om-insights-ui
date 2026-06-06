@@ -9,14 +9,12 @@ import {
   LucideAngularModule,
   LucideIconProvider,
   LUCIDE_ICONS,
-  RefreshCw,
 } from 'lucide-angular';
 import { LegalMatter } from '../../models/legal-matter.model';
 import {
   CaseDiaryItem,
   CaseDiarySection,
   LegalContextItem,
-  MatterSyncNotice,
 } from '../../models/legal-matter-detail-view.model';
 
 @Component({
@@ -27,7 +25,7 @@ import {
     {
       provide: LUCIDE_ICONS,
       multi: true,
-      useValue: new LucideIconProvider({ ChevronDown, RefreshCw }),
+      useValue: new LucideIconProvider({ ChevronDown }),
     },
   ],
   templateUrl: './matter-overview-panel.component.html',
@@ -38,6 +36,5 @@ export class MatterOverviewPanelComponent {
   readonly embedded = input(false);
   readonly caseSections = input<CaseDiarySection[]>([]);
   readonly legalContextItems = input<LegalContextItem[]>([]);
-  readonly syncNotice = input<MatterSyncNotice | null>(null);
   readonly detailItems = input<CaseDiaryItem[]>([]);
 }

@@ -62,12 +62,6 @@ export interface CaseOriginItem {
   detail?: string;
 }
 
-export interface MatterSyncNotice {
-  className: string;
-  label: string;
-  detail: string;
-}
-
 export interface CourtOrderRecord {
   id: string;
   title: string;

@@ -80,7 +80,6 @@ import {
   CourtOrderRecord,
   HeroCourtDateState,
   MatterDocument,
-  MatterSyncNotice,
   PreparationBrief,
   PreparationWarning,
   TimelineLinkedDocument,
@@ -104,6 +103,7 @@ type MatterDetailTab = LegalMatterDetailTab;
 type TimelineDisplayTier = 'highlighted' | 'normal' | 'compact';
 type ObligationFilter = 'needs_review' | 'confirmed' | 'due_soon' | 'cannot_determine';
 type ObligationReviewTone = 'idle' | 'running' | 'success' | 'warning' | 'danger';
+type CourtSyncActionKind = 'sync' | 'review';
 type LegalMatterUploadContext =
   | { kind: 'matter'; role: LegalMatterDocumentRole }
   | { kind: 'order'; role: 'order'; orderSearchText?: string }
@@ -114,6 +114,19 @@ type LegalMatterUploadContext =
 interface UploadedDocumentRef {
   documentId: string;
   filename: string;
+}
+
+interface CourtSyncStatusCard {
+  toneClass: string;
+  icon: string;
+  label: string;
+  detail: string;
+  meta: string;
+  actionLabel: string;
+  actionIcon: string;
+  actionKind: CourtSyncActionKind;
+  actionDisabled: boolean;
+  actionReason: string | null;
 }
 
 interface RawProjectDocument {
@@ -245,6 +258,7 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly showCloseHearingCaptureConfirm = signal(false);
   readonly showSourceSnapshot = signal(false);
   readonly showActionsMenu = signal(false);
+  readonly showCourtSyncResult = signal(false);
   readonly showReadinessDetail = signal(false);
   readonly uploadContext = signal<LegalMatterUploadContext | null>(null);
   readonly expandedTimelineEventIds = signal<Set<string>>(new Set<string>());
@@ -384,6 +398,9 @@ export class LegalMatterDetailComponent implements OnInit {
   }
 
   private pastListedDateDetail(matter: LegalMatter, days: number): string {
+    if (matter.sync_status === 'provider_unavailable') {
+      return `Last known listed date was ${Math.abs(days)} day(s) ago. eCourts could not be checked on the latest attempt.`;
+    }
     if (this.hasSyncFailure(matter)) {
       return `Last known listed date was ${Math.abs(days)} day(s) ago. Last court check failed; retry sync.`;
     }
@@ -398,14 +415,16 @@ export class LegalMatterDetailComponent implements OnInit {
 
   readonly courtSyncShort = computed(() => {
     const matter = this.matter();
-    if (matter?.sync_status === 'refresh_requested') return 'Refresh pending';
-    if (matter && this.hasSyncFailure(matter)) return 'Check failed';
-    if (!matter?.last_synced_at) return 'Never synced';
+    if (!matter?.last_synced_at) return 'Never checked';
     const age = this.syncAgeDays(matter);
     if (age === 0) return 'Checked today';
     if (age === 1) return 'Checked yesterday';
     if (age < 7) return `Checked ${age}d ago`;
     return `${age}d old`;
+  });
+  readonly courtSyncStatus = computed<CourtSyncStatusCard | null>(() => {
+    const matter = this.matter();
+    return matter ? this.buildCourtSyncStatusCard(matter) : null;
   });
 
   readonly isSyncFresh = computed(() => {
@@ -671,7 +690,10 @@ export class LegalMatterDetailComponent implements OnInit {
   readonly hiddenLoadedObligationCount = computed(() =>
     Math.max(this.filteredObligations().length - this.visibleObligations().length, 0)
   );
-  readonly primaryAction = computed(() => this.matter()?.primary_action ?? null);
+  readonly primaryAction = computed(() => {
+    const action = this.matter()?.primary_action ?? null;
+    return action?.key === 'sync_court_record' ? null : action;
+  });
   readonly showSecondaryAskAction = computed(() => this.primaryAction()?.key !== 'ask_ai');
   readonly shouldOpenProjectDocuments = computed(() => {
     const summary = (this.matter()?.summary_line || '').toLowerCase();
@@ -698,6 +720,9 @@ export class LegalMatterDetailComponent implements OnInit {
         return 'Case is disposed but still has a listed date in the checked court record.';
       }
       return 'Case is disposed in the checked court record.';
+    }
+    if (matter.sync_status === 'provider_unavailable') {
+      return 'eCourts could not be checked right now. Saved court facts are still shown.';
     }
     if (this.hasSyncFailure(matter)) {
       return 'Last eCourts check failed. Retry sync.';
@@ -857,17 +882,6 @@ export class LegalMatterDetailComponent implements OnInit {
     })).filter(section => section.items.length);
   });
   readonly legalContextItems = computed(() => []);
-  readonly matterSyncNotice = computed<MatterSyncNotice | null>(() => {
-    const matter = this.matter();
-    if (!matter || !this.showCourtSyncNotice(matter)) {
-      return null;
-    }
-    return {
-      className: this.courtSyncClass(matter),
-      label: this.courtSyncLabel(matter),
-      detail: this.courtSyncDetail(matter),
-    };
-  });
   readonly matterDetailItems = computed<CaseDiaryItem[]>(() => {
     const matter = this.matter();
     if (!matter) {
@@ -1461,6 +1475,7 @@ export class LegalMatterDetailComponent implements OnInit {
       return;
     }
 
+    this.showCourtSyncResult.set(true);
     this.store.checkForUpdates(matter.matter_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.hydrateDocumentLinks(result.matter);
@@ -1504,6 +1519,18 @@ export class LegalMatterDetailComponent implements OnInit {
         this.toast.error({ title: 'Could not check updates', message: 'Provider refresh is unavailable right now.' });
       },
     });
+  }
+
+  handleCourtSyncAction(sync: CourtSyncStatusCard): void {
+    if (sync.actionDisabled) {
+      return;
+    }
+    if (sync.actionKind === 'review') {
+      this.setTab('overview');
+      document.getElementById('court-updates-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    this.checkForUpdates();
   }
 
   prepareReadinessPacket(): void {
@@ -2026,6 +2053,7 @@ export class LegalMatterDetailComponent implements OnInit {
     this.showDeleteConfirm.set(false);
     this.showHearingCapture.set(false);
     this.showSourceSnapshot.set(false);
+    this.showCourtSyncResult.set(false);
     this.showReadinessDetail.set(false);
     this.uploadContext.set(null);
     this.expandedTimelineEventIds.set(new Set<string>());
@@ -2824,7 +2852,13 @@ export class LegalMatterDetailComponent implements OnInit {
 
   courtSyncLabel(matter: LegalMatter): string {
     if (matter.sync_status === 'refresh_requested') {
-      return 'Refresh pending';
+      return 'Queued with eCourts';
+    }
+    if ((matter.unreviewed_change_signal_count || 0) > 0) {
+      return 'Court updates found';
+    }
+    if (matter.sync_status === 'provider_unavailable') {
+      return 'Court check unavailable';
     }
     if (this.hasSyncFailure(matter)) {
       return 'Last check failed';
@@ -2847,7 +2881,13 @@ export class LegalMatterDetailComponent implements OnInit {
 
   courtSyncDetail(matter: LegalMatter): string {
     if (matter.sync_status === 'refresh_requested') {
-      return 'Court data refresh is in progress. Check again in 10-30 seconds.';
+      return 'The provider accepted the refresh. Saved court facts stay visible until a fresh record is verified.';
+    }
+    if ((matter.unreviewed_change_signal_count || 0) > 0) {
+      return 'Checked eCourts changes are waiting for review.';
+    }
+    if (matter.sync_status === 'provider_unavailable') {
+      return 'eCourts did not return a fresh record on the latest attempt. Saved court facts are still shown.';
     }
     if (this.hasSyncFailure(matter)) {
       return 'The latest court check did not complete. Try sync again.';
@@ -2868,29 +2908,138 @@ export class LegalMatterDetailComponent implements OnInit {
     return 'Court data was checked recently. Refresh if facts may have changed.';
   }
 
-  showCourtSyncNotice(matter: LegalMatter): boolean {
-    return (
-      matter.sync_status === 'refresh_requested' ||
-      this.hasSyncFailure(matter) ||
-      !matter.last_synced_at ||
-      this.syncAgeDays(matter) >= 3
-    );
+  private buildCourtSyncStatusCard(matter: LegalMatter): CourtSyncStatusCard {
+    const actionReason = this.courtSyncActionDisabledReason(matter);
+    const actionDisabled = Boolean(actionReason);
+    const pendingAt = this.formatDateTime(matter.last_sync_failed_at || matter.updated_at);
+    const lastConfirmed = this.lastConfirmedCourtSyncLabel(matter);
+
+    if (matter.sync_status === 'refresh_requested') {
+      return {
+        toneClass: 'border-sky-200 bg-sky-50 text-sky-950',
+        icon: 'clock-3',
+        label: this.courtSyncLabel(matter),
+        detail: this.courtSyncDetail(matter),
+        meta: `Requested ${pendingAt}. Provider checks can take a few minutes. Last confirmed: ${lastConfirmed}.`,
+        actionLabel: 'Check status',
+        actionIcon: 'scan-search',
+        actionKind: 'sync',
+        actionDisabled,
+        actionReason,
+      };
+    }
+
+    if ((matter.unreviewed_change_signal_count || 0) > 0) {
+      return {
+        toneClass: 'border-amber-200 bg-amber-50 text-amber-950',
+        icon: 'scan-search',
+        label: this.courtSyncLabel(matter),
+        detail: this.courtSyncDetail(matter),
+        meta: this.countLabel(matter.unreviewed_change_signal_count, 'court update') || 'Court updates pending.',
+        actionLabel: 'Review updates',
+        actionIcon: 'scan-search',
+        actionKind: 'review',
+        actionDisabled: this.isPlanLockedMatter(matter),
+        actionReason: this.isPlanLockedMatter(matter) ? 'Matter locked by current plan.' : null,
+      };
+    }
+
+    if (matter.sync_status === 'provider_unavailable') {
+      return {
+        toneClass: 'border-amber-200 bg-amber-50 text-amber-950',
+        icon: 'circle-alert',
+        label: this.courtSyncLabel(matter),
+        detail: this.courtSyncDetail(matter),
+        meta: `Last attempt: ${this.formatDateTime(matter.last_sync_failed_at || matter.updated_at)}. Last confirmed: ${lastConfirmed}.`,
+        actionLabel: 'Try again',
+        actionIcon: 'refresh-cw',
+        actionKind: 'sync',
+        actionDisabled,
+        actionReason,
+      };
+    }
+
+    if (this.hasSyncFailure(matter)) {
+      return {
+        toneClass: 'border-rose-200 bg-rose-50 text-rose-950',
+        icon: 'circle-alert',
+        label: this.courtSyncLabel(matter),
+        detail: this.courtSyncDetail(matter),
+        meta: `Last attempt: ${this.formatDateTime(matter.last_sync_failed_at || matter.updated_at)}. Last confirmed: ${lastConfirmed}.`,
+        actionLabel: 'Retry sync',
+        actionIcon: 'refresh-cw',
+        actionKind: 'sync',
+        actionDisabled,
+        actionReason,
+      };
+    }
+
+    if (!matter.cnr_number) {
+      return {
+        toneClass: 'border-slate-200 bg-slate-50 text-slate-800',
+        icon: 'circle-alert',
+        label: this.courtSyncLabel(matter),
+        detail: this.courtSyncDetail(matter),
+        meta: 'A CNR is required before court data can be checked.',
+        actionLabel: 'Sync eCourts',
+        actionIcon: 'refresh-cw',
+        actionKind: 'sync',
+        actionDisabled,
+        actionReason,
+      };
+    }
+
+    const ageDays = this.syncAgeDays(matter);
+    if (!matter.last_synced_at || !Number.isFinite(ageDays)) {
+      return {
+        toneClass: 'border-slate-200 bg-slate-50 text-slate-800',
+        icon: 'refresh-cw',
+        label: this.courtSyncLabel(matter),
+        detail: this.courtSyncDetail(matter),
+        meta: 'No confirmed court check has been recorded for this matter.',
+        actionLabel: 'Sync eCourts',
+        actionIcon: 'refresh-cw',
+        actionKind: 'sync',
+        actionDisabled,
+        actionReason,
+      };
+    }
+
+    const stale = ageDays >= 3;
+    return {
+      toneClass: stale
+        ? 'border-slate-200 bg-slate-50 text-slate-900'
+        : 'border-emerald-200 bg-emerald-50 text-emerald-950',
+      icon: stale ? 'refresh-cw' : 'shield-check',
+      label: this.courtSyncLabel(matter),
+      detail: this.courtSyncDetail(matter),
+      meta: `Last confirmed: ${lastConfirmed}.`,
+      actionLabel: 'Sync eCourts',
+      actionIcon: 'refresh-cw',
+      actionKind: 'sync',
+      actionDisabled,
+      actionReason,
+    };
   }
 
-  courtSyncClass(matter: LegalMatter): string {
-    if (matter.sync_status === 'refresh_requested') {
-      return 'border-gray-200 bg-gray-50 text-gray-700';
+  private courtSyncActionDisabledReason(matter: LegalMatter): string | null {
+    if (this.isPlanLockedMatter(matter)) {
+      return 'Matter locked by current plan.';
     }
-    if (this.hasSyncFailure(matter)) {
-      return 'border-rose-200 bg-rose-50 text-rose-800';
+    if (this.isCheckingUpdates()) {
+      return matter.sync_status === 'refresh_requested' ? 'Checking queued refresh.' : 'Checking court record.';
     }
-    if (!matter.last_synced_at || this.syncAgeDays(matter) >= 7) {
-      return 'border-slate-200 bg-slate-50 text-slate-700';
+    if (!matter.cnr_number) {
+      return 'Add a CNR before syncing court data.';
     }
-    if (this.syncAgeDays(matter) >= 3) {
-      return 'border-gray-200 bg-gray-50 text-gray-700';
+    return null;
+  }
+
+  private lastConfirmedCourtSyncLabel(matter: LegalMatter): string {
+    if (!matter.last_synced_at) {
+      return 'not yet confirmed';
     }
-    return 'border-gray-200 bg-gray-50 text-gray-700';
+    return this.formatDateTime(matter.last_synced_at);
   }
 
   readinessGeneratedLabel(packet: LegalReadinessPacket): string {

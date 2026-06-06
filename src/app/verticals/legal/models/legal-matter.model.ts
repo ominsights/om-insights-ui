@@ -773,7 +773,7 @@ export interface LegalMatterImportCandidate {
 }
 
 export interface LegalMatterImportRefreshStatus {
-  status: 'refreshing' | 'refresh_timeout' | 'not_found_after_refresh' | 'provider_unavailable';
+  status: 'refreshing' | 'observed_case_detail' | 'refresh_timeout' | 'not_found_after_refresh' | 'provider_unavailable';
   cnr_number: string;
   provider: string;
   message: string;
@@ -786,6 +786,17 @@ export interface LegalMatterImportRefreshStatus {
 }
 
 export type LegalMatterImportPreviewResult = LegalMatterImportPreview | LegalMatterImportRefreshStatus;
+
+export interface LegalMatterPendingImportRefreshState {
+  cnr_number: string;
+  refresh_snapshot_id: string;
+  refresh_status: LegalMatterImportRefreshStatus;
+  started_at: number;
+  updated_at: number;
+  retry_after_seconds: number;
+  elapsed_seconds: number;
+  representation_selection?: LegalMatterRepresentationSelectionPayload | null;
+}
 
 export interface LegalMatterImportConfirm {
   matter_id: string;
