@@ -57,19 +57,6 @@
     </div>
   }
 
-  @if (syncNotice(); as notice) {
-    <div class="mt-5 rounded-md border p-3" [ngClass]="notice.className">
-      <div class="flex items-start gap-2">
-        <lucide-icon name="refresh-cw" [size]="16" class="mt-0.5 shrink-0"></lucide-icon>
-        <div class="min-w-0">
-          <p class="text-xs font-extrabold uppercase tracking-wide">Court sync</p>
-          <p class="mt-1 text-sm font-bold">{{ notice.label }}</p>
-          <p class="mt-0.5 text-xs font-semibold opacity-85">{{ notice.detail }}</p>
-        </div>
-      </div>
-    </div>
-  }
-
   @if (matter().notes) {
     <p class="mt-5 whitespace-pre-line border-t border-gray-100 pt-3 text-sm leading-6 text-gray-600">{{ matter().notes }}</p>
   }
